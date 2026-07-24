@@ -1,21 +1,19 @@
 import type { NextConfig } from "next";
 
-function liveKitConnectSource(): string | null {
+function liveKitConnectSource(): string[] {
   const configured = process.env.LIVEKIT_URL?.trim();
-  if (!configured) return null;
+  if (!configured) return [];
   try {
     const parsed = new URL(configured);
-    if (!["wss:", "https:"].includes(parsed.protocol)) return null;
-    return parsed.origin;
+    if (!["wss:", "https:"].includes(parsed.protocol)) return [];
+    return [`https://${parsed.host}`, `wss://${parsed.host}`];
   } catch {
-    return null;
+    return [];
   }
 }
 
-const liveKitSource = liveKitConnectSource();
-const connectSources = ["'self'", ...(liveKitSource ? [liveKitSource] : [])].join(
-  " ",
-);
+const liveKitSources = liveKitConnectSource();
+const connectSources = ["'self'", ...liveKitSources].join(" ");
 const scripts = [
   "'self'",
   "'unsafe-inline'",
