@@ -2,6 +2,7 @@
 
 import { useCallback, useState } from "react";
 import { ShieldCheck, Video } from "lucide-react";
+import { toast } from "sonner";
 
 import { telemedicineProfessionalService } from "../services/telemedicine.service";
 import type {
@@ -45,12 +46,14 @@ export function ProfessionalTelemedicineFlow({
         setChoices(deviceChoices);
         setCredentials(issued);
         setStep("session");
-      } catch (reason: unknown) {
-        fail(
-          reason instanceof Error
-            ? reason.message
-            : "Não foi possível iniciar o atendimento.",
-        );
+      } catch (reason: any) {
+        let msg = "Não foi possível iniciar o atendimento.";
+        if (reason?.response?.data?.detail) {
+          msg = reason.response.data.detail;
+        } else if (reason instanceof Error) {
+          msg = reason.message;
+        }
+        fail(msg);
       } finally {
         setJoining(false);
       }
@@ -66,6 +69,16 @@ export function ProfessionalTelemedicineFlow({
 
   const finish = useCallback(async () => {
     await telemedicineProfessionalService.finish(roomId);
+  }, [roomId]);
+
+  const copyLink = useCallback(async () => {
+    try {
+      const response = await telemedicineProfessionalService.createInvitation(roomId);
+      await navigator.clipboard.writeText(response.invitation_url);
+      toast.success("Link copiado com sucesso!");
+    } catch (reason: any) {
+      toast.error("Não foi possível gerar ou copiar o link do atendimento.");
+    }
   }, [roomId]);
 
   return (
@@ -102,6 +115,7 @@ export function ProfessionalTelemedicineFlow({
             onDisconnected={disconnect}
             onError={fail}
             onFinish={finish}
+            onCopyLink={copyLink}
           />
         ) : null}
         {step === "ended" ? <TelemedicineEndedState /> : null}

@@ -1,6 +1,22 @@
-import { CircleCheck, ShieldAlert } from "lucide-react";
+import { CircleCheck, ShieldAlert, ArrowLeft } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { Button } from "@/components/ui/button";
 
 export function TelemedicineErrorState({ message }: { message: string }) {
+  const router = useRouter();
+
+  const handleBack = () => {
+    if (window.history.length > 2) {
+      router.back();
+    } else {
+      if (window.location.pathname.includes('/dashboard')) {
+        router.push('/dashboard/agenda');
+      } else {
+        window.close();
+      }
+    }
+  };
+
   return (
     <div className="py-10 text-center" role="alert">
       <span className="mx-auto grid size-12 place-items-center rounded-full bg-destructive/10 text-destructive">
@@ -13,11 +29,33 @@ export function TelemedicineErrorState({ message }: { message: string }) {
       <p className="mt-4 text-xs text-muted-foreground">
         Solicite um novo convite ao profissional quando necessário.
       </p>
+      <div className="mt-8 flex justify-center">
+        <Button variant="outline" onClick={handleBack}>
+          <ArrowLeft className="mr-2 size-4" />
+          Voltar / Fechar
+        </Button>
+      </div>
     </div>
   );
 }
 
 export function TelemedicineEndedState() {
+  const router = useRouter();
+  
+  const handleBack = () => {
+    if (window.history.length > 2) {
+      router.back();
+    } else {
+      // Se não houver histórico (ex: abriu em nova aba), tenta fechar a aba
+      // ou volta para uma rota segura.
+      if (window.location.pathname.includes('/dashboard')) {
+        router.push('/dashboard/agenda');
+      } else {
+        window.close();
+      }
+    }
+  };
+
   return (
     <div className="py-10 text-center">
       <span className="mx-auto grid size-12 place-items-center rounded-full bg-emerald-500/10 text-emerald-600">
@@ -27,6 +65,12 @@ export function TelemedicineEndedState() {
       <p className="mt-2 text-sm text-muted-foreground">
         A câmera, o microfone e as credenciais temporárias foram liberados.
       </p>
+      <div className="mt-8 flex justify-center">
+        <Button variant="outline" onClick={handleBack}>
+          <ArrowLeft className="mr-2 size-4" />
+          Voltar / Fechar
+        </Button>
+      </div>
     </div>
   );
 }

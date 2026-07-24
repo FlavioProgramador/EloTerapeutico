@@ -32,6 +32,7 @@ interface TelemedicineSessionProps {
   onDisconnected: () => void;
   onError: (message: string) => void;
   onFinish?: () => Promise<void>;
+  onCopyLink?: () => Promise<void>;
 }
 
 export function TelemedicineSession({
@@ -40,6 +41,7 @@ export function TelemedicineSession({
   onDisconnected,
   onError,
   onFinish,
+  onCopyLink,
 }: TelemedicineSessionProps) {
   const [room, setRoom] = useState<Room | null>(null);
   const [connecting, setConnecting] = useState(true);
@@ -145,6 +147,7 @@ export function TelemedicineSession({
               : undefined
           }
           finishing={finishing}
+          onCopyLink={onCopyLink}
         />
         <SessionStage />
         <RoomAudioRenderer />
@@ -165,13 +168,13 @@ export function TelemedicineSession({
   );
 }
 
-function SessionHeader({
-  onFinish,
-  finishing,
-}: {
+interface SessionHeaderProps {
   onFinish?: () => Promise<void>;
   finishing: boolean;
-}) {
+  onCopyLink?: () => Promise<void>;
+}
+
+function SessionHeader({ onFinish, finishing, onCopyLink }: SessionHeaderProps) {
   const state = useConnectionState();
   const participants = useParticipants();
 
@@ -198,6 +201,16 @@ function SessionHeader({
         {participants.length} de 2 participantes
       </span>
       <div className="ml-auto flex items-center gap-2">
+        {onCopyLink ? (
+          <Button
+            size="sm"
+            variant="outline"
+            className="border-white/15 bg-transparent text-white/80 hover:bg-white/10 hover:text-white"
+            onClick={onCopyLink}
+          >
+            Copiar convite
+          </Button>
+        ) : null}
         <button
           type="button"
           onClick={() => document.documentElement.requestFullscreen?.()}
