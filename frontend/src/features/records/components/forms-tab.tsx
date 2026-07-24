@@ -133,9 +133,11 @@ export function FormsTab({ patientId }: { patientId: number }) {
 
   if (isLoading) {
     return (
-      <Card className="p-6">
-        <SkeletonTable rows={5} />
-      </Card>
+      <div className="flex flex-col gap-4">
+        {[1, 2, 3].map((i) => (
+          <div key={i} className="h-24 animate-pulse rounded-xl bg-muted/50" />
+        ))}
+      </div>
     );
   }
 
@@ -163,7 +165,7 @@ export function FormsTab({ patientId }: { patientId: number }) {
             placeholder="Buscar formulários..."
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            className="h-9 w-full rounded-md border border-input bg-background pl-10 pr-4 text-xs ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="h-9 w-full rounded-md border border-border bg-background pl-10 pr-4 text-xs ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:ring-offset-2"
           />
         </div>
 
@@ -176,7 +178,7 @@ export function FormsTab({ patientId }: { patientId: number }) {
               variant="outline"
               onClick={() => handleOpenFill(form.id)}
               leftIcon={<Plus className="h-3 w-3" />}
-              className="border-emerald-600/20 text-emerald-700 hover:bg-emerald-500/10 text-[10px]"
+              className="text-[10px] text-muted-foreground hover:text-foreground"
             >
               {form.id.toUpperCase()}
             </Button>
@@ -185,11 +187,12 @@ export function FormsTab({ patientId }: { patientId: number }) {
       </div>
 
       {/* Histórico de Respostas */}
-      <Card className="overflow-hidden">
+      <div className="space-y-4">
         {responses.length === 0 ? (
-          <div className="py-12">
+          <div className="relative flex items-center justify-center rounded-2xl border border-dashed border-border bg-card/50 py-24">
+            <div className="absolute h-40 w-40 rounded-full bg-emerald-500/5 blur-[60px]" />
             <EmptyState
-              icon={<FileSpreadsheet className="h-6 w-6 text-muted-foreground" />}
+              icon={<FileSpreadsheet className="relative z-10 h-10 w-10 text-emerald-500/40" />}
               title="Nenhum formulário preenchido"
               description={
                 searchTerm
@@ -199,64 +202,55 @@ export function FormsTab({ patientId }: { patientId: number }) {
             />
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Formulário</TableHead>
-                  <TableHead>Categoria</TableHead>
-                  <TableHead>Preenchido Em</TableHead>
-                  <TableHead>Preenchido Por</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead className="w-[100px] text-right">Ações</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {responses.map((resp: any) => {
-                  const dateObj = new Date(resp.completed_at || resp.created_at);
-                  return (
-                    <TableRow key={resp.id}>
-                      <TableCell className="font-semibold text-foreground">
-                        {resp.form_name}
-                      </TableCell>
-                      <TableCell className="text-xs text-muted-foreground">
-                        {resp.category}
-                      </TableCell>
-                      <TableCell>
-                        <span className="flex items-center gap-1 text-xs text-muted-foreground">
-                          <Calendar className="h-3.5 w-3.5 text-muted-foreground" />
-                          {dateObj.toLocaleDateString("pt-BR")}
-                        </span>
-                      </TableCell>
-                      <TableCell>
-                        <span className="flex items-center gap-1 text-xs text-muted-foreground">
-                          <User className="h-3.5 w-3.5 text-muted-foreground" />
-                          {resp.completed_by || "Paciente"}
-                        </span>
-                      </TableCell>
-                      <TableCell>
-                        <span className="inline-flex items-center rounded-full bg-emerald-500/10 px-2 py-0.5 text-[10px] font-medium text-emerald-700 dark:text-emerald-300">
-                          Concluído
-                        </span>
-                      </TableCell>
-                      <TableCell className="text-right">
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          onClick={() => handleOpenView(resp)}
-                          className="h-8 w-8 text-emerald-600 hover:bg-emerald-500/10"
-                        >
-                          <Eye className="h-4 w-4" />
-                        </Button>
-                      </TableCell>
-                    </TableRow>
-                  );
-                })}
-              </TableBody>
-            </Table>
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {responses.map((resp: any) => {
+              const dateObj = new Date(resp.completed_at || resp.created_at);
+              return (
+                <div
+                  key={resp.id}
+                  className="group relative flex flex-col gap-4 overflow-hidden rounded-2xl border border-border/40 bg-card p-5 shadow-sm transition-all hover:border-emerald-500/30 hover:shadow-md"
+                >
+                  <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-emerald-500/40 to-transparent opacity-0 transition-opacity group-hover:opacity-100" />
+                  
+                  <div className="flex items-start justify-between gap-4">
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-600 transition-colors group-hover:bg-emerald-500/20 dark:text-emerald-400">
+                      <FileSpreadsheet className="h-5 w-5" />
+                    </div>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      onClick={() => handleOpenView(resp)}
+                      className="h-8 w-8 text-sky-600 hover:bg-sky-500/10 hover:text-sky-700"
+                    >
+                      <Eye className="h-4 w-4" />
+                    </Button>
+                  </div>
+
+                  <div className="flex flex-col gap-1">
+                    <h3 className="line-clamp-2 text-sm font-bold text-foreground">
+                      {resp.form_name}
+                    </h3>
+                    <p className="text-xs font-medium text-muted-foreground">
+                      {resp.category}
+                    </p>
+                  </div>
+
+                  <div className="mt-2 flex flex-col gap-2 border-t border-border/50 pt-4">
+                    <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                      <Calendar className="h-3.5 w-3.5" />
+                      <span>{dateObj.toLocaleDateString("pt-BR")}</span>
+                    </div>
+                    <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                      <User className="h-3.5 w-3.5" />
+                      <span className="line-clamp-1">{resp.completed_by || "Paciente"}</span>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
           </div>
         )}
-      </Card>
+      </div>
 
       {/* Modal para Responder Formulário */}
       {fillModalOpen && selectedForm && (
