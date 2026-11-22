@@ -33,28 +33,30 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
     },
     ref,
   ) => {
+    // Ação principal em tinta escura (como na landing e na Visão geral); o laranja
+    // fica para dados, marcadores e links. Formato pílula em todos os tamanhos.
     const variants = {
       default:
-        "bg-primary text-primary-foreground shadow-sm hover:bg-primary-hover active:bg-primary-active",
+        "bg-foreground text-background shadow-sm hover:opacity-90 active:opacity-85",
       primary:
-        "bg-primary text-primary-foreground shadow-sm hover:bg-primary-hover active:bg-primary-active",
+        "bg-foreground text-background shadow-sm hover:opacity-90 active:opacity-85",
       secondary:
-        "bg-secondary text-secondary-foreground hover:bg-background-subtle active:bg-muted",
+        "border border-border bg-card text-foreground hover:bg-secondary",
       outline:
-        "border border-border bg-transparent text-foreground hover:bg-secondary hover:text-secondary-foreground",
+        "border border-border bg-card text-foreground hover:bg-secondary",
       destructive:
-        "bg-danger text-primary-foreground shadow-sm hover:bg-danger/95 active:bg-danger/90",
+        "bg-danger text-white shadow-sm hover:bg-danger/90 active:bg-danger/85",
       ghost:
-        "text-muted-foreground hover:bg-secondary/70 hover:text-foreground",
+        "text-muted-foreground hover:bg-secondary hover:text-foreground",
       glass:
-        "border border-border bg-card text-card-foreground hover:bg-secondary hover:text-secondary-foreground",
+        "border border-border bg-card text-card-foreground hover:bg-secondary",
     };
 
     const sizes = {
-      sm: "h-9 gap-1.5 px-3 text-sm rounded-md",
-      md: "h-11 gap-2 px-5 text-base rounded-lg",
-      lg: "h-13 gap-2.5 px-7 text-lg rounded-lg",
-      icon: "h-11 w-11 p-0 rounded-lg",
+      sm: "h-9 gap-1.5 px-3.5 text-[13px] rounded-full",
+      md: "h-10 gap-2 px-4 text-sm rounded-full",
+      lg: "h-12 gap-2.5 px-6 text-base rounded-full",
+      icon: "h-10 w-10 p-0 rounded-full",
     };
 
     return (
@@ -62,8 +64,8 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
         ref={ref}
         disabled={isLoading || disabled}
         className={cn(
-          "inline-flex select-none items-center justify-center font-semibold transition-all duration-150 ease-out cursor-pointer",
-          "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-soft focus-visible:ring-offset-2 focus-visible:ring-offset-background",
+          "inline-flex select-none items-center justify-center whitespace-nowrap font-medium transition-all duration-150 ease-out cursor-pointer",
+          "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
           "disabled:pointer-events-none disabled:opacity-50 disabled:cursor-not-allowed",
           "active:scale-[0.98]",
           variants[variant],
@@ -73,7 +75,7 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
         {...props}
       >
         {isLoading ? (
-          <Loader2 className="h-5 w-5 animate-spin" />
+          <Loader2 className="h-4 w-4 animate-spin" />
         ) : (
           <>
             {leftIcon && <span className="flex shrink-0">{leftIcon}</span>}

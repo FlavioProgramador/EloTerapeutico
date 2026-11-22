@@ -19,7 +19,7 @@ interface BadgeProps {
 
 const variantClasses: Record<BadgeVariant, string> = {
   default: "border-primary-soft bg-primary-soft text-primary",
-  primary: "border-transparent bg-primary text-primary-foreground",
+  primary: "border-transparent bg-foreground text-background",
   success: "border-success-soft bg-success-soft text-success",
   warning: "border-warning-soft bg-warning-soft text-warning",
   destructive: "border-danger-soft bg-danger-soft text-danger",
@@ -35,7 +35,7 @@ export function Badge({
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-xs font-medium leading-none transition-colors",
+        "inline-flex items-center gap-1 whitespace-nowrap rounded-full border px-2.5 py-1 text-xs font-medium leading-none transition-colors",
         variantClasses[variant],
         className,
       )}

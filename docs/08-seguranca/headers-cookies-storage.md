@@ -76,6 +76,14 @@ Consulte `frontend/.env.example`:
 
 No Docker, `BACKEND_API_URL` deve apontar para o nome interno do serviço, não para `localhost` do navegador.
 
+### IP real do cliente
+
+O Next.js chama o Django pelo servidor, então o Django enxerga o IP do BFF. Sem repasse, os limites por IP (login, cadastro, redefinição de senha, entrada pública na telemedicina) valem para a plataforma inteira e a auditoria registra sempre o mesmo IP.
+
+O BFF lê o IP do navegador do cabeçalho definido em `BFF_CLIENT_IP_HEADER` e o envia ao Django em `X-Elo-Client-IP`, junto com `X-Elo-Proxy-Token` contendo `BFF_PROXY_SECRET`. O Django só aceita o IP quando o token confere (comparação em tempo constante), então um cliente que chame o backend direto não consegue forjá-lo. Valores desses cabeçalhos vindos do navegador nunca são repassados, porque não estão na allowlist do BFF.
+
+Configure `BFF_CLIENT_IP_HEADER` só com um cabeçalho que o proxy da hospedagem sobrescreve ou ao qual acrescenta o IP (por exemplo `x-azure-clientip` atrás do Azure Front Door, ou `x-forwarded-for` com `BFF_CLIENT_IP_HOPS=1` quando há exatamente um proxy confiável na frente do Next.js). Um cabeçalho que o navegador define sozinho permitiria burlar o rate limit.
+
 ### Validação automatizada
 
 ```bash

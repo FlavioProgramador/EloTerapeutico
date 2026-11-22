@@ -9,5 +9,7 @@ class PatientReferenceListSerializer(PatientDashboardSerializer):
             *PatientDashboardSerializer.Meta.fields,
             "birth_date",
             "reminders_enabled",
+            # Valor de referência usado ao gerar cobranças pela ficha.
+            "session_value",
         ]
         read_only_fields = fields

@@ -40,7 +40,7 @@ export function PatientSidePanel({ data, loading, onClose }: Props) {
   if (loading) {
     return (
       <aside
-        className="h-[32rem] animate-pulse rounded-xl border border-border bg-card"
+        className="h-[32rem] animate-pulse rounded-2xl border border-border bg-card shadow-[0_1px_0_rgba(0,0,0,0.03),0_12px_32px_-24px_rgba(0,0,0,0.28)]"
         aria-label="Carregando resumo do paciente"
       />
     );
@@ -62,7 +62,7 @@ export function PatientSidePanel({ data, loading, onClose }: Props) {
   const attendance = data.follow_up.attendance_percentage;
 
   return (
-    <aside className="overflow-hidden rounded-xl border border-border bg-card xl:sticky xl:top-4">
+    <aside className="overflow-hidden rounded-2xl border border-border bg-card shadow-[0_1px_0_rgba(0,0,0,0.03),0_12px_32px_-24px_rgba(0,0,0,0.28)] xl:sticky xl:top-4">
       <header className="border-b border-border p-4">
         <div className="flex items-start justify-between gap-3">
           <div className="flex min-w-0 items-center gap-3">

@@ -57,6 +57,9 @@ if _redis_url:
 # E-mail – exibir no console em dev
 EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
 
+# PDF vazio quando o WeasyPrint não tem Pango (comum no Windows)
+PDF_ALLOW_DUMMY_FALLBACK = env.bool("PDF_ALLOW_DUMMY_FALLBACK", default=True)  # noqa: F405
+
 # Desabilitar rate limiting em dev
 RATELIMIT_ENABLE = False
 

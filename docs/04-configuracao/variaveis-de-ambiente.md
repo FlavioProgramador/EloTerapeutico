@@ -8,6 +8,8 @@
 | `DEBUG` | Não | Dev | `True` | Debug do Django | Não |
 | `ALLOWED_HOSTS` | Sim em prod | Todos | `api.example.test` | Hosts aceitos | Não |
 | `TRUST_PROXY_CLIENT_IP_HEADERS` | Não | Prod | `False` | Confiar em IP enviado pelo proxy | Não |
+| `PDF_ALLOW_DUMMY_FALLBACK` | Não | Dev/teste | `True` | PDF vazio quando o WeasyPrint não tem Pango; produção força `False` | Não |
+| `BFF_PROXY_SECRET` | Recomendada em prod | Backend e frontend | `configure-no-secret-manager` | Autentica o IP do cliente repassado pelo BFF; mesmo valor nos dois serviços | Sim |
 | `FRONTEND_URL` | Sim em prod | Todos | `https://app.example.test` | Links de redefinição | Não |
 | `CORS_ALLOWED_ORIGINS` | Sim em prod | Prod | `https://app.example.test` | Origens permitidas | Não |
 | `CSRF_TRUSTED_ORIGINS` | Conforme uso | Prod | `https://app.example.test` | Origens CSRF confiáveis | Não |
@@ -73,6 +75,10 @@
 | Variável | Obrigatória | Ambiente | Exemplo seguro | Finalidade | Sensível |
 | --- | ---: | --- | --- | --- | ---: |
 | `NEXT_PUBLIC_API_URL` | Sim | Frontend | `https://api.example.test/api/v1/` | URL pública da API | Não |
+| `BFF_CLIENT_IP_HEADER` | Recomendada em prod | Frontend | `x-azure-clientip` | Cabeçalho que a hospedagem preenche com o IP do navegador | Não |
+| `BFF_CLIENT_IP_HOPS` | Não | Frontend | `1` | Posição, contada da direita, em listas como `x-forwarded-for` | Não |
+| `BFF_MAX_BODY_BYTES` | Não | Frontend | `1048576` | Teto de corpo para JSON e formulários (413 acima disso) | Não |
+| `BFF_MAX_UPLOAD_BYTES` | Não | Frontend | `12582912` | Teto de corpo para `multipart/form-data` | Não |
 
 Variáveis com prefixo `NEXT_PUBLIC_` são incorporadas ao bundle e nunca podem conter segredo.
 

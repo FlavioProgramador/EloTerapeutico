@@ -1,46 +1,66 @@
+/* Identidade do sistema interno: papel, tinta e laranja, a mesma da landing.
+   Claro: papel quente com tinta quase preta. Escuro: carvão quente, não verde.
+   O laranja é a cor de ação; verde-sálvia, âmbar e vermelho ficam para estado. */
 :root {
-  /* Base quente e neutra: o verde fica reservado apenas para sucesso. */
-  --background: 30 38% 97%;
-  --foreground: 24 18% 15%;
-  --card: 0 0% 100%;
-  --card-foreground: 24 18% 15%;
-  --popover: 0 0% 100%;
-  --popover-foreground: 24 18% 15%;
+  --background: 48 18% 95%;
+  --foreground: 40 7% 8%;
+  --card: 45 36% 98%;
+  --card-foreground: 40 7% 8%;
+  --popover: 45 36% 98%;
+  --popover-foreground: 40 7% 8%;
 
-  --primary: 27 86% 54%;
-  --primary-hover: 24 86% 48%;
-  --primary-active: 22 82% 42%;
-  --primary-soft: 28 92% 94%;
+  --primary: 21 75% 40%; /* AA: 5,0:1 com branco e 4,7:1 sobre o papel */
+  --primary-hover: 21 76% 35%;
+  --primary-active: 21 78% 31%;
+  --primary-soft: 26 68% 90%;
   --primary-foreground: 0 0% 100%;
+  /* Laranja vivo da marca, só para preenchimentos (gráficos, pontos, barras). */
+  --brand: 23 76% 53%;
 
-  --secondary: 30 55% 93%;
-  --secondary-foreground: 24 24% 20%;
-  --muted: 30 20% 91%;
-  --muted-foreground: 25 10% 42%;
-  --accent: 27 86% 54%;
+  --secondary: 43 19% 93%;
+  --secondary-foreground: 40 7% 14%;
+  --muted: 43 19% 92%;
+  --muted-foreground: 40 6% 40%;
+  --accent: 21 75% 40%;
   --accent-foreground: 0 0% 100%;
 
-  --border: 30 22% 86%;
-  --border-strong: 28 18% 74%;
-  --input: 30 22% 86%;
-  --ring: 27 86% 54%;
-  --background-subtle: 30 32% 94%;
-  --surface: 0 0% 100%;
-  --surface-elevated: 30 40% 99%;
+  --border: 44 16% 86%;
+  --border-strong: 43 13% 76%;
+  --input: 44 16% 84%;
+  --ring: 23 76% 53%;
+  --background-subtle: 43 19% 93%;
+  --surface: 45 36% 98%;
+  --surface-elevated: 45 40% 99%;
 
-  --text-primary: 24 18% 15%;
-  --text-secondary: 25 10% 42%;
-  --text-muted: 26 9% 56%;
+  --text-primary: 40 7% 8%;
+  --text-secondary: 40 7% 32%;
+  --text-muted: 40 6% 42%;
 
-  /* Sidebar carvão quente com seleção laranja; sem fundo verde. */
-  --sidebar: 24 18% 12%;
-  --sidebar-surface: 24 16% 16%;
-  --sidebar-foreground: 30 32% 96%;
-  --sidebar-muted: 29 14% 70%;
-  --sidebar-active: 27 86% 58%;
-  --sidebar-border: 24 12% 23%;
+  --success: 115 24% 36%;
+  --success-soft: 100 26% 90%;
+  --success-foreground: 0 0% 100%;
+  --warning: 37 85% 31%;
+  --warning-soft: 40 66% 88%;
+  --warning-foreground: 37 85% 14%;
+  --destructive: 6 59% 44%;
+  --destructive-soft: 9 55% 91%;
+  --destructive-foreground: 0 0% 100%;
+  --danger: 6 59% 44%;
+  --danger-soft: 9 55% 91%;
+  /* Azul acinzentado para informação neutra (agendada, link enviado). */
+  --info: 205 38% 39%;
+  --info-soft: 205 36% 91%;
+  --info-foreground: 0 0% 100%;
 
-  /* Classes cromáticas legadas passam a seguir a identidade laranja. */
+  /* Menu lateral claro, um tom abaixo do papel. */
+  --sidebar: 50 15% 92%;
+  --sidebar-surface: 45 36% 98%;
+  --sidebar-foreground: 40 7% 8%;
+  --sidebar-muted: 40 6% 36%;
+  --sidebar-active: 21 75% 40%;
+  --sidebar-border: 44 16% 86%;
+
+  /* Classes cromáticas legadas passam a seguir a cor de ação. */
   --color-emerald-50: hsl(var(--primary) / 0.05);
   --color-emerald-100: hsl(var(--primary) / 0.12);
   --color-emerald-200: hsl(var(--primary) / 0.22);
@@ -91,69 +111,58 @@
 }
 
 .dark {
-  --background: 24 16% 9%;
-  --foreground: 30 28% 95%;
-  --card: 24 14% 13%;
-  --card-foreground: 30 28% 95%;
-  --popover: 24 14% 13%;
-  --popover-foreground: 30 28% 95%;
+  --background: 60 6% 7%;
+  --foreground: 47 26% 92%;
+  --card: 60 6% 10%;
+  --card-foreground: 47 26% 92%;
+  --popover: 60 6% 11%;
+  --popover-foreground: 47 26% 92%;
 
-  --primary: 27 90% 59%;
-  --primary-hover: 29 92% 65%;
-  --primary-active: 31 92% 70%;
-  --primary-soft: 25 68% 15%;
-  --primary-foreground: 24 18% 9%;
+  --primary: 23 83% 64%;
+  --primary-hover: 23 86% 69%;
+  --primary-active: 23 88% 73%;
+  --primary-soft: 24 40% 16%;
+  --primary-foreground: 40 7% 8%;
+  --brand: 23 76% 53%;
 
-  --secondary: 24 12% 16%;
-  --secondary-foreground: 30 28% 95%;
-  --muted: 24 10% 18%;
-  --muted-foreground: 28 10% 68%;
-  --accent: 27 90% 59%;
-  --accent-foreground: 24 18% 9%;
+  --secondary: 60 6% 13%;
+  --secondary-foreground: 47 26% 92%;
+  --muted: 60 6% 13%;
+  --muted-foreground: 44 7% 60%;
+  --accent: 23 83% 64%;
+  --accent-foreground: 40 7% 8%;
 
-  --border: 24 10% 21%;
-  --border-strong: 24 10% 30%;
-  --input: 24 10% 21%;
-  --ring: 27 90% 59%;
-  --background-subtle: 24 16% 7%;
-  --surface: 24 14% 13%;
-  --surface-elevated: 24 14% 16%;
+  --border: 48 6% 16%;
+  --border-strong: 51 6% 23%;
+  --input: 48 6% 18%;
+  --ring: 23 83% 64%;
+  --background-subtle: 60 6% 5%;
+  --surface: 60 6% 10%;
+  --surface-elevated: 60 6% 13%;
 
-  --text-primary: 30 28% 95%;
-  --text-secondary: 28 10% 68%;
-  --text-muted: 28 8% 55%;
+  --text-primary: 47 26% 92%;
+  --text-secondary: 44 10% 71%;
+  --text-muted: 44 7% 60%;
 
-  --sidebar: 24 18% 6%;
-  --sidebar-surface: 24 16% 10%;
-  --sidebar-foreground: 30 28% 95%;
-  --sidebar-muted: 28 10% 68%;
-  --sidebar-active: 27 90% 59%;
-  --sidebar-border: 24 12% 14%;
-}
+  --success: 109 25% 68%;
+  --success-soft: 115 18% 14%;
+  --success-foreground: 40 7% 8%;
+  --warning: 40 70% 63%;
+  --warning-soft: 43 55% 13%;
+  --warning-foreground: 40 7% 8%;
+  --destructive: 7 80% 72%;
+  --destructive-soft: 5 39% 17%;
+  --destructive-foreground: 40 7% 8%;
+  --danger: 7 80% 72%;
+  --danger-soft: 5 39% 17%;
+  --info: 206 43% 70%;
+  --info-soft: 206 28% 15%;
+  --info-foreground: 40 7% 8%;
 
-.landing-page {
-  --background: 30 45% 98%;
-  --background-dark: 23 22% 12%;
-  --foreground: 24 18% 15%;
-  --card: 0 0% 100%;
-  --card-foreground: 24 18% 15%;
-  --secondary: 30 62% 92%;
-  --secondary-foreground: 24 22% 20%;
-  --muted: 30 24% 90%;
-  --muted-foreground: 25 10% 42%;
-  --primary: 27 86% 54%;
-  --primary-hover: 24 86% 48%;
-  --primary-active: 22 82% 42%;
-  --primary-soft: 28 92% 94%;
-  --primary-foreground: 0 0% 100%;
-  --accent: 27 86% 54%;
-  --accent-foreground: 0 0% 100%;
-  --sage: 30 82% 72%;
-  --sage-deep: 24 75% 46%;
-  --blush: 15 74% 82%;
-  --text-on-dark: 30 35% 96%;
-  --border: 30 22% 86%;
-  --border-strong: 28 18% 74%;
-  --ring: 27 86% 54%;
-  --input: 30 22% 86%;
+  --sidebar: 60 5% 8%;
+  --sidebar-surface: 60 6% 11%;
+  --sidebar-foreground: 47 26% 92%;
+  --sidebar-muted: 44 7% 62%;
+  --sidebar-active: 23 83% 64%;
+  --sidebar-border: 48 6% 15%;
 }

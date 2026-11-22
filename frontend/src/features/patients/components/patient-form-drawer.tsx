@@ -102,7 +102,7 @@ function FormField({
     <div className={`flex flex-col gap-1 ${className}`}>
       <label
         htmlFor={id}
-        className="text-[11px] font-semibold text-foreground/80"
+        className="text-xs font-semibold text-foreground/80"
       >
         {label}
       </label>
@@ -110,7 +110,7 @@ function FormField({
       {error && (
         <span
           id={errorId}
-          className="text-[10px] font-normal text-destructive mt-0.5"
+          className="text-xs font-normal text-destructive mt-0.5"
           role="alert"
         >
           {error}
@@ -497,7 +497,7 @@ export function PatientFormDrawer(props: Props) {
 
             {/* Profissionais Responsáveis assignment */}
             <div className="space-y-2">
-              <span className="text-[11px] font-semibold text-foreground/80">
+              <span className="text-xs font-semibold text-foreground/80">
                 Profissionais Responsáveis
               </span>
               {watchTherapist || state.user?.role === "therapist" ? (
@@ -512,7 +512,7 @@ export function PatientFormDrawer(props: Props) {
                       <div className="text-xs font-bold text-foreground">
                         {therapistName || "Carregando..."}
                       </div>
-                      <div className="text-[10px] text-muted-foreground">
+                      <div className="text-xs text-muted-foreground">
                         Profissional responsável
                       </div>
                     </div>
@@ -524,7 +524,7 @@ export function PatientFormDrawer(props: Props) {
                         setValue("therapist", "", { shouldDirty: true });
                         setIsAddingTherapist(true);
                       }}
-                      className="text-[11px] font-medium text-destructive hover:underline"
+                      className="text-xs font-medium text-destructive hover:underline"
                     >
                       Remover
                     </button>
@@ -574,7 +574,7 @@ export function PatientFormDrawer(props: Props) {
                 </div>
               )}
               {errors.therapist?.message && (
-                <span className="block text-[10px] text-destructive mt-0.5">
+                <span className="block text-xs text-destructive mt-0.5">
                   {errors.therapist.message}
                 </span>
               )}
@@ -1119,7 +1119,7 @@ export function PatientFormDrawer(props: Props) {
             <button
               type="button"
               onClick={() => setShowAdditionalFields(!showAdditionalFields)}
-              className="flex items-center gap-1 text-[11px] text-muted-foreground hover:text-foreground font-semibold py-1 transition"
+              className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground font-semibold py-1 transition"
             >
               {showAdditionalFields ? (
                 <>
@@ -1320,7 +1320,7 @@ export function PatientFormDrawer(props: Props) {
                 {...register("notes")}
                 className={textareaClass}
               />
-              <div className="flex justify-between items-center text-[10px] text-muted-foreground mt-1">
+              <div className="flex justify-between items-center text-xs text-muted-foreground mt-1">
                 <span>
                   Informações clínicas devem ser registradas no prontuário.
                 </span>

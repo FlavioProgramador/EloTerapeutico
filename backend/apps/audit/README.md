@@ -36,7 +36,7 @@ Mutações utilizam `transaction.on_commit` quando estão em bloco transacional.
 
 ## Minimização
 
-O padrão de representação é `app.Model#id`. User-Agent é normalizado e truncado. Cabeçalhos de proxy só são aceitos quando `AUDIT_TRUSTED_PROXY_HOPS` ou a configuração legada de proxy confiável estiver habilitada. Senhas, tokens, cookies, CPF, conteúdo clínico e payloads completos não devem ser armazenados.
+O padrão de representação é `app.Model#id`. User-Agent é normalizado e truncado. O IP repassado pelo BFF (`X-Elo-Client-IP`) só é aceito com o token `BFF_PROXY_SECRET` correto; outros cabeçalhos de proxy só são aceitos quando `AUDIT_TRUSTED_PROXY_HOPS` ou a configuração legada de proxy confiável estiver habilitada. O rate limit usa o mesmo IP (`apps.core.ratelimit.client_ip_key`). Senhas, tokens, cookies, CPF, conteúdo clínico e payloads completos não devem ser armazenados.
 
 O schema histórico ainda não possui colunas para metadata, reason, source ou request ID. Esses dados são validados para uso seguro na política e observabilidade, mas sua persistência exige migration aditiva futura.
 

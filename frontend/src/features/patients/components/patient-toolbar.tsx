@@ -74,7 +74,7 @@ export function PatientToolbar({
     <div className="space-y-3">
       <header className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-foreground">
+          <h1 className="text-[clamp(28px,3vw,38px)] font-medium tracking-[-0.035em] text-foreground">
             Pacientes
           </h1>
           <p className="mt-1 text-xs text-muted-foreground">
@@ -120,14 +120,14 @@ export function PatientToolbar({
         </div>
       </header>
 
-      <section className="overflow-hidden rounded-xl border border-border bg-card">
+      <section className="overflow-hidden rounded-2xl border border-border bg-card shadow-[0_1px_0_rgba(0,0,0,0.03),0_12px_32px_-24px_rgba(0,0,0,0.28)]">
         <div className="flex gap-1 overflow-x-auto border-b border-border p-2">
           {statusTabs.map(([value, label]) => (
             <button
               key={value}
               type="button"
               onClick={() => update("status", value)}
-              className={`min-w-max rounded-md px-3 py-2 text-[10px] font-semibold transition ${
+              className={`min-w-max rounded-md px-3 py-2 text-xs font-semibold transition ${
                 filters.status === value
                   ? "bg-primary/12 text-primary"
                   : "text-muted-foreground hover:bg-secondary hover:text-foreground"
@@ -167,7 +167,7 @@ export function PatientToolbar({
 
         {advancedOpen && (
           <div className="grid gap-3 border-t border-border bg-secondary/20 p-3 sm:grid-cols-2 xl:grid-cols-4">
-            <label className="space-y-1 text-[10px] font-semibold text-muted-foreground">
+            <label className="space-y-1 text-xs font-semibold text-muted-foreground">
               Modalidade
               <select
                 value={filters.modality}
@@ -180,7 +180,7 @@ export function PatientToolbar({
                 <option value="hybrid">Híbrido</option>
               </select>
             </label>
-            <label className="space-y-1 text-[10px] font-semibold text-muted-foreground">
+            <label className="space-y-1 text-xs font-semibold text-muted-foreground">
               Atendimento
               <select
                 value={filters.payerType}
@@ -192,7 +192,7 @@ export function PatientToolbar({
                 <option value="insurance">Convênio</option>
               </select>
             </label>
-            <label className="space-y-1 text-[10px] font-semibold text-muted-foreground">
+            <label className="space-y-1 text-xs font-semibold text-muted-foreground">
               Etiqueta
               <input
                 value={filters.tag}

@@ -81,14 +81,14 @@ export function PatientPhotoField(props: Props) {
         <p className="font-semibold text-foreground/90">
           Foto do paciente (opcional)
         </p>
-        <p className="text-[11px] mt-0.5 text-muted-foreground/75">
+        <p className="text-xs mt-0.5 text-muted-foreground/75">
           JPG, PNG até 2MB
         </p>
         {photoSrc && (
           <button
             type="button"
             onClick={props.onRemove}
-            className="mt-2 inline-flex items-center gap-1 text-[11px] text-destructive hover:underline"
+            className="mt-2 inline-flex items-center gap-1 text-xs text-destructive hover:underline"
           >
             <X className="h-3 w-3" /> Remover foto
           </button>
@@ -96,7 +96,7 @@ export function PatientPhotoField(props: Props) {
         {props.error && (
           <p
             id={errorId}
-            className="mt-1 text-[11px] text-destructive"
+            className="mt-1 text-xs text-destructive"
             role="alert"
           >
             {props.error}

@@ -1,581 +1,376 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { useQueries } from "@tanstack/react-query";
-import { useRouter } from "next/navigation";
-import {
-  AlertTriangle,
-  CalendarDays,
-  ChevronRight,
-  DollarSign,
-  Eye,
-  EyeOff,
-  RefreshCw,
-  WalletCards,
-  X,
-} from "lucide-react";
+import { useCallback, useMemo, useState } from "react";
+import { motion, useReducedMotion } from "framer-motion";
+import { AlertTriangle, Eye, EyeOff, RefreshCw } from "lucide-react";
 
-import { motion, Variants } from "framer-motion";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useAuth } from "@/contexts/auth";
-import {
-  useAppointments,
-  useTodayAppointments,
-} from "@/features/agenda/hooks/use-agenda";
-import {
-  useFinancialSummary,
-  useTransactions,
-} from "@/features/financeiro/hooks/use-financeiro";
-import { financeiroService } from "@/features/financeiro/services/financeiro.service";
+import { useOrganization } from "@/contexts/organization";
+import { useTodayAppointments } from "@/features/agenda/hooks/use-agenda";
 import { cn } from "@/lib/utils";
 
-const money = new Intl.NumberFormat("pt-BR", {
-  style: "currency",
-  currency: "BRL",
-});
-const numberValue = (value?: string | number | null) => Number(value ?? 0) || 0;
-const monthAt = (offset: number) => {
-  const today = new Date();
-  return new Date(today.getFullYear(), today.getMonth() + offset, 1);
-};
+import { ActivityFeed } from "./components/activity-feed";
+import { AttentionList, type AttentionItem } from "./components/attention-list";
+import { FirstSteps } from "./components/first-steps";
+import { KpiCard } from "./components/kpi-card";
+import { MonthProgress } from "./components/month-progress";
+import { PaymentDonut } from "./components/payment-donut";
+import { compactNumber, HIDDEN_MONEY, money, moneyExact } from "./components/primitives";
+import { TodayPanel } from "./components/today-panel";
+import { TrendChart } from "./components/trend-chart";
+import {
+  availableMetrics,
+  busiestWeekday,
+  METRICS,
+  PERIOD_OPTIONS,
+  periodTotals,
+  relativeChange,
+  seriesFor,
+  type MetricId,
+} from "./overview/series";
+import type { DashboardOverview, OverviewDays } from "./overview/types";
+import { useDashboardOverview } from "./overview/use-overview";
 
-const metricVariants: Variants = {
-  hidden: { opacity: 0, y: 16 },
-  visible: {
-    opacity: 1,
-    y: 0,
-    transition: { duration: 0.4, ease: [0.215, 0.61, 0.355, 1] },
-  },
-};
+const longDate = new Intl.DateTimeFormat("pt-BR", { weekday: "long", day: "numeric", month: "long" });
+const shortTime = new Intl.DateTimeFormat("pt-BR", { hour: "2-digit", minute: "2-digit" });
+const sentenceCase = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+const percent = (value: number) => `${Math.round(value * 100)}%`;
 
-function Metric({
-  title,
-  value,
-  note,
-  icon: Icon,
-  tone = "primary",
-}: {
-  title: string;
-  value: string;
-  note: string;
-  icon: typeof DollarSign;
-  tone?: "primary" | "success" | "warning" | "danger";
-}) {
-  const tones = {
-    primary: "bg-primary/10 text-primary border border-primary/20",
-    success: "bg-success/10 text-success border border-success/20",
-    warning: "bg-warning/10 text-warning border border-warning/20",
-    danger: "bg-danger/10 text-danger border border-danger/20",
-  };
-
-  return (
-    <motion.div
-      variants={metricVariants}
-      whileHover={{ y: -4 }}
-      className="transition-all duration-200"
-    >
-      <Card className="hover:shadow-md hover:border-border-strong transition-all duration-200">
-        <CardContent className="flex min-h-32 justify-between p-5">
-          <div>
-            <p className="text-xs font-semibold text-muted-foreground">
-              {title}
-            </p>
-            <p className="mt-4 text-2xl font-bold text-foreground">{value}</p>
-            <p className="mt-1 text-[11px] text-muted-foreground">{note}</p>
-          </div>
-          <span
-            className={cn(
-              "grid h-9 w-9 place-items-center rounded-lg",
-              tones[tone],
-            )}
-          >
-            <Icon className="h-4 w-4" />
-          </span>
-        </CardContent>
-      </Card>
-    </motion.div>
-  );
+function greeting(date: Date) {
+  const hour = date.getHours();
+  if (hour < 12) return "Bom dia";
+  if (hour < 18) return "Boa tarde";
+  return "Boa noite";
 }
 
-function Bars({
-  values,
-  labels,
-  barClassName = "bg-primary/75",
-}: {
-  values: number[];
-  labels: string[];
-  barClassName?: string;
-}) {
-  const max = Math.max(1, ...values);
+const SETUP_DISMISSED_KEY = "dashboard-setup-dismissed";
+const RECORDS_ROLES = new Set(["owner", "admin", "therapist"]);
+
+function readDismissed(): boolean {
+  try {
+    return localStorage.getItem(SETUP_DISMISSED_KEY) === "true";
+  } catch {
+    return false;
+  }
+}
+
+function Story({ overview, formatMoney }: { overview: DashboardOverview; formatMoney: (value: number) => string }) {
+  const span = PERIOD_OPTIONS.find((option) => option.days === overview.period.days)?.spoken ?? "No período";
+  const overdue = overview.finances?.overdue.count ?? 0;
+  const overdueText =
+    overdue > 0 ? (
+      <span className="font-medium text-danger">
+        {overdue} {overdue === 1 ? "cobrança passou" : "cobranças passaram"} do vencimento
+      </span>
+    ) : null;
+
+  if (overview.agenda) {
+    const current = overview.agenda.daily.slice(overview.period.days);
+    const done = current.reduce((sum, day) => sum + day.done, 0);
+    const marked = current.reduce((sum, day) => sum + day.marked, 0);
+    const busiest = busiestWeekday(overview);
+    return (
+      <p className="max-w-[64ch] text-[15px] text-muted-foreground [text-wrap:pretty]">
+        {span} você realizou <b className="font-medium text-foreground tabular-nums">{done}</b>
+        {marked > 0 && (
+          <>
+            {" "}das <b className="font-medium text-foreground tabular-nums">{marked}</b> sessões marcadas (
+            {percent(done / marked)})
+          </>
+        )}
+        {marked === 0 && " sessões"}.{busiest && ` ${sentenceCase(busiest)} foi o dia mais cheio`}
+        {busiest && overdueText ? ", e " : busiest ? "." : " "}
+        {overdueText}
+        {overdueText && "."}
+      </p>
+    );
+  }
+  if (overview.finances) {
+    const received = periodTotals(overview, "income").current;
+    return (
+      <p className="max-w-[64ch] text-[15px] text-muted-foreground">
+        {span} o consultório recebeu <b className="font-medium text-foreground">{formatMoney(received)}</b>
+        {overdueText ? <>, e {overdueText}.</> : "."}
+      </p>
+    );
+  }
+  return null;
+}
+
+function PeriodSwitch({ value, onChange }: { value: OverviewDays; onChange: (days: OverviewDays) => void }) {
   return (
-    <div className="mt-5 flex h-52 items-end gap-3 border-b border-l border-border px-3 pb-7">
-      {values.map((value, index) => {
-        const heightPercent = Math.max(2, (value / max) * 100);
-        return (
-          <div
-            key={`${labels[index]}-${index}`}
-            className="relative flex h-full flex-1 items-end justify-center"
-          >
-            <motion.div
-              initial={{ height: 0 }}
-              animate={{ height: `${heightPercent}%` }}
-              transition={{
-                duration: 0.6,
-                ease: "easeOut",
-                delay: index * 0.05,
-              }}
-              className={cn(
-                "w-7 rounded-t hover:brightness-110 cursor-pointer transition-all",
-                barClassName,
-              )}
-              title={String(value)}
+    <div role="group" aria-label="Período" className="inline-flex rounded-full border border-border bg-secondary p-1">
+      {PERIOD_OPTIONS.map((option) => (
+        <button
+          key={option.days}
+          type="button"
+          aria-pressed={value === option.days}
+          aria-label={option.spoken}
+          onClick={() => onChange(option.days)}
+          className={cn(
+            "relative h-8 rounded-full px-3.5 font-mono text-xs transition-colors",
+            value === option.days ? "text-foreground" : "text-muted-foreground hover:text-foreground",
+          )}
+        >
+          {value === option.days && (
+            <motion.span
+              layoutId="period-thumb"
+              className="absolute inset-0 rounded-full border border-border bg-card shadow-sm"
+              transition={{ type: "spring", stiffness: 420, damping: 34 }}
             />
-            <span className="absolute -bottom-6 text-[10px] text-muted-foreground">
-              {labels[index]}
-            </span>
-          </div>
-        );
-      })}
+          )}
+          <span className="relative">{option.label}</span>
+        </button>
+      ))}
     </div>
   );
 }
 
 export function DashboardHome() {
-  const router = useRouter();
   const { user } = useAuth();
+  const { activeMembership } = useOrganization();
+  const reduce = useReducedMotion();
+  const [days, setDays] = useState<OverviewDays>(30);
+  const [picked, setPicked] = useState<MetricId | null>(null);
   const [showValues, setShowValues] = useState(false);
-  const [dismissed, setDismissed] = useState(
-    () =>
-      typeof window !== "undefined" &&
-      localStorage.getItem("dashboard-setup-dismissed") === "true",
-  );
+  const [dismissed, setDismissed] = useState(() => typeof window !== "undefined" && readDismissed());
   const now = useMemo(() => new Date(), []);
-  const start = useMemo(
-    () => new Date(now.getFullYear(), now.getMonth(), 1).toISOString(),
-    [now],
-  );
-  const end = useMemo(
-    () =>
-      new Date(
-        now.getFullYear(),
-        now.getMonth() + 1,
-        0,
-        23,
-        59,
-        59,
-      ).toISOString(),
-    [now],
-  );
-  const references = useMemo(() => [-5, -4, -3, -2, -1, 0].map(monthAt), []);
 
+  const overview = useDashboardOverview(days);
+  const canSchedule = overview.data ? overview.data.agenda !== null : true;
   const today = useTodayAppointments();
-  const appointments = useAppointments({
-    start_time_gte: start,
-    start_time_lte: end,
-    page_size: 100,
-  });
-  const pending = useTransactions({ payment_status: "pending" });
-  const summary = useFinancialSummary(now.getFullYear(), now.getMonth() + 1);
-  const history = useQueries({
-    queries: references.map((date) => ({
-      queryKey: [
-        "dashboard",
-        "summary",
-        date.getFullYear(),
-        date.getMonth() + 1,
-      ],
-      queryFn: () =>
-        financeiroService.getSummary(date.getFullYear(), date.getMonth() + 1),
-      staleTime: 60_000,
-    })),
-  });
+
+  const formatMoney = useCallback(
+    (value: number) => (showValues ? money.format(value) : HIDDEN_MONEY),
+    [showValues],
+  );
+  const formatCount = useCallback((value: number) => Math.round(value).toLocaleString("pt-BR"), []);
 
   const hideSetup = () => {
-    localStorage.setItem("dashboard-setup-dismissed", "true");
+    try {
+      localStorage.setItem(SETUP_DISMISSED_KEY, "true");
+    } catch {
+      // Sem armazenamento local: o aviso só some nesta visita.
+    }
     setDismissed(true);
   };
-  const displayMoney = (value: number) =>
-    showValues ? money.format(value) : "R$ ••••";
-  const completed = (appointments.data ?? []).filter(
-    (item) => item.status === "completed",
-  );
-  const overdue = (pending.data ?? []).filter(
-    (item) =>
-      item.due_date && new Date(`${item.due_date}T00:00:00`) < new Date(),
-  );
-  const overdueTotal = overdue.reduce(
-    (total, item) => total + numberValue(item.amount),
-    0,
-  );
-  const weekdayCounts = useMemo(() => {
-    const counts = [0, 0, 0, 0, 0, 0, 0];
-    completed.forEach((item) => {
-      counts[new Date(item.start_time).getDay()] += 1;
-    });
-    return [
-      counts[1],
-      counts[2],
-      counts[3],
-      counts[4],
-      counts[5],
-      counts[6],
-      counts[0],
-    ];
-  }, [completed]);
-  const incomeHistory = history.map((item) =>
-    numberValue(item.data?.total_income),
-  );
-  const monthLabels = references.map((date) =>
-    date.toLocaleDateString("pt-BR", { month: "short" }).replace(".", ""),
-  );
-  const setup = [
-    {
-      title: "Personalize sua clínica",
-      note: "Nome, telefone e registro profissional",
-      done: Boolean(
-        user?.full_name &&
-        user?.phone &&
-        (user.role !== "therapist" || user.crp),
-      ),
-    },
-    {
-      title: "Adicione dados bancários",
-      note: "PIX e/ou conta para cobranças",
-      done: (pending.data ?? []).some((item) => Boolean(item.payment_method)),
-      action: "/dashboard/financeiro",
-    },
-    {
-      title: "Conecte o WhatsApp",
-      note: "Lembretes automáticos e cobrança",
-      done: false,
-    },
-    {
-      title: "Crie templates de documentos",
-      note: "Recibos, declarações e relatórios",
-      done: false,
-      action: "/dashboard/documentos",
-    },
-  ];
-  const setupDone = setup.filter((item) => item.done).length;
-  const loading =
-    today.isLoading ||
-    appointments.isLoading ||
-    pending.isLoading ||
-    summary.isLoading ||
-    history.some((item) => item.isLoading);
-  const failed =
-    today.isError ||
-    appointments.isError ||
-    pending.isError ||
-    summary.isError ||
-    history.some((item) => item.isError);
 
-  if (loading)
-    return (
-      <div className="h-[42rem] animate-pulse rounded-xl border border-border bg-card" />
-    );
-  if (failed)
-    return (
-      <div className="grid min-h-[28rem] place-items-center rounded-xl border border-dashed border-border bg-card p-8 text-center">
-        <div>
-          <AlertTriangle className="mx-auto h-8 w-8 text-warning" />
-          <h1 className="mt-4 text-lg font-bold">
-            Não foi possível carregar o Dashboard
-          </h1>
-          <p className="mt-2 text-sm text-muted-foreground">
-            Verifique a conexão com a API e tente novamente.
-          </p>
+  const data = overview.data;
+  const metrics = data ? availableMetrics(data) : [];
+  const metric: MetricId | null = picked && metrics.includes(picked) ? picked : (metrics[0] ?? null);
+  const firstName = user?.full_name?.split(" ")[0];
+  const role = activeMembership?.role ?? "therapist";
+
+  const header = (
+    <header className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end">
+      <div>
+        <p className="text-[13px] text-muted-foreground">{sentenceCase(longDate.format(now))}</p>
+        <h1 className="mb-2.5 mt-1.5 text-[clamp(30px,3.4vw,44px)] font-medium leading-[1.04] tracking-[-0.035em] [text-wrap:balance]">
+          {greeting(now)}
+          {firstName ? (
+            <>
+              , <span className="font-serif text-[1.08em] italic tracking-[-0.01em]">{firstName}.</span>
+            </>
+          ) : (
+            "."
+          )}
+        </h1>
+        {data && <Story overview={data} formatMoney={formatMoney} />}
+      </div>
+      <div className="flex flex-wrap items-center gap-2.5 lg:justify-end">
+        <PeriodSwitch value={days} onChange={setDays} />
+        {data?.finances && (
           <Button
-            className="mt-5"
-            onClick={() => window.location.reload()}
-            leftIcon={<RefreshCw className="h-4 w-4" />}
+            variant="outline"
+            size="sm"
+            className="h-10 rounded-full px-4"
+            aria-pressed={showValues}
+            onClick={() => setShowValues((value) => !value)}
+            leftIcon={showValues ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
           >
-            Recarregar
+            {showValues ? "Ocultar valores" : "Mostrar valores"}
+          </Button>
+        )}
+      </div>
+    </header>
+  );
+
+  if (overview.isLoading) {
+    return (
+      <div aria-busy="true" aria-label="Carregando visão geral" className="mx-auto grid max-w-[1360px] grid-cols-[minmax(0,1fr)] gap-5">
+        <div className="h-28 w-full max-w-xl animate-pulse rounded-2xl bg-muted" />
+        <div className="grid grid-cols-2 gap-3.5 xl:grid-cols-4">
+          {[0, 1, 2, 3].map((index) => (
+            <div key={index} className="h-[156px] animate-pulse rounded-2xl bg-muted" />
+          ))}
+        </div>
+        <div className="grid gap-3.5 xl:grid-cols-[minmax(0,1fr)_360px]">
+          <div className="h-[420px] animate-pulse rounded-2xl bg-muted" />
+          <div className="h-[420px] animate-pulse rounded-2xl bg-muted" />
+        </div>
+      </div>
+    );
+  }
+
+  if (overview.isError || !data) {
+    return (
+      <div className="grid min-h-[28rem] place-items-center rounded-2xl border border-dashed border-border bg-card p-8 text-center">
+        <div>
+          <AlertTriangle aria-hidden="true" className="mx-auto h-8 w-8 text-warning" />
+          <h1 className="mt-4 text-lg font-semibold">Não foi possível carregar a visão geral</h1>
+          <p className="mt-2 text-sm text-muted-foreground">Verifique sua conexão e tente novamente.</p>
+          <Button className="mt-5" onClick={() => overview.refetch()} leftIcon={<RefreshCw className="h-4 w-4" />}>
+            Tentar de novo
           </Button>
         </div>
       </div>
     );
+  }
 
-  const containerVariants: Variants = {
-    hidden: { opacity: 0 },
-    visible: { opacity: 1, transition: { staggerChildren: 0.06 } },
+  const formatFor = (id: MetricId) => (METRICS[id].kind === "count" ? formatCount : formatMoney);
+  const series = metric ? seriesFor(data, metric) : null;
+  const totals = metric ? periodTotals(data, metric) : null;
+  const change = totals ? relativeChange(totals.current, totals.prior) : null;
+
+  const notes: Record<MetricId, string> = {
+    done: "vs período anterior",
+    missed: (() => {
+      const missed = periodTotals(data, "missed").current;
+      const done = periodTotals(data, "done").current;
+      return missed + done ? `${percent(missed / (missed + done))} das marcadas` : "nenhuma no período";
+    })(),
+    income: "vs período anterior",
+    pending: "em aberto hoje",
   };
 
-  const sectionVariants: Variants = {
-    hidden: { opacity: 0, y: 20 },
-    visible: {
-      opacity: 1,
-      y: 0,
-      transition: { duration: 0.5, ease: "easeOut" },
-    },
-  };
+  const attention: AttentionItem[] = [];
+  if (data.finances && data.finances.overdue.count > 0) {
+    const { count, amount } = data.finances.overdue;
+    attention.push({
+      id: "overdue",
+      title: `${count} ${count === 1 ? "cobrança vencida" : "cobranças vencidas"}`,
+      detail: `${showValues ? moneyExact.format(Number(amount)) : HIDDEN_MONEY} em aberto`,
+      href: "/dashboard/financeiro",
+      tone: "bad",
+      icon: "alert",
+    });
+  }
+  if (data.agenda && data.agenda.tomorrow_unconfirmed.count > 0) {
+    const { count, items } = data.agenda.tomorrow_unconfirmed;
+    attention.push({
+      id: "unconfirmed",
+      title: `${count} ${count === 1 ? "sessão de amanhã sem confirmação" : "sessões de amanhã sem confirmação"}`,
+      detail: items
+        .map((item) => `${item.patient.split(" ")[0]} às ${shortTime.format(new Date(item.start_time))}`)
+        .join(", "),
+      href: "/dashboard/agenda",
+      tone: "warn",
+      icon: "clock",
+    });
+  }
+  if (data.plan?.max_patients && data.plan.patients / data.plan.max_patients >= 0.8) {
+    attention.push({
+      id: "plan",
+      title: data.plan.patients >= data.plan.max_patients ? "Limite do plano atingido" : "Perto do limite do plano",
+      detail: `${data.plan.patients} de ${data.plan.max_patients} pacientes no ${data.plan.name}`,
+      href: "/dashboard/assinatura",
+      tone: "brand",
+      icon: "users",
+    });
+  }
+
+  const rise = (delay: number) =>
+    reduce
+      ? {}
+      : {
+          initial: { opacity: 0, y: 14 },
+          animate: { opacity: 1, y: 0 },
+          transition: { duration: 0.7, delay, ease: [0.2, 0.8, 0.2, 1] as const },
+        };
 
   return (
-    <motion.div
-      initial="hidden"
-      animate="visible"
-      variants={containerVariants}
-      className="space-y-5"
-    >
-      <header className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight">Dashboard</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Visão geral da sua clínica
-          </p>
-        </div>
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={() => setShowValues((value) => !value)}
-          leftIcon={
-            showValues ? (
-              <EyeOff className="h-4 w-4" />
-            ) : (
-              <Eye className="h-4 w-4" />
-            )
-          }
-        >
-          {showValues ? "Ocultar valores" : "Mostrar valores"}
-        </Button>
-      </header>
+    <div className="mx-auto grid max-w-[1360px] grid-cols-[minmax(0,1fr)] gap-5 pb-10">
+      <motion.div {...rise(0)}>{header}</motion.div>
 
-      {!dismissed && (
-        <motion.div variants={sectionVariants}>
-          <Card className="border-primary/20 bg-primary/5">
-            <CardHeader className="flex flex-row items-start justify-between pb-3">
-              <div>
-                <CardTitle className="text-base">
-                  Configure sua clínica
-                </CardTitle>
-                <p className="mt-1 text-xs text-muted-foreground">
-                  {setupDone} de {setup.length} passos concluídos
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={hideSetup}
-                className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
-              >
-                <X className="h-4 w-4" /> Dispensar
-              </button>
-            </CardHeader>
-            <CardContent>
-              <div className="mb-4 h-1.5 overflow-hidden rounded-full bg-secondary">
-                <div
-                  className="h-full rounded-full bg-primary"
-                  style={{ width: `${(setupDone / setup.length) * 100}%` }}
+      {!dismissed && <FirstSteps onDismiss={hideSetup} />}
+
+      {metric && (
+        <section aria-label="Indicadores do período" className="grid grid-cols-2 gap-3 sm:gap-3.5 xl:grid-cols-4">
+          {metrics.map((id, index) => {
+            const definition = METRICS[id];
+            const values = periodTotals(data, id);
+            return (
+              <motion.div key={id} className="min-w-0" {...rise(0.05 + index * 0.05)}>
+                <KpiCard
+                  label={definition.label}
+                  value={values.current}
+                  format={formatFor(id)}
+                  change={relativeChange(values.current, values.prior)}
+                  goodWhenDown={definition.goodWhenDown}
+                  note={notes[id]}
+                  spark={seriesFor(data, id).current}
+                  selected={metric === id}
+                  onSelect={() => setPicked(id)}
                 />
-              </div>
-              <div className="divide-y divide-border">
-                {setup.map((item) => (
-                  <button
-                    type="button"
-                    key={item.title}
-                    disabled={!item.action}
-                    onClick={() => item.action && router.push(item.action)}
-                    className="flex w-full items-center gap-3 py-3 text-left disabled:cursor-default"
-                  >
-                    <span
-                      className={cn(
-                        "h-4 w-4 rounded-full border",
-                        item.done
-                          ? "border-success bg-success"
-                          : "border-border-strong",
-                      )}
-                    />
-                    <span className="flex-1">
-                      <strong className="block text-xs">{item.title}</strong>
-                      <span className="block text-[11px] text-muted-foreground">
-                        {item.note}
-                      </span>
-                    </span>
-                    {item.action && (
-                      <ChevronRight className="h-4 w-4 text-muted-foreground" />
-                    )}
-                  </button>
-                ))}
-              </div>
-            </CardContent>
-          </Card>
-        </motion.div>
+              </motion.div>
+            );
+          })}
+        </section>
       )}
 
-      {/* Grid de Métricas com Staggered Fade-in */}
-      <motion.section
-        variants={containerVariants}
-        className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4"
-      >
-        <Metric
-          title="Faturamento mensal"
-          value={displayMoney(numberValue(summary.data?.total_income))}
-          note="Receitas pagas neste mês"
-          icon={DollarSign}
-        />
-        <Metric
-          title="Consultas realizadas"
-          value={String(completed.length)}
-          note="Concluídas neste mês"
-          icon={CalendarDays}
-          tone="success"
-        />
-        <Metric
-          title="A receber"
-          value={displayMoney(numberValue(summary.data?.total_pending))}
-          note="Pendente neste mês"
-          icon={WalletCards}
-          tone="warning"
-        />
-        <Metric
-          title="Inadimplência"
-          value={displayMoney(overdueTotal)}
-          note={`${overdue.length} cobrança(s) vencida(s)`}
-          icon={AlertTriangle}
-          tone="danger"
-        />
-      </motion.section>
-
-      {/* Gráficos */}
-      <motion.section
-        variants={sectionVariants}
-        className="grid gap-4 xl:grid-cols-2"
-      >
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">Fluxo de caixa</CardTitle>
-            <p className="text-xs text-muted-foreground">
-              Receitas pagas nos últimos 6 meses
-            </p>
-          </CardHeader>
-          <CardContent>
-            <Bars values={incomeHistory} labels={monthLabels} />
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">Consultas por dia</CardTitle>
-            <p className="text-xs text-muted-foreground">
-              Atendimentos concluídos neste mês
-            </p>
-          </CardHeader>
-          <CardContent>
-            <Bars
-              values={weekdayCounts}
-              labels={["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"]}
-              barClassName="bg-success/75"
-            />
-          </CardContent>
-        </Card>
-      </motion.section>
-
-      {/* Consultas Hoje e Alertas */}
-      <motion.section
-        variants={sectionVariants}
-        className="grid gap-4 xl:grid-cols-2"
-      >
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between">
-            <div>
-              <CardTitle className="text-base">Consultas de hoje</CardTitle>
-              <p className="mt-1 text-xs text-muted-foreground">
-                Agenda do dia
-              </p>
+      <div className={cn("grid items-stretch gap-3.5", canSchedule && "xl:grid-cols-[minmax(0,1fr)_360px]")}>
+        {metric && series && totals && (
+          <motion.div className="flex min-w-0" {...rise(0.12)}>
+            <div className="flex-1">
+              <TrendChart
+                title={METRICS[metric].title + (METRICS[metric].kind === "count" && days > 7 ? ", semana a semana" : "")}
+                meaning={series.meaning}
+                totalLabel={formatFor(metric)(totals.current)}
+                changeLabel={
+                  change === null
+                    ? "sem dados no período anterior"
+                    : `${change >= 0 ? "+" : "−"}${Math.abs(change * 100).toLocaleString("pt-BR", { maximumFractionDigits: 1 })}% em relação ao período anterior`
+                }
+                dates={series.dates}
+                current={series.current}
+                prior={series.prior}
+                days={days}
+                formatValue={formatFor(metric)}
+                formatAxis={(value) =>
+                  METRICS[metric].kind === "count" ? String(Math.round(value)) : showValues ? compactNumber.format(value) : "•••"
+                }
+                animationKey={`${metric}-${days}`}
+              />
             </div>
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => router.push("/dashboard/agenda")}
-            >
-              Ver agenda
-            </Button>
-          </CardHeader>
-          <CardContent>
-            {(today.data ?? []).length === 0 ? (
-              <p className="py-10 text-center text-sm text-muted-foreground">
-                Nenhuma consulta hoje.
-              </p>
-            ) : (
-              <div className="divide-y divide-border">
-                {(today.data ?? []).slice(0, 6).map((item) => (
-                  <button
-                    type="button"
-                    key={item.id}
-                    onClick={() =>
-                      router.push(`/dashboard/agenda?appointment=${item.id}`)
-                    }
-                    className="flex w-full items-center gap-3 py-3 text-left hover:bg-secondary/40 transition-colors"
-                  >
-                    <strong className="w-12 text-xs">
-                      {new Date(item.start_time).toLocaleTimeString("pt-BR", {
-                        hour: "2-digit",
-                        minute: "2-digit",
-                      })}
-                    </strong>
-                    <span className="flex-1 text-xs font-semibold">
-                      {item.patient_name || "Paciente"}
-                    </span>
-                    <span className="text-[10px] text-muted-foreground">
-                      {item.status_display || item.status}
-                    </span>
-                    <ChevronRight className="h-4 w-4 text-muted-foreground" />
-                  </button>
-                ))}
-              </div>
-            )}
-          </CardContent>
-        </Card>
+          </motion.div>
+        )}
+        {canSchedule && (
+          <motion.div className="flex min-w-0 [&>*]:flex-1" {...rise(0.2)}>
+            <TodayPanel items={today.data ?? []} canOpenRecords={RECORDS_ROLES.has(role)} />
+          </motion.div>
+        )}
+      </div>
 
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center justify-between text-base">
-              Alertas{" "}
-              <span className="rounded-full border px-2 py-0.5 text-xs text-muted-foreground">
-                {overdue.length}
-              </span>
-            </CardTitle>
-            <p className="text-xs text-muted-foreground">Cobranças vencidas</p>
-          </CardHeader>
-          <CardContent>
-            {overdue.length === 0 ? (
-              <p className="py-10 text-center text-sm text-muted-foreground">
-                Nenhum alerta pendente.
-              </p>
-            ) : (
-              <div className="divide-y divide-border">
-                {overdue.slice(0, 6).map((item) => (
-                  <button
-                    type="button"
-                    key={item.id}
-                    onClick={() =>
-                      router.push(
-                        `/dashboard/financeiro?transaction=${item.id}`,
-                      )
-                    }
-                    className="flex w-full items-center gap-3 py-3 text-left hover:bg-secondary/40 transition-colors"
-                  >
-                    <AlertTriangle className="h-4 w-4 text-warning" />
-                    <span className="flex-1">
-                      <strong className="block text-xs">
-                        {item.patient_name || item.description}
-                      </strong>
-                      <span className="block text-[10px] text-muted-foreground">
-                        Venceu em{" "}
-                        {new Date(
-                          `${item.due_date}T00:00:00`,
-                        ).toLocaleDateString("pt-BR")}
-                      </span>
-                    </span>
-                    <strong className="text-xs">
-                      {displayMoney(numberValue(item.amount))}
-                    </strong>
-                  </button>
-                ))}
-              </div>
-            )}
-          </CardContent>
-        </Card>
-      </motion.section>
-    </motion.div>
+      <div className="grid gap-3.5 md:grid-cols-2 xl:grid-cols-3">
+        {data.agenda && (
+          <motion.div className="grid min-w-0" {...rise(0.28)}>
+            <MonthProgress marked={data.agenda.month.marked} done={data.agenda.month.done} />
+          </motion.div>
+        )}
+        {data.finances && (
+          <motion.div className="grid min-w-0" {...rise(0.34)}>
+            <PaymentDonut methods={data.finances.payment_methods} formatMoney={formatMoney} hidden={!showValues} />
+          </motion.div>
+        )}
+        <motion.div className="grid min-w-0 md:max-xl:col-span-full" {...rise(0.4)}>
+          <AttentionList items={attention} />
+        </motion.div>
+      </div>
+
+      <motion.div {...rise(0.46)}>
+        <ActivityFeed items={data.activity} formatMoney={formatMoney} />
+      </motion.div>
+    </div>
   );
 }

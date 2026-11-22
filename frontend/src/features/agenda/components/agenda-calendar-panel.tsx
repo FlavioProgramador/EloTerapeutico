@@ -2,7 +2,6 @@
 
 import { useMemo, useState } from "react";
 import {
-  CalendarDays,
   ChevronLeft,
   ChevronRight,
   Download,
@@ -11,6 +10,7 @@ import {
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
+import { SegmentedTabs } from "@/components/ui/segmented-tabs";
 import { Modal } from "@/components/ui/modal";
 import { usePatients } from "@/features/patients/hooks/use-patients";
 import { cn } from "@/lib/utils";
@@ -31,11 +31,17 @@ import {
   Field,
   FilterSelect,
   StatusBadge,
-  Toolbar,
   formatDateTime,
   fieldClass,
 } from "./agenda-ui";
-import { DayView, MonthView, WeekView } from "./calendar-views";
+import { DayView, MonthView, STATUS_COLOR, WeekView } from "./calendar-views";
+
+const LEGEND: Array<[string, string]> = [
+  ["confirmed", "Confirmada"],
+  ["scheduled", "Sem confirmação"],
+  ["completed", "Realizada"],
+  ["missed", "Falta"],
+];
 
 export type AgendaView = "day" | "week" | "month";
 
@@ -84,10 +90,11 @@ export function AgendaCalendarPanel({
 
   const periodLabel = useMemo(() => {
     if (view === "month") {
-      return selectedDate.toLocaleDateString("pt-BR", {
+      const label = selectedDate.toLocaleDateString("pt-BR", {
         month: "long",
         year: "numeric",
       });
+      return label.charAt(0).toUpperCase() + label.slice(1);
     }
     if (view === "week") {
       const start = startOfWeek(selectedDate);
@@ -101,13 +108,14 @@ export function AgendaCalendarPanel({
         year: "numeric",
       })}`;
     }
-    return selectedDate.toLocaleDateString("pt-BR", {
+    const label = selectedDate.toLocaleDateString("pt-BR", {
       weekday: "long",
       day: "2-digit",
       month: "long",
-      year: "numeric",
     });
+    return label.charAt(0).toUpperCase() + label.slice(1);
   }, [selectedDate, view]);
+  const todayMonth = new Date().toLocaleDateString("pt-BR", { month: "short" }).replace(".", "");
 
   function navigate(direction: number) {
     if (view === "month") {
@@ -168,57 +176,65 @@ export function AgendaCalendarPanel({
   }
 
   return (
-    <section className="overflow-hidden rounded-xl border border-border bg-card">
-      <div className="flex flex-col gap-3 border-b border-border p-4 xl:flex-row xl:items-center xl:justify-between">
-        <div className="flex items-center gap-2">
-          <Button
-            size="icon"
-            variant="ghost"
-            onClick={() => navigate(-1)}
-            aria-label="Período anterior"
-          >
-            <ChevronLeft className="size-4" />
-          </Button>
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={() => onDateChange(new Date())}
-          >
-            Hoje
-          </Button>
-          <Button
-            size="icon"
-            variant="ghost"
-            onClick={() => navigate(1)}
-            aria-label="Próximo período"
-          >
-            <ChevronRight className="size-4" />
-          </Button>
-          <h2 className="ml-2 text-sm font-semibold capitalize">
-            {periodLabel}
-          </h2>
+    <section className="overflow-hidden rounded-2xl border border-border bg-card shadow-[0_1px_0_rgba(0,0,0,0.03),0_12px_32px_-24px_rgba(0,0,0,0.28)]">
+      <div className="flex flex-wrap items-center justify-between gap-x-5 gap-y-3.5 px-[18px] py-4">
+        <div className="flex min-w-0 items-center gap-3.5">
+          <div aria-hidden="true" className="w-[58px] shrink-0 overflow-hidden rounded-xl border border-border bg-secondary text-center">
+            <span className="block pb-px pt-[3px] font-mono text-xs font-medium text-muted-foreground">
+              {todayMonth}
+            </span>
+            <b className="mx-[3px] mb-[3px] block rounded-[10px] bg-card py-0.5 text-xl font-semibold">{new Date().getDate()}</b>
+          </div>
+          <div className="min-w-0">
+            <h2 className="text-xl font-medium tracking-[-0.02em]">{periodLabel}</h2>
+            <p className="text-[13px] text-muted-foreground">
+              {isLoading
+                ? "Carregando sessões"
+                : `${appointments.length} ${appointments.length === 1 ? "sessão" : "sessões"} no período`}
+            </p>
+          </div>
         </div>
-        <div className="inline-flex w-fit rounded-lg bg-secondary p-1">
-          {(["day", "week", "month"] as const).map((item) => (
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="inline-flex overflow-hidden rounded-full border border-border bg-card">
             <button
-              key={item}
               type="button"
-              onClick={() => onViewChange(item)}
-              className={cn(
-                "rounded-md px-4 py-2 text-xs font-semibold transition",
-                view === item
-                  ? "bg-card text-foreground shadow-sm"
-                  : "text-muted-foreground hover:text-foreground",
-              )}
+              onClick={() => navigate(-1)}
+              aria-label="Período anterior"
+              className="grid h-[38px] w-10 place-items-center transition hover:bg-secondary"
             >
-              {item === "day" ? "Dia" : item === "week" ? "Semana" : "Mês"}
+              <ChevronLeft className="size-4" />
             </button>
-          ))}
+            <button
+              type="button"
+              onClick={() => onDateChange(new Date())}
+              className="h-[38px] border-x border-border px-3.5 text-sm font-medium transition hover:bg-secondary"
+            >
+              Hoje
+            </button>
+            <button
+              type="button"
+              onClick={() => navigate(1)}
+              aria-label="Próximo período"
+              className="grid h-[38px] w-10 place-items-center transition hover:bg-secondary"
+            >
+              <ChevronRight className="size-4" />
+            </button>
+          </div>
+          <SegmentedTabs
+            ariaLabel="Visualização"
+            variant="filter"
+            value={view}
+            onChange={onViewChange}
+            items={[
+              { id: "day", label: "Dia" },
+              { id: "week", label: "Semana" },
+              { id: "month", label: "Mês" },
+            ]}
+          />
         </div>
       </div>
 
-      <Toolbar>
-        <CalendarDays className="size-4 text-muted-foreground" />
+      <div className="flex flex-wrap items-center gap-2 border-t border-border px-[18px] py-3">
         <FilterSelect value={patient} onChange={setPatient} label="Paciente">
           <option value="">Paciente: todos</option>
           {patients.map((item) => (
@@ -235,52 +251,41 @@ export function AgendaCalendarPanel({
             </option>
           ))}
         </FilterSelect>
-        <FilterSelect
-          value={modality}
-          onChange={setModality}
-          label="Modalidade"
-        >
+        <FilterSelect value={modality} onChange={setModality} label="Modalidade">
           <option value="">Modalidade: todas</option>
           <option value="in_person">Presencial</option>
           <option value="online">Online</option>
           <option value="hybrid">Híbrida</option>
         </FilterSelect>
-        <FilterSelect value={status} onChange={setStatus} label="Status">
-          <option value="">Status: todos</option>
-          <option value="scheduled">Agendado</option>
-          <option value="confirmed">Confirmado</option>
-          <option value="completed">Realizado</option>
+        <FilterSelect value={status} onChange={setStatus} label="Situação">
+          <option value="">Situação: todas</option>
+          <option value="scheduled">Sem confirmação</option>
+          <option value="confirmed">Confirmada</option>
+          <option value="completed">Realizada</option>
           <option value="missed">Falta</option>
-          <option value="cancelled">Cancelado</option>
+          <option value="cancelled">Cancelada</option>
         </FilterSelect>
-        <div className="ml-auto flex items-center gap-3 text-[11px] text-muted-foreground">
-          <span>
-            <i className="mr-1 inline-block size-2 rounded-full bg-emerald-500" />
-            Confirmado
-          </span>
-          <span>
-            <i className="mr-1 inline-block size-2 rounded-full bg-amber-500" />
-            Pendente
-          </span>
-          <span>
-            <i className="mr-1 inline-block size-2 rounded-full bg-sky-500" />
-            Realizado
-          </span>
-          <Button
-            size="sm"
-            variant="outline"
-            leftIcon={<Download className="size-3.5" />}
-            onClick={exportCsv}
-          >
+        <div className="ml-auto flex flex-wrap items-center gap-3">
+          <ul className="flex flex-wrap gap-3 text-[12.5px] text-muted-foreground" aria-label="Legenda das cores">
+            {LEGEND.map(([key, text]) => (
+              <li key={key} className="inline-flex items-center gap-1.5">
+                <i aria-hidden="true" className={cn("size-[7px] rounded-full", STATUS_COLOR[key])} />
+                {text}
+              </li>
+            ))}
+          </ul>
+          <Button size="sm" variant="outline" leftIcon={<Download className="size-3.5" />} onClick={exportCsv}>
             Exportar
           </Button>
         </div>
-      </Toolbar>
+      </div>
 
-      <div className="overflow-auto">
+      <div className="overflow-x-auto border-t border-border">
         {isLoading ? (
-          <div className="grid min-h-[520px] place-items-center text-sm text-muted-foreground">
-            Carregando agenda...
+          <div aria-busy="true" aria-label="Carregando agenda" className="grid grid-cols-7 gap-2 p-[18px]">
+            {Array.from({ length: 35 }, (_, index) => (
+              <div key={index} className="h-16 animate-pulse rounded-[14px] bg-secondary sm:h-[112px]" />
+            ))}
           </div>
         ) : view === "month" ? (
           <MonthView
@@ -292,6 +297,7 @@ export function AgendaCalendarPanel({
               onViewChange("day");
             }}
             onSelectAppointment={setDetail}
+            onNewAppointment={onNewAppointment}
           />
         ) : view === "week" ? (
           <WeekView
@@ -453,7 +459,7 @@ function AppointmentDetailModal({
 function Info({ label, value }: { label: string; value: string }) {
   return (
     <div className="rounded-lg border border-border p-3">
-      <dt className="text-[11px] font-semibold uppercase text-muted-foreground">
+      <dt className="text-xs font-semibold uppercase text-muted-foreground">
         {label}
       </dt>
       <dd className="mt-1 font-medium">{value}</dd>

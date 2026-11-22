@@ -114,7 +114,7 @@ export function NotificationsPage() {
           </div>
         </div>
 
-        <section className="rounded-xl border border-border bg-card p-4">
+        <section className="rounded-2xl border border-border bg-card shadow-[0_1px_0_rgba(0,0,0,0.03),0_12px_32px_-24px_rgba(0,0,0,0.28)] p-4">
           <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
             <div className="flex flex-wrap gap-2" role="tablist" aria-label="Estado das notificações">
               {([
@@ -189,7 +189,7 @@ export function NotificationsPage() {
           </div>
         </section>
 
-        <section className="overflow-hidden rounded-xl border border-border bg-card">
+        <section className="overflow-hidden rounded-2xl border border-border bg-card shadow-[0_1px_0_rgba(0,0,0,0.03),0_12px_32px_-24px_rgba(0,0,0,0.28)]">
           {notifications.isLoading && (
             <div className="flex min-h-64 items-center justify-center gap-2 text-sm text-muted-foreground">
               <Loader2 className="h-4 w-4 animate-spin" /> Carregando notificações...
@@ -229,17 +229,17 @@ export function NotificationsPage() {
                   {!notification.is_read && !notification.archived_at && (
                     <span className="h-2 w-2 rounded-full bg-primary" aria-label="Não lida" />
                   )}
-                  <span className="rounded-full bg-secondary px-2 py-0.5 text-[10px] text-muted-foreground">
+                  <span className="rounded-full bg-secondary px-2 py-0.5 text-xs text-muted-foreground">
                     {notification.category_display}
                   </span>
-                  <span className="rounded-full border border-border px-2 py-0.5 text-[10px] text-muted-foreground">
+                  <span className="rounded-full border border-border px-2 py-0.5 text-xs text-muted-foreground">
                     {notification.priority_display}
                   </span>
                 </div>
                 <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
                   {notification.message}
                 </p>
-                <time className="mt-2 block text-[10px] text-muted-foreground">
+                <time className="mt-2 block text-xs text-muted-foreground">
                   {new Date(notification.created_at).toLocaleString("pt-BR")}
                 </time>
                 <div className="mt-3 flex flex-wrap gap-2">
@@ -249,7 +249,7 @@ export function NotificationsPage() {
                       onClick={() => {
                         if (!notification.is_read) markRead.mutate(notification.public_id);
                       }}
-                      className="rounded-lg bg-primary px-3 py-1.5 text-[11px] font-semibold text-primary-foreground"
+                      className="rounded-lg bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground"
                     >
                       {notification.action_label || "Abrir"}
                     </Link>
@@ -262,7 +262,7 @@ export function NotificationsPage() {
                           ? markUnread.mutate(notification.public_id)
                           : markRead.mutate(notification.public_id)
                       }
-                      className="inline-flex items-center gap-1 rounded-lg border border-border px-3 py-1.5 text-[11px] font-semibold text-muted-foreground hover:text-foreground"
+                      className="inline-flex items-center gap-1 rounded-lg border border-border px-3 py-1.5 text-xs font-semibold text-muted-foreground hover:text-foreground"
                     >
                       <MailOpen className="h-3.5 w-3.5" />
                       {notification.is_read ? "Marcar não lida" : "Marcar lida"}
@@ -272,7 +272,7 @@ export function NotificationsPage() {
                     <button
                       type="button"
                       onClick={() => archive.mutate(notification.public_id)}
-                      className="inline-flex items-center gap-1 rounded-lg border border-border px-3 py-1.5 text-[11px] font-semibold text-muted-foreground hover:text-foreground"
+                      className="inline-flex items-center gap-1 rounded-lg border border-border px-3 py-1.5 text-xs font-semibold text-muted-foreground hover:text-foreground"
                     >
                       <Archive className="h-3.5 w-3.5" /> Arquivar
                     </button>

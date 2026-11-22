@@ -12,7 +12,17 @@ from pathlib import Path
 from urllib.parse import unquote
 
 ROOT = Path(__file__).resolve().parents[1]
-EXCLUDED_PARTS = {".git", ".next", ".venv", "venv", "node_modules", "dist", "build"}
+EXCLUDED_PARTS = {
+    ".git",
+    ".next",
+    ".venv",
+    "venv",
+    "node_modules",
+    "dist",
+    "build",
+    ".claude",
+    "graphify-out",
+}
 MARKDOWN_LINK = re.compile(r"!?\[[^\]]*\]\(([^)]+)\)")
 SECRET_ASSIGNMENT = re.compile(
     r"(?im)^[ \t]*(SECRET_KEY|JWT_SECRET|FIELD_ENCRYPTION_KEY(?:_V2)?|"
@@ -42,7 +52,8 @@ SAFE_VALUE_PARTS = {
 def iter_markdown_files() -> list[Path]:
     files: list[Path] = []
     for path in ROOT.rglob("*.md"):
-        if any(part in EXCLUDED_PARTS for part in path.parts):
+        # Partes relativas: a raiz pode estar dentro de .claude/worktrees/.
+        if any(part in EXCLUDED_PARTS for part in path.relative_to(ROOT).parts):
             continue
         files.append(path)
     return sorted(files)

@@ -334,7 +334,7 @@ export function NewCommunicationModal({ onClose }: { onClose: () => void }) {
               <p className="mt-2 whitespace-pre-wrap text-xs text-muted-foreground">
                 {selectedTemplate.body_template}
               </p>
-              <p className="mt-3 text-[10px] text-muted-foreground">
+              <p className="mt-3 text-xs text-muted-foreground">
                 As variáveis serão preenchidas com dados administrativos
                 autorizados no backend.
               </p>

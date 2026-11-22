@@ -62,6 +62,27 @@ jobs:
             type=semver,pattern={{major}}.{{minor}}
             type=raw,value=latest,enable={{is_default_branch}}
 
+      # A imagem do backend só é publicada depois de subir com as settings de
+      # produção. Pega dependências ausentes em requirements-prod.txt, settings
+      # quebradas e logging que falha em runtime (bugs que o CI de testes não vê,
+      # porque instala requirements.txt e usa settings de teste).
+      - name: Build backend image for smoke test
+        if: matrix.name == 'backend'
+        uses: docker/build-push-action@v6
+        with:
+          context: ${{ matrix.context }}
+          file: ${{ matrix.dockerfile }}
+          load: true
+          push: false
+          platforms: linux/amd64
+          tags: elo-backend:smoke
+          cache-from: type=gha,scope=${{ matrix.name }}
+          provenance: false
+
+      - name: Smoke test backend image with production settings
+        if: matrix.name == 'backend'
+        run: bash backend/scripts/smoke_production_image.sh elo-backend:smoke
+
       - name: Build and optionally publish image
         uses: docker/build-push-action@v6
         with:

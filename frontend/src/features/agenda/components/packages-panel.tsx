@@ -84,7 +84,7 @@ export function PackagesPanel() {
         emptyText="Nenhum pacote encontrado."
       >
         <table className="w-full min-w-[980px] text-left text-sm">
-          <thead className="bg-secondary/30 text-[11px] uppercase tracking-wide text-muted-foreground">
+          <thead className="bg-secondary/30 text-xs font-medium text-muted-foreground">
             <tr>
               {[
                 "Paciente",

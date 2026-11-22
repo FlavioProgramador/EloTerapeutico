@@ -40,7 +40,15 @@ def generate_appointment_charges(
     appointment_ids,
     due_date,
     organization=None,
+    value_source="session",
+    payment_link="",
+    notes="",
 ):
+    """Cria uma cobrança por sessão, sem duplicar sessões já cobradas.
+
+    ``value_source="patient"`` usa o valor de referência da ficha do paciente em
+    vez do valor gravado na sessão.
+    """
     normalized_ids = [int(value) for value in appointment_ids]
     if not normalized_ids or len(normalized_ids) != len(set(normalized_ids)):
         raise IneligibleAppointmentChargeError(
@@ -64,10 +72,19 @@ def generate_appointment_charges(
         if transaction_for_appointment(appointment=appointment):
             skipped.append(appointment.pk)
             continue
-        if not appointment.session_value or appointment.session_value <= 0:
-            raise IneligibleAppointmentChargeError(
-                f"A sessão {appointment.pk} não possui valor configurado."
+        if value_source == "patient":
+            amount = appointment.patient.session_value
+            missing_value_message = (
+                f"O paciente {appointment.patient.full_name} não tem valor de sessão na ficha."
             )
+        else:
+            amount = appointment.session_value
+            missing_value_message = f"A sessão {appointment.pk} não possui valor configurado."
+        if not amount or amount <= 0:
+            raise IneligibleAppointmentChargeError(missing_value_message)
+        description = f"Sessão de {appointment.start_time:%d/%m/%Y}"
+        if notes:
+            description = f"{description} — {notes}"
         try:
             with transaction.atomic():
                 charge = FinancialTransaction.objects.create(
@@ -78,9 +95,10 @@ def generate_appointment_charges(
                     transaction_type=FinancialTransaction.TransactionType.INCOME,
                     category=FinancialTransaction.Category.SESSION,
                     source=FinancialTransaction.Source.APPOINTMENT,
-                    amount=appointment.session_value,
+                    amount=amount,
                     due_date=due_date,
-                    description=f"Sessão de {appointment.start_time:%d/%m/%Y}",
+                    description=description,
+                    payment_link=payment_link or "",
                 )
         except IntegrityError:
             skipped.append(appointment.pk)

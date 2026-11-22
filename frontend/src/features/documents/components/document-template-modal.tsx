@@ -216,7 +216,7 @@ export function DocumentTemplateModal({
               }
               placeholder="Digite o conteúdo. Use Markdown e selecione variáveis ao lado."
             />
-            <span className="block text-right text-[10px] font-normal text-muted-foreground">
+            <span className="block text-right text-xs font-normal text-muted-foreground">
               {form.content.length.toLocaleString("pt-BR")} / 50.000 caracteres
             </span>
           </label>
@@ -228,7 +228,7 @@ export function DocumentTemplateModal({
             <div className="space-y-4">
               {Object.entries(grouped).map(([group, items]) => (
                 <div key={group}>
-                  <p className="mb-1.5 text-[10px] font-bold uppercase tracking-wide text-muted-foreground">
+                  <p className="mb-1.5 text-xs font-medium text-muted-foreground">
                     {group}
                   </p>
                   <div className="space-y-1">
@@ -238,7 +238,7 @@ export function DocumentTemplateModal({
                         type="button"
                         onClick={() => insertPlaceholder(placeholder.token)}
                         title={placeholder.description}
-                        className="flex w-full items-center gap-2 rounded-md border border-transparent px-2 py-1.5 text-left text-[10px] text-muted-foreground transition hover:border-primary/20 hover:bg-primary/10 hover:text-foreground"
+                        className="flex w-full items-center gap-2 rounded-md border border-transparent px-2 py-1.5 text-left text-xs text-muted-foreground transition hover:border-primary/20 hover:bg-primary/10 hover:text-foreground"
                       >
                         <Plus className="h-3 w-3 shrink-0 text-primary" />
                         <span className="truncate">{placeholder.label}</span>

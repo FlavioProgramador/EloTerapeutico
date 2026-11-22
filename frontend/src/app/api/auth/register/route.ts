@@ -7,6 +7,7 @@ import {
   gatewayUnavailableResponse,
   isTrustedRequestOrigin,
   originRejectedResponse,
+  readRequestBody,
   parseBackendJson,
   setAuthCookies,
   withoutTokenFields,
@@ -17,12 +18,17 @@ export const runtime = "nodejs";
 export async function POST(request: NextRequest): Promise<NextResponse> {
   if (!isTrustedRequestOrigin(request)) return originRejectedResponse();
 
+  const read = await readRequestBody(request);
+  if ("response" in read) return read.response;
+  const headers = createBackendHeaders(request);
+  headers.delete("content-length");
+
   let backendResponse: Response;
   try {
     backendResponse = await fetchBackend("auth/register/", {
       method: "POST",
-      headers: createBackendHeaders(request),
-      body: await request.text(),
+      headers,
+      body: read.body,
     });
   } catch (error: unknown) {
     return gatewayUnavailableResponse(request, error);

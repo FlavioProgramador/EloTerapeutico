@@ -109,7 +109,7 @@ export function ExportsTab({ patientId }: ExportsTabProps) {
   };
 
   const getStatusBadge = (status: string) => {
-    const base = "inline-flex items-center gap-1.5 rounded-md px-2 py-0.5 text-[10px] font-medium";
+    const base = "inline-flex items-center gap-1.5 rounded-md px-2 py-0.5 text-xs font-medium";
     switch (status) {
       case "PENDING":
         return (
@@ -120,7 +120,7 @@ export function ExportsTab({ patientId }: ExportsTabProps) {
         );
       case "PROCESSING":
         return (
-          <span className={cn(base, "bg-sky-500/10 text-sky-600 dark:text-sky-400")}>
+          <span className={cn(base, "bg-info/10 text-info dark:text-info")}>
             <RefreshCw className="h-2.5 w-2.5 animate-spin" />
             Processando
           </span>
@@ -199,7 +199,7 @@ export function ExportsTab({ patientId }: ExportsTabProps) {
         <div className="flex flex-col gap-4 md:flex-row md:items-end justify-between">
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 flex-1 max-w-xl">
             <div className="space-y-1.5">
-              <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+              <label className="text-xs font-mediumr text-muted-foreground">
                 Tipo de Exportação
               </label>
               <select
@@ -220,7 +220,7 @@ export function ExportsTab({ patientId }: ExportsTabProps) {
             </div>
 
             <div className="space-y-1.5">
-              <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+              <label className="text-xs font-mediumr text-muted-foreground">
                 Período
               </label>
               <select
@@ -252,9 +252,8 @@ export function ExportsTab({ patientId }: ExportsTabProps) {
       <div className="space-y-4">
         {exports.length === 0 ? (
           <div className="relative flex items-center justify-center rounded-2xl border border-dashed border-border bg-card/50 py-24">
-            <div className="absolute h-40 w-40 rounded-full bg-indigo-500/5 blur-[60px]" />
             <EmptyState
-              icon={<FileDown className="relative z-10 h-10 w-10 text-indigo-500/40" />}
+              icon={<FileDown className="relative z-10 h-10 w-10 text-primary/40" />}
               title="Nenhuma exportação solicitada"
               description="Você pode gerar relatórios em PDF do prontuário e baixá-los a qualquer momento."
             />
@@ -269,12 +268,11 @@ export function ExportsTab({ patientId }: ExportsTabProps) {
               return (
                 <div
                   key={job.id}
-                  className="group relative flex flex-col gap-4 overflow-hidden rounded-2xl border border-border/40 bg-card p-5 shadow-sm transition-all hover:border-indigo-500/30 hover:shadow-md"
+                  className="group relative flex flex-col gap-4 overflow-hidden rounded-2xl border border-border/40 bg-card p-5 shadow-sm transition-all hover:border-primary/30 hover:shadow-md"
                 >
-                  <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-indigo-500/40 to-transparent opacity-0 transition-opacity group-hover:opacity-100" />
                   
                   <div className="flex items-start justify-between gap-4">
-                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-indigo-500/10 text-indigo-600 transition-colors group-hover:bg-indigo-500/20 dark:text-indigo-400">
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary transition-colors group-hover:bg-primary/20 dark:text-primary">
                       <FileText className="h-5 w-5" />
                     </div>
                     <div className="flex items-center gap-1">
@@ -283,7 +281,7 @@ export function ExportsTab({ patientId }: ExportsTabProps) {
                           variant="ghost"
                           size="icon"
                           onClick={() => handleDownload(job)}
-                          className="h-8 w-8 text-sky-600 hover:bg-sky-500/10 hover:text-sky-700"
+                          className="h-8 w-8 text-info hover:bg-info/10 hover:text-info"
                           title="Fazer download"
                         >
                           <Download className="h-4 w-4" />

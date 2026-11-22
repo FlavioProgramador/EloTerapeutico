@@ -78,7 +78,7 @@ export function RecordStats({ summary }: { summary: RecordSummary }) {
       {items.map((item) => (
         <article
           key={item.label}
-          className="rounded-xl border border-border bg-card p-4 shadow-xs"
+          className="rounded-2xl border border-border bg-card shadow-[0_1px_0_rgba(0,0,0,0.03),0_12px_32px_-24px_rgba(0,0,0,0.28)] p-4 shadow-xs"
         >
           <div className="flex items-start gap-3">
             <span
@@ -116,7 +116,7 @@ export function RecordSupportPanel({
 }: RecordOverviewProps) {
   return (
     <aside className="space-y-3" aria-label="Painel de apoio do prontuário">
-      <section className="rounded-xl border border-border bg-card p-4">
+      <section className="rounded-2xl border border-border bg-card shadow-[0_1px_0_rgba(0,0,0,0.03),0_12px_32px_-24px_rgba(0,0,0,0.28)] p-4">
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-center gap-2">
             <span className="grid h-7 w-7 place-items-center rounded-md bg-info-soft text-info">
@@ -140,7 +140,7 @@ export function RecordSupportPanel({
         </button>
       </section>
 
-      <section className="rounded-xl border border-border bg-card p-4">
+      <section className="rounded-2xl border border-border bg-card shadow-[0_1px_0_rgba(0,0,0,0.03),0_12px_32px_-24px_rgba(0,0,0,0.28)] p-4">
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-2">
             <span className="grid h-7 w-7 place-items-center rounded-md bg-success-soft text-success">
@@ -184,7 +184,7 @@ export function RecordSupportPanel({
         </div>
       </section>
 
-      <section className="rounded-xl border border-border bg-card p-4">
+      <section className="rounded-2xl border border-border bg-card shadow-[0_1px_0_rgba(0,0,0,0.03),0_12px_32px_-24px_rgba(0,0,0,0.28)] p-4">
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-2">
             <span className="grid h-7 w-7 place-items-center rounded-md bg-primary-soft text-primary">

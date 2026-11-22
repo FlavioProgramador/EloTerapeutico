@@ -196,6 +196,19 @@ def get_entitlement(user, *, now=None) -> EntitlementDecision:
             "/billing/expired",
         ),
     }
+    metadata = subscription.metadata or {}
+    if (
+        subscription.status == Subscription.Status.CANCELED
+        and metadata.get("provisioning_status") == "FAILED"
+        and subscription.started_at is None
+    ):
+        # A cobrança inicial não chegou a ser criada no gateway: a assinatura
+        # nunca existiu de fato, então "cancelada" confunde quem acabou de assinar.
+        code_map[Subscription.Status.CANCELED] = (
+            "SUBSCRIPTION_CANCELED",
+            "Não foi possível gerar a cobrança do plano escolhido. Escolha o plano e tente novamente.",
+            "/billing/expired",
+        )
     code, message, redirect_to = code_map.get(
         subscription.status,
         (

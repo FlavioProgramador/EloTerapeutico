@@ -62,12 +62,12 @@ function statusTone(status: GoalStatus) {
   if (status === "archived") {
     return "border-border bg-secondary text-muted-foreground";
   }
-  return "border-sky-400/20 bg-sky-500/10 text-sky-300";
+  return "border-info/20 bg-info/10 text-info";
 }
 
 function priorityTone(priority: GoalPriority) {
   if (priority === "high") return "text-rose-300";
-  if (priority === "low") return "text-sky-300";
+  if (priority === "low") return "text-info";
   return "text-amber-300";
 }
 
@@ -159,24 +159,24 @@ export function GoalsTab({
   return (
     <div className="space-y-4">
       <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_17rem]">
-        <section className="rounded-xl border border-emerald-400/20 bg-gradient-to-br from-emerald-500/10 via-card to-card p-4">
+        <section className="rounded-2xl border border-border bg-card p-4">
           <div className="flex items-start gap-3">
             <span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-emerald-500/15 text-emerald-300">
               <Target className="h-5 w-5" />
             </span>
             <div className="min-w-0">
-              <p className="text-[10px] font-semibold uppercase tracking-wide text-emerald-300">
+              <p className="text-xs font-medium text-emerald-300">
                 Objetivo principal
               </p>
               <h3 className="mt-1 text-sm font-bold text-foreground">
                 {mainGoal?.title ?? "Nenhum objetivo principal definido"}
               </h3>
-              <p className="mt-1 line-clamp-2 text-[10px] leading-4 text-muted-foreground">
+              <p className="mt-1 line-clamp-2 text-xs leading-4 text-muted-foreground">
                 {mainGoal?.description ||
                   "Cadastre uma meta para definir o objetivo principal do acompanhamento."}
               </p>
               {mainGoal && (
-                <div className="mt-3 flex flex-wrap gap-3 text-[9px] text-muted-foreground">
+                <div className="mt-3 flex flex-wrap gap-3 text-xs text-muted-foreground">
                   <span>Status: {mainGoal.status_display}</span>
                   <span>Início: {new Date(`${mainGoal.start_date}T12:00:00`).toLocaleDateString("pt-BR")}</span>
                   {mainGoal.created_by_name && <span>Responsável: {mainGoal.created_by_name}</span>}
@@ -186,17 +186,17 @@ export function GoalsTab({
           </div>
         </section>
 
-        <section className="rounded-xl border border-sky-400/20 bg-sky-500/5 p-4">
-          <div className="flex items-center gap-2 text-sky-300">
+        <section className="rounded-xl border border-info/20 bg-info/5 p-4">
+          <div className="flex items-center gap-2 text-info">
             <CalendarClock className="h-4 w-4" />
             <h3 className="text-xs font-bold text-foreground">Próxima revisão</h3>
           </div>
           {summary.next_session ? (
             <>
-              <strong className="mt-3 block text-sm text-sky-200">
+              <strong className="mt-3 block text-sm text-info">
                 {new Date(summary.next_session.start_time).toLocaleDateString("pt-BR")}
               </strong>
-              <p className="mt-1 text-[10px] text-muted-foreground">
+              <p className="mt-1 text-xs text-muted-foreground">
                 {new Date(summary.next_session.start_time).toLocaleString("pt-BR", {
                   weekday: "long",
                   hour: "2-digit",
@@ -205,7 +205,7 @@ export function GoalsTab({
               </p>
             </>
           ) : (
-            <p className="mt-3 text-[10px] leading-4 text-muted-foreground">
+            <p className="mt-3 text-xs leading-4 text-muted-foreground">
               Nenhuma revisão ou sessão futura agendada.
             </p>
           )}
@@ -213,11 +213,11 @@ export function GoalsTab({
       </div>
 
       <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_17rem]">
-        <section className="rounded-xl border border-border bg-card">
+        <section className="rounded-2xl border border-border bg-card shadow-[0_1px_0_rgba(0,0,0,0.03),0_12px_32px_-24px_rgba(0,0,0,0.28)]">
           <header className="flex flex-col gap-3 border-b border-border px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <h3 className="text-xs font-bold text-foreground">Metas terapêuticas</h3>
-              <p className="mt-1 text-[10px] text-muted-foreground">
+              <p className="mt-1 text-xs text-muted-foreground">
                 Objetivos, estratégias, prioridade e progresso do acompanhamento.
               </p>
             </div>
@@ -264,28 +264,28 @@ export function GoalsTab({
                         <span className={cn("rounded-full border px-2 py-0.5 text-[8px] font-bold", statusTone(goal.status))}>
                           {goal.status_display}
                         </span>
-                        <span className={cn("text-[9px] font-semibold", priorityTone(goal.priority))}>
+                        <span className={cn("text-xs font-semibold", priorityTone(goal.priority))}>
                           Prioridade {goal.priority_display.toLowerCase()}
                         </span>
                       </div>
-                      <p className="mt-1 line-clamp-2 text-[10px] leading-4 text-muted-foreground">
+                      <p className="mt-1 line-clamp-2 text-xs leading-4 text-muted-foreground">
                         {goal.description || "Sem descrição complementar."}
                       </p>
 
                       <div className="mt-3">
-                        <div className="flex items-center justify-between text-[10px]">
+                        <div className="flex items-center justify-between text-xs">
                           <span className="font-semibold text-muted-foreground">Progresso</span>
                           <strong className="text-emerald-300">{goal.progress}%</strong>
                         </div>
                         <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-secondary">
                           <span
-                            className="block h-full rounded-full bg-gradient-to-r from-emerald-400 to-cyan-400 transition-all"
+                            className="block h-full rounded-full bg-brand transition-all"
                             style={{ width: `${goal.progress}%` }}
                           />
                         </div>
                       </div>
 
-                      <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-[9px] text-muted-foreground">
+                      <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
                         <span>Início: {new Date(`${goal.start_date}T12:00:00`).toLocaleDateString("pt-BR")}</span>
                         <span>
                           Prazo: {goal.target_date ? new Date(`${goal.target_date}T12:00:00`).toLocaleDateString("pt-BR") : "não definido"}
@@ -374,9 +374,9 @@ export function GoalsTab({
         </section>
 
         <aside className="space-y-3 xl:sticky xl:top-4">
-          <section className="rounded-xl border border-emerald-400/20 bg-gradient-to-b from-emerald-500/10 via-card to-card p-4">
+          <section className="rounded-2xl border border-border bg-card p-4">
             <h3 className="text-xs font-bold text-foreground">Evolução geral</h3>
-            <p className="mt-1 text-[10px] text-muted-foreground">Progresso médio do plano</p>
+            <p className="mt-1 text-xs text-muted-foreground">Progresso médio do plano</p>
             <div className="my-5 flex justify-center">
               <div
                 className="grid h-24 w-24 place-items-center rounded-full p-2"
@@ -389,14 +389,14 @@ export function GoalsTab({
                 </div>
               </div>
             </div>
-            <dl className="grid grid-cols-2 gap-2 text-center text-[10px]">
+            <dl className="grid grid-cols-2 gap-2 text-center text-xs">
               <div className="rounded-lg bg-emerald-500/5 p-2">
                 <dt className="text-muted-foreground">Ativas</dt>
                 <dd className="mt-1 text-sm font-bold text-emerald-300">{activeCount}</dd>
               </div>
-              <div className="rounded-lg bg-sky-500/5 p-2">
+              <div className="rounded-lg bg-info/5 p-2">
                 <dt className="text-muted-foreground">Concluídas</dt>
-                <dd className="mt-1 text-sm font-bold text-sky-300">{completedCount}</dd>
+                <dd className="mt-1 text-sm font-bold text-info">{completedCount}</dd>
               </div>
             </dl>
             <Button
@@ -412,17 +412,17 @@ export function GoalsTab({
         </aside>
       </div>
 
-      <section className="overflow-hidden rounded-xl border border-border bg-card">
+      <section className="overflow-hidden rounded-2xl border border-border bg-card shadow-[0_1px_0_rgba(0,0,0,0.03),0_12px_32px_-24px_rgba(0,0,0,0.28)]">
         <header className="flex items-center justify-between gap-3 border-b border-border px-4 py-3">
           <div>
             <h3 className="text-xs font-bold text-foreground">Intervenções terapêuticas</h3>
-            <p className="mt-1 text-[10px] text-muted-foreground">
+            <p className="mt-1 text-xs text-muted-foreground">
               Estratégias registradas nas metas e seus responsáveis.
             </p>
           </div>
         </header>
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[42rem] text-left text-[10px]">
+          <table className="w-full min-w-[42rem] text-left text-xs">
             <thead className="bg-background/40 text-muted-foreground">
               <tr>
                 <th className="px-4 py-2.5 font-semibold">Intervenção</th>

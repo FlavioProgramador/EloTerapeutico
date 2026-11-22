@@ -13,6 +13,7 @@ from rest_framework.views import APIView
 from apps.audit.models import AuditLog
 from apps.audit.services import log_access
 from apps.communications.services import CommunicationBlocked
+from apps.core.ratelimit import client_ip_key
 from apps.scheduling.api.v1.serializers import (
     AppointmentReminderSerializer,
     TelemedicineConsentSerializer,
@@ -302,7 +303,7 @@ class AppointmentReminderViewSet(ScopedAgendaMixin, viewsets.ReadOnlyModelViewSe
 
 
 @method_decorator(
-    ratelimit(key="ip", rate="20/m", block=True, method="POST"),
+    ratelimit(key=client_ip_key, rate="20/m", block=True, method="POST"),
     name="post",
 )
 class TelemedicinePublicExchangeView(APIView):
@@ -322,7 +323,7 @@ class TelemedicinePublicExchangeView(APIView):
 
 
 @method_decorator(
-    ratelimit(key="ip", rate="10/m", block=True, method="POST"),
+    ratelimit(key=client_ip_key, rate="10/m", block=True, method="POST"),
     name="post",
 )
 class TelemedicinePublicConsentView(APIView):
@@ -354,7 +355,7 @@ class TelemedicinePublicConsentView(APIView):
 
 
 @method_decorator(
-    ratelimit(key="ip", rate="10/m", block=True, method="POST"),
+    ratelimit(key=client_ip_key, rate="10/m", block=True, method="POST"),
     name="post",
 )
 class TelemedicinePublicJoinView(APIView):
@@ -374,7 +375,7 @@ class TelemedicinePublicJoinView(APIView):
 
 
 @method_decorator(
-    ratelimit(key="ip", rate="20/m", block=True, method="POST"),
+    ratelimit(key=client_ip_key, rate="20/m", block=True, method="POST"),
     name="post",
 )
 class TelemedicinePublicLeaveView(APIView):

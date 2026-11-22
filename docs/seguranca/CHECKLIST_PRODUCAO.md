@@ -24,6 +24,7 @@ Use este documento antes de cada implantação do Elo Terapêutico em ambiente q
 - [ ] `CORS_ALLOWED_ORIGINS` contém somente origens HTTPS aprovadas.
 - [ ] `CSRF_TRUSTED_ORIGINS` contém somente origens HTTPS aprovadas.
 - [ ] `TRUST_PROXY_CLIENT_IP_HEADERS=True` somente quando o backend não pode ser acessado fora do proxy confiável.
+- [ ] `BFF_PROXY_SECRET` (mesmo valor no backend e no frontend) e `BFF_CLIENT_IP_HEADER` estão configurados, para que o rate limit seja por cliente e não global.
 - [ ] `DATABASE_URL` exige TLS quando o provedor suporta.
 - [ ] `REDIS_URL` utiliza autenticação e TLS quando disponível.
 - [ ] `AZURE_STORAGE_CONNECTION_STRING` não aparece em logs, arquivos ou histórico Git.

@@ -1,0 +1,3 @@
+# Cópia byte a byte do worker E2EE do livekit-client (ver frontend/scripts/sync-livekit-worker.mjs).
+# Sem conversão de fim de linha, para continuar idêntica ao pacote em qualquer sistema.
+frontend/public/livekit-client.e2ee.worker.js -text

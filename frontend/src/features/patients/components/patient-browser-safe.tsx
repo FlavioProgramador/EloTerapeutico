@@ -113,7 +113,7 @@ export function PatientBrowserSafe() {
     <div className="space-y-4">
       <header className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-foreground">
+          <h1 className="text-[clamp(28px,3vw,38px)] font-medium tracking-[-0.035em] text-foreground">
             Pacientes
           </h1>
           <p className="mt-1 text-xs text-muted-foreground">
@@ -130,7 +130,7 @@ export function PatientBrowserSafe() {
 
       <PatientMetricsGrid metrics={metricsQuery.data} />
 
-      <section className="grid gap-3 rounded-xl border border-border bg-card p-3 md:grid-cols-[minmax(0,1fr)_13rem]">
+      <section className="grid gap-3 rounded-2xl border border-border bg-card shadow-[0_1px_0_rgba(0,0,0,0.03),0_12px_32px_-24px_rgba(0,0,0,0.28)] p-3 md:grid-cols-[minmax(0,1fr)_13rem]">
         <label className="relative">
           <span className="sr-only">Buscar pacientes</span>
           <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
@@ -160,7 +160,7 @@ export function PatientBrowserSafe() {
       </section>
 
       <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1.85fr)_minmax(20rem,1fr)]">
-        <section className="overflow-hidden rounded-xl border border-border bg-card">
+        <section className="overflow-hidden rounded-2xl border border-border bg-card shadow-[0_1px_0_rgba(0,0,0,0.03),0_12px_32px_-24px_rgba(0,0,0,0.28)]">
           {patientsQuery.isLoading ? (
             <div className="h-72 animate-pulse bg-secondary" />
           ) : patients.length === 0 ? (
@@ -186,12 +186,12 @@ export function PatientBrowserSafe() {
                       <p className="truncate text-sm font-semibold text-foreground">
                         {patient.display_name}
                       </p>
-                      <p className="mt-1 text-[10px] text-muted-foreground">
+                      <p className="mt-1 text-xs text-muted-foreground">
                         {patient.masked_cpf}
                       </p>
                     </div>
                   </div>
-                  <div className="min-w-0 text-[11px] text-muted-foreground">
+                  <div className="min-w-0 text-xs text-muted-foreground">
                     <p className="truncate">
                       {patient.phone || "Sem telefone"}
                     </p>
@@ -209,7 +209,7 @@ export function PatientBrowserSafe() {
             </div>
           )}
 
-          <footer className="flex items-center justify-between border-t border-border px-4 py-3 text-[11px] text-muted-foreground">
+          <footer className="flex items-center justify-between border-t border-border px-4 py-3 text-xs text-muted-foreground">
             <span>
               Mostrando {patients.length} de{" "}
               {patientsQuery.data?.pagination.count ?? 0}
@@ -241,7 +241,7 @@ export function PatientBrowserSafe() {
           </footer>
         </section>
 
-        <aside className="rounded-xl border border-border bg-card p-4">
+        <aside className="rounded-2xl border border-border bg-card shadow-[0_1px_0_rgba(0,0,0,0.03),0_12px_32px_-24px_rgba(0,0,0,0.28)] p-4">
           {selected ? (
             <div className="space-y-4">
               <div>
@@ -253,7 +253,7 @@ export function PatientBrowserSafe() {
                 </p>
               </div>
               <div className="rounded-lg border border-border bg-secondary/20 p-3">
-                <p className="flex items-center gap-2 text-[10px] font-semibold text-muted-foreground">
+                <p className="flex items-center gap-2 text-xs font-semibold text-muted-foreground">
                   <CalendarDays className="h-4 w-4 text-primary" /> Próxima
                   sessão
                 </p>

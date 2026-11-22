@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import ipaddress
 import re
+import secrets
 
 from django.conf import settings
 
@@ -22,6 +23,25 @@ def _valid_ip(value: object) -> str | None:
         return str(ipaddress.ip_address(candidate))
     except ValueError:
         return None
+
+
+def _bff_client_ip(request) -> str | None:
+    """IP do navegador repassado pelo BFF, aceito só com o segredo compartilhado.
+
+    O Next.js chama o Django pelo servidor, então ``REMOTE_ADDR`` é o IP do BFF.
+    O BFF envia o IP real em ``X-Elo-Client-IP`` junto com ``X-Elo-Proxy-Token``;
+    sem o token correto o cabeçalho é ignorado, mesmo que o backend seja público.
+    """
+
+    expected = str(getattr(settings, "BFF_PROXY_SECRET", "") or "")
+    if not expected:
+        return None
+    supplied = str(request.META.get("HTTP_X_ELO_PROXY_TOKEN", "") or "")
+    if not supplied or not secrets.compare_digest(
+        supplied.encode("utf-8"), expected.encode("utf-8")
+    ):
+        return None
+    return _valid_ip(request.META.get("HTTP_X_ELO_CLIENT_IP"))
 
 
 def _forwarded_ip(request) -> str | None:
@@ -58,10 +78,20 @@ def _request_id(request) -> str | None:
     return None
 
 
+def client_ip(request) -> str | None:
+    """IP do cliente final: BFF autenticado, depois proxy confiável, depois a conexão."""
+
+    return (
+        _bff_client_ip(request)
+        or _forwarded_ip(request)
+        or _valid_ip(request.META.get("REMOTE_ADDR"))
+    )
+
+
 def extract_request_context(request=None) -> AuditRequestContext:
     if request is None:
         return AuditRequestContext(ip_address=None, user_agent="", request_id=None)
-    ip_address = _forwarded_ip(request) or _valid_ip(request.META.get("REMOTE_ADDR"))
+    ip_address = client_ip(request)
     user_agent = clean_text(
         request.META.get("HTTP_USER_AGENT", ""),
         max_length=MAX_USER_AGENT_LENGTH,
@@ -73,4 +103,4 @@ def extract_request_context(request=None) -> AuditRequestContext:
     )
 
 
-__all__ = ["extract_request_context"]
+__all__ = ["client_ip", "extract_request_context"]

@@ -99,9 +99,16 @@ export function FinanceiroDashboard() {
           onDelete={(id) => page.remove.mutate(id)}
           onRefund={(id) => page.refund.mutate(id)}
           onEdit={(id) => {
-            import("sonner").then(({ toast }) =>
-              toast.info("Edição de transação será implementada em breve."),
-            );
+            const tx = page.visibleTransactions.find((t) => t.id === id);
+            if (!tx) return;
+            if (tx.status === "refunded") {
+              import("sonner").then(({ toast }) =>
+                toast.info("Transações estornadas não podem ser editadas."),
+              );
+              return;
+            }
+            page.setEditingTransaction(tx);
+            page.setModal("transaction");
           }}
           actionPending={
             page.markPaid.isPending ||
@@ -116,7 +123,11 @@ export function FinanceiroDashboard() {
         open={page.modal === "transaction"}
         mode={page.tab === "expense" ? "expense" : "income"}
         patients={page.patients}
-        onClose={() => page.setModal(null)}
+        transaction={page.editingTransaction}
+        onClose={() => {
+          page.setModal(null);
+          page.setEditingTransaction(null);
+        }}
       />
       <FinanceiroSubscriptionModal
         open={page.modal === "subscription"}

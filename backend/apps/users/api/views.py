@@ -20,6 +20,8 @@ from rest_framework_simplejwt.exceptions import TokenError
 from rest_framework_simplejwt.tokens import RefreshToken
 from rest_framework_simplejwt.views import TokenRefreshView
 
+from apps.core.ratelimit import client_ip_key
+
 from ..models import AuthSession, PracticeSettings, User, WorkingHours
 from ..services.sessions import (
     SESSION_CLAIM,
@@ -68,7 +70,7 @@ def _current_session_id(request):
 
 
 @extend_schema(tags=["auth"])
-@method_decorator(ratelimit(key="ip", rate="10/m", block=True, method="POST"), name="post")
+@method_decorator(ratelimit(key=client_ip_key, rate="10/m", block=True, method="POST"), name="post")
 class RegisterView(generics.CreateAPIView):
     queryset = User.objects.all()
     serializer_class = RegisterSerializer
@@ -90,7 +92,7 @@ class RegisterView(generics.CreateAPIView):
 
 
 @extend_schema(tags=["auth"])
-@method_decorator(ratelimit(key="ip", rate="5/m", block=True, method="POST"), name="post")
+@method_decorator(ratelimit(key=client_ip_key, rate="5/m", block=True, method="POST"), name="post")
 class LoginView(APIView):
     permission_classes = [AllowAny]
     authentication_classes = []
@@ -303,7 +305,7 @@ class HealthCheckView(APIView):
 
 
 @extend_schema(tags=["auth"])
-@method_decorator(ratelimit(key="ip", rate="3/h", block=True, method="POST"), name="post")
+@method_decorator(ratelimit(key=client_ip_key, rate="3/h", block=True, method="POST"), name="post")
 class PasswordResetRequestView(APIView):
     permission_classes = [AllowAny]
     authentication_classes = []

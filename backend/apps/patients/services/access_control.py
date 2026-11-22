@@ -117,6 +117,52 @@ def can_access_patient(
     return False
 
 
+def clinical_record_access_q(user, *, capability: str = "records.view") -> Q:
+    """Como ``patient_access_q``, limitado a tenants onde o papel tem a capability clínica."""
+
+    from apps.organizations.permissions.capabilities import ROLE_CAPABILITIES
+
+    if not user or not getattr(user, "is_authenticated", False):
+        return Q(pk__in=[])
+    clinical_roles = [role for role, caps in ROLE_CAPABILITIES.items() if capability in caps]
+    clinical_orgs = OrganizationMembership.objects.filter(
+        user=user,
+        status=OrganizationMembership.Status.ACTIVE,
+        role__in=clinical_roles,
+    ).values_list("organization_id", flat=True)
+    return patient_access_q(user) & Q(organization_id__in=clinical_orgs)
+
+
+def can_access_clinical_record(
+    user,
+    patient,
+    *,
+    membership=None,
+    capability: str = "records.view",
+) -> bool:
+    """Autoriza o prontuário: vínculo com o paciente e capability clínica.
+
+    Papéis administrativos (financeiro, recepção, somente leitura) enxergam o
+    cadastro do paciente, mas não anamnese, evoluções, metas ou anexos clínicos.
+    """
+
+    from apps.organizations.permissions import has_capability
+
+    membership = _resolve_membership(
+        user,
+        organization_id=patient.organization_id,
+        membership=membership,
+    )
+    if not has_capability(membership, capability):
+        return False
+    return can_access_patient(
+        user,
+        patient,
+        membership=membership,
+        allow_secretary=False,
+    )
+
+
 def can_manage_patient(user, patient, *, membership=None) -> bool:
     """Autoriza alteração apenas no mesmo tenant e para papéis com escrita."""
 

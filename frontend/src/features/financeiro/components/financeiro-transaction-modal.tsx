@@ -7,9 +7,12 @@ import { useForm, useWatch } from "react-hook-form";
 import { Button } from "@/components/ui/button";
 import { Input, Textarea } from "@/components/ui/input";
 import { Modal } from "@/components/ui/modal";
-import type { Patient } from "@/types";
+import type { FinancialTransaction, Patient } from "@/types";
 
-import { useCreateTransaction } from "../hooks/use-financeiro";
+import {
+  useCreateTransaction,
+  useUpdateTransaction,
+} from "../hooks/use-financeiro";
 import {
   transactionSchema,
   type TransactionFormData,
@@ -20,6 +23,8 @@ interface Props {
   mode: "income" | "expense";
   patients: Patient[];
   onClose: () => void;
+  /** Quando informado, o modal edita esta transação em vez de criar uma nova. */
+  transaction?: FinancialTransaction | null;
 }
 
 export function FinanceiroTransactionModal({
@@ -27,8 +32,12 @@ export function FinanceiroTransactionModal({
   mode,
   patients,
   onClose,
+  transaction = null,
 }: Props) {
-  const mutation = useCreateTransaction();
+  const isEditing = transaction !== null;
+  const createMutation = useCreateTransaction();
+  const updateMutation = useUpdateTransaction(transaction?.id ?? 0);
+  const mutation = isEditing ? updateMutation : createMutation;
   const today = new Date().toISOString().slice(0, 10);
   const form = useForm<TransactionFormData>({
     resolver: zodResolver(transactionSchema),
@@ -49,7 +58,22 @@ export function FinanceiroTransactionModal({
   const formType = useWatch({ control: form.control, name: "type" });
 
   useEffect(() => {
-    if (open) {
+    if (open && transaction && transaction.status !== "refunded") {
+      form.reset({
+        type: transaction.type,
+        category: transaction.category,
+        amount: String(transaction.amount).replace(".", ","),
+        status: transaction.status,
+        due_date: transaction.due_date,
+        payment_method: transaction.payment_method ?? "uninformed",
+        payment_date: transaction.payment_date?.slice(0, 10) ?? "",
+        payment_link: transaction.payment_link ?? "",
+        description: transaction.description,
+        patient: transaction.patient,
+        appointment: transaction.appointment,
+        notes: transaction.notes ?? "",
+      });
+    } else if (open) {
       form.reset({
         type: mode,
         category: mode === "income" ? "session" : "other",
@@ -65,10 +89,11 @@ export function FinanceiroTransactionModal({
         notes: "",
       });
     }
-  }, [open, mode, today, form]);
+  }, [open, mode, today, form, transaction]);
 
   const submit = form.handleSubmit((data) => {
-    mutation.mutate(
+    const run = isEditing ? updateMutation.mutate : createMutation.mutate;
+    run(
       {
         ...data,
         amount: Number(data.amount.replace(",", ".")),
@@ -85,9 +110,11 @@ export function FinanceiroTransactionModal({
     <Modal
       isOpen={open}
       onClose={onClose}
-      title="Nova transação"
+      title={isEditing ? "Editar transação" : "Nova transação"}
       description={
-        mode === "income"
+        isEditing
+          ? "Ajuste os dados do lançamento."
+          : mode === "income"
           ? "Registre uma receita ou cobrança a receber."
           : "Registre uma despesa ou conta a pagar."
       }
@@ -230,7 +257,7 @@ export function FinanceiroTransactionModal({
             Cancelar
           </Button>
           <Button type="submit" isLoading={mutation.isPending}>
-            Criar
+            {isEditing ? "Salvar" : "Criar"}
           </Button>
         </div>
       </form>

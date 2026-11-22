@@ -21,6 +21,8 @@ import {
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
+import { PageHeader } from "@/components/ui/page-header";
+import { SegmentedTabs } from "@/components/ui/segmented-tabs";
 import { Card, CardContent } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { getPublicIntegrationError } from "@/lib/errors/public-error";
@@ -116,7 +118,7 @@ export function CommunicationsPage() {
   const tabs: Array<[Tab, string]> = [
     ["overview", "Visão geral"],
     ["history", "Histórico"],
-    ["templates", "Templates"],
+    ["templates", "Modelos"],
     ["automations", "Automações"],
     ["channels", "Canais"],
   ];
@@ -145,65 +147,41 @@ export function CommunicationsPage() {
   }
 
   return (
-    <main className="min-h-full bg-background p-4 sm:p-6 lg:p-8">
-      <div className="mx-auto max-w-7xl">
-        <header className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <div className="flex items-center gap-2 text-xs font-semibold text-primary">
-              <MessageSquare className="h-4 w-4" aria-hidden="true" />
-              Central operacional
-            </div>
-            <h1 className="mt-2 text-2xl font-bold tracking-tight text-foreground">
-              Comunicações
-            </h1>
-            <p className="mt-1 text-sm text-muted-foreground">
-              Centralize mensagens, lembretes e notificações dos seus pacientes.
-            </p>
-          </div>
-          <Button onClick={() => setNewOpen(true)}>
-            <Plus className="mr-2 h-4 w-4" aria-hidden="true" />
-            Nova comunicação
-          </Button>
-        </header>
+    <div className="mx-auto grid max-w-[1400px] grid-cols-[minmax(0,1fr)] gap-5">
+      <div className="contents">
+        <PageHeader
+          title="Comunicações"
+          description="Lembretes, confirmações e mensagens enviadas aos pacientes."
+          actions={
+            <Button onClick={() => setNewOpen(true)} leftIcon={<Plus className="h-4 w-4" aria-hidden="true" />}>
+              Nova comunicação
+            </Button>
+          }
+        />
 
-        <nav
-          className="mt-7 flex gap-1 overflow-x-auto rounded-xl border border-border bg-card p-1"
-          aria-label="Seções de comunicações"
-        >
-          {tabs.map(([value, label]) => (
-            <button
-              key={value}
-              type="button"
-              onClick={() => setTab(value)}
-              className={cn(
-                "whitespace-nowrap rounded-lg px-4 py-2 text-xs font-semibold transition",
-                tab === value
-                  ? "bg-primary text-primary-foreground"
-                  : "text-muted-foreground hover:bg-secondary hover:text-foreground",
-              )}
-              aria-current={tab === value ? "page" : undefined}
-            >
-              {label}
-            </button>
-          ))}
-        </nav>
+        <SegmentedTabs
+          ariaLabel="Seções de comunicações"
+          value={tab}
+          onChange={setTab}
+          items={tabs.map(([value, label]) => ({ id: value, label }))}
+        />
 
         {tab === "overview" && (
-          <section className="mt-6 grid gap-6">
-            <div className="flex justify-end">
-              <label htmlFor="communications-period" className="sr-only">
-                Período dos indicadores
-              </label>
-              <select
-                id="communications-period"
+          <section className="grid gap-5">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <p className="text-[13px] text-muted-foreground">Indicadores do período</p>
+              <SegmentedTabs
+                ariaLabel="Período dos indicadores"
+                variant="filter"
+                size="sm"
                 value={period}
-                onChange={(event) => setPeriod(event.target.value)}
-                className="h-11 rounded-lg border border-input bg-card px-3 text-base"
-              >
-                <option value="7">Esta semana</option>
-                <option value="30">Últimos 30 dias</option>
-                <option value="90">Últimos 90 dias</option>
-              </select>
+                onChange={setPeriod}
+                items={[
+                  { id: "7", label: "7 dias" },
+                  { id: "30", label: "30 dias" },
+                  { id: "90", label: "90 dias" },
+                ]}
+              />
             </div>
             {dashboard.isLoading && (
               <div className="flex min-h-56 items-center justify-center text-sm text-muted-foreground">
@@ -224,7 +202,7 @@ export function CommunicationsPage() {
             )}
             {dashboard.data && (
               <>
-                <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
+                <div className="grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-5">
                   <Metric
                     title="Enviadas no período"
                     value={dashboard.data.metrics.total}
@@ -259,7 +237,7 @@ export function CommunicationsPage() {
                 <div className="grid gap-4 lg:grid-cols-2">
                   <Card>
                     <CardContent className="p-5">
-                      <h2 className="text-sm font-bold">
+                      <h2 className="text-[15px] font-medium">
                         Comunicações por canal
                       </h2>
                       <div className="mt-5 grid gap-4">
@@ -270,13 +248,13 @@ export function CommunicationsPage() {
                         )}
                         {dashboard.data.by_channel.map((item) => (
                           <div key={item.channel}>
-                            <div className="mb-1 flex justify-between text-xs">
+                            <div className="mb-1.5 flex justify-between text-[13px]">
                               <span>{channelLabel[item.channel]}</span>
-                              <b>{item.total}</b>
+                              <b className="font-mono text-xs font-normal text-muted-foreground">{item.total}</b>
                             </div>
                             <div className="h-2 rounded-full bg-secondary">
                               <div
-                                className="h-2 rounded-full bg-primary"
+                                className="h-2 origin-left rounded-full bg-brand motion-safe:animate-[grow-x_0.8s_cubic-bezier(.2,.8,.2,1)_both]"
                                 style={{
                                   width: `${Math.max(6, (item.total / maxChannel) * 100)}%`,
                                 }}
@@ -289,7 +267,7 @@ export function CommunicationsPage() {
                   </Card>
                   <Card>
                     <CardContent className="p-5">
-                      <h2 className="text-sm font-bold">Status da operação</h2>
+                      <h2 className="text-[15px] font-medium">Status da operação</h2>
                       <div className="mt-5 flex flex-wrap gap-2">
                         {dashboard.data.by_status.length === 0 && (
                           <p className="text-xs text-muted-foreground">
@@ -300,7 +278,7 @@ export function CommunicationsPage() {
                           <span
                             key={item.status}
                             className={cn(
-                              "rounded-full border px-3 py-1.5 text-xs font-bold",
+                              "rounded-full border px-3 py-1.5 text-xs font-medium",
                               statusTone(item.status),
                             )}
                           >
@@ -317,19 +295,19 @@ export function CommunicationsPage() {
         )}
 
         {tab === "history" && (
-          <section className="mt-6">
-            <div className="grid gap-3 rounded-xl border border-border bg-card p-4 md:grid-cols-[1fr_180px_180px]">
+          <section className="grid gap-4">
+            <div className="grid gap-3 rounded-2xl border border-border bg-card shadow-[0_1px_0_rgba(0,0,0,0.03),0_12px_32px_-24px_rgba(0,0,0,0.28)] p-4 md:grid-cols-[1fr_180px_180px]">
               <label className="relative">
                 <span className="sr-only">Buscar comunicações</span>
                 <Search
-                  className="absolute left-3 top-3.5 h-4 w-4 text-muted-foreground"
+                  className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
                   aria-hidden="true"
                 />
                 <input
                   value={search}
                   onChange={(event) => setSearch(event.target.value)}
-                  placeholder="Buscar paciente, assunto ou origem..."
-                  className="h-11 w-full rounded-lg border border-input bg-background pl-10 pr-3 text-base"
+                  placeholder="Buscar paciente, assunto ou origem"
+                  className="h-10 w-full rounded-full border border-border bg-card pl-10 pr-4 text-sm outline-none transition focus:border-brand focus:ring-4 focus:ring-brand/15"
                 />
               </label>
               <label>
@@ -337,7 +315,7 @@ export function CommunicationsPage() {
                 <select
                   value={channel}
                   onChange={(event) => setChannel(event.target.value)}
-                  className="h-11 w-full rounded-lg border border-input bg-background px-3 text-base"
+                  className="h-10 w-full rounded-full border border-border bg-card px-4 text-sm outline-none transition focus:border-brand focus:ring-4 focus:ring-brand/15"
                 >
                   <option value="">Todos os canais</option>
                   {Object.entries(channelLabel).map(([value, label]) => (
@@ -348,11 +326,11 @@ export function CommunicationsPage() {
                 </select>
               </label>
               <label>
-                <span className="sr-only">Filtrar por status</span>
+                <span className="sr-only">Filtrar por situação</span>
                 <select
                   value={status}
                   onChange={(event) => setStatus(event.target.value)}
-                  className="h-11 w-full rounded-lg border border-input bg-background px-3 text-base"
+                  className="h-10 w-full rounded-full border border-border bg-card px-4 text-sm outline-none transition focus:border-brand focus:ring-4 focus:ring-brand/15"
                 >
                   <option value="">Todos os status</option>
                   {Object.entries(statusLabel).map(([value, label]) => (
@@ -363,7 +341,7 @@ export function CommunicationsPage() {
                 </select>
               </label>
             </div>
-            <div className="mt-4 overflow-hidden rounded-xl border border-border bg-card">
+            <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-[0_1px_0_rgba(0,0,0,0.03),0_12px_32px_-24px_rgba(0,0,0,0.28)]">
               {communications.isLoading && (
                 <div className="flex min-h-64 items-center justify-center text-sm text-muted-foreground">
                   <Loader2
@@ -471,14 +449,14 @@ export function CommunicationsPage() {
               <Card key={template.id}>
                 <CardContent className="p-5">
                   <div className="flex items-start justify-between gap-3">
-                    <span className="grid h-10 w-10 place-items-center rounded-xl bg-primary/10 text-primary">
+                    <span className="grid h-10 w-10 place-items-center rounded-xl border border-border bg-secondary text-foreground">
                       <FileText className="h-5 w-5" aria-hidden="true" />
                     </span>
                     <span className="rounded-full border border-border px-2 py-1 text-xs">
                       {template.is_system_template ? "Sistema" : "Personalizado"}
                     </span>
                   </div>
-                  <h2 className="mt-4 text-sm font-bold">{template.name}</h2>
+                  <h2 className="mt-4 text-[15px] font-medium">{template.name}</h2>
                   <p className="mt-2 line-clamp-3 text-xs text-muted-foreground">
                     {template.body_template}
                   </p>
@@ -506,7 +484,7 @@ export function CommunicationsPage() {
             {automations.data?.map((automation) => (
               <div
                 key={automation.id}
-                className="flex flex-col gap-4 rounded-xl border border-border bg-card p-5 md:flex-row md:items-center md:justify-between"
+                className="flex flex-col gap-4 rounded-2xl border border-border bg-card shadow-[0_1px_0_rgba(0,0,0,0.03),0_12px_32px_-24px_rgba(0,0,0,0.28)] p-5 md:flex-row md:items-center md:justify-between"
               >
                 <div>
                   <div className="flex items-center gap-2">
@@ -514,7 +492,7 @@ export function CommunicationsPage() {
                       className="h-4 w-4 text-primary"
                       aria-hidden="true"
                     />
-                    <h2 className="text-sm font-bold">{automation.name}</h2>
+                    <h2 className="text-[15px] font-medium">{automation.name}</h2>
                   </div>
                   <p className="mt-2 text-xs text-muted-foreground">
                     {automation.event_type} · {automation.template_name} ·{" "}
@@ -559,7 +537,7 @@ export function CommunicationsPage() {
         )}
 
         {tab === "channels" && (
-          <section className="mt-6">
+          <section className="grid gap-4">
             {channels.isLoading && (
               <div className="flex min-h-64 items-center justify-center text-sm text-muted-foreground">
                 <Loader2
@@ -595,7 +573,7 @@ export function CommunicationsPage() {
                       <CardContent className="p-0">
                         <div className="p-5">
                           <div className="flex items-start justify-between gap-3">
-                            <span className="grid h-11 w-11 place-items-center rounded-xl bg-primary/10 text-primary">
+                            <span className="grid h-11 w-11 place-items-center rounded-xl border border-border bg-secondary text-foreground">
                               <Icon className="h-5 w-5" aria-hidden="true" />
                             </span>
                             <span
@@ -611,7 +589,7 @@ export function CommunicationsPage() {
                               }
                             </span>
                           </div>
-                          <h2 className="mt-4 text-sm font-bold">
+                          <h2 className="mt-4 text-[15px] font-medium">
                             {channelLabel[item.channel]}
                           </h2>
                           <p className="mt-2 text-xs text-muted-foreground">
@@ -726,6 +704,6 @@ export function CommunicationsPage() {
           onClose={() => setSelectedChannel(null)}
         />
       )}
-    </main>
+    </div>
   );
 }

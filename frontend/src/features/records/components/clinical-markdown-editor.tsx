@@ -110,7 +110,7 @@ export function ClinicalMarkdownEditor({
         placeholder="Registre a evolução clínica, intervenções e observações relevantes..."
         className="min-h-64 w-full resize-y bg-transparent p-4 text-sm leading-6 text-foreground outline-none placeholder:text-muted-foreground/70"
       />
-      <div className="flex items-center justify-between border-t border-border px-3 py-2 text-[11px] text-muted-foreground">
+      <div className="flex items-center justify-between border-t border-border px-3 py-2 text-xs text-muted-foreground">
         <span>Markdown seguro: negrito, itálico e listas.</span>
         <span>
           {value.length.toLocaleString("pt-BR")} /{" "}

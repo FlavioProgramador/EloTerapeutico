@@ -1,27 +1,42 @@
 "use client";
 
-import { Clock3, LockKeyhole, Plus } from "lucide-react";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { LockKeyhole, MapPin, Plus, Video, X } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+
+import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import {
-  addDays,
-  buildMonthDays,
-  isSameDay,
-  startOfWeek,
-} from "../lib/calendar.mjs";
+
+import { addDays, buildMonthDays, isSameDay, startOfWeek } from "../lib/calendar.mjs";
 import type { AgendaAppointment, ScheduleBlock } from "../types";
 import { StatusBadge } from "./agenda-ui";
 
 const weekdays = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
+const time = new Intl.DateTimeFormat("pt-BR", { hour: "2-digit", minute: "2-digit" });
 
-function eventTone(status: string) {
-  if (status === "confirmed")
-    return "border-primary/30 bg-primary/10 text-primary";
-  if (status === "completed")
-    return "border-success/30 bg-success/10 text-success";
-  if (status === "missed" || status === "cancelled")
-    return "border-destructive/30 bg-destructive/10 text-destructive";
-  return "border-warning/30 bg-warning/10 text-warning";
+/** Cor da situação: a mesma na legenda, nos pontos do mês e nas faixas da semana. */
+export const STATUS_COLOR: Record<string, string> = {
+  confirmed: "bg-brand",
+  scheduled: "bg-warning",
+  completed: "bg-success",
+  missed: "bg-danger",
+  cancelled: "bg-border-strong",
+  rescheduled: "bg-border-strong",
+};
+const STATUS_BORDER: Record<string, string> = {
+  confirmed: "border-l-brand",
+  scheduled: "border-l-warning",
+  completed: "border-l-success",
+  missed: "border-l-danger",
+  cancelled: "border-l-border-strong",
+  rescheduled: "border-l-border-strong",
+};
+
+function byStart(left: AgendaAppointment, right: AgendaAppointment) {
+  return +new Date(left.start_time) - +new Date(right.start_time);
 }
+
+/* ------------------------------------------------------------------ mês */
 
 export function MonthView({
   currentDate,
@@ -29,94 +44,379 @@ export function MonthView({
   blocks,
   onSelectDate,
   onSelectAppointment,
+  onNewAppointment,
 }: {
   currentDate: Date;
   appointments: AgendaAppointment[];
   blocks: ScheduleBlock[];
   onSelectDate: (date: Date) => void;
   onSelectAppointment: (appointment: AgendaAppointment) => void;
+  onNewAppointment: (date: Date, time?: string) => void;
 }) {
+  const reduce = useReducedMotion();
   const days = buildMonthDays(currentDate);
+  const today = new Date();
+  const [open, setOpen] = useState<{ date: Date; rect: DOMRect } | null>(null);
+  const triggerRef = useRef<HTMLButtonElement | null>(null);
+
+  const closeDay = () => {
+    setOpen(null);
+    requestAnimationFrame(() => triggerRef.current?.focus());
+  };
+
   return (
-    <div className="min-w-[880px]">
-      <div className="grid grid-cols-7 border-b border-border bg-secondary/20 text-center text-xs font-semibold text-muted-foreground">
-        {weekdays.map((weekday) => (
-          <div key={weekday} className="px-2 py-3">
+    <div className="px-3 pb-4 pt-3 sm:px-[18px]">
+      <div className="mb-2 grid grid-cols-7 gap-1.5 sm:gap-2" aria-hidden="true">
+        {weekdays.map((weekday, index) => (
+          <span
+            key={weekday}
+            className={cn(
+              "rounded-full bg-secondary py-1.5 text-center text-xs font-medium text-muted-foreground max-sm:tracking-normal",
+              index === today.getDay() && "bg-card font-medium text-foreground shadow-[inset_0_0_0_1px_hsl(var(--border-strong))]",
+            )}
+          >
             {weekday}
-          </div>
+          </span>
         ))}
       </div>
-      <div className="grid grid-cols-7">
-        {days.map((date) => {
-          const items = appointments.filter((item) =>
-            isSameDay(item.start_time, date),
-          );
-          const dayBlocks = blocks.filter((item) =>
-            isSameDay(item.start_time, date),
-          );
-          const currentMonth = date.getMonth() === currentDate.getMonth();
+      <div className="grid grid-cols-7 gap-1.5 sm:gap-2">
+        {days.map((date, index) => {
+          const items = appointments.filter((item) => isSameDay(item.start_time, date)).sort(byStart);
+          const blocked = blocks.some((item) => isSameDay(item.start_time, date));
+          const inMonth = date.getMonth() === currentDate.getMonth();
+          const isToday = isSameDay(date, today);
+          const weekend = date.getDay() === 0 || date.getDay() === 6;
+          const label = `${date.toLocaleDateString("pt-BR", { day: "numeric", month: "long" })}, ${
+            items.length ? `${items.length} ${items.length === 1 ? "sessão" : "sessões"}` : "sem sessões"
+          }${blocked ? ", com horário bloqueado" : ""}`;
           return (
-            <button
+            <motion.button
               type="button"
               key={date.toISOString()}
-              onClick={() => onSelectDate(date)}
+              aria-label={label}
+              onClick={(event) => {
+                triggerRef.current = event.currentTarget;
+                setOpen({ date, rect: event.currentTarget.getBoundingClientRect() });
+              }}
+              initial={reduce ? false : { opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.4, delay: Math.min(index * 0.012, 0.4), ease: [0.2, 0.8, 0.2, 1] }}
               className={cn(
-                "min-h-32 border-b border-r border-border p-2 text-left transition hover:bg-secondary/20",
-                !currentMonth && "bg-secondary/10 text-muted-foreground/60",
+                "relative flex min-h-16 min-w-0 flex-col gap-1.5 rounded-[14px] border border-transparent p-1.5 text-left transition sm:min-h-[112px] sm:p-2",
+                "hover:-translate-y-px hover:border-border-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                inMonth ? (weekend ? "bg-secondary/55" : "bg-secondary") : "border-dashed border-border bg-transparent text-muted-foreground",
               )}
             >
               <span
                 className={cn(
-                  "mb-2 grid size-7 place-items-center rounded-full text-xs font-semibold",
-                  isSameDay(date, new Date()) &&
-                    "bg-primary text-primary-foreground",
+                  "grid size-[26px] place-items-center rounded-full text-[13px] font-medium",
+                  isToday && "bg-foreground text-background",
+                  !isToday && date < today && "text-muted-foreground",
                 )}
               >
                 {date.getDate()}
               </span>
-              <div className="space-y-1">
-                {items.slice(0, 3).map((item) => (
+              <span className="hidden min-w-0 flex-col gap-1 sm:flex">
+                {items.slice(0, 2).map((item) => (
                   <span
                     key={item.id}
-                    role="button"
-                    tabIndex={0}
-                    onClick={(event) => {
-                      event.stopPropagation();
-                      onSelectAppointment(item);
-                    }}
-                    onKeyDown={(event) => {
-                      if (event.key === "Enter") onSelectAppointment(item);
-                    }}
-                    className={cn(
-                      "block truncate rounded border px-1.5 py-1 text-[10px] font-semibold",
-                      eventTone(item.status),
-                    )}
+                    className="flex min-w-0 items-center gap-1.5 rounded-[7px] border border-border bg-card px-1.5 py-[3px] text-xs"
                   >
-                    {new Date(item.start_time).toLocaleTimeString("pt-BR", {
-                      hour: "2-digit",
-                      minute: "2-digit",
-                    })}{" "}
-                    {item.patient_name}
+                    <i aria-hidden="true" className={cn("size-[7px] shrink-0 rounded-full", STATUS_COLOR[item.status])} />
+                    <b className="shrink-0 font-mono text-xs font-medium text-muted-foreground">
+                      {time.format(new Date(item.start_time))}
+                    </b>
+                    <span className="truncate">{item.patient_name}</span>
                   </span>
                 ))}
-                {dayBlocks.slice(0, 1).map((item) => (
-                  <span
-                    key={`block-${item.id}`}
-                    className="flex items-center gap-1 truncate rounded border border-border bg-secondary px-1.5 py-1 text-[10px] text-muted-foreground"
-                  >
-                    <LockKeyhole className="size-3" /> Bloqueado
-                  </span>
-                ))}
-                {items.length > 3 && (
-                  <span className="block text-[10px] font-semibold text-primary">
-                    +{items.length - 3} consultas
+                {items.length > 2 && <span className="pl-1 text-xs text-muted-foreground">+ {items.length - 2} mais</span>}
+                {blocked && (
+                  <span className="flex items-center gap-1 pl-1 text-xs text-muted-foreground">
+                    <LockKeyhole aria-hidden="true" className="size-3" /> Bloqueado
                   </span>
                 )}
-              </div>
-            </button>
+              </span>
+              {items.length > 0 && (
+                <span className="absolute bottom-1.5 right-1.5 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-foreground px-1 text-xs font-semibold text-background sm:hidden">
+                  {items.length}
+                </span>
+              )}
+            </motion.button>
           );
         })}
       </div>
+
+      <AnimatePresence>
+        {open && (
+          <DayCard
+            key={open.date.toISOString()}
+            date={open.date}
+            origin={open.rect}
+            items={appointments.filter((item) => isSameDay(item.start_time, open.date)).sort(byStart)}
+            blocked={blocks.some((item) => isSameDay(item.start_time, open.date))}
+            onClose={closeDay}
+            onSelectAppointment={(item) => {
+              setOpen(null);
+              onSelectAppointment(item);
+            }}
+            onNewAppointment={() => {
+              setOpen(null);
+              onNewAppointment(open.date);
+            }}
+            onOpenDay={() => {
+              setOpen(null);
+              onSelectDate(open.date);
+            }}
+          />
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}
+
+/** O dia clicado cresce até virar um card com as sessões. */
+function DayCard({
+  date,
+  origin,
+  items,
+  blocked,
+  onClose,
+  onSelectAppointment,
+  onNewAppointment,
+  onOpenDay,
+}: {
+  date: Date;
+  origin: DOMRect;
+  items: AgendaAppointment[];
+  blocked: boolean;
+  onClose: () => void;
+  onSelectAppointment: (item: AgendaAppointment) => void;
+  onNewAppointment: () => void;
+  onOpenDay: () => void;
+}) {
+  const reduce = useReducedMotion();
+  const closeRef = useRef<HTMLButtonElement>(null);
+  const [viewport] = useState(() => ({ width: window.innerWidth, height: window.innerHeight }));
+  const width = Math.min(440, viewport.width - 32);
+  // Altura pelo conteúdo: cabeçalho + rodapé + ~60px por sessão, dentro da tela.
+  const height = Math.min(540, viewport.height - 64, Math.max(280, 150 + Math.max(items.length, 1) * 60));
+  const target = { left: (viewport.width - width) / 2, top: (viewport.height - height) / 2, width, height };
+  const from = { left: origin.left, top: origin.top, width: origin.width, height: origin.height };
+  const title = date.toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long" });
+  const online = items.filter((item) => item.modality === "online").length;
+
+  useEffect(() => {
+    closeRef.current?.focus();
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+
+  return (
+    <>
+      <motion.div
+        aria-hidden="true"
+        className="fixed inset-0 z-[60] bg-black/30"
+        onClick={onClose}
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        exit={{ opacity: 0 }}
+      />
+      <motion.div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="day-card-title"
+        className="fixed z-[61] flex flex-col overflow-hidden border border-border bg-card shadow-[0_40px_80px_-30px_rgba(0,0,0,0.45)]"
+        initial={reduce ? { ...target, opacity: 0, borderRadius: 20 } : { ...from, borderRadius: 14 }}
+        animate={{ ...target, opacity: 1, borderRadius: 20 }}
+        exit={reduce ? { opacity: 0 } : { ...from, opacity: 0, borderRadius: 14 }}
+        transition={{ duration: reduce ? 0.15 : 0.45, ease: [0.2, 0.8, 0.2, 1] }}
+      >
+        <motion.div
+          className="flex min-h-0 flex-1 flex-col"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1, transition: { delay: reduce ? 0 : 0.2 } }}
+          exit={{ opacity: 0, transition: { duration: 0.1 } }}
+        >
+          <div className="flex items-start justify-between gap-3 border-b border-border px-5 pb-3 pt-[18px]">
+            <div>
+              <h3 id="day-card-title" className="text-[22px] font-medium tracking-[-0.03em]">
+                {title.charAt(0).toUpperCase() + title.slice(1)}
+              </h3>
+              <p className="text-[13px] text-muted-foreground">
+                {items.length
+                  ? `${items.length} ${items.length === 1 ? "sessão" : "sessões"}${online ? ` · ${online} por vídeo` : ""}`
+                  : blocked
+                    ? "Horário bloqueado"
+                    : "Dia livre"}
+              </p>
+            </div>
+            <Button ref={closeRef} size="icon" variant="outline" aria-label="Fechar" onClick={onClose}>
+              <X className="size-4" />
+            </Button>
+          </div>
+          <div className="flex-1 overflow-y-auto px-3 py-2">
+            {items.length === 0 ? (
+              <p className="px-3 py-8 text-center text-sm text-muted-foreground">
+                Nenhuma sessão neste dia. Marque uma nova ou bloqueie o horário.
+              </p>
+            ) : (
+              items.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => onSelectAppointment(item)}
+                  className="grid w-full grid-cols-[48px_12px_minmax(0,1fr)_auto] items-center gap-2.5 rounded-xl px-2 py-2.5 text-left transition hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <time className="font-mono text-xs text-muted-foreground">{time.format(new Date(item.start_time))}</time>
+                  <i aria-hidden="true" className={cn("size-2.5 rounded-full", STATUS_COLOR[item.status])} />
+                  <span className="min-w-0">
+                    <b className="block truncate font-medium">{item.patient_name}</b>
+                    <small className="flex items-center gap-1 text-xs text-muted-foreground">
+                      {item.modality === "online" ? (
+                        <Video aria-hidden="true" className="size-3" />
+                      ) : (
+                        <MapPin aria-hidden="true" className="size-3" />
+                      )}
+                      {[item.modality_display, item.duration_display, item.room_name].filter(Boolean).join(" · ")}
+                    </small>
+                  </span>
+                  <StatusBadge status={item.status} />
+                </button>
+              ))
+            )}
+          </div>
+          <div className="flex flex-wrap gap-2 border-t border-border px-4 py-3">
+            <Button size="sm" variant="outline" onClick={onOpenDay}>
+              Ver o dia
+            </Button>
+            <Button size="sm" className="ml-auto" leftIcon={<Plus className="size-4" />} onClick={onNewAppointment}>
+              Nova consulta neste dia
+            </Button>
+          </div>
+        </motion.div>
+      </motion.div>
+    </>
+  );
+}
+
+/* ---------------------------------------------------------- semana e dia */
+
+const HOUR_HEIGHT = 56;
+
+function NowLine({ start }: { start: number }) {
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const id = window.setInterval(() => setNow(new Date()), 60_000);
+    return () => window.clearInterval(id);
+  }, []);
+  const offset = (now.getHours() + now.getMinutes() / 60 - start) * HOUR_HEIGHT;
+  if (offset < 0) return null;
+  return (
+    <span
+      aria-hidden="true"
+      className="pointer-events-none absolute inset-x-0 z-[2] h-0.5 bg-brand before:absolute before:-left-1 before:-top-[3px] before:size-2 before:rounded-full before:bg-brand"
+      style={{ top: offset }}
+    />
+  );
+}
+
+function TimeColumn({
+  date,
+  hours,
+  appointments,
+  blocks,
+  onNewAppointment,
+  onSelectAppointment,
+  wide,
+}: {
+  date: Date;
+  hours: number[];
+  appointments: AgendaAppointment[];
+  blocks: ScheduleBlock[];
+  onNewAppointment: (date: Date, time: string) => void;
+  onSelectAppointment: (appointment: AgendaAppointment) => void;
+  wide?: boolean;
+}) {
+  const first = hours[0];
+  const isToday = isSameDay(date, new Date());
+  const items = appointments.filter((item) => isSameDay(item.start_time, date)).sort(byStart);
+  const dayBlocks = blocks.filter((item) => isSameDay(item.start_time, date));
+  const position = (value: string) => {
+    const at = new Date(value);
+    return (at.getHours() + at.getMinutes() / 60 - first) * HOUR_HEIGHT;
+  };
+
+  return (
+    <div className={cn("relative border-l border-border", isToday && "bg-primary-soft/35")} style={{ height: hours.length * HOUR_HEIGHT }}>
+      {hours.map((hour) => (
+        <button
+          key={hour}
+          type="button"
+          aria-label={`Marcar consulta em ${date.toLocaleDateString("pt-BR")} às ${String(hour).padStart(2, "0")}:00`}
+          onClick={() => onNewAppointment(date, `${String(hour).padStart(2, "0")}:00`)}
+          className="group absolute inset-x-0 border-t border-border/70 transition hover:bg-secondary/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+          style={{ top: (hour - first) * HOUR_HEIGHT, height: HOUR_HEIGHT }}
+        >
+          <Plus aria-hidden="true" className="absolute right-2 top-2 size-3.5 text-muted-foreground opacity-0 transition group-hover:opacity-100" />
+        </button>
+      ))}
+      {dayBlocks.map((item) => {
+        const top = Math.max(0, position(item.start_time));
+        const bottom = Math.min(hours.length * HOUR_HEIGHT, position(item.end_time));
+        if (bottom <= top) return null;
+        return (
+          <span
+            key={`block-${item.id}`}
+            className="pointer-events-none absolute inset-x-1 flex items-start gap-1 rounded-lg bg-[repeating-linear-gradient(45deg,hsl(var(--secondary))_0_6px,transparent_6px_12px)] px-2 py-1 text-xs text-muted-foreground"
+            style={{ top, height: bottom - top }}
+          >
+            <LockKeyhole aria-hidden="true" className="mt-0.5 size-3" /> Bloqueado
+          </span>
+        );
+      })}
+      {items.map((item) => {
+        const top = position(item.start_time);
+        const height = Math.max(28, position(item.end_time) - top - 4);
+        if (top + height < 0 || top > hours.length * HOUR_HEIGHT) return null;
+        return (
+          <button
+            key={item.id}
+            type="button"
+            onClick={() => onSelectAppointment(item)}
+            className={cn(
+              "absolute inset-x-1 z-[1] overflow-hidden rounded-[10px] border border-l-[3px] border-border bg-card px-2 py-1.5 text-left text-xs shadow-sm transition hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+              STATUS_BORDER[item.status],
+            )}
+            style={{ top: top + 2, height }}
+          >
+            <b className="block truncate font-medium">{item.patient_name}</b>
+            <span className="font-mono text-xs text-muted-foreground">
+              {time.format(new Date(item.start_time))}
+              {wide ? ` · ${item.duration_display} · ${item.modality_display}` : ""}
+            </span>
+          </button>
+        );
+      })}
+      {isToday && <NowLine start={first} />}
+    </div>
+  );
+}
+
+function HoursRail({ hours }: { hours: number[] }) {
+  return (
+    <div aria-hidden="true" style={{ height: hours.length * HOUR_HEIGHT }} className="relative">
+      {hours.map((hour, index) => (
+        <span
+          key={hour}
+          className="absolute right-2 -translate-y-1/2 font-mono text-xs text-muted-foreground"
+          style={{ top: index * HOUR_HEIGHT }}
+        >
+          {index === 0 ? "" : `${String(hour).padStart(2, "0")}h`}
+        </span>
+      ))}
     </div>
   );
 }
@@ -138,94 +438,33 @@ export function WeekView({
   const days = Array.from({ length: 7 }, (_, index) => addDays(start, index));
   const hours = Array.from({ length: 14 }, (_, index) => index + 7);
   return (
-    <div className="min-w-[980px]">
-      <div className="grid grid-cols-[72px_repeat(7,minmax(130px,1fr))] border-b border-border bg-secondary/20">
-        <div className="p-3 text-xs font-semibold text-muted-foreground">
-          Horário
-        </div>
+    <div className="min-w-[820px] px-[18px] pb-[18px]">
+      <div className="sticky top-0 z-[3] grid grid-cols-[56px_repeat(7,minmax(0,1fr))] bg-card">
+        <span />
+        {days.map((date) => {
+          const today = isSameDay(date, new Date());
+          return (
+            <div key={date.toISOString()} className="py-2.5 text-center">
+              <span className="block text-xs font-medium text-muted-foreground">{weekdays[date.getDay()]}</span>
+              <b className={cn("text-lg font-medium tracking-[-0.02em]", today && "text-primary")}>{date.getDate()}</b>
+            </div>
+          );
+        })}
+      </div>
+      <div className="grid grid-cols-[56px_repeat(7,minmax(0,1fr))]">
+        <HoursRail hours={hours} />
         {days.map((date) => (
-          <div
+          <TimeColumn
             key={date.toISOString()}
-            className={cn(
-              "border-l border-border p-3 text-center",
-              isSameDay(date, new Date()) && "bg-primary/10",
-            )}
-          >
-            <span className="block text-xs text-muted-foreground">
-              {weekdays[date.getDay()]}
-            </span>
-            <strong className="text-sm">{date.getDate()}</strong>
-          </div>
+            date={date}
+            hours={hours}
+            appointments={appointments}
+            blocks={blocks}
+            onNewAppointment={onNewAppointment}
+            onSelectAppointment={onSelectAppointment}
+          />
         ))}
       </div>
-      {hours.map((hour) => (
-        <div
-          key={hour}
-          className="grid min-h-20 grid-cols-[72px_repeat(7,minmax(130px,1fr))] border-b border-border"
-        >
-          <div className="p-3 text-xs text-muted-foreground">
-            {String(hour).padStart(2, "0")}:00
-          </div>
-          {days.map((date) => {
-            const items = appointments.filter((item) => {
-              const value = new Date(item.start_time);
-              return isSameDay(value, date) && value.getHours() === hour;
-            });
-            const blocked = blocks.some((item) => {
-              const startValue = new Date(item.start_time);
-              const endValue = new Date(item.end_time);
-              return (
-                isSameDay(startValue, date) &&
-                startValue.getHours() <= hour &&
-                endValue.getHours() > hour
-              );
-            });
-            return (
-              <button
-                type="button"
-                key={`${date.toISOString()}-${hour}`}
-                onClick={() =>
-                  onNewAppointment(date, `${String(hour).padStart(2, "0")}:00`)
-                }
-                className={cn(
-                  "group relative border-l border-border p-1 text-left hover:bg-primary/5",
-                  blocked && "bg-secondary/40",
-                )}
-              >
-                {blocked && (
-                  <span className="flex items-center gap-1 text-[10px] text-muted-foreground">
-                    <LockKeyhole className="size-3" /> Indisponível
-                  </span>
-                )}
-                {items.map((item) => (
-                  <span
-                    key={item.id}
-                    role="button"
-                    tabIndex={0}
-                    onClick={(event) => {
-                      event.stopPropagation();
-                      onSelectAppointment(item);
-                    }}
-                    className={cn(
-                      "mb-1 block rounded border p-1.5 text-[10px] font-semibold",
-                      eventTone(item.status),
-                    )}
-                  >
-                    {new Date(item.start_time).toLocaleTimeString("pt-BR", {
-                      hour: "2-digit",
-                      minute: "2-digit",
-                    })}{" "}
-                    · {item.patient_name}
-                  </span>
-                ))}
-                {!blocked && !items.length && (
-                  <Plus className="absolute right-2 top-2 size-3.5 text-primary opacity-0 transition group-hover:opacity-100" />
-                )}
-              </button>
-            );
-          })}
-        </div>
-      ))}
     </div>
   );
 }
@@ -244,97 +483,20 @@ export function DayView({
   onSelectAppointment: (appointment: AgendaAppointment) => void;
 }) {
   const hours = Array.from({ length: 15 }, (_, index) => index + 7);
-  const dayItems = appointments
-    .filter((item) => isSameDay(item.start_time, currentDate))
-    .sort(
-      (left, right) => +new Date(left.start_time) - +new Date(right.start_time),
-    );
   return (
-    <div className="min-w-[680px]">
-      <div className="grid grid-cols-[110px_1fr] border-b border-border bg-secondary/20">
-        <div className="p-4 text-xs font-semibold text-muted-foreground">
-          Horário
-        </div>
-        <div className="border-l border-border p-4 text-center">
-          <span className="block text-xs capitalize text-muted-foreground">
-            {currentDate.toLocaleDateString("pt-BR", { weekday: "long" })}
-          </span>
-          <strong>{currentDate.toLocaleDateString("pt-BR")}</strong>
-        </div>
+    <div className="min-w-[520px] px-[18px] pb-[18px] pt-2">
+      <div className="grid grid-cols-[56px_minmax(0,1fr)]">
+        <HoursRail hours={hours} />
+        <TimeColumn
+          date={currentDate}
+          hours={hours}
+          appointments={appointments}
+          blocks={blocks}
+          onNewAppointment={onNewAppointment}
+          onSelectAppointment={onSelectAppointment}
+          wide
+        />
       </div>
-      {hours.map((hour) => {
-        const items = dayItems.filter(
-          (item) => new Date(item.start_time).getHours() === hour,
-        );
-        const blocked = blocks.some((item) => {
-          const start = new Date(item.start_time);
-          const end = new Date(item.end_time);
-          return (
-            isSameDay(start, currentDate) &&
-            start.getHours() <= hour &&
-            end.getHours() > hour
-          );
-        });
-        return (
-          <button
-            type="button"
-            key={hour}
-            onClick={() =>
-              onNewAppointment(
-                currentDate,
-                `${String(hour).padStart(2, "0")}:00`,
-              )
-            }
-            className="grid min-h-16 w-full grid-cols-[110px_1fr] border-b border-border text-left hover:bg-primary/5"
-          >
-            <span className="p-4 text-xs text-muted-foreground">
-              {String(hour).padStart(2, "0")}:00
-            </span>
-            <span
-              className={cn(
-                "border-l border-border p-2",
-                blocked && "bg-secondary/40",
-              )}
-            >
-              {blocked && (
-                <span className="mb-1 flex items-center gap-1 text-xs text-muted-foreground">
-                  <LockKeyhole className="size-3.5" /> Horário bloqueado
-                </span>
-              )}
-              {items.map((item) => (
-                <span
-                  key={item.id}
-                  role="button"
-                  tabIndex={0}
-                  onClick={(event) => {
-                    event.stopPropagation();
-                    onSelectAppointment(item);
-                  }}
-                  className={cn(
-                    "mb-1 flex items-center justify-between rounded-lg border p-3",
-                    eventTone(item.status),
-                  )}
-                >
-                  <span>
-                    <strong className="block text-sm">
-                      {item.patient_name}
-                    </strong>
-                    <span className="mt-1 flex items-center gap-1 text-xs">
-                      <Clock3 className="size-3" />
-                      {new Date(item.start_time).toLocaleTimeString("pt-BR", {
-                        hour: "2-digit",
-                        minute: "2-digit",
-                      })}{" "}
-                      · {item.duration_display} · {item.modality_display}
-                    </span>
-                  </span>
-                  <StatusBadge status={item.status} />
-                </span>
-              ))}
-            </span>
-          </button>
-        );
-      })}
     </div>
   );
 }

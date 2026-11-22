@@ -13,6 +13,7 @@ from django.core.files.base import ContentFile
 from django.db import models, transaction
 from django.utils import timezone
 
+from apps.core.pdf_engine import HTML, PdfRendererUnavailable
 from apps.records.models import Evolution
 from apps.records.services.evolution_security import has_explicit_records_permission
 from apps.records.services.utils import render_markdown_safely, safe_url_fetcher
@@ -20,10 +21,6 @@ from apps.records.treatment_models import ClinicalExport
 
 logger = logging.getLogger(__name__)
 
-try:
-    from weasyprint import HTML
-except (ImportError, OSError):
-    HTML = None
 
 
 class ExportProcessingError(RuntimeError):
@@ -84,10 +81,11 @@ def _render_export_html(export_obj: ClinicalExport) -> str:
 
 
 def _generate_pdf(export_obj: ClinicalExport) -> bytes:
-    if HTML is None:
-        raise ExportProcessingError("O mecanismo de geração de PDF não está disponível.")
     output = BytesIO()
-    HTML(string=_render_export_html(export_obj), url_fetcher=safe_url_fetcher).write_pdf(output)
+    try:
+        HTML(string=_render_export_html(export_obj), url_fetcher=safe_url_fetcher).write_pdf(output)
+    except PdfRendererUnavailable as exc:
+        raise ExportProcessingError("O mecanismo de geração de PDF não está disponível.") from exc
     return output.getvalue()
 
 

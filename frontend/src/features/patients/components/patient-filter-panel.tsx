@@ -45,7 +45,7 @@ export function PatientFilterPanel({
           <h2 className="text-sm font-semibold text-foreground">
             Filtros avançados
           </h2>
-          <p className="mt-1 text-[11px] text-muted-foreground">
+          <p className="mt-1 text-xs text-muted-foreground">
             Combine critérios administrativos para refinar a listagem.
           </p>
         </div>
@@ -63,7 +63,7 @@ export function PatientFilterPanel({
         {PATIENT_FILTER_SELECTS.map(({ key, label, options }) => (
           <label
             key={key}
-            className="space-y-1 text-[10px] font-semibold text-muted-foreground"
+            className="space-y-1 text-xs font-semibold text-muted-foreground"
           >
             {label}
             <select
@@ -86,7 +86,7 @@ export function PatientFilterPanel({
         ))}
 
         {userRole !== "therapist" && (
-          <label className="space-y-1 text-[10px] font-semibold text-muted-foreground">
+          <label className="space-y-1 text-xs font-semibold text-muted-foreground">
             Profissional (ID)
             <input
               inputMode="numeric"
@@ -103,7 +103,7 @@ export function PatientFilterPanel({
         {INPUTS.map(([key, label, placeholder, type]) => (
           <label
             key={key}
-            className="space-y-1 text-[10px] font-semibold text-muted-foreground"
+            className="space-y-1 text-xs font-semibold text-muted-foreground"
           >
             {label}
             <input

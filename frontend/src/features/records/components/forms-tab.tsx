@@ -178,7 +178,7 @@ export function FormsTab({ patientId }: { patientId: number }) {
               variant="outline"
               onClick={() => handleOpenFill(form.id)}
               leftIcon={<Plus className="h-3 w-3" />}
-              className="text-[10px] text-muted-foreground hover:text-foreground"
+              className="text-xs text-muted-foreground hover:text-foreground"
             >
               {form.id.toUpperCase()}
             </Button>
@@ -190,7 +190,6 @@ export function FormsTab({ patientId }: { patientId: number }) {
       <div className="space-y-4">
         {responses.length === 0 ? (
           <div className="relative flex items-center justify-center rounded-2xl border border-dashed border-border bg-card/50 py-24">
-            <div className="absolute h-40 w-40 rounded-full bg-emerald-500/5 blur-[60px]" />
             <EmptyState
               icon={<FileSpreadsheet className="relative z-10 h-10 w-10 text-emerald-500/40" />}
               title="Nenhum formulário preenchido"
@@ -210,7 +209,6 @@ export function FormsTab({ patientId }: { patientId: number }) {
                   key={resp.id}
                   className="group relative flex flex-col gap-4 overflow-hidden rounded-2xl border border-border/40 bg-card p-5 shadow-sm transition-all hover:border-emerald-500/30 hover:shadow-md"
                 >
-                  <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-emerald-500/40 to-transparent opacity-0 transition-opacity group-hover:opacity-100" />
                   
                   <div className="flex items-start justify-between gap-4">
                     <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-600 transition-colors group-hover:bg-emerald-500/20 dark:text-emerald-400">
@@ -220,7 +218,7 @@ export function FormsTab({ patientId }: { patientId: number }) {
                       variant="ghost"
                       size="icon"
                       onClick={() => handleOpenView(resp)}
-                      className="h-8 w-8 text-sky-600 hover:bg-sky-500/10 hover:text-sky-700"
+                      className="h-8 w-8 text-info hover:bg-info/10 hover:text-info"
                     >
                       <Eye className="h-4 w-4" />
                     </Button>
@@ -259,7 +257,7 @@ export function FormsTab({ patientId }: { patientId: number }) {
             <div className="flex items-center justify-between border-b border-border bg-emerald-500/5 px-6 py-4">
               <div>
                 <h3 className="text-sm font-bold text-foreground">{selectedForm.name}</h3>
-                <p className="text-[10px] text-muted-foreground">{selectedForm.category}</p>
+                <p className="text-xs text-muted-foreground">{selectedForm.category}</p>
               </div>
               <button
                 onClick={() => setFillModalOpen(false)}
@@ -281,7 +279,7 @@ export function FormsTab({ patientId }: { patientId: number }) {
                           key={opt.value}
                           type="button"
                           onClick={() => setAnswers((prev) => ({ ...prev, [q.id]: opt.value }))}
-                          className={`rounded-lg border px-3 py-2 text-[10px] font-medium transition-all ${
+                          className={`rounded-lg border px-3 py-2 text-xs font-medium transition-all ${
                             active
                               ? "border-emerald-500 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
                               : "border-border hover:bg-accent text-muted-foreground"
@@ -320,7 +318,7 @@ export function FormsTab({ patientId }: { patientId: number }) {
             <div className="flex items-center justify-between border-b border-border bg-emerald-500/5 px-6 py-4">
               <div>
                 <h3 className="text-sm font-bold text-foreground">{selectedResponse.form_name}</h3>
-                <p className="text-[10px] text-muted-foreground">Preenchido em {new Date(selectedResponse.completed_at).toLocaleDateString("pt-BR")}</p>
+                <p className="text-xs text-muted-foreground">Preenchido em {new Date(selectedResponse.completed_at).toLocaleDateString("pt-BR")}</p>
               </div>
               <button
                 onClick={() => setViewModalOpen(false)}
@@ -343,7 +341,7 @@ export function FormsTab({ patientId }: { patientId: number }) {
                   return (
                     <div key={q.id} className="flex justify-between items-center border-b border-border/40 pb-2">
                       <span className="text-xs text-foreground font-medium">{q.label}</span>
-                      <span className="inline-flex items-center gap-1 rounded-md bg-emerald-500/10 px-2.5 py-1 text-[10px] font-bold text-emerald-700 dark:text-emerald-300">
+                      <span className="inline-flex items-center gap-1 rounded-md bg-emerald-500/10 px-2.5 py-1 text-xs font-bold text-emerald-700 dark:text-emerald-300">
                         <Check className="h-3 w-3" />
                         {matchedOpt ? matchedOpt.label : `Opção ${val}`}
                       </span>

@@ -6,7 +6,7 @@ async function source(path) {
   return readFile(path, "utf8");
 }
 
-test("tema global prioriza laranja e mantém verde apenas semântico", async () => {
+test("tema global usa terracota acessível com neutros da marca", async () => {
   const layout = await source("./src/app/layout.tsx");
   const theme = await source("./src/app/orange-theme.css");
   const brand = await source("./src/features/landing/brand.tsx");
@@ -14,11 +14,16 @@ test("tema global prioriza laranja e mantém verde apenas semântico", async () 
   const register = await source("./src/app/register/page.tsx");
 
   assert.match(layout, /import "\.\/orange-theme\.css"/);
-  assert.match(theme, /--primary:\s*27 86% 54%/);
-  assert.match(theme, /--sidebar:\s*24 18% 12%/);
+  // Laranja escurecido para contraste AA com texto branco e como cor de link;
+  // o laranja vivo da marca fica só em preenchimentos (--brand).
+  assert.match(theme, /--primary:\s*21 75% 40%/);
+  assert.match(theme, /--brand:\s*23 76% 53%/);
+  // Menu lateral claro, um tom abaixo do papel, como na landing.
+  assert.match(theme, /--sidebar:\s*50 15% 92%/);
   assert.match(theme, /--color-green-500:\s*hsl\(var\(--primary\)\)/);
   assert.match(theme, /--color-emerald-500:\s*hsl\(var\(--primary\)\)/);
-  assert.match(theme, /--sage:\s*30 82% 72%/);
+  // Escuro em carvão quente, não verde.
+  assert.match(theme, /\.dark \{[^}]*--background:\s*60 6% 7%/);
   assert.match(brand, /bg-primary text-primary-foreground/);
   assert.doesNotMatch(brand, /177,57%|147,30%/);
 
@@ -30,15 +35,19 @@ test("tema global prioriza laranja e mantém verde apenas semântico", async () 
   assert.doesNotMatch(register, /bg-sidebar|text-sidebar/);
 });
 
-test("landing mantém o laranja como ação principal", async () => {
-  const landing = await source("./src/features/landing/styles/landing.css");
-  const hero = await source("./src/features/landing/styles/hero-main.css");
+test("landing tem paleta própria e só afirma o que o produto faz", async () => {
+  const styles = await source("./src/features/landing/styles/landing.css");
+  const hero = await source("./src/features/landing/components/hero.tsx");
+  const facts = await source("./src/features/landing/components/facts.tsx");
+  const privacy = await source("./src/features/landing/components/privacy.tsx");
 
-  assert.match(landing, /--primary:\s*31 67% 50%/);
-  assert.match(landing, /--ring:\s*31 67% 50%/);
-  assert.match(hero, /background:\s*hsl\(var\(--primary\)\)/);
-  assert.match(hero, /color:\s*hsl\(var\(--primary-foreground\)\)/);
-  assert.doesNotMatch(hero, /color:\s*#fff/i);
+  // Paleta fixa com prefixo próprio: não muda com o tema escuro do app.
+  assert.match(styles, /\.lp \{[\s\S]*--lp-accent:\s*#e2712b/);
+  assert.match(hero, /href="\/register"/);
+  // Números são fatos do produto, nunca métricas de uso inventadas.
+  assert.doesNotMatch(facts, /clínicas ativas|sessões registradas|35\.000|100\+/i);
+  // A demonstração de sigilo segue a regra do backend: recepção e financeiro não leem o prontuário.
+  assert.match(privacy, /locked = role !== "therapist"/);
 });
 
 test("navegação não utiliza pessoa fictícia como fallback", async () => {

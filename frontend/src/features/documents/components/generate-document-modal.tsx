@@ -173,7 +173,7 @@ export function GenerateDocumentModal({
             {error}
           </p>
         )}
-        <p className="rounded-lg border border-primary/15 bg-primary/5 px-3 py-2 text-[11px] leading-5 text-muted-foreground">
+        <p className="rounded-lg border border-primary/15 bg-primary/5 px-3 py-2 text-xs leading-5 text-muted-foreground">
           O conteúdo final é salvo como snapshot. Alterações posteriores no
           template não modificam documentos já criados.
         </p>

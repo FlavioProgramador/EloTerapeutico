@@ -263,7 +263,7 @@ export function RecordWorkspace({ patientId }: { patientId: number }) {
         {activeTab === "exports" && <ExportsTab patientId={patientId} />}
       </div>
 
-      <div className="flex items-center justify-center gap-2 py-2 text-[10px] text-muted-foreground">
+      <div className="flex items-center justify-center gap-2 py-2 text-xs text-muted-foreground">
         <span className="h-2 w-2 rounded-full bg-emerald-400" />
         Dados clínicos protegidos por controle de acesso, auditoria e
         criptografia em repouso.

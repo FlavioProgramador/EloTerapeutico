@@ -110,7 +110,7 @@ export function EvolutionAttachmentDropzone({
         <strong className="mt-2 text-xs text-foreground">
           Arraste arquivos ou clique para selecionar
         </strong>
-        <span className="mt-1 text-[11px] text-muted-foreground">
+        <span className="mt-1 text-xs text-muted-foreground">
           JPG, PNG, GIF, WebP ou PDF (máx. 10 MB)
         </span>
       </button>
@@ -145,7 +145,7 @@ export function EvolutionAttachmentDropzone({
           ))}
         </div>
       )}
-      <p className="text-[11px] text-muted-foreground">
+      <p className="text-xs text-muted-foreground">
         {visibleExisting.length + pending.length} de {MAX_FILES} arquivos
         selecionados.
       </p>
@@ -207,7 +207,7 @@ function AttachmentRow({
       </span>
       <div className="min-w-0 flex-1">
         <p className="truncate text-xs font-semibold text-foreground">{name}</p>
-        <p className="mt-0.5 text-[11px] text-muted-foreground">
+        <p className="mt-0.5 text-xs text-muted-foreground">
           {formatBytes(size)} · {type || "tipo desconhecido"}
         </p>
         {uploading && (
@@ -218,7 +218,7 @@ function AttachmentRow({
             />
           </div>
         )}
-        {error && <p className="mt-1 text-[11px] text-destructive">{error}</p>}
+        {error && <p className="mt-1 text-xs text-destructive">{error}</p>}
       </div>
       {uploading ? (
         <LoaderCircle className="size-4 animate-spin text-primary" />

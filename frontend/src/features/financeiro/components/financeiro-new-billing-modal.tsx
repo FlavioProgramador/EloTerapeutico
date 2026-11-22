@@ -1,12 +1,12 @@
 "use client";
 
 import { useMemo, useState, useEffect, useId } from "react";
-import { Check, Info } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Input, Textarea } from "@/components/ui/input";
 import { Modal } from "@/components/ui/modal";
 import { formatCurrency } from "../financeiro-formatters";
+import { useGenerateCharges } from "../hooks/use-financeiro-dashboard";
 import type { Patient } from "@/types";
 
 interface UnbilledItem {
@@ -35,7 +35,6 @@ export function FinanceiroNewBillingModal({
   const [dueDate, setDueDate] = useState("");
   const [paymentLink, setPaymentLink] = useState("");
   const [notes, setNotes] = useState("");
-  const [sendWhatsApp, setSendWhatsApp] = useState(false);
   const [valueBase, setValueBase] = useState<"session" | "patient">("session");
   const [selectedSessions, setSelectedSessions] = useState<number[]>([]);
 
@@ -45,7 +44,7 @@ export function FinanceiroNewBillingModal({
   const paymentLinkId = `${baseId}-payment-link`;
   const paymentLinkHintId = `${baseId}-payment-link-hint`;
   const notesId = `${baseId}-notes`;
-  const sendWhatsAppCheckboxId = `${baseId}-send-whatsapp`;
+  const generateCharges = useGenerateCharges();
 
   useEffect(() => {
     if (open) {
@@ -53,7 +52,6 @@ export function FinanceiroNewBillingModal({
       setDueDate(new Date().toISOString().slice(0, 10));
       setPaymentLink("");
       setNotes("");
-      setSendWhatsApp(false);
       setValueBase("session");
       setSelectedSessions([]);
     }
@@ -88,7 +86,8 @@ export function FinanceiroNewBillingModal({
   };
 
   const selectedPatient = patients.find((p) => p.id === Number(patientId));
-  const patientDefaultValue = "0.00"; // Should come from patient data if available, stubbed here
+  const patientDefaultValue = selectedPatient?.session_value ?? "0";
+  const patientHasDefaultValue = Number(patientDefaultValue) > 0;
 
   const totalValue = selectedSessions.reduce((acc, id) => {
     const session = patientUnbilled.find((s) => s.id === id);
@@ -99,6 +98,28 @@ export function FinanceiroNewBillingModal({
         : parseFloat(patientDefaultValue);
     return acc + (isNaN(val) ? 0 : val);
   }, 0);
+
+  const canSubmit =
+    selectedSessions.length > 0 &&
+    Boolean(dueDate) &&
+    totalValue > 0 &&
+    !generateCharges.isPending;
+
+  const handleSubmit = () => {
+    if (!canSubmit) return;
+    generateCharges.mutate(
+      {
+        appointmentIds: selectedSessions,
+        dueDate,
+        options: {
+          valueSource: valueBase,
+          paymentLink: paymentLink.trim(),
+          notes: notes.trim(),
+        },
+      },
+      { onSuccess: onClose },
+    );
+  };
 
   return (
     <Modal
@@ -163,6 +184,7 @@ export function FinanceiroNewBillingModal({
                   name="valueBase"
                   className="mt-1"
                   checked={valueBase === "patient"}
+                  disabled={!patientHasDefaultValue}
                   onChange={() => setValueBase("patient")}
                 />
                 <div className="flex-1">
@@ -170,10 +192,15 @@ export function FinanceiroNewBillingModal({
                     <span className="font-semibold text-sm">
                       Valor da ficha do paciente
                     </span>
-                    {/* Placeholder for missing value warning like in the design */}
-                    <span className="text-xs text-destructive">
-                      Nenhum valor cadastrado na ficha
-                    </span>
+                    {patientHasDefaultValue ? (
+                      <span className="text-xs text-muted-foreground">
+                        {formatCurrency(patientDefaultValue)}
+                      </span>
+                    ) : (
+                      <span className="text-xs text-destructive">
+                        Nenhum valor cadastrado na ficha
+                      </span>
+                    )}
                   </div>
                   <div className="text-xs text-muted-foreground mt-0.5">
                     Usa o valor padrão cadastrado na ficha do paciente
@@ -285,8 +312,7 @@ export function FinanceiroNewBillingModal({
             onChange={(e) => setPaymentLink(e.target.value)}
           />
           <p id={paymentLinkHintId} className="text-xs text-muted-foreground mt-1">
-            Se informado, será incluído na cobrança via WhatsApp em vez dos
-            dados bancários.
+            Fica salvo na cobrança para você enviar ao paciente.
           </p>
         </div>
 
@@ -302,25 +328,16 @@ export function FinanceiroNewBillingModal({
           />
         </div>
 
-        <label htmlFor={sendWhatsAppCheckboxId} className="flex items-center gap-2 cursor-pointer pt-2 select-none">
-          <input
-            id={sendWhatsAppCheckboxId}
-            type="checkbox"
-            checked={sendWhatsApp}
-            onChange={(e) => setSendWhatsApp(e.target.checked)}
-            className="rounded border-input text-blue-500"
-          />
-          <span className="text-sm text-muted-foreground">
-            Enviar cobrança via WhatsApp após criar
-          </span>
-        </label>
-
         <div className="flex justify-end gap-2 pt-4">
           <Button variant="outline" onClick={onClose}>
             Cancelar
           </Button>
-          <Button className="bg-blue-600 hover:bg-blue-700 text-white">
-            Criar Cobrança
+          <Button
+            className="bg-blue-600 hover:bg-blue-700 text-white"
+            disabled={!canSubmit}
+            onClick={handleSubmit}
+          >
+            {generateCharges.isPending ? "Criando…" : "Criar cobrança"}
           </Button>
         </div>
       </div>

@@ -43,7 +43,7 @@ export function PatientMetricsGrid({ metrics }: { metrics?: PatientMetrics }) {
       {cards.map(({ label, value, detail, icon: Icon }) => (
         <article
           key={label}
-          className="rounded-xl border border-border bg-card p-4 shadow-xs"
+          className="rounded-2xl border border-border bg-card shadow-[0_1px_0_rgba(0,0,0,0.03),0_12px_32px_-24px_rgba(0,0,0,0.28)] p-4 shadow-xs"
         >
           <div className="flex items-start justify-between gap-3">
             <div>

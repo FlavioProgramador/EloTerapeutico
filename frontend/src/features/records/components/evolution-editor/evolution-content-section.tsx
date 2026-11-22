@@ -56,7 +56,7 @@ export function EvolutionContentSection({
                     <strong className="block text-xs text-foreground">
                       {template.name}
                     </strong>
-                    <span className="mt-0.5 block text-[10px] text-muted-foreground">
+                    <span className="mt-0.5 block text-xs text-muted-foreground">
                       {template.is_system
                         ? "Template da clínica"
                         : "Meu template"}
@@ -116,7 +116,7 @@ export function EvolutionContentSection({
         <p
           id="evolution-content-error"
           role="alert"
-          className="text-[11px] text-destructive"
+          className="text-xs text-destructive"
         >
           {controller.errors.content}
         </p>

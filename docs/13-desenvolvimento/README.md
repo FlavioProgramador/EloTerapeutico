@@ -4,6 +4,8 @@
 - [Branches e commits](branches-e-commits.md)
 - [Pull Requests e revisão](pull-requests-e-revisao.md)
 - [Padrão de código](padrao-de-codigo.md)
+- [Grafo de conhecimento do código (graphify)](graphify.md)
+- [Animações e rolagem (GSAP, Lenis e React Bits)](animacoes.md)
 
 ## Princípios
 

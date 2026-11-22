@@ -29,7 +29,7 @@ export function EvolutionSecuritySection({
             </strong>
             <span
               id="evolution-confidential-description"
-              className="mt-1 block text-[11px] leading-4 text-muted-foreground"
+              className="mt-1 block text-xs leading-4 text-muted-foreground"
             >
               Apenas você (autor) e administradores com permissão clínica
               explícita poderão visualizar esta evolução. Secretárias e outros
@@ -50,13 +50,13 @@ export function EvolutionSecuritySection({
           disabled={controller.busy}
         />
         {controller.errors.attachments && (
-          <p role="alert" className="text-[11px] text-destructive">
+          <p role="alert" className="text-xs text-destructive">
             {controller.errors.attachments}
           </p>
         )}
       </section>
 
-      <div className="flex items-start gap-2 rounded-lg border border-primary/20 bg-primary/5 p-3 text-[11px] text-muted-foreground">
+      <div className="flex items-start gap-2 rounded-lg border border-primary/20 bg-primary/5 p-3 text-xs text-muted-foreground">
         <ShieldCheck className="mt-0.5 size-4 shrink-0 text-primary" />
         O conteúdo é enviado somente ao servidor autenticado, armazenado de
         forma criptografada e registrado em auditoria. Nenhum texto clínico é

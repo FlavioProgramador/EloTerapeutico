@@ -76,13 +76,13 @@ export function CommunicationDrawer({
             <div className="flex flex-wrap gap-2">
               <span
                 className={cn(
-                  "rounded-full border px-3 py-1 text-[11px] font-bold",
+                  "rounded-full border px-3 py-1 text-xs font-bold",
                   statusTone(detail.data.status),
                 )}
               >
                 {statusLabel[detail.data.status]}
               </span>
-              <span className="rounded-full border border-border bg-secondary px-3 py-1 text-[11px] font-bold">
+              <span className="rounded-full border border-border bg-secondary px-3 py-1 text-xs font-bold">
                 {channelLabel[detail.data.channel]}
               </span>
             </div>
@@ -141,7 +141,7 @@ export function CommunicationDrawer({
                       {attempt.error_message ||
                         `${attempt.provider} processado sem erro técnico exposto.`}
                     </p>
-                    <p className="mt-2 text-[10px] text-muted-foreground">
+                    <p className="mt-2 text-xs text-muted-foreground">
                       {formatDate(attempt.started_at)}
                     </p>
                   </div>

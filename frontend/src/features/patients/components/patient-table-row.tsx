@@ -95,7 +95,7 @@ export function PatientDesktopRow(props: RowProps) {
   const patient = props.patient;
 
   return (
-    <tr className="hover:bg-secondary/35">
+    <tr className="transition-colors hover:bg-secondary/60">
       <td className="px-4 py-3">
         <div className="flex items-center gap-3">
           <span
@@ -111,7 +111,7 @@ export function PatientDesktopRow(props: RowProps) {
             <button
               type="button"
               onClick={() => router.push(`/dashboard/patients/${patient.id}`)}
-              className="block max-w-52 truncate text-left text-sm font-semibold text-foreground transition hover:text-primary focus-visible:rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:ring-offset-2"
+              className="block max-w-52 truncate text-left text-sm font-medium text-foreground transition hover:text-primary focus-visible:rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:ring-offset-2"
             >
               {patient.display_name}
             </button>
@@ -180,7 +180,7 @@ export function PatientMobileCard(props: RowProps) {
             <button
               type="button"
               onClick={() => router.push(`/dashboard/patients/${patient.id}`)}
-              className="block max-w-48 truncate text-left text-sm font-semibold text-foreground transition hover:text-primary focus-visible:rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:ring-offset-2"
+              className="block max-w-48 truncate text-left text-sm font-medium text-foreground transition hover:text-primary focus-visible:rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:ring-offset-2"
             >
               {patient.display_name}
             </button>
@@ -194,7 +194,7 @@ export function PatientMobileCard(props: RowProps) {
 
       <div className="mt-4 grid grid-cols-2 gap-3 text-sm">
         <div>
-          <p className="text-[10px] font-semibold uppercase text-muted-foreground">
+          <p className="text-xs font-semibold uppercase text-muted-foreground">
             Idade
           </p>
           <p className="mt-1 text-foreground">
@@ -204,7 +204,7 @@ export function PatientMobileCard(props: RowProps) {
           </p>
         </div>
         <div>
-          <p className="text-[10px] font-semibold uppercase text-muted-foreground">
+          <p className="text-xs font-semibold uppercase text-muted-foreground">
             Pagador
           </p>
           <p className="mt-1 truncate text-foreground">
@@ -212,7 +212,7 @@ export function PatientMobileCard(props: RowProps) {
           </p>
         </div>
         <div className="col-span-2 min-w-0">
-          <p className="text-[10px] font-semibold uppercase text-muted-foreground">
+          <p className="text-xs font-semibold uppercase text-muted-foreground">
             Contato
           </p>
           <p className="mt-1 truncate text-foreground">

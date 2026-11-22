@@ -4,7 +4,12 @@ import test from "node:test";
 
 import {
   AUTH_GATEWAY_PUBLIC_ERROR,
+  BFF_CLIENT_IP_HEADER,
+  BFF_PROXY_TOKEN_HEADER,
+  clientIpForwardingHeaders,
   csrfTokensMatch,
+  parseClientIpCandidate,
+  resolveTrustedClientIp,
   gatewayUnavailableLog,
   gatewayUnavailablePayload,
   isTrustedOriginValue,
@@ -156,4 +161,48 @@ test("BFF mantém access e refresh HttpOnly e CSRF acessível ao double-submit",
   assert.match(source, /AUTH_REFRESH_COOKIE[\s\S]*httpOnly: true/);
   assert.match(source, /AUTH_CSRF_COOKIE[\s\S]*httpOnly: false/);
   assert.match(source, /maxAge: 0[\s\S]*expires: new Date\(0\)/);
+});
+
+test("IP do cliente aceita formatos de proxy e rejeita lixo", () => {
+  assert.equal(parseClientIpCandidate("203.0.113.7"), "203.0.113.7");
+  assert.equal(parseClientIpCandidate("203.0.113.7:51234"), "203.0.113.7");
+  assert.equal(parseClientIpCandidate("[2001:DB8::1]:443"), "2001:db8::1");
+  assert.equal(parseClientIpCandidate("2001:db8::1"), "2001:db8::1");
+  assert.equal(parseClientIpCandidate("unknown"), null);
+  assert.equal(parseClientIpCandidate(""), null);
+});
+
+test("IP do cliente vem só do cabeçalho configurado, contado da direita", () => {
+  const headers = new Headers({
+    "x-forwarded-for": "198.51.100.1, 203.0.113.7:5000",
+    "x-azure-clientip": "203.0.113.9",
+  });
+  assert.equal(resolveTrustedClientIp(headers, undefined), null);
+  assert.equal(resolveTrustedClientIp(headers, "X-Azure-ClientIP"), "203.0.113.9");
+  // O valor mais à esquerda pode ter sido escrito pelo navegador.
+  assert.equal(resolveTrustedClientIp(headers, "x-forwarded-for", 1), "203.0.113.7");
+  assert.equal(resolveTrustedClientIp(headers, "x-forwarded-for", 2), "198.51.100.1");
+  assert.equal(resolveTrustedClientIp(headers, "x-forwarded-for", 3), null);
+});
+
+test("IP só é repassado ao Django com segredo e cabeçalho configurados", () => {
+  const headers = new Headers({ "x-azure-clientip": "203.0.113.9" });
+  const secret = ["bff", "segredo", "ficticio", "x".repeat(32)].join("-");
+
+  assert.deepEqual(clientIpForwardingHeaders(headers, { headerName: "x-azure-clientip" }), {});
+  assert.deepEqual(clientIpForwardingHeaders(headers, { secret }), {});
+  assert.deepEqual(
+    clientIpForwardingHeaders(headers, { secret, headerName: "x-azure-clientip", hops: 1 }),
+    { [BFF_CLIENT_IP_HEADER]: "203.0.113.9", [BFF_PROXY_TOKEN_HEADER]: secret },
+  );
+});
+
+test("BFF não repassa cabeçalhos de IP enviados pelo navegador", async () => {
+  const source = await readFile(new URL("./src/lib/server/auth-bff.ts", import.meta.url), "utf8");
+  const allowlist = /FORWARDED_REQUEST_HEADERS = \[([\s\S]*?)\] as const/.exec(source)?.[1] ?? "";
+  assert.ok(allowlist.includes('"user-agent"'));
+  for (const forbidden of ["x-elo-client-ip", "x-elo-proxy-token", "x-forwarded-for"]) {
+    assert.ok(!allowlist.includes(forbidden), forbidden);
+  }
+  assert.match(source, /clientIpForwardingHeaders\(request\.headers\)/);
 });

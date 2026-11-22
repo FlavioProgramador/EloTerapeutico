@@ -22,23 +22,23 @@ export function PatientFormAssignment({ form, user, professionals }: Props) {
   const payerType = watch("payer_type");
 
   return (
-    <section className="rounded-xl border border-border bg-card/40 p-4">
+    <section className="rounded-2xl border border-border bg-card shadow-[0_1px_0_rgba(0,0,0,0.03),0_12px_32px_-24px_rgba(0,0,0,0.28)]/40 p-4">
       <h3 className="border-b border-border pb-3 text-sm font-semibold">
         Profissionais e lembretes
       </h3>
       <div className="mt-4 grid gap-3 sm:grid-cols-2">
         {payerType === "insurance" && (
-          <label className="space-y-1 text-[11px] font-medium sm:col-span-2">
+          <label className="space-y-1 text-xs font-medium sm:col-span-2">
             Nome do convênio
             <input {...register("insurance_name")} className={inputClass} />
             {errors.insurance_name?.message && (
-              <span className="block text-[10px] text-destructive">
+              <span className="block text-xs text-destructive">
                 {errors.insurance_name.message}
               </span>
             )}
           </label>
         )}
-        <label className="space-y-1 text-[11px] font-medium sm:col-span-2">
+        <label className="space-y-1 text-xs font-medium sm:col-span-2">
           Profissional responsável
           {user?.role === "therapist" ? (
             <div className="flex h-10 items-center rounded-md border border-border bg-secondary/30 px-3 text-xs">
@@ -55,7 +55,7 @@ export function PatientFormAssignment({ form, user, professionals }: Props) {
             </select>
           )}
           {errors.therapist?.message && (
-            <span className="block text-[10px] text-destructive">
+            <span className="block text-xs text-destructive">
               {errors.therapist.message}
             </span>
           )}

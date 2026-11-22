@@ -1,17 +1,17 @@
 "use client";
 
 import { Bell, Mail, MessageCircle, Send, Smartphone } from "lucide-react";
-import { Card, CardContent } from "@/components/ui/card";
+import { StatCard } from "@/components/ui/stat-card";
 import type { CommunicationChannel, CommunicationStatus } from "./types";
 
 export function statusTone(status: CommunicationStatus) {
   if (["delivered", "read", "responded"].includes(status))
-    return "border-success/20 bg-success/10 text-success";
+    return "border-transparent bg-success-soft text-success";
   if (["failed", "expired"].includes(status))
-    return "border-danger/20 bg-danger/10 text-danger";
+    return "border-transparent bg-danger-soft text-danger";
   if (["scheduled", "queued", "processing"].includes(status))
-    return "border-warning/20 bg-warning/10 text-warning";
-  return "border-border bg-secondary text-muted-foreground";
+    return "border-transparent bg-warning-soft text-warning";
+  return "border-transparent bg-secondary text-muted-foreground";
 }
 export function channelIcon(channel: CommunicationChannel) {
   if (channel === "email") return Mail;
@@ -29,7 +29,7 @@ export function formatDate(value?: string | null) {
 export function Metric({
   title,
   value,
-  icon: Icon,
+  icon,
   detail,
 }: {
   title: string;
@@ -37,18 +37,5 @@ export function Metric({
   icon: typeof Send;
   detail: string;
 }) {
-  return (
-    <Card className="border-border bg-card">
-      <CardContent className="flex items-start justify-between p-5">
-        <div>
-          <p className="text-xs font-semibold text-muted-foreground">{title}</p>
-          <p className="mt-2 text-2xl font-bold text-foreground">{value}</p>
-          <p className="mt-1 text-[11px] text-muted-foreground">{detail}</p>
-        </div>
-        <span className="grid h-10 w-10 place-items-center rounded-xl border border-primary/20 bg-primary/10 text-primary">
-          <Icon className="h-5 w-5" />
-        </span>
-      </CardContent>
-    </Card>
-  );
+  return <StatCard label={title} value={value} icon={icon} detail={detail} />;
 }

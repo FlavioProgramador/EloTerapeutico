@@ -45,6 +45,8 @@ export function useCreateTransaction() {
       queryClient.invalidateQueries({
         queryKey: QUERY_KEYS.transactionsSummary,
       });
+      // Cartões de resumo e mensalidades do painel financeiro.
+      queryClient.invalidateQueries({ queryKey: ["financeiro"] });
       toast.success("Transação registrada com sucesso.");
     },
     onError: () => {
@@ -74,6 +76,8 @@ export function useMarkAsPaid() {
       queryClient.invalidateQueries({
         queryKey: QUERY_KEYS.transactionsSummary,
       });
+      // Cartões de resumo e mensalidades do painel financeiro.
+      queryClient.invalidateQueries({ queryKey: ["financeiro"] });
       toast.success("Pagamento registrado com sucesso.");
     },
     onError: () => {
@@ -97,6 +101,8 @@ export function useUpdateTransaction(id: number) {
       queryClient.invalidateQueries({
         queryKey: QUERY_KEYS.transactionsSummary,
       });
+      // Cartões de resumo e mensalidades do painel financeiro.
+      queryClient.invalidateQueries({ queryKey: ["financeiro"] });
       toast.success("Transação atualizada com sucesso.");
     },
     onError: () => {
@@ -118,6 +124,8 @@ export function useDeleteTransaction() {
       queryClient.invalidateQueries({
         queryKey: QUERY_KEYS.transactionsSummary,
       });
+      // Cartões de resumo e mensalidades do painel financeiro.
+      queryClient.invalidateQueries({ queryKey: ["financeiro"] });
       toast.success("Transação removida com sucesso.");
     },
     onError: () => {
@@ -139,6 +147,8 @@ export function useCancelTransaction() {
       queryClient.invalidateQueries({
         queryKey: QUERY_KEYS.transactionsSummary,
       });
+      // Cartões de resumo e mensalidades do painel financeiro.
+      queryClient.invalidateQueries({ queryKey: ["financeiro"] });
       toast.success("Transação cancelada com sucesso.");
     },
     onError: () => {
@@ -160,6 +170,8 @@ export function useRefundTransaction() {
       queryClient.invalidateQueries({
         queryKey: QUERY_KEYS.transactionsSummary,
       });
+      // Cartões de resumo e mensalidades do painel financeiro.
+      queryClient.invalidateQueries({ queryKey: ["financeiro"] });
       toast.success("Transação estornada com sucesso.");
     },
     onError: () => {

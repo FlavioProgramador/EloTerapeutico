@@ -172,6 +172,7 @@
   --color-primary-active: hsl(var(--primary-active));
   --color-primary-soft: hsl(var(--primary-soft));
   --color-primary-foreground: hsl(var(--primary-foreground));
+  --color-brand: hsl(var(--brand));
 
   --color-secondary: hsl(var(--secondary));
   --color-secondary-foreground: hsl(var(--secondary-foreground));
@@ -285,7 +286,9 @@
   --radius-md: calc(var(--radius) - 2px);
   --radius-sm: calc(var(--radius) - 4px);
 
-  --font-sans: var(--font-outfit), Inter, system-ui, sans-serif;
+  --font-sans: var(--font-ui), Inter, system-ui, sans-serif;
+  --font-serif: var(--font-accent), Georgia, serif;
+  --font-mono: var(--font-code), ui-monospace, monospace;
 
   /* Mapeamento da Escala de Tipografia para o Tailwind */
   --text-xs: var(--text-xs);
@@ -349,6 +352,12 @@
 html {
   color-scheme: light;
   scroll-behavior: smooth;
+}
+
+/* Com o Lenis ativo (ver components/motion/smooth-scroll.tsx), ele controla a
+   suavização; a do navegador causaria rolagem dupla. */
+html.lenis.lenis-smooth {
+  scroll-behavior: auto !important;
 }
 
 html.dark {
@@ -530,4 +539,12 @@ body {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
   }
+}
+
+/* Barras dos relatórios crescem a partir da base ao aparecer. */
+@keyframes grow-bar {
+  from { transform: scaleY(0); }
+}
+@keyframes grow-x {
+  from { transform: scaleX(0); }
 }

@@ -284,6 +284,14 @@ CACHES = {
     }
 }
 RATELIMIT_USE_CACHE = "default"
+
+# Segredo compartilhado com o BFF (Next.js) para repassar o IP real do cliente.
+# Vazio desativa o repasse; veja apps/audit/services/request_context.py.
+BFF_PROXY_SECRET = env("BFF_PROXY_SECRET", default="")
+
+# PDF vazio de substituição quando o WeasyPrint não tem as bibliotecas nativas.
+# Só para desenvolvimento e testes; produção força False (apps/core/pdf_engine.py).
+PDF_ALLOW_DUMMY_FALLBACK = env.bool("PDF_ALLOW_DUMMY_FALLBACK", default=False)
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 AUTH_PASSWORD_VALIDATORS = [
     {"NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator"},

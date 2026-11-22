@@ -1,11 +1,9 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
   CalendarDays,
-  CalendarRange,
   LockKeyhole,
   Package,
   Plus,
@@ -14,7 +12,8 @@ import {
 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
+import { PageHeader } from "@/components/ui/page-header";
+import { SegmentedTabs } from "@/components/ui/segmented-tabs";
 import { AgendaCalendarPanel, type AgendaView } from "./agenda-calendar-panel";
 import { AppointmentModal } from "./appointment-modal";
 import { PackagesPanel } from "./packages-panel";
@@ -28,7 +27,7 @@ export type AgendaTab = "agenda" | "recurrences" | "packages" | "telemedicine";
 const tabs = [
   {
     id: "agenda" as const,
-    label: "Agenda",
+    label: "Calendário",
     href: "/dashboard/agenda",
     icon: CalendarDays,
   },
@@ -78,9 +77,20 @@ export function AgendaWorkspace({
       ? viewParam
       : "month",
   );
-  const [appointmentOpen, setAppointmentOpen] = useState(false);
+  // `?nova=1` (botão "Nova sessão" do topo) abre o formulário direto.
+  const [appointmentOpen, setAppointmentOpen] = useState(
+    () => searchParams.get("nova") === "1",
+  );
   const [blockOpen, setBlockOpen] = useState(false);
   const [newAppointmentTime, setNewAppointmentTime] = useState("09:00");
+
+  useEffect(() => {
+    if (searchParams.get("nova") !== "1") return;
+    const params = new URLSearchParams(searchParams.toString());
+    params.delete("nova");
+    const query = params.toString();
+    router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
+  }, [pathname, router, searchParams]);
 
   useEffect(() => {
     const saved = window.localStorage.getItem(
@@ -119,61 +129,32 @@ export function AgendaWorkspace({
   }
 
   return (
-    <div className="space-y-5">
-      <header className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-        <div>
-          <div className="flex items-center gap-2">
-            <h1 className="text-2xl font-bold tracking-tight text-foreground">
-              Agenda
-            </h1>
-            <CalendarRange
-              className="size-5 text-muted-foreground"
-              aria-hidden="true"
-            />
-          </div>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Gerencie consultas e horários
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <Button
-            variant="outline"
-            leftIcon={<LockKeyhole className="size-4" />}
-            onClick={() => setBlockOpen(true)}
-          >
-            Bloquear horário
-          </Button>
-          <Button
-            leftIcon={<Plus className="size-4" />}
-            onClick={() => openAppointment()}
-          >
-            Nova consulta
-          </Button>
-        </div>
-      </header>
+    <div className="mx-auto grid max-w-[1400px] grid-cols-[minmax(0,1fr)] gap-5">
+      <PageHeader
+        title="Agenda"
+        description="Sessões, recorrências, pacotes e atendimentos online em um só lugar."
+        actions={
+          <>
+            <Button
+              variant="outline"
+              leftIcon={<LockKeyhole className="size-4" />}
+              onClick={() => setBlockOpen(true)}
+            >
+              Bloquear horário
+            </Button>
+            <Button leftIcon={<Plus className="size-4" />} onClick={() => openAppointment()}>
+              Nova consulta
+            </Button>
+          </>
+        }
+      />
 
-      <nav
-        className="flex gap-1 overflow-x-auto border-b border-border"
-        aria-label="Seções da agenda"
-      >
-        {tabs.map(({ id, label, href, icon: Icon }) => (
-          <Link
-            key={id}
-            href={href}
-            aria-current={tab === id ? "page" : undefined}
-            className={cn(
-              "relative inline-flex shrink-0 items-center gap-2 px-4 py-3 text-sm font-medium text-muted-foreground transition hover:text-foreground",
-              tab === id && "text-primary",
-            )}
-          >
-            <Icon className="size-4" />
-            {label}
-            {tab === id && (
-              <span className="absolute inset-x-0 bottom-0 h-0.5 rounded-full bg-primary" />
-            )}
-          </Link>
-        ))}
-      </nav>
+      <SegmentedTabs
+        ariaLabel="Seções da agenda"
+        variant="filter"
+        value={tab}
+        items={tabs.map(({ id, label, href, icon }) => ({ id, label, href, icon }))}
+      />
 
       {tab === "agenda" && (
         <AgendaCalendarPanel

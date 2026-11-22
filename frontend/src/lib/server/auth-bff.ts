@@ -9,6 +9,7 @@ import {
   isUnsafeHttpMethod,
 } from "@/lib/auth-constants";
 import {
+  clientIpForwardingHeaders,
   csrfTokensMatch,
   gatewayUnavailableLog,
   gatewayUnavailablePayload,
@@ -16,6 +17,12 @@ import {
   sanitizeRequestId,
   shouldUseSecureCookies,
 } from "@/lib/server/auth-bff-policy";
+import {
+  BodyTooLargeError,
+  bodyTooLargePayload,
+  maxBodyBytesFor,
+  readLimitedBody,
+} from "@/lib/server/request-body";
 
 export interface TokenPair {
   access: string;
@@ -251,8 +258,43 @@ export function createBackendHeaders(
     if (contentLength) headers.set("content-length", contentLength);
   }
 
+  // IP real do navegador para rate limit e auditoria no Django. Os nomes não
+  // estão em FORWARDED_REQUEST_HEADERS, então valores enviados pelo navegador
+  // nunca são repassados.
+  for (const [name, value] of Object.entries(
+    clientIpForwardingHeaders(request.headers),
+  )) {
+    headers.set(name, value);
+  }
+
   if (accessToken) headers.set("authorization", `Bearer ${accessToken}`);
   return headers;
+}
+
+/**
+ * Lê o corpo da requisição respeitando o teto por tipo de conteúdo.
+ * Devolve uma resposta 413 pronta quando o corpo passa do limite.
+ */
+export async function readRequestBody(
+  request: NextRequest,
+): Promise<{ body: ArrayBuffer } | { response: NextResponse }> {
+  const maxBytes = maxBodyBytesFor(request.headers.get("content-type"));
+  try {
+    return { body: await readLimitedBody(request, maxBytes) };
+  } catch (error: unknown) {
+    if (error instanceof BodyTooLargeError) {
+      return {
+        response: NextResponse.json(bodyTooLargePayload(error.maxBytes), {
+          status: 413,
+          headers: {
+            "cache-control": "no-store",
+            "x-content-type-options": "nosniff",
+          },
+        }),
+      };
+    }
+    throw error;
+  }
 }
 
 export async function fetchBackend(

@@ -27,7 +27,7 @@ interface Props {
 export function PatientTableSkeleton() {
   return (
     <section
-      className="overflow-hidden rounded-xl border border-border bg-card"
+      className="overflow-hidden rounded-2xl border border-border bg-card shadow-[0_1px_0_rgba(0,0,0,0.03),0_12px_32px_-24px_rgba(0,0,0,0.28)]"
       aria-busy="true"
       aria-label="Carregando pacientes"
     >
@@ -87,10 +87,10 @@ export function PatientTable({
   });
 
   return (
-    <section className="overflow-visible rounded-xl border border-border bg-card">
+    <section className="overflow-visible rounded-2xl border border-border bg-card shadow-[0_1px_0_rgba(0,0,0,0.03),0_12px_32px_-24px_rgba(0,0,0,0.28)]">
       <div className="hidden overflow-x-auto md:block">
         <table className="w-full min-w-[980px] border-collapse text-left">
-          <thead className="border-b border-border bg-secondary/30 text-xs uppercase tracking-wide text-muted-foreground">
+          <thead className="bg-secondary text-xs font-medium text-muted-foreground">
             <tr>
               {[
                 "Paciente",
@@ -103,7 +103,7 @@ export function PatientTable({
               ].map((label) => (
                 <th
                   key={label || "actions"}
-                  className="px-3 py-3 font-semibold first:pl-4"
+                  className="px-3 py-2.5 font-medium first:pl-4"
                 >
                   {label || <span className="sr-only">Ações</span>}
                 </th>
@@ -124,14 +124,14 @@ export function PatientTable({
         ))}
       </div>
 
-      <footer className="flex flex-col gap-3 border-t border-border bg-secondary/15 px-4 py-3 text-sm text-muted-foreground lg:flex-row lg:items-center lg:justify-between">
+      <footer className="flex flex-col gap-3 border-t border-border px-4 py-3 text-sm text-muted-foreground lg:flex-row lg:items-center lg:justify-between">
         <div className="flex flex-wrap items-center gap-2">
           <label htmlFor="patients-page-size">Mostrar</label>
           <select
             id="patients-page-size"
             value={pageSize}
             onChange={(event) => onPageSizeChange(Number(event.target.value))}
-            className="h-9 rounded-md border border-border bg-background px-2 text-sm text-foreground"
+            className="h-9 rounded-full border border-border bg-card px-3 text-sm text-foreground"
           >
             {[10, 25, 50].map((size) => (
               <option key={size}>{size}</option>

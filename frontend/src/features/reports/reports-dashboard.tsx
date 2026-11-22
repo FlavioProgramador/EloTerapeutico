@@ -6,6 +6,7 @@ import {
   AlertTriangle,
   BarChart3,
   CalendarDays,
+  ChevronDown,
   Download,
   DollarSign,
   FileText,
@@ -17,6 +18,10 @@ import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { EmptyState as EmptyStatePanel } from "@/components/ui/empty-state";
+import { PageHeader } from "@/components/ui/page-header";
+import { SegmentedTabs } from "@/components/ui/segmented-tabs";
+import { StatCard } from "@/components/ui/stat-card";
 import { cn } from "@/lib/utils";
 
 import { reportsService, type ReportParams } from "./report-service";
@@ -41,15 +46,15 @@ const tabs: Array<{
   { key: "appointments", label: "Atendimentos", icon: CalendarDays },
   { key: "patients", label: "Pacientes", icon: Users },
   { key: "financial", label: "Financeiro", icon: DollarSign },
-  { key: "online-scheduling", label: "Agendamento Online", icon: TrendingUp },
+  { key: "online-scheduling", label: "Agendamento online", icon: TrendingUp },
 ];
 
 const periodOptions = [
   { value: "today", label: "Hoje" },
   { value: "this_week", label: "Esta semana" },
-  { value: "this_month", label: "Este mes" },
-  { value: "last_30_days", label: "Ultimos 30 dias" },
-  { value: "last_90_days", label: "Ultimos 90 dias" },
+  { value: "this_month", label: "Este mês" },
+  { value: "last_30_days", label: "Últimos 30 dias" },
+  { value: "last_90_days", label: "Últimos 90 dias" },
   { value: "this_year", label: "Este ano" },
   { value: "custom", label: "Personalizado" },
 ];
@@ -87,8 +92,7 @@ function MetricCard({
   title,
   value,
   note,
-  icon: Icon,
-  tone = "primary",
+  icon,
 }: {
   title: string;
   value: string;
@@ -96,40 +100,12 @@ function MetricCard({
   icon: typeof CalendarDays;
   tone?: "primary" | "success" | "warning" | "danger";
 }) {
-  const tones = {
-    primary: "bg-primary/10 text-primary",
-    success: "bg-success/10 text-success",
-    warning: "bg-warning/10 text-warning",
-    danger: "bg-danger/10 text-danger",
-  };
-  return (
-    <Card className="overflow-hidden border-primary/10 bg-card/95 transition-all duration-200 hover:shadow-lg hover:shadow-primary/5 hover:-translate-y-0.5 cursor-default">
-      <CardContent className="flex min-h-28 items-start justify-between p-5">
-        <div>
-          <p className="text-xs font-semibold text-muted-foreground">{title}</p>
-          <p className="mt-3 text-2xl font-bold tracking-tight text-foreground">
-            {value}
-          </p>
-          {note && (
-            <p className="mt-1 text-[11px] text-muted-foreground">{note}</p>
-          )}
-        </div>
-        <span
-          className={cn(
-            "grid h-10 w-10 place-items-center rounded-xl transition-transform duration-200 group-hover:scale-110",
-            tones[tone],
-          )}
-        >
-          <Icon className="h-4 w-4" />
-        </span>
-      </CardContent>
-    </Card>
-  );
+  return <StatCard label={title} value={value} detail={note} icon={icon} />;
 }
 
 function EmptyState({ message }: { message: string }) {
   return (
-    <div className="grid min-h-44 place-items-center rounded-xl border border-dashed border-border/80 bg-background/20 px-6 text-center text-sm text-muted-foreground">
+    <div className="grid min-h-44 place-items-center rounded-xl border border-dashed border-border px-6 text-center text-[13.5px] text-muted-foreground">
       {message}
     </div>
   );
@@ -145,9 +121,9 @@ function ChartCard({
   className?: string;
 }) {
   return (
-    <Card className={cn("border-primary/10 bg-card/95", className)}>
-      <CardHeader className="pb-3">
-        <CardTitle className="text-sm font-bold">{title}</CardTitle>
+    <Card className={className}>
+      <CardHeader className="px-5 pb-3 pt-[18px]">
+        <CardTitle className="text-[15px] font-medium tracking-tight">{title}</CardTitle>
       </CardHeader>
       <CardContent>{children}</CardContent>
     </Card>
@@ -164,9 +140,9 @@ function BarChart({
   const [hovered, setHovered] = useState<string | null>(null);
   const max = Math.max(1, ...points.map((item) => toNumber(item.value)));
   if (!points.some((item) => toNumber(item.value) > 0))
-    return <EmptyState message="Nenhum dado para exibir neste periodo." />;
+    return <EmptyState message="Nenhum dado para exibir neste período." />;
   return (
-    <div className="flex h-64 items-end gap-3 border-b border-l border-border px-3 pb-8">
+    <div className="flex h-64 items-end gap-2 border-b border-border px-1 pb-8 sm:gap-3">
       {points.map((item) => {
         const value = toNumber(item.value);
         const isHovered = hovered === item.label;
@@ -179,23 +155,21 @@ function BarChart({
             onMouseLeave={() => setHovered(null)}
           >
             {isHovered && (
-              <div className="absolute bottom-full mb-2 left-1/2 -translate-x-1/2 z-10 whitespace-nowrap rounded-lg bg-foreground px-2.5 py-1.5 text-[11px] font-semibold text-background shadow-lg pointer-events-none">
+              <div className="absolute bottom-full mb-2 left-1/2 -translate-x-1/2 z-10 whitespace-nowrap rounded-lg bg-foreground px-2.5 py-1.5 text-xs font-semibold text-background shadow-lg pointer-events-none">
                 {formatted}
                 <div className="absolute top-full left-1/2 -translate-x-1/2 border-4 border-transparent border-t-foreground" />
               </div>
             )}
             <div
               className={cn(
-                "w-full max-w-14 rounded-t-lg shadow-sm transition-all duration-150",
-                isHovered
-                  ? "bg-primary scale-x-105 shadow-primary/30"
-                  : "bg-primary/80 shadow-primary/10",
+                "w-full max-w-14 origin-bottom rounded-t-lg transition-colors duration-150 motion-safe:animate-[grow-bar_0.7s_cubic-bezier(.2,.8,.2,1)_both]",
+                isHovered ? "bg-brand" : "bg-brand/70",
               )}
               style={{ height: `${Math.max(3, (value / max) * 100)}%` }}
             />
             <span
               className={cn(
-                "absolute -bottom-7 max-w-20 truncate text-[10px] transition-colors",
+                "absolute -bottom-7 max-w-20 truncate font-mono text-xs transition-colors",
                 isHovered
                   ? "text-foreground font-semibold"
                   : "text-muted-foreground",
@@ -220,7 +194,7 @@ function HorizontalBars({
   const [hovered, setHovered] = useState<string | null>(null);
   const max = Math.max(1, ...points.map((item) => toNumber(item.value)));
   if (!points.some((item) => toNumber(item.value) > 0))
-    return <EmptyState message="Nenhum dado para exibir neste periodo." />;
+    return <EmptyState message="Nenhum dado para exibir neste período." />;
   return (
     <div className="space-y-4">
       {points.map((item) => {
@@ -230,13 +204,13 @@ function HorizontalBars({
           <div
             key={item.label}
             className={cn(
-              "grid gap-1.5 rounded-lg p-1.5 -mx-1.5 transition-colors duration-150",
-              isHovered && "bg-primary/5",
+              "-mx-1.5 grid gap-1.5 rounded-lg p-1.5 transition-colors duration-150",
+              isHovered && "bg-secondary",
             )}
             onMouseEnter={() => setHovered(item.label)}
             onMouseLeave={() => setHovered(null)}
           >
-            <div className="flex items-center justify-between gap-3 text-xs">
+            <div className="flex items-center justify-between gap-3 text-[13px]">
               <span
                 className={cn(
                   "truncate transition-colors",
@@ -248,7 +222,7 @@ function HorizontalBars({
                 {item.label}
               </span>
               <strong
-                className={cn("transition-colors", isHovered && "text-primary")}
+                className="font-mono text-xs font-normal text-muted-foreground"
               >
                 {moneyMode ? money.format(value) : value}
               </strong>
@@ -256,8 +230,8 @@ function HorizontalBars({
             <div className="h-2 overflow-hidden rounded-full bg-secondary">
               <div
                 className={cn(
-                  "h-full rounded-full transition-all duration-300",
-                  isHovered ? "bg-primary" : "bg-primary/70",
+                  "h-full origin-left rounded-full transition-colors duration-300 motion-safe:animate-[grow-x_0.8s_cubic-bezier(.2,.8,.2,1)_both]",
+                  isHovered ? "bg-brand" : "bg-brand/80",
                 )}
                 style={{ width: `${Math.max(2, (value / max) * 100)}%` }}
               />
@@ -293,17 +267,30 @@ function buildArcPath(
   return `M ${s1.x} ${s1.y} A ${outerR} ${outerR} 0 ${large} 1 ${e1.x} ${e1.y} L ${s2.x} ${s2.y} A ${innerR} ${innerR} 0 ${large} 0 ${e2.x} ${e2.y} Z`;
 }
 
+/** Situações têm cor fixa, a mesma da legenda da agenda; o resto segue a paleta. */
+const STATUS_COLORS: Record<string, string> = {
+  Agendada: "hsl(var(--warning))",
+  Confirmada: "hsl(var(--brand))",
+  Realizada: "hsl(var(--success))",
+  Faltou: "hsl(var(--danger))",
+  Cancelada: "hsl(var(--border-strong))",
+  Reagendada: "hsl(var(--info))",
+  Ativos: "hsl(var(--success))",
+  Inativos: "hsl(var(--border-strong))",
+};
+
 function DonutChart({ points }: { points: ChartPoint[] }) {
   const [hovered, setHovered] = useState<number | null>(null);
   const total = points.reduce((sum, item) => sum + toNumber(item.value), 0);
 
   const palette = useMemo(
     () => [
-      "hsl(var(--primary))",
+      "hsl(var(--brand))",
       "hsl(var(--success))",
       "hsl(var(--warning))",
       "hsl(var(--danger))",
-      "hsl(var(--muted-foreground))",
+      "hsl(var(--border-strong))",
+      "hsl(var(--info))",
     ],
     [],
   );
@@ -336,13 +323,13 @@ function DonutChart({ points }: { points: ChartPoint[] }) {
         dx,
         dy,
         pct,
-        color: palette[index % palette.length],
+        color: STATUS_COLORS[item.label] ?? palette[index % palette.length],
       };
     });
   }, [points, total, palette, popR]);
 
   if (!total)
-    return <EmptyState message="Nenhum dado para exibir neste periodo." />;
+    return <EmptyState message="Nenhum dado para exibir neste período." />;
 
   const hoveredSlice = hovered !== null ? slices[hovered] : null;
   const hoveredPoint = hoveredSlice?.item ?? null;
@@ -371,12 +358,7 @@ function DonutChart({ points }: { points: ChartPoint[] }) {
                     ? `translate(${dx}px, ${dy}px)`
                     : "translate(0,0)",
                   transition:
-                    "transform 0.2s ease, filter 0.2s ease, opacity 0.15s ease",
-                  filter: isHovered
-                    ? "brightness(1.15) drop-shadow(0 4px 8px rgba(0,0,0,0.25))"
-                    : hovered !== null
-                      ? "opacity(0.6)"
-                      : "none",
+                    "transform 0.2s ease, opacity 0.15s ease",
                   opacity: hovered !== null && !isHovered ? 0.55 : 1,
                   cursor: "pointer",
                 }}
@@ -441,7 +423,7 @@ function DonutChart({ points }: { points: ChartPoint[] }) {
 
         {/* Tooltip flutuante ao hover */}
         {hoveredSlice && (
-          <div className="pointer-events-none absolute left-1/2 -top-10 -translate-x-1/2 whitespace-nowrap rounded-lg bg-foreground px-3 py-1.5 text-[11px] font-semibold text-background shadow-lg">
+          <div className="pointer-events-none absolute left-1/2 -top-10 -translate-x-1/2 whitespace-nowrap rounded-lg bg-foreground px-3 py-1.5 text-xs font-semibold text-background shadow-lg">
             {hoveredSlice.item.label}: {hoveredSlice.item.value} (
             {percent.format(hoveredSlice.pct * 100)}%)
             <div className="absolute top-full left-1/2 -translate-x-1/2 border-4 border-transparent border-t-foreground" />
@@ -455,10 +437,8 @@ function DonutChart({ points }: { points: ChartPoint[] }) {
           <div
             key={item.label}
             className={cn(
-              "flex items-center justify-between gap-3 text-xs rounded-lg px-2 py-1.5 cursor-default transition-all duration-150",
-              hovered === index
-                ? "bg-primary/8 scale-[1.02]"
-                : "hover:bg-muted/40",
+              "flex cursor-default items-center justify-between gap-3 rounded-lg px-2 py-1.5 text-[13px] transition-colors duration-150",
+              hovered === index ? "bg-secondary" : "hover:bg-secondary/60",
             )}
             onMouseEnter={() => setHovered(index)}
             onMouseLeave={() => setHovered(null)}
@@ -466,7 +446,7 @@ function DonutChart({ points }: { points: ChartPoint[] }) {
             <span className="flex items-center gap-2 text-muted-foreground">
               <i
                 className={cn(
-                  "h-2.5 w-2.5 rounded-full transition-transform duration-150",
+                  "h-2.5 w-2.5 rounded-[3px] transition-transform duration-150",
                   hovered === index && "scale-125",
                 )}
                 style={{ background: color }}
@@ -475,8 +455,7 @@ function DonutChart({ points }: { points: ChartPoint[] }) {
             </span>
             <strong
               className={cn(
-                "transition-colors",
-                hovered === index && "text-primary",
+                "font-mono text-xs font-normal text-foreground",
               )}
             >
               {item.value}{" "}
@@ -493,8 +472,8 @@ function DonutChart({ points }: { points: ChartPoint[] }) {
 
 function TableShell({ children }: { children: React.ReactNode }) {
   return (
-    <div className="overflow-x-auto rounded-xl border border-border/80">
-      <table className="w-full min-w-[760px] text-left text-xs">
+    <div className="overflow-x-auto rounded-xl border border-border">
+      <table className="w-full min-w-[760px] text-left text-[13px] [&_td]:py-2.5 [&_td]:pr-3 [&_th]:py-2.5 [&_th]:pr-3 [&_th]:font-medium">
         {children}
       </table>
     </div>
@@ -516,7 +495,7 @@ function Tr({
   return (
     <tr
       className={cn(
-        "transition-colors duration-100 hover:bg-primary/5 cursor-default",
+        "cursor-default transition-colors duration-100 hover:bg-secondary/60",
         tone && toneBg[tone],
       )}
     >
@@ -531,66 +510,66 @@ function AppointmentsTab({ data }: { data: AppointmentsReport }) {
     value: row.completed + row.cancelled + row.missed,
   }));
   return (
-    <div className="space-y-5">
-      <section className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-5">
+      <section className="grid grid-cols-2 gap-3 xl:grid-cols-4">
         <MetricCard
-          title="Total de Atendimentos"
+          title="Total de atendimentos"
           value={String(data.kpis.total)}
           note="Realizados, cancelados e faltas"
           icon={CalendarDays}
         />
         <MetricCard
-          title="Taxa de Comparecimento"
+          title="Comparecimento"
           value={`${percent.format(data.kpis.attendance_rate)}%`}
           icon={CalendarDays}
           tone="success"
         />
         <MetricCard
-          title="Taxa de Cancelamento"
+          title="Cancelamentos"
           value={`${percent.format(data.kpis.cancellation_rate)}%`}
           icon={CalendarDays}
           tone="danger"
         />
         <MetricCard
-          title="Taxa de Falta"
+          title="Faltas"
           value={`${percent.format(data.kpis.miss_rate)}%`}
           icon={AlertTriangle}
           tone="warning"
         />
       </section>
       <section className="grid gap-4 xl:grid-cols-2">
-        <ChartCard title="Distribuicao de Status">
+        <ChartCard title="Distribuição por situação">
           <DonutChart points={data.charts.status_distribution} />
         </ChartCard>
-        <ChartCard title="Atendimentos por Sala">
+        <ChartCard title="Atendimentos por sala">
           <HorizontalBars points={data.charts.by_room} />
         </ChartCard>
-        <ChartCard title="Atendimentos por Convenio">
+        <ChartCard title="Atendimentos por convênio">
           <HorizontalBars points={data.charts.by_insurance} />
         </ChartCard>
-        <ChartCard title="Horarios Mais Ocupados">
+        <ChartCard title="Horários mais ocupados">
           <BarChart points={data.charts.busy_hours} />
         </ChartCard>
-        <ChartCard title="Evolucao Mensal" className="xl:col-span-2">
+        <ChartCard title="Evolução mensal" className="xl:col-span-2">
           <BarChart points={monthly} />
         </ChartCard>
       </section>
       <ChartCard
-        title={`Lista de Atendimentos (${data.table.count} registros)`}
+        title={`Atendimentos do período (${data.table.count})`}
       >
         {data.table.results.length === 0 ? (
-          <EmptyState message="Nenhum atendimento encontrado para o periodo selecionado." />
+          <EmptyState message="Nenhum atendimento encontrado para o período selecionado." />
         ) : (
           <TableShell>
-            <thead className="bg-secondary/50 text-[10px] uppercase text-muted-foreground">
+            <thead className="bg-secondary text-xs text-muted-foreground">
               <tr>
                 <th className="px-4 py-3">Data</th>
-                <th>Horario</th>
+                <th>Horário</th>
                 <th>Paciente</th>
                 <th>Profissional</th>
-                <th>Status</th>
+                <th>Situação</th>
                 <th>Sala</th>
-                <th>Convenio</th>
+                <th>Convênio</th>
                 <th className="pr-4 text-right">Valor</th>
               </tr>
             </thead>
@@ -629,48 +608,48 @@ function PatientsTab({
   onRiskDays: (value: number) => void;
 }) {
   return (
-    <div className="space-y-5">
-      <section className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-5">
+      <section className="grid grid-cols-2 gap-3 xl:grid-cols-4">
         <MetricCard
-          title="Pacientes Ativos"
+          title="Pacientes ativos"
           value={String(data.kpis.active_patients)}
           icon={Users}
         />
         <MetricCard
-          title="Novos no Periodo"
+          title="Novos no período"
           value={String(data.kpis.new_patients)}
           icon={Users}
         />
         <MetricCard
-          title="Risco de Evasao"
+          title="Risco de evasão"
           value={String(data.kpis.evasion_risk)}
           note={`${riskDays}+ dias sem agendamento`}
           icon={AlertTriangle}
           tone="warning"
         />
         <MetricCard
-          title="Taxa de Retencao"
+          title="Retenção"
           value={`${percent.format(data.kpis.retention_rate)}%`}
           icon={TrendingUp}
           tone="success"
         />
       </section>
       <section className="grid gap-4 xl:grid-cols-2">
-        <ChartCard title="Novos Pacientes por Mes">
+        <ChartCard title="Novos pacientes por mês">
           <BarChart points={data.charts.new_patients_by_month} />
         </ChartCard>
-        <ChartCard title="Ativos vs Inativos">
+        <ChartCard title="Ativos e inativos">
           <DonutChart points={data.charts.active_vs_inactive} />
         </ChartCard>
-        <ChartCard title="Pacientes por Profissional">
+        <ChartCard title="Pacientes por profissional">
           <HorizontalBars points={data.charts.patients_by_professional} />
         </ChartCard>
-        <ChartCard title="Distribuicao por Faixa Etaria">
+        <ChartCard title="Distribuição por faixa etária">
           <BarChart points={data.charts.age_distribution} />
         </ChartCard>
       </section>
       <ChartCard
-        title={`Pacientes em Risco de Evasao (${data.risk.count} registros)`}
+        title={`Pacientes em risco de evasão (${data.risk.count})`}
       >
         <div className="mb-4 flex justify-end">
           <select
@@ -685,17 +664,17 @@ function PatientsTab({
           </select>
         </div>
         {data.risk.results.length === 0 ? (
-          <EmptyState message="Nenhum paciente em risco de evasao com os criterios selecionados." />
+          <EmptyState message="Nenhum paciente em risco de evasão com os critérios selecionados." />
         ) : (
           <TableShell>
-            <thead className="bg-secondary/50 text-[10px] uppercase text-muted-foreground">
+            <thead className="bg-secondary text-xs text-muted-foreground">
               <tr>
                 <th className="px-4 py-3">Paciente</th>
                 <th>Profissional</th>
-                <th>Ultimo atendimento</th>
-                <th>Proximo agendamento</th>
+                <th>Último atendimento</th>
+                <th>Próximo agendamento</th>
                 <th>Dias sem consulta</th>
-                <th>Status</th>
+                <th>Situação</th>
                 <th>Contato</th>
               </tr>
             </thead>
@@ -724,43 +703,43 @@ function PatientsTab({
 function FinancialTab({ data }: { data: any }) {
   const transactions = data.transactions?.results ?? [];
   return (
-    <div className="space-y-5">
-      <section className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-5">
+      <section className="grid grid-cols-2 gap-3 xl:grid-cols-4">
         <MetricCard
-          title="Titulos em Atraso"
+          title="Títulos em atraso"
           value={String(data.kpis?.overdue_titles ?? 0)}
           icon={AlertTriangle}
           tone="warning"
         />
         <MetricCard
-          title="Valor Inadimplente"
+          title="Valor em atraso"
           value={money.format(toNumber(data.kpis?.overdue_value))}
           icon={FileText}
           tone="danger"
         />
         <MetricCard
-          title="Resultado Operacional"
+          title="Resultado operacional"
           value={money.format(toNumber(data.kpis?.operational_result))}
           icon={DollarSign}
           tone="success"
         />
         <MetricCard
-          title="Receita Projetada (3m)"
+          title="Receita projetada (3 meses)"
           value={money.format(toNumber(data.kpis?.projected_revenue_3m))}
           icon={TrendingUp}
         />
       </section>
       <section className="grid gap-4 xl:grid-cols-2">
-        <ChartCard title="Inadimplencia por Paciente">
+        <ChartCard title="Inadimplência por paciente">
           {(data.delinquency_by_patient ?? []).length === 0 ? (
-            <EmptyState message="Nenhum titulo em atraso no periodo." />
+            <EmptyState message="Nenhum título em atraso no período." />
           ) : (
             <TableShell>
-              <thead className="bg-secondary/50 text-[10px] uppercase text-muted-foreground">
+              <thead className="bg-secondary text-xs text-muted-foreground">
                 <tr>
                   <th className="px-4 py-3">Paciente</th>
                   <th>Valor</th>
-                  <th>Titulos</th>
+                  <th>Títulos</th>
                   <th>Dias em atraso</th>
                 </tr>
               </thead>
@@ -777,45 +756,45 @@ function FinancialTab({ data }: { data: any }) {
             </TableShell>
           )}
         </ChartCard>
-        <ChartCard title="Faturamento por Convenio">
+        <ChartCard title="Faturamento por convênio">
           <BarChart points={data.revenue_by_insurance ?? []} moneyMode />
         </ChartCard>
-        <ChartCard title="DRE Simplificado" className="xl:col-span-2">
-          <div className="divide-y divide-border rounded-xl border border-border/80">
+        <ChartCard title="DRE simplificado" className="xl:col-span-2">
+          <div className="divide-y divide-border rounded-xl border border-border">
             {[
-              ["Receita Bruta", data.dre?.gross_revenue],
+              ["Receita bruta", data.dre?.gross_revenue],
               ["Cancelamentos", data.dre?.cancellations],
-              ["Receita Liquida", data.dre?.net_revenue],
+              ["Receita líquida", data.dre?.net_revenue],
               ["Despesas", data.dre?.expenses],
-              ["Resultado Operacional", data.dre?.operational_result],
+              ["Resultado operacional", data.dre?.operational_result],
             ].map(([label, value]) => (
               <div
                 key={String(label)}
                 className="flex items-center justify-between px-4 py-3 text-sm"
               >
-                <span className="font-semibold">{label}</span>
-                <strong>{money.format(toNumber(value))}</strong>
+                <span className="text-muted-foreground">{label}</span>
+                <strong className="font-medium tabular-nums">{money.format(toNumber(value))}</strong>
               </div>
             ))}
           </div>
         </ChartCard>
         <ChartCard
-          title="Projecao de Receita - Proximos 3 Meses"
+          title="Projeção de receita nos próximos 3 meses"
           className="xl:col-span-2"
         >
           <div className="mb-5 grid gap-3 md:grid-cols-3">
             <MetricCard
-              title="Mensalidades Ativas"
-              value={`${money.format(toNumber(data.projection?.monthly_active))}/mes`}
+              title="Mensalidades ativas"
+              value={`${money.format(toNumber(data.projection?.monthly_active))}/mês`}
               icon={DollarSign}
             />
             <MetricCard
-              title="Pacotes Restantes"
+              title="Pacotes restantes"
               value={money.format(toNumber(data.projection?.package_remaining))}
               icon={FileText}
             />
             <MetricCard
-              title="Total Projetado (3m)"
+              title="Total projetado (3 meses)"
               value={money.format(
                 toNumber(data.projection?.projected_total_3m),
               )}
@@ -826,22 +805,22 @@ function FinancialTab({ data }: { data: any }) {
         </ChartCard>
       </section>
       <ChartCard
-        title={`Lancamentos Financeiros (${data.transactions?.count ?? 0} registros)`}
+        title={`Lançamentos financeiros (${data.transactions?.count ?? 0})`}
       >
         {transactions.length === 0 ? (
-          <EmptyState message="Nenhum lancamento financeiro encontrado." />
+          <EmptyState message="Nenhum lançamento financeiro no período." />
         ) : (
           <TableShell>
-            <thead className="bg-secondary/50 text-[10px] uppercase text-muted-foreground">
+            <thead className="bg-secondary text-xs text-muted-foreground">
               <tr>
                 <th className="px-4 py-3">Data</th>
                 <th>Tipo</th>
-                <th>Descricao</th>
+                <th>Descrição</th>
                 <th>Paciente</th>
                 <th>Categoria</th>
-                <th>Convenio</th>
+                <th>Convênio</th>
                 <th>Valor</th>
-                <th>Status</th>
+                <th>Situação</th>
                 <th>Vencimento</th>
                 <th>Pagamento</th>
               </tr>
@@ -875,37 +854,37 @@ function FinancialTab({ data }: { data: any }) {
 
 function OnlineSchedulingTab({ data }: { data: any }) {
   return (
-    <div className="space-y-5">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-5">
       <p className="text-sm text-muted-foreground">
-        Acompanhe a performance da pagina publica de agendamento
+        Acompanhe a página pública de agendamento.
       </p>
       {!data.enabled && (
         <div className="rounded-xl border border-warning/25 bg-warning-soft px-4 py-3 text-sm font-medium text-warning">
-          O agendamento online esta desativado. Ative em Configuracoes.
+          O agendamento online está desativado. Ative em Configurações.
         </div>
       )}
-      <section className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+      <section className="grid grid-cols-2 gap-3 xl:grid-cols-4">
         <MetricCard
-          title="Visualizacoes"
+          title="Visualizações"
           value={String(data.kpis?.views ?? 0)}
-          note={`${data.kpis?.unique_views ?? 0} unicas`}
+          note={`${data.kpis?.unique_views ?? 0} únicas`}
           icon={BarChart3}
         />
         <MetricCard
-          title="Solicitacoes"
+          title="Solicitações"
           value={String(data.kpis?.requests ?? 0)}
           note={`${data.kpis?.pending_requests ?? 0} pendentes`}
           icon={CalendarDays}
         />
         <MetricCard
-          title="Conversao"
+          title="Conversão"
           value={`${percent.format(toNumber(data.kpis?.conversion_rate))}%`}
-          note="visitas para solicitacoes"
+          note="visitas que viraram solicitação"
           icon={TrendingUp}
         />
         <MetricCard
-          title="Tempo medio aprovacao"
-          value={`${data.kpis?.average_approval_minutes ?? 0}min`}
+          title="Tempo médio de aprovação"
+          value={`${data.kpis?.average_approval_minutes ?? 0} min`}
           icon={CalendarDays}
         />
       </section>
@@ -963,107 +942,80 @@ export function ReportsDashboard() {
     try {
       const blob = await reportsService.download(activeTab, "csv", params);
       downloadBlob(blob, `relatorio-${activeTab}.csv`);
-      toast.success("Exportacao gerada com sucesso.");
+      toast.success("Relatório exportado.");
     } catch {
-      toast.error("Nao foi possivel exportar o relatorio.");
+      toast.error("Não foi possível exportar o relatório. Tente de novo.");
     }
   }
 
   return (
-    <div className="space-y-6">
-      <header className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-        <div>
-          <div className="flex items-center gap-2">
-            <h1 className="text-2xl font-bold tracking-tight">Relatorios</h1>
-            <BarChart3 className="h-4 w-4 text-muted-foreground" />
-          </div>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Analise detalhada da clinica por periodo
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <select
-            className="h-11 rounded-xl border border-input bg-card px-3 text-sm font-semibold"
-            value={period}
-            onChange={(event) => setPeriod(event.target.value)}
-          >
-            {periodOptions.map((option) => (
-              <option key={option.value} value={option.value}>
-                {option.label}
-              </option>
-            ))}
-          </select>
-          {period === "custom" && (
-            <>
-              <input
-                type="date"
-                className="h-11 rounded-xl border border-input bg-card px-3 text-sm"
-                value={startDate}
-                onChange={(event) => setStartDate(event.target.value)}
-              />
-              <input
-                type="date"
-                className="h-11 rounded-xl border border-input bg-card px-3 text-sm"
-                value={endDate}
-                onChange={(event) => setEndDate(event.target.value)}
-              />
-            </>
-          )}
-          <Button
-            variant="outline"
-            size="sm"
-            leftIcon={<Download className="h-4 w-4" />}
-            onClick={handleExport}
-          >
-            Exportar CSV
-          </Button>
-        </div>
-      </header>
-      <div className="flex gap-1 overflow-x-auto border-b border-border">
-        {tabs.map((tab) => {
-          const Icon = tab.icon;
-          const active = activeTab === tab.key;
-          return (
-            <button
-              key={tab.key}
-              type="button"
-              onClick={() => setActiveTab(tab.key)}
-              className={cn(
-                "flex min-w-max items-center gap-2 border-b-2 px-4 py-3 text-sm font-semibold transition",
-                active
-                  ? "border-primary text-foreground"
-                  : "border-transparent text-muted-foreground hover:text-foreground",
-              )}
-            >
-              <Icon className="h-4 w-4" />
-              {tab.label}
-            </button>
-          );
-        })}
-      </div>
+    <div className="mx-auto grid max-w-[1400px] grid-cols-[minmax(0,1fr)] gap-5">
+      <PageHeader
+        title="Relatórios"
+        description="Atendimentos, pacientes e receita do consultório no período escolhido."
+        actions={
+          <>
+            <label className="relative inline-flex">
+              <span className="sr-only">Período</span>
+              <select
+                className="h-10 appearance-none rounded-full border border-border bg-card pl-4 pr-9 text-sm font-medium outline-none transition focus:border-brand focus:ring-4 focus:ring-brand/15"
+                value={period}
+                onChange={(event) => setPeriod(event.target.value)}
+              >
+                {periodOptions.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
+              <ChevronDown aria-hidden="true" className="pointer-events-none absolute right-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            </label>
+            {period === "custom" && (
+              <>
+                <input
+                  type="date"
+                  aria-label="Data inicial"
+                  className="h-10 rounded-full border border-border bg-card px-4 text-sm"
+                  value={startDate}
+                  onChange={(event) => setStartDate(event.target.value)}
+                />
+                <input
+                  type="date"
+                  aria-label="Data final"
+                  className="h-10 rounded-full border border-border bg-card px-4 text-sm"
+                  value={endDate}
+                  onChange={(event) => setEndDate(event.target.value)}
+                />
+              </>
+            )}
+            <Button variant="outline" leftIcon={<Download className="h-4 w-4" />} onClick={handleExport}>
+              Exportar CSV
+            </Button>
+          </>
+        }
+      />
+      <SegmentedTabs
+        ariaLabel="Relatórios"
+        value={activeTab}
+        onChange={setActiveTab}
+        items={tabs.map((tab) => ({ id: tab.key, label: tab.label, icon: tab.icon }))}
+      />
       {report.isLoading && (
-        <div className="h-[34rem] animate-pulse rounded-xl border border-border bg-card" />
+        <div className="h-[34rem] animate-pulse rounded-2xl border border-border bg-card shadow-[0_1px_0_rgba(0,0,0,0.03),0_12px_32px_-24px_rgba(0,0,0,0.28)]" />
       )}
       {report.isError && (
-        <div className="grid min-h-[24rem] place-items-center rounded-xl border border-dashed border-border bg-card p-8 text-center">
-          <div>
-            <AlertTriangle className="mx-auto h-8 w-8 text-warning" />
-            <h2 className="mt-4 text-lg font-bold">
-              Nao foi possivel carregar os relatorios
-            </h2>
-            <p className="mt-2 text-sm text-muted-foreground">
-              Verifique a conexao com a API e tente novamente.
-            </p>
-            <Button
-              className="mt-5"
-              variant="outline"
-              leftIcon={<RefreshCw className="h-4 w-4" />}
-              onClick={() => report.refetch()}
-            >
-              Tentar novamente
-            </Button>
-          </div>
-        </div>
+        <Card>
+          <EmptyStatePanel
+            icon={<AlertTriangle />}
+            title="Não foi possível carregar o relatório"
+            description="Verifique sua conexão e tente novamente."
+            action={
+              <Button variant="outline" leftIcon={<RefreshCw className="h-4 w-4" />} onClick={() => report.refetch()}>
+                Tentar novamente
+              </Button>
+            }
+          />
+        </Card>
       )}
       {!report.isLoading &&
         !report.isError &&

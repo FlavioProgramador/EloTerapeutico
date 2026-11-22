@@ -47,6 +47,10 @@ htmlcov/
 backend/.test-media/
 
 # Ferramentas locais e IA
+graphify-out/
+.claude/worktrees/
+.claude/settings.local.json
+.claude/launch.json
 .mimocode/
 .gemini/
 .codex/

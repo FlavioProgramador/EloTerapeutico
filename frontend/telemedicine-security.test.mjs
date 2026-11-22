@@ -37,7 +37,7 @@ test("sala exige E2EE e não habilita gravação chat ou tela", async () => {
   const source = await read("components/telemedicine-session.tsx");
 
   assert.match(source, /ExternalE2EEKeyProvider/);
-  assert.match(source, /livekit-client\/e2ee-worker/);
+  assert.match(source, /new Worker\("\/livekit-client\.e2ee\.worker\.js"\)/);
   assert.match(source, /setE2EEEnabled\(true\)/);
   assert.match(source, /screenShare: false/);
   assert.match(source, /chat: false/);
@@ -83,4 +83,20 @@ test("BFF libera somente operações públicas explícitas", async () => {
   }
   assert.doesNotMatch(source, /scheduling\/telemedicine\/public\/\*+/);
   assert.match(source, /isTrustedRequestOrigin/);
+});
+
+test("worker E2EE estático tem a mesma versão do livekit-client instalado", async () => {
+  const [installed, served] = await Promise.all([
+    readFile(
+      new URL(
+        "./node_modules/livekit-client/dist/livekit-client.e2ee.worker.js",
+        import.meta.url,
+      ),
+    ),
+    readFile(new URL("./public/livekit-client.e2ee.worker.js", import.meta.url)),
+  ]);
+  assert.ok(
+    installed.equals(served),
+    "Rode `npm run sync:livekit-worker` após atualizar o livekit-client.",
+  );
 });

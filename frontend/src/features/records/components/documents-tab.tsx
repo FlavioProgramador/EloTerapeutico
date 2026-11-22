@@ -198,7 +198,7 @@ export function DocumentsTab({
           <h3 className="text-sm font-bold text-foreground">
             Documentos clínicos
           </h3>
-          <p className="mt-1 text-[10px] text-muted-foreground">
+          <p className="mt-1 text-xs text-muted-foreground">
             {documents.length} documento(s) protegido(s) no prontuário.
           </p>
         </div>
@@ -260,7 +260,6 @@ export function DocumentsTab({
 
           {documents.length === 0 ? (
             <div className="relative flex flex-col items-center justify-center px-6 py-20 text-center">
-              <div className="absolute h-40 w-40 rounded-full bg-emerald-500/10 blur-[60px]" />
               <FileText className="relative z-10 mx-auto h-8 w-8 text-emerald-400" />
               <h4 className="relative z-10 mt-5 text-sm font-bold text-foreground">
                 Nenhum documento anexado
@@ -288,7 +287,7 @@ export function DocumentsTab({
                   setSearch("");
                   setCategoryFilter("all");
                 }}
-                className="mt-2 text-[10px] font-semibold text-emerald-300 hover:underline"
+                className="mt-2 text-xs font-semibold text-emerald-300 hover:underline"
               >
                 Limpar filtros
               </button>
@@ -331,7 +330,7 @@ export function DocumentsTab({
                               e.stopPropagation();
                               recordWorkspaceService.downloadDocument(document);
                             }}
-                            className="rounded-lg p-1.5 text-muted-foreground transition-colors hover:bg-sky-500/10 hover:text-sky-500"
+                            className="rounded-lg p-1.5 text-muted-foreground transition-colors hover:bg-info/10 hover:text-info"
                             aria-label="Baixar"
                           >
                             <Download className="h-4 w-4" />
@@ -362,11 +361,11 @@ export function DocumentsTab({
                       </div>
 
                       <div className="relative z-10 mt-4 flex items-center justify-between">
-                        <span className="rounded-md bg-secondary/50 px-2.5 py-1 text-[10px] font-medium text-foreground">
+                        <span className="rounded-md bg-secondary/50 px-2.5 py-1 text-xs font-medium text-foreground">
                           {document.category_display}
                         </span>
                         {document.status_display && (
-                          <span className="text-[10px] font-semibold text-emerald-500">
+                          <span className="text-xs font-semibold text-emerald-500">
                             {document.status_display}
                           </span>
                         )}
@@ -376,7 +375,7 @@ export function DocumentsTab({
                 })}
               </div>
 
-              <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-border px-4 py-3 text-[9px] text-muted-foreground">
+              <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-border px-4 py-3 text-xs text-muted-foreground">
                 <span>
                   Mostrando {(page - 1) * pageSize + 1} a{" "}
                   {Math.min(page * pageSize, filteredDocuments.length)} de{" "}
@@ -426,14 +425,14 @@ export function DocumentsTab({
                     <h3 className="break-words text-xs font-bold text-foreground">
                       {selectedDocument.original_name}
                     </h3>
-                    <p className="mt-1 text-[9px] text-muted-foreground">
+                    <p className="mt-1 text-xs text-muted-foreground">
                       {formatSize(selectedDocument.size_bytes)}
                     </p>
                   </div>
                 </div>
               </header>
 
-              <dl className="space-y-3 p-4 text-[10px]">
+              <dl className="space-y-3 p-4 text-xs">
                 <div>
                   <dt className="text-muted-foreground">Categoria</dt>
                   <dd className="mt-1 font-semibold text-foreground">
@@ -551,7 +550,7 @@ export function DocumentsTab({
           <p className="mt-3 text-xs font-semibold text-foreground">
             Arraste arquivos ou clique para selecionar
           </p>
-          <p className="mt-1 text-[10px] text-muted-foreground">
+          <p className="mt-1 text-xs text-muted-foreground">
             PDF, JPG, PNG, TXT ou DOCX com até 10 MB por arquivo.
           </p>
           <input
@@ -583,10 +582,10 @@ export function DocumentsTab({
               >
                 <FileText className="h-4 w-4 text-emerald-300" />
                 <div className="min-w-0 flex-1">
-                  <strong className="block truncate text-[10px] text-foreground">
+                  <strong className="block truncate text-xs text-foreground">
                     {file.name}
                   </strong>
-                  <small className="text-[9px] text-muted-foreground">
+                  <small className="text-xs text-muted-foreground">
                     {formatSize(file.size)}
                   </small>
                 </div>

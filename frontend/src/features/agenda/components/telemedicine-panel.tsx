@@ -114,7 +114,7 @@ export function TelemedicinePanel() {
         grouped.map(([dateKey, items]) => {
           const isClosed = closedGroups[dateKey];
           return (
-          <div key={dateKey} className="rounded-xl border border-border bg-card overflow-hidden">
+          <div key={dateKey} className="rounded-2xl border border-border bg-card shadow-[0_1px_0_rgba(0,0,0,0.03),0_12px_32px_-24px_rgba(0,0,0,0.28)] overflow-hidden">
             <button
               type="button"
               onClick={() => setClosedGroups(prev => ({ ...prev, [dateKey]: !prev[dateKey] }))}

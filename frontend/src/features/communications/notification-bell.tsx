@@ -34,12 +34,12 @@ export function NotificationBell() {
       <button
         type="button"
         onClick={() => setOpen((current) => !current)}
-        className="relative grid h-9 w-9 place-items-center rounded-lg text-muted-foreground transition hover:bg-secondary hover:text-foreground"
+        className="relative grid h-10 w-10 place-items-center rounded-full border border-border bg-card text-foreground transition hover:bg-secondary"
         title="Notificações"
         aria-label={`Notificações${count ? `, ${count} não lidas` : ""}`}
         aria-expanded={open}
       >
-        <Bell className="h-4 w-4" aria-hidden="true" />
+        <Bell className="h-[17px] w-[17px]" aria-hidden="true" />
         {count > 0 && (
           <span className="absolute -right-1 -top-1 min-w-4 rounded-full bg-primary px-1 text-center text-xs font-bold leading-4 text-primary-foreground ring-2 ring-background">
             {count > 99 ? "99+" : count}

@@ -18,13 +18,15 @@ import {
   Plus,
   RotateCcw,
   Save,
-  Search,
   SlidersHorizontal,
   Trash2,
   X,
 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/empty-state";
+import { PageHeader } from "@/components/ui/page-header";
+import { SearchField } from "@/components/ui/search-field";
 import { Card, CardContent } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 
@@ -126,10 +128,10 @@ function fieldIcon(type: FormFieldType) {
 function categoryBadge(category: FormCategory) {
   const tones: Record<FormCategory, string> = {
     anamnese: "bg-primary/15 text-primary border-primary/20",
-    avaliacao: "bg-purple-500/15 text-purple-300 border-purple-500/20",
+    avaliacao: "bg-primary/15 text-primary border-primary/20",
     evolucao: "bg-success/15 text-success border-success/20",
     escalas: "bg-warning/15 text-warning border-warning/20",
-    questionario: "bg-sky-500/15 text-sky-300 border-sky-500/20",
+    questionario: "bg-info/15 text-info border-info/20",
     outro: "bg-secondary text-muted-foreground border-border",
   };
   return tones[category] ?? tones.outro;
@@ -281,7 +283,7 @@ function TemplateModal({
   return (
     <Modal onClose={onClose}>
       <div className="p-7">
-        <h2 className="text-xl font-bold">Criar a partir de Template</h2>
+        <h2 className="text-xl font-medium tracking-[-0.02em]">Criar a partir de um modelo</h2>
         <p className="mt-2 text-sm text-muted-foreground">
           Escolha um template para começar com campos pré-configurados. Você
           pode personalizar o formulário depois.
@@ -318,13 +320,13 @@ function TemplateModal({
                   <span className="mt-3 flex gap-2">
                     <b
                       className={cn(
-                        "rounded-full border px-2 py-1 text-[10px]",
+                        "rounded-full border px-2 py-1 text-xs",
                         categoryBadge(template.category),
                       )}
                     >
                       {template.category_display}
                     </b>
-                    <b className="rounded-full border border-border px-2 py-1 text-[10px] text-muted-foreground">
+                    <b className="rounded-full border border-border px-2 py-1 text-xs text-muted-foreground">
                       {template.fields_count} campos
                     </b>
                   </span>
@@ -536,8 +538,8 @@ function BuilderModal({
   return (
     <Modal onClose={onClose} wide>
       <div className="p-7">
-        <h2 className="text-xl font-bold">
-          {isEditing ? "Editar Formulário" : "Novo Formulário"}
+        <h2 className="text-xl font-medium tracking-[-0.02em]">
+          {isEditing ? "Editar formulário" : "Novo formulário"}
         </h2>
         <p className="mt-2 text-sm text-muted-foreground">
           Crie um novo formulário adicionando campos personalizados.
@@ -769,15 +771,15 @@ function FormCard({
   }
 
   return (
-    <Card className="border-primary/10 bg-card/95">
+    <Card className="h-full transition hover:-translate-y-0.5 hover:border-border-strong">
       <CardContent className="p-5">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
           <div>
             <div className="flex flex-wrap items-center gap-2">
-              <h3 className="text-base font-bold">{form.name}</h3>
+              <h3 className="text-[15px] font-medium">{form.name}</h3>
               <span
                 className={cn(
-                  "rounded-full border px-2 py-1 text-[10px] font-bold",
+                  "rounded-full border px-2 py-1 text-xs font-bold",
                   categoryBadge(form.category),
                 )}
               >
@@ -785,7 +787,7 @@ function FormCard({
               </span>
               <span
                 className={cn(
-                  "rounded-full px-2 py-1 text-[10px] font-bold",
+                  "rounded-full px-2 py-1 text-xs font-bold",
                   form.status === "active"
                     ? "bg-success/15 text-success"
                     : "bg-muted text-muted-foreground",
@@ -910,43 +912,22 @@ export function FormsPage() {
   }
 
   return (
-    <div className="space-y-5">
-      <header className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-        <div>
-          <div className="flex items-center gap-2">
-            <h1 className="text-2xl font-bold tracking-tight">Formulários</h1>
-            <ClipboardList className="h-4 w-4 text-muted-foreground" />
-          </div>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Crie formulários personalizados para anamnese, avaliações e
-            questionários
-          </p>
-        </div>
-        <div className="flex gap-2">
-          <Button
-            variant="outline"
-            leftIcon={<ClipboardList className="h-4 w-4" />}
-            onClick={() => setShowTemplate(true)}
-          >
-            Usar Template
-          </Button>
-          <Button
-            leftIcon={<Plus className="h-4 w-4" />}
-            onClick={() => setBuilder({})}
-          >
-            Novo Formulário
-          </Button>
-        </div>
-      </header>
-      <div className="relative max-w-md">
-        <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-        <input
-          className={inputClass("w-full pl-9")}
-          value={search}
-          onChange={(event) => setSearch(event.target.value)}
-          placeholder="Buscar formulários..."
-        />
-      </div>
+    <div className="mx-auto grid max-w-[1400px] grid-cols-[minmax(0,1fr)] gap-5">
+      <PageHeader
+        title="Formulários"
+        description="Anamneses e questionários que o paciente responde por um link."
+        actions={
+          <>
+            <Button variant="outline" leftIcon={<ClipboardList className="h-4 w-4" />} onClick={() => setShowTemplate(true)}>
+              Usar modelo
+            </Button>
+            <Button leftIcon={<Plus className="h-4 w-4" />} onClick={() => setBuilder({})}>
+              Novo formulário
+            </Button>
+          </>
+        }
+      />
+      <SearchField value={search} onChange={setSearch} placeholder="Buscar formulário" />
       {forms.isLoading && (
         <div className="h-56 animate-pulse rounded-2xl border border-border bg-card" />
       )}
@@ -969,33 +950,36 @@ export function FormsPage() {
         </Card>
       )}
       {!forms.isLoading && !forms.isError && list.length === 0 && (
-        <Card className="border-primary/10 bg-card/95">
-          <CardContent className="grid min-h-64 place-items-center p-8 text-center">
-            <div>
-              <span className="mx-auto grid h-16 w-16 place-items-center rounded-full bg-primary/12 text-primary">
-                <ClipboardList className="h-8 w-8" />
-              </span>
-              <h2 className="mt-5 text-lg font-bold">
-                {search
-                  ? "Nenhum formulário encontrado para essa busca."
-                  : "Nenhum formulário encontrado"}
-              </h2>
-              <p className="mt-2 text-sm text-muted-foreground">
-                Comece criando seu primeiro formulário personalizado.
-              </p>
-              <Button
-                className="mt-5"
-                leftIcon={<Plus className="h-4 w-4" />}
-                onClick={() => setBuilder({})}
-              >
-                Criar Primeiro Formulário
-              </Button>
-            </div>
-          </CardContent>
+        <Card>
+          <EmptyState
+            icon={<ClipboardList />}
+            title={search ? "Nenhum formulário com essa busca" : "Nenhum formulário ainda"}
+            description={
+              search
+                ? "Tente outro nome ou limpe a busca."
+                : "Crie uma anamnese ou um questionário, ou comece a partir de um modelo pronto."
+            }
+            action={
+              search ? (
+                <Button variant="outline" onClick={() => setSearch("")}>
+                  Limpar busca
+                </Button>
+              ) : (
+                <>
+                  <Button variant="outline" onClick={() => setShowTemplate(true)}>
+                    Usar modelo
+                  </Button>
+                  <Button leftIcon={<Plus className="h-4 w-4" />} onClick={() => setBuilder({})}>
+                    Criar formulário
+                  </Button>
+                </>
+              )
+            }
+          />
         </Card>
       )}
       {list.length > 0 && (
-        <div className="grid gap-3">
+        <div className="grid gap-3 lg:grid-cols-2 2xl:grid-cols-3">
           {list.map((form) => (
             <FormCard key={form.id} form={form} onEdit={editForm} />
           ))}

@@ -53,6 +53,9 @@ azure-storage-blob>=12.19,<12.20
 # Rate limiting
 django-ratelimit>=4.1,<4.2
 
+# Logging estruturado (paridade com produção para testar o formatter JSON)
+structlog>=24.1,<24.2
+
 # Testes
 pytest>=9.0.3,<10.0
 pytest-django>=4.8,<5.0

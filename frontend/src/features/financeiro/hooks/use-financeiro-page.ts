@@ -56,6 +56,8 @@ export function useFinanceiroPage() {
   const [modal, setModal] = useState<FinanceiroModal>(null);
   const [markPaidTransaction, setMarkPaidTransaction] =
     useState<FinancialTransaction | null>(null);
+  const [editingTransaction, setEditingTransaction] =
+    useState<FinancialTransaction | null>(null);
   const [hidden, setHidden] = useState(false);
   const [preset, setPreset] = useState("current");
   const [startDate, setStartDate] = useState(initial.startDate);
@@ -113,6 +115,8 @@ export function useFinanceiroPage() {
     setModal,
     markPaidTransaction,
     setMarkPaidTransaction,
+    editingTransaction,
+    setEditingTransaction,
     hidden,
     toggleHidden,
     preset,

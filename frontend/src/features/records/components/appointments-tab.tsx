@@ -5,19 +5,17 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   Calendar,
   Clock,
-  Video,
-  User,
   FileEdit,
   Eye,
   AlertCircle,
   Stethoscope,
-  MoreVertical,
   CalendarDays,
   UserMinus,
   Ban,
   Trash2
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { SegmentedTabs } from "@/components/ui/segmented-tabs";
 import { Card } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -124,10 +122,10 @@ export function AppointmentsTab({
   };
 
   const getStatusBadge = (status: string) => {
-    const base = "inline-flex items-center rounded-md px-2 py-0.5 text-[10px] font-medium";
+    const base = "inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium";
     switch (status) {
       case "scheduled":
-        return <span className={cn(base, "bg-sky-500/10 text-sky-600 dark:text-sky-400")}>Agendada</span>;
+        return <span className={cn(base, "bg-info/10 text-info dark:text-info")}>Agendada</span>;
       case "confirmed":
         return <span className={cn(base, "bg-amber-500/10 text-amber-600 dark:text-amber-400")}>Confirmada</span>;
       case "completed":
@@ -137,7 +135,7 @@ export function AppointmentsTab({
       case "missed":
         return <span className={cn(base, "bg-muted text-muted-foreground")}>Faltou</span>;
       case "rescheduled":
-        return <span className={cn(base, "bg-indigo-500/10 text-indigo-600 dark:text-indigo-400")}>Remarcada</span>;
+        return <span className={cn(base, "bg-primary/10 text-primary dark:text-primary")}>Remarcada</span>;
       default:
         return <span className={cn(base, "bg-secondary text-secondary-foreground")}>{status}</span>;
     }
@@ -149,7 +147,7 @@ export function AppointmentsTab({
       return (
         <span
           className={cn(
-            "inline-flex items-center rounded-md px-2 py-0.5 text-[10px] font-medium",
+            "inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium",
             isDraft
               ? "bg-amber-500/10 text-amber-600 dark:text-amber-400"
               : "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
@@ -160,8 +158,8 @@ export function AppointmentsTab({
       );
     }
     return (
-      <span className="inline-flex items-center rounded-md bg-muted px-2 py-0.5 text-[10px] font-medium text-muted-foreground">
-        Pendente
+      <span className="inline-flex items-center rounded-md bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">
+        Sem evolução
       </span>
     );
   };
@@ -200,38 +198,23 @@ export function AppointmentsTab({
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center gap-2 overflow-x-auto pb-2 sm:pb-0 scrollbar-hide">
-        <Button
-          variant={filter === "all" ? "default" : "outline"}
-          size="sm"
-          onClick={() => setFilter("all")}
-          className={cn("rounded-full", filter === "all" ? "" : "border-border/50 text-muted-foreground")}
-        >
-          Todas
-        </Button>
-        <Button
-          variant={filter === "active" ? "default" : "outline"}
-          size="sm"
-          onClick={() => setFilter("active")}
-          className={cn("rounded-full", filter === "active" ? "" : "border-border/50 text-muted-foreground")}
-        >
-          Ativas
-        </Button>
-        <Button
-          variant={filter === "archived" ? "default" : "outline"}
-          size="sm"
-          onClick={() => setFilter("archived")}
-          className={cn("rounded-full", filter === "archived" ? "" : "border-border/50 text-muted-foreground")}
-        >
-          Arquivadas
-        </Button>
-      </div>
+      <SegmentedTabs
+        ariaLabel="Filtrar consultas"
+        variant="filter"
+        size="sm"
+        value={filter}
+        onChange={setFilter}
+        items={[
+          { id: "all", label: "Todas" },
+          { id: "active", label: "Ativas" },
+          { id: "archived", label: "Arquivadas" },
+        ]}
+      />
 
       {filteredAppointments.length === 0 ? (
-        <div className="relative flex items-center justify-center rounded-2xl border border-dashed border-border bg-card/50 py-24">
-          <div className="absolute h-40 w-40 rounded-full bg-primary/5 blur-[60px]" />
+        <div className="rounded-2xl border border-border bg-card">
           <EmptyState
-            icon={<Calendar className="h-10 w-10 text-primary/40" />}
+            icon={<Calendar />}
             title="Nenhuma consulta encontrada"
             description="Não há consultas para o filtro selecionado."
           />
@@ -250,27 +233,29 @@ export function AppointmentsTab({
               <div
                 key={appointment.id}
                 className={cn(
-                  "group relative flex flex-col gap-4 rounded-2xl border bg-card p-4 shadow-sm transition-all sm:flex-row sm:items-center sm:p-5",
-                  isCancelledOrMissed ? "border-border/30 opacity-70" : "border-border/60 hover:border-primary/20 hover:shadow-md"
+                  "group relative flex flex-col gap-4 rounded-2xl border border-border bg-card p-4 transition-colors sm:flex-row sm:items-center",
+                  isCancelledOrMissed ? "opacity-75" : "hover:bg-secondary/40"
                 )}
               >
-                {/* Decoration */}
-                <div className="absolute inset-y-0 left-0 w-1 rounded-l-2xl bg-gradient-to-b from-primary/40 to-transparent opacity-0 transition-opacity group-hover:opacity-100" />
-
                 {/* Data Block */}
-                <div className="flex shrink-0 items-center gap-4 sm:w-32 sm:flex-col sm:items-start sm:gap-1">
-                  <div className={cn("flex items-baseline gap-1", isCancelledOrMissed ? "text-muted-foreground" : "text-primary")}>
-                    <span className="text-3xl font-black leading-none tracking-tighter">{day.toString().padStart(2, "0")}</span>
-                    <span className="text-xs font-bold uppercase tracking-wider">{month}</span>
+                <div className="flex shrink-0 items-center gap-3">
+                  <div
+                    className={cn(
+                      "w-14 rounded-xl border border-border bg-card py-1 text-center",
+                      isCancelledOrMissed && "text-muted-foreground",
+                    )}
+                  >
+                    <b className="block text-xl font-medium leading-tight">{day.toString().padStart(2, "0")}</b>
+                    <span className="text-xs uppercase tracking-[0.06em] text-muted-foreground">{month}</span>
                   </div>
-                  <div className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-                    <Clock className="h-3.5 w-3.5" />
+                  <div className="flex items-center gap-1.5 font-mono text-xs text-muted-foreground">
+                    <Clock aria-hidden="true" className="h-3.5 w-3.5" />
                     {dateObj.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}
                   </div>
                 </div>
 
                 {/* Detalhes */}
-                <div className="flex flex-1 flex-col gap-3 sm:border-l sm:border-border/50 sm:pl-6">
+                <div className="flex flex-1 flex-col gap-2">
                   <div className="flex flex-wrap items-center gap-2">
                     {getStatusBadge(appointment.status)}
                     {getEvolutionBadge(appointment)}
@@ -278,7 +263,7 @@ export function AppointmentsTab({
                   
                   <div className="flex items-center gap-4">
                     <div className="flex items-center gap-1.5 text-sm font-medium text-foreground">
-                      <Stethoscope className="h-4 w-4 text-primary/60" />
+                      <Stethoscope aria-hidden="true" className="h-4 w-4 text-muted-foreground" />
                       {appointment.therapist_name || "Profissional"}
                     </div>
                   </div>
@@ -288,21 +273,20 @@ export function AppointmentsTab({
                 <div className="flex items-center gap-2 pt-2 sm:pt-0 sm:pl-4">
                   {hasEvolution ? (
                     <Button
-                      variant="secondary"
+                      variant="outline"
                       onClick={() => onViewEvolution(appointment.evolution_id!)}
-                      className="w-full sm:w-auto bg-primary/10 text-primary hover:bg-primary/20"
+                      className="w-full sm:w-auto"
                       leftIcon={<Eye className="h-4 w-4" />}
                     >
-                      Ver Evolução
+                      Ver evolução
                     </Button>
                   ) : isCompleted ? (
                     <Button
-                      variant="outline"
                       onClick={() => onNewEvolution(appointment.id)}
-                      className="w-full sm:w-auto border-primary/20 text-primary hover:bg-primary/5"
+                      className="w-full sm:w-auto"
                       leftIcon={<FileEdit className="h-4 w-4" />}
                     >
-                      Evoluir
+                      Registrar evolução
                     </Button>
                   ) : isCancelledOrMissed ? (
                     <Button
@@ -329,7 +313,7 @@ export function AppointmentsTab({
                         <Button
                           variant="ghost"
                           size="icon"
-                          className="h-8 w-8 text-primary hover:bg-primary/10"
+                          className="h-8 w-8"
                           title="Remarcar"
                           onClick={() => {
                             const d = new Date(appointment.start_time);

@@ -32,12 +32,15 @@ require_strong_secret(
     forbidden_values={LOCAL_FIELD_ENCRYPTION_KEY},  # noqa: F405
 )
 require_strong_secret("ASAAS_WEBHOOK_TOKEN", ASAAS_WEBHOOK_TOKEN)  # noqa: F405
+if BFF_PROXY_SECRET:  # noqa: F405
+    require_strong_secret("BFF_PROXY_SECRET", BFF_PROXY_SECRET)  # noqa: F405
 require_distinct_secrets(
     {
         "SECRET_KEY": SECRET_KEY,  # noqa: F405
         "JWT_SECRET": SIMPLE_JWT["SIGNING_KEY"],  # noqa: F405
         "FIELD_ENCRYPTION_KEY": FIELD_ENCRYPTION_KEY,  # noqa: F405
         "ASAAS_WEBHOOK_TOKEN": ASAAS_WEBHOOK_TOKEN,  # noqa: F405
+        "BFF_PROXY_SECRET": BFF_PROXY_SECRET,  # noqa: F405
     }
 )
 
@@ -153,6 +156,8 @@ elif _private_media_required:
 
 HEALTH_CHECK_STORAGE = env.bool("HEALTH_CHECK_STORAGE", default=False)  # noqa: F405
 RATELIMIT_ENABLE = True
+# Nunca entregar PDF em branco: sem WeasyPrint a geração falha com erro explícito.
+PDF_ALLOW_DUMMY_FALLBACK = False
 
 # Logging estruturado para Azure Monitor
 LOGGING = {
@@ -160,8 +165,7 @@ LOGGING = {
     "disable_existing_loggers": False,
     "formatters": {
         "json": {
-            "()": "structlog.stdlib.ProcessorFormatter",
-            "processor": "structlog.processors.JSONRenderer",
+            "()": "apps.core.log_formatting.json_formatter",
         },
     },
     "handlers": {

@@ -59,7 +59,7 @@ export function PatientFormFieldGrid({
           return (
             <label
               key={field.name}
-              className={`space-y-1 text-[11px] font-medium text-foreground ${
+              className={`space-y-1 text-xs font-medium text-foreground ${
                 field.full ? "sm:col-span-2" : ""
               }`}
             >
@@ -98,7 +98,7 @@ export function PatientFormFieldGrid({
               )}
               {error && (
                 <span
-                  className="block text-[10px] font-normal text-destructive"
+                  className="block text-xs font-normal text-destructive"
                   role="alert"
                 >
                   {error}
