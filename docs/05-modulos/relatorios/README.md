@@ -33,7 +33,16 @@ Qualquer membro ativo pode chamar a rota, mas cada seção só aparece para quem
 
 ## Frontend
 
-`features/reports/reports-dashboard.tsx` apresenta filtros e resultados no dashboard.
+`features/reports/reports-dashboard.tsx` cuida do período, da exportação CSV, das abas e dos estados de carregamento e erro. Cada aba tem a própria tela em `features/reports/components/`:
+
+| Aba | Arquivo | Gráficos |
+| --- | --- | --- |
+| Atendimentos | `appointments-report.tsx` | anéis de comparecimento, cancelamento e falta; colunas empilhadas por mês; barra de situações; horários com pico destacado; ranking por sala ou convênio |
+| Pacientes | `patients-report.tsx` | área de novos por mês (coluna quando o período tem um mês só); medidor de ativos; faixa etária; ranking por profissional; lista de risco com dias sem sessão |
+| Financeiro | `financial-report.tsx` | cascata da receita bruta ao resultado; projeção de 3 meses (mensalidades + saldo de pacotes dividido por três, como no backend); rosca por convênio; inadimplência por paciente |
+| Agendamento online | `online-scheduling-report.tsx` | funil do acesso à sessão aprovada e medidor de respostas; enquanto `enabled` for `false`, mostra só o que será acompanhado, sem números |
+
+Os gráficos ficam em `components/report-charts.tsx` e as peças comuns (indicador, cartão, anel, linha de tendência, formatação) em `components/report-kit.tsx`. Todos usam só campos que a API devolve: não há comparação com o período anterior nem séries que o backend não calcula. As cores das situações são as da agenda. As animações (barras crescendo, linhas sendo desenhadas, números contando) respeitam a preferência de reduzir movimento.
 
 ## Regras e segurança
 

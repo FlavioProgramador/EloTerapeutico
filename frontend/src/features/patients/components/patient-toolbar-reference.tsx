@@ -1,4 +1,4 @@
-import { Cake, Download, Search, SlidersHorizontal } from "lucide-react";
+import { Cake, Download, Search, SlidersHorizontal, TriangleAlert } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import type { User } from "@/contexts/auth";
@@ -12,6 +12,9 @@ interface Props {
   userRole?: User["role"];
   filtersOpen: boolean;
   birthdaysOnly: boolean;
+  /** Só para quem pode ver prontuário; `undefined` esconde o botão. */
+  pendingOnly?: boolean;
+  onTogglePending?: () => void;
   filterCount: number;
   exporting: boolean;
   onSearchChange: (value: string) => void;
@@ -49,6 +52,17 @@ export function PatientToolbarReference(props: Props) {
           >
             Aniversariantes
           </Button>
+          {props.onTogglePending && (
+            <Button
+              size="sm"
+              variant={props.pendingOnly ? "primary" : "outline"}
+              onClick={props.onTogglePending}
+              leftIcon={<TriangleAlert className="h-4 w-4" />}
+              aria-pressed={props.pendingOnly}
+            >
+              Evolução pendente
+            </Button>
+          )}
           <Button
             size="sm"
             variant="outline"

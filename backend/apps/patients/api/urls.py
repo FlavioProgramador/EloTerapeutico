@@ -9,7 +9,7 @@ from apps.patients.api.views.dashboard_actions import PatientDashboardActions
 from apps.patients.api.views.export_actions import PatientExportActions
 from apps.patients.api.views.patient_viewset import PatientViewSet
 from apps.patients.api.views.reminder_view import PatientReminderView
-from apps.patients.selectors.dashboard_queries import annotate_dashboard, annotate_essential
+from apps.patients.selectors.dashboard_queries import annotate_dashboard, annotate_essential, annotate_list
 from apps.patients.selectors.patients import patients_accessible_to
 
 
@@ -37,7 +37,9 @@ class PatientDashboardViewSet(
         if self.action == "dashboard_metrics":
             return queryset.order_by("full_name")
 
-        if self.action in ["list", "export_csv"]:
+        if self.action == "list":
+            return annotate_list(queryset.order_by("full_name"))
+        if self.action == "export_csv":
             return annotate_essential(queryset.order_by("full_name"))
 
         return annotate_dashboard(queryset.order_by("full_name"))

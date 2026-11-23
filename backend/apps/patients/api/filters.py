@@ -85,6 +85,7 @@ class PatientFilter(filters.FilterSet):
     birthday_month = filters.NumberFilter(method="filter_birthday_month")
     birthdays = filters.BooleanFilter(method="filter_birthdays")
     reminders_enabled = filters.BooleanFilter()
+    pending_evolution = filters.BooleanFilter(method="filter_pending_evolution")
 
     def filter_search(self, queryset, name, value):
         term = (value or "").strip()
@@ -136,6 +137,25 @@ class PatientFilter(filters.FilterSet):
         if not value or value < 1 or value > 12:
             return queryset.none() if value else queryset
         return queryset.filter(birth_date__month=value)
+
+    def filter_pending_evolution(self, queryset, name, value):
+        """Pacientes com sessão realizada e sem evolução registrada.
+
+        Só vale para quem pode ver prontuário: para recepção, financeiro e leitura,
+        a existência de evolução já é informação clínica, e o filtro é ignorado.
+        """
+        if not value:
+            return queryset
+        from django.db.models import Exists
+
+        from apps.organizations.permissions import has_capability
+        from apps.organizations.services.tenant_context import ensure_request_organization
+        from apps.patients.selectors.dashboard_queries import pending_evolution_appointments
+
+        _organization, membership = ensure_request_organization(request=self.request, required=False)
+        if not has_capability(membership, "records.view"):
+            return queryset
+        return queryset.filter(Exists(pending_evolution_appointments()))
 
     def filter_birthdays(self, queryset, name, value):
         if not value:

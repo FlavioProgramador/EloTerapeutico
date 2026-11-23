@@ -73,6 +73,12 @@ export function PatientTable({
     ? Math.min(start + patients.length - 1, pagination.count)
     : 0;
 
+  // Papéis clínicos recebem o resumo do acompanhamento; os administrativos, o contato.
+  const clinical = patients.some((patient) => patient.pending_evolutions !== undefined);
+  const headers = clinical
+    ? ["Paciente", "Próxima sessão", "Acompanhamento", "Última evolução", "Pagador", "Lembrete", "Situação", ""]
+    : ["Paciente", "Contato", "Próxima sessão", "Pagador", "Lembrete", "Situação", ""];
+
   const rowProps = (patient: PatientListItem) => ({
     patient,
     canManage: canManage(patient),
@@ -92,15 +98,7 @@ export function PatientTable({
         <table className="w-full min-w-[980px] border-collapse text-left">
           <thead className="bg-secondary text-xs font-medium text-muted-foreground">
             <tr>
-              {[
-                "Paciente",
-                "Contato",
-                "Idade",
-                "Convênio / pagador",
-                "Lembrete",
-                "Status",
-                "",
-              ].map((label) => (
+              {headers.map((label) => (
                 <th
                   key={label || "actions"}
                   className="px-3 py-2.5 font-medium first:pl-4"
@@ -112,7 +110,7 @@ export function PatientTable({
           </thead>
           <tbody className="divide-y divide-border/70">
             {patients.map((patient) => (
-              <PatientDesktopRow key={patient.id} {...rowProps(patient)} />
+              <PatientDesktopRow key={patient.id} clinical={clinical} {...rowProps(patient)} />
             ))}
           </tbody>
         </table>

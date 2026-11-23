@@ -60,6 +60,15 @@ Suporta convite/formulário de cadastro com fluxo próprio.
 
 O ViewSet também compõe actions de formulário e convite. Consulte o schema OpenAPI da revisão executada para o contrato exato dessas actions.
 
+### Resumo do acompanhamento na listagem
+
+Para papéis clínicos (proprietário, administrador, terapeuta), cada item de `GET /api/v1/patients/` traz:
+
+- `total_sessions` (sessões realizadas), `missed_sessions` (faltas), `last_session`, `next_session` e `next_session_status`;
+- `latest_evolution_at` e `pending_evolutions`: sessões realizadas que ainda não têm evolução registrada.
+
+Os números vêm de subconsultas por paciente (`annotate_list` em `selectors/dashboard_queries.py`), avaliadas só para as linhas da página. O filtro `?pending_evolution=true` lista quem tem evolução pendente. Recepção, financeiro e leitura usam o serializer administrativo, sem esses campos, e o filtro é ignorado para eles, porque saber se existe evolução já é informação clínica. Testes em `apps/patients/tests/test_list_insights.py`.
+
 ## Frontend
 
 `features/patients` contém serviço, hooks, listagem, formulário, ações e workspace. A rota de detalhe é `/dashboard/patients/[id]`. Estados de loading, erro, vazio e sucesso devem ser preservados.

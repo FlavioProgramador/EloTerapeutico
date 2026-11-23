@@ -32,6 +32,8 @@ export interface PatientDashboardItem {
   latest_evolution_id?: number | null;
   total_sessions: number;
   missed_sessions: number;
+  /** Sessões realizadas sem evolução; só vem para papéis clínicos. */
+  pending_evolutions?: number;
   documents_count: number;
   active_goals_count: number;
   has_anamnesis: boolean;

@@ -91,3 +91,78 @@ export interface PatientsReport {
   };
   risk: ReportTable<PatientRiskRow>;
 }
+
+export interface FinancialTransactionRow {
+  id: number;
+  date: string;
+  type: string;
+  type_display: string;
+  description: string;
+  patient: string;
+  category: string;
+  category_display: string;
+  insurance: string;
+  amount: number;
+  paid_amount: number;
+  outstanding_amount: number;
+  status: string;
+  status_display: string;
+  due_date: string | null;
+  paid_at: string | null;
+}
+
+export interface DelinquencyRow {
+  patient: string;
+  value: number;
+  titles: number;
+  days_overdue: number;
+}
+
+export interface FinancialReport {
+  period: PeriodPayload;
+  kpis: {
+    overdue_titles: number;
+    overdue_value: number;
+    operational_result: number;
+    projected_revenue_3m: number;
+  };
+  delinquency_by_patient: DelinquencyRow[];
+  revenue_by_insurance: ChartPoint[];
+  dre: {
+    gross_revenue: number;
+    cancellations: number;
+    net_revenue: number;
+    expenses: number;
+    operational_result: number;
+  };
+  projection: {
+    monthly_active: number;
+    package_remaining: number;
+    projected_total_3m: number;
+    series: ChartPoint[];
+  };
+  transactions: ReportTable<FinancialTransactionRow>;
+}
+
+interface StatusShare {
+  count: number;
+  percentage: number;
+}
+
+export interface OnlineSchedulingReport {
+  period: PeriodPayload;
+  enabled: boolean;
+  kpis: {
+    views: number;
+    unique_views: number;
+    requests: number;
+    pending_requests: number;
+    conversion_rate: number;
+    average_approval_minutes: number;
+  };
+  statuses: {
+    approved: StatusShare;
+    pending: StatusShare;
+    rejected: StatusShare;
+  };
+}

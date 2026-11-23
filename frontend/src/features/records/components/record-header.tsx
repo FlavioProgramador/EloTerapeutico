@@ -1,6 +1,6 @@
 "use client";
 
-import { Calendar, ChevronLeft, FileDown, FileSpreadsheet, Mail, Phone, Plus, User } from "lucide-react";
+import { ChevronLeft, FileDown, FileSpreadsheet, Mail, Phone, Plus, User } from "lucide-react";
 
 import { Badge, getPatientStatusVariant } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -33,8 +33,52 @@ export function RecordHeader({
     .join("")
     .toUpperCase();
 
+  const start = new Date(summary.treatment_start);
+  const months = Math.max(
+    0,
+    (new Date().getFullYear() - start.getFullYear()) * 12 + new Date().getMonth() - start.getMonth(),
+  );
+  const next = summary.next_session;
+  const nextDate = next ? new Date(next.start_time) : null;
+  const stats: Array<{ label: string; value: string; note: React.ReactNode }> = [
+    {
+      label: "Em acompanhamento",
+      value: months < 1 ? "Este mês" : months === 1 ? "1 mês" : `${months} meses`,
+      note: `desde ${start.toLocaleDateString("pt-BR")}`,
+    },
+    {
+      // `sessions_total` conta evoluções registradas (não sessões da agenda).
+      label: "Evoluções registradas",
+      value: String(summary.sessions_total),
+      note: summary.sessions_total ? "no prontuário" : "nenhuma ainda",
+    },
+    {
+      label: "Última sessão",
+      value: summary.last_session ? shortDate.format(new Date(summary.last_session)) : "—",
+      note: summary.last_session ? sinceLabel(summary.last_session) : "nenhuma sessão realizada",
+    },
+    {
+      label: "Próxima sessão",
+      value: nextDate ? `${weekdayDate.format(nextDate).replace(".", "")} · ${time.format(nextDate)}` : "—",
+      note: next ? (
+        <span
+          className={
+            next.status === "confirmed"
+              ? "inline-flex rounded-full bg-primary-soft px-2 py-0.5 text-xs text-primary"
+              : "inline-flex rounded-full bg-warning-soft px-2 py-0.5 text-xs text-warning"
+          }
+        >
+          {next.status === "confirmed" ? "Confirmada" : "Sem confirmação"}
+        </span>
+      ) : (
+        "nenhuma marcada"
+      ),
+    },
+  ];
+
   return (
-    <section className="flex flex-wrap items-center justify-between gap-x-5 gap-y-4 rounded-2xl border border-border bg-card px-5 py-[18px] shadow-[0_1px_0_rgba(0,0,0,0.03),0_12px_32px_-24px_rgba(0,0,0,0.28)]">
+    <section className="overflow-hidden rounded-2xl border border-border bg-card shadow-[0_1px_0_rgba(0,0,0,0.03),0_12px_32px_-24px_rgba(0,0,0,0.28)]">
+    <div className="flex flex-wrap items-center justify-between gap-x-5 gap-y-4 bg-[radial-gradient(120%_140%_at_0%_0%,hsl(var(--brand)/0.09),transparent_55%)] px-5 py-5">
       <div className="flex min-w-0 items-center gap-3.5">
         <div
           aria-hidden="true"
@@ -64,10 +108,7 @@ export function RecordHeader({
                 <span className="truncate">{patient.email}</span>
               </span>
             )}
-            <span className="inline-flex items-center gap-1.5">
-              <Calendar aria-hidden="true" className="h-3.5 w-3.5" />
-              Em acompanhamento desde {new Date(summary.treatment_start).toLocaleDateString("pt-BR")}
-            </span>
+
           </div>
         </div>
       </div>
@@ -86,6 +127,37 @@ export function RecordHeader({
           Nova evolução
         </Button>
       </div>
+    </div>
+      <dl className="grid grid-cols-2 border-t border-border xl:grid-cols-4">
+        {stats.map((stat, index) => (
+          <div
+            key={stat.label}
+            className={
+              "grid min-w-0 gap-0.5 px-5 py-3.5 " +
+              (index % 2 === 1 ? "border-l border-border " : "") +
+              (index >= 2 ? "border-t border-border xl:border-t-0 " : "") +
+              (index === 2 ? "xl:border-l" : "")
+            }
+          >
+            <dt className="text-[12.5px] text-muted-foreground">{stat.label}</dt>
+            <dd className="truncate text-xl font-medium tracking-[-0.02em]">{stat.value}</dd>
+            <dd className="text-xs text-muted-foreground">{stat.note}</dd>
+          </div>
+        ))}
+      </dl>
     </section>
   );
+}
+
+const shortDate = new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "2-digit" });
+const weekdayDate = new Intl.DateTimeFormat("pt-BR", { weekday: "short", day: "2-digit", month: "2-digit" });
+const time = new Intl.DateTimeFormat("pt-BR", { hour: "2-digit", minute: "2-digit" });
+
+function sinceLabel(value: string) {
+  const days = Math.max(0, Math.round((Date.now() - new Date(value).getTime()) / 86_400_000));
+  if (days === 0) return "hoje";
+  if (days === 1) return "ontem";
+  if (days < 30) return `há ${days} dias`;
+  const months = Math.round(days / 30);
+  return months <= 1 ? "há 1 mês" : `há ${months} meses`;
 }

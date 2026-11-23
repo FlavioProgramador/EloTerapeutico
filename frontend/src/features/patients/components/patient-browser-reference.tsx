@@ -44,7 +44,7 @@ export function PatientBrowserReference() {
     state.setSearch("");
     state.clearFilters();
   };
-  const filtered = Boolean(state.debouncedSearch || filterCount);
+  const filtered = Boolean(state.debouncedSearch || filterCount || state.pendingOnly);
 
   const createRegistrationLink = async (patient: PatientListItem) => {
     try {
@@ -75,6 +75,15 @@ export function PatientBrowserReference() {
         userRole={user?.role}
         filtersOpen={state.filtersOpen}
         birthdaysOnly={state.birthdaysOnly}
+        pendingOnly={state.pendingOnly}
+        onTogglePending={
+          user?.role === "therapist" || user?.role === "admin"
+            ? () => {
+                state.setPendingOnly((value) => !value);
+                state.setPage(1);
+              }
+            : undefined
+        }
         filterCount={filterCount}
         exporting={data.exporting}
         onSearchChange={state.setSearch}

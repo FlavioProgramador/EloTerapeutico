@@ -25,6 +25,7 @@ import { DocumentsTab } from "./documents-tab";
 import { EvolutionEditor } from "./evolution-editor";
 import { EvolutionTimeline } from "./evolution-timeline";
 import { RecordHeader } from "./record-header";
+import { RecordSidePanel } from "./record-side-panel";
 import { RecordTabsNav } from "./record-tabs-nav";
 
 function isRecordTab(value: string | null): value is RecordTab {
@@ -202,14 +203,19 @@ export function RecordWorkspace({ patientId }: { patientId: number }) {
         <RecordTabsNav activeTab={activeTab} onChange={changeTab} />
 
         {activeTab === "appointments" && (
-          <AppointmentsTab
-            patientId={patientId}
-            onNewEvolution={openNewEvolution}
-            onViewEvolution={(evoId) => {
-              setSelectedEvolutionId(evoId);
-              changeTab("evolutions");
-            }}
-          />
+          <div className="grid items-start gap-3.5 xl:grid-cols-[minmax(0,1fr)_340px]">
+            <div className="min-w-0">
+              <AppointmentsTab
+                patientId={patientId}
+                onNewEvolution={openNewEvolution}
+                onViewEvolution={(evoId) => {
+                  setSelectedEvolutionId(evoId);
+                  changeTab("evolutions");
+                }}
+              />
+            </div>
+            <RecordSidePanel summary={summary} onOpenDocuments={() => changeTab("documents")} />
+          </div>
         )}
 
         {activeTab === "evolutions" && (
