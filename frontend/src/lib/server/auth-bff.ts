@@ -7,6 +7,7 @@ import {
   AUTH_CSRF_COOKIE,
   AUTH_REFRESH_COOKIE,
   isUnsafeHttpMethod,
+  MFA_CHALLENGE_COOKIE,
   OAUTH_FLOW_COOKIE,
   OAUTH_PENDING_COOKIE,
 } from "@/lib/auth-constants";
@@ -391,14 +392,24 @@ export async function refreshTokenPair(
   return { response, tokens, payload };
 }
 
-type OAuthCookie = typeof OAUTH_FLOW_COOKIE | typeof OAUTH_PENDING_COOKIE;
+type OAuthCookie = typeof OAUTH_FLOW_COOKIE | typeof OAUTH_PENDING_COOKIE | typeof MFA_CHALLENGE_COOKIE;
 
 const OAUTH_COOKIE_PATH: Record<OAuthCookie, string> = {
   // Só volta ao servidor no retorno do provedor.
   [OAUTH_FLOW_COOKIE]: "/api/auth/oauth",
   // Lido pelas rotas de vincular, consultar e cadastro.
   [OAUTH_PENDING_COOKIE]: "/api/auth",
+  // Lido só pela rota que troca o código por sessão.
+  [MFA_CHALLENGE_COOKIE]: "/api/auth/login",
 };
+
+export const MFA_CHALLENGE_MAX_AGE_SECONDS = 5 * 60;
+
+/** Quando o backend pede o segundo fator: guarda o desafio em cookie e não devolve tokens. */
+export function mfaChallengeFrom(payload: JsonObject | null): string | null {
+  if (!payload || payload.mfa_required !== true) return null;
+  return typeof payload.mfa_token === "string" && payload.mfa_token ? payload.mfa_token : null;
+}
 
 /**
  * Cookies do login social: HttpOnly e SameSite=Lax, porque o provedor devolve

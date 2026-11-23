@@ -1,6 +1,6 @@
 # Módulo de dashboard
 
-**Status: parcialmente implementado.**
+**Status: implementado.**
 
 ## Finalidade
 

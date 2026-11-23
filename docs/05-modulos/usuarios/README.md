@@ -50,8 +50,7 @@ Configurações e contexto de autenticação usam o perfil retornado pela API. O
 
 ## Limitações
 
-- não há associação explícita a clínica/organização;
-- não há fluxo documentado de convite de equipe;
+- o vínculo com a clínica fica em `organizations` (membros, papéis e convites; veja [organizações](../organizacoes/README.md)); o campo `role` do usuário é legado e coexiste com os papéis da organização;
 - permissões Django e roles coexistem e devem ser auditadas;
 - desativação e desligamento de profissionais exigem procedimento para pacientes e registros protegidos.
 

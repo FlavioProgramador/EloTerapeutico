@@ -6,6 +6,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { Activity } from "lucide-react";
 
 import { Header } from "@/components/navigation/header";
+import { EmailVerificationBanner } from "@/features/auth/components/email-verification-banner";
 import { Sidebar } from "@/components/navigation/sidebar";
 import { useAuth } from "@/contexts/auth";
 import { useOrganization } from "@/contexts/organization";
@@ -90,6 +91,7 @@ export default function DashboardLayout({
       <div className="relative flex min-w-0 flex-1 flex-col overflow-hidden">
         <Header onOpenMenu={() => setMenuOpen(true)} menuOpen={menuOpen} />
         <SubscriptionAccessBanner />
+        <EmailVerificationBanner />
         <main className="z-10 flex-1 overflow-y-auto px-4 py-6 md:px-7 md:py-7">
           <AnimatePresence mode="wait">
             <motion.div

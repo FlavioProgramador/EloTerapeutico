@@ -1,23 +1,25 @@
 "use client";
 
+import { useState } from "react";
 import { PreJoin } from "@livekit/components-react";
-import { ShieldCheck } from "lucide-react";
+import { CameraOff, ShieldCheck } from "lucide-react";
 
+import { deviceErrorMessage } from "../device-errors";
 import type { TelemedicineDeviceChoices, TelemedicineRole } from "../types";
 
 interface TelemedicinePreJoinProps {
   role: TelemedicineRole;
   joining: boolean;
   onJoin: (choices: TelemedicineDeviceChoices) => Promise<void>;
-  onError: (message: string) => void;
 }
 
 export function TelemedicinePreJoin({
   role,
   joining,
   onJoin,
-  onError,
 }: TelemedicinePreJoinProps) {
+  const [deviceWarning, setDeviceWarning] = useState("");
+
   return (
     <section className="space-y-4" aria-labelledby="telemedicine-prejoin-title">
       <div>
@@ -33,6 +35,16 @@ export function TelemedicinePreJoin({
         </p>
       </div>
 
+      {deviceWarning ? (
+        <div
+          role="status"
+          className="flex items-start gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 p-4 text-sm text-amber-900 dark:text-amber-200"
+        >
+          <CameraOff className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+          {deviceWarning}
+        </div>
+      ) : null}
+
       <div className="overflow-hidden rounded-2xl border border-border bg-card p-3">
         <PreJoin
           persistUserChoices={false}
@@ -45,12 +57,7 @@ export function TelemedicinePreJoin({
             audioEnabled: true,
             videoEnabled: true,
           }}
-          onError={(error) =>
-            onError(
-              error?.message ||
-                "Não foi possível acessar câmera ou microfone. Revise as permissões do navegador.",
-            )
-          }
+          onError={(error) => setDeviceWarning(deviceErrorMessage(error))}
           onSubmit={(values) =>
             onJoin({
               username:

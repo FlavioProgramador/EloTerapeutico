@@ -33,12 +33,12 @@ Suporta convite/formulário de cadastro com fluxo próprio.
 
 ## Regras de negócio
 
-- CPF é opcional, mas único quando informado e passa por validação;
+- CPF é opcional, mas único na organização quando informado e passa por validação;
 - o terapeuta é protegido contra exclusão enquanto possuir pacientes;
 - listagens usam manager que exclui arquivados por padrão;
 - desativação e restauração passam por serviços de lifecycle;
 - exportação CSV mascara CPF e registra auditoria;
-- importação CSV é exclusiva para terapeuta, aceita até 2 MB e 500 linhas, exige UTF-8 e colunas `full_name`, `cpf`, `birth_date`;
+- importação CSV é exclusiva para terapeuta, aceita até 2 MB e 500 linhas, exige UTF-8 e colunas `full_name`, `cpf`, `birth_date`; os pacientes entram na organização da requisição;
 - importação faz preview antes da confirmação e ocorre em transação;
 - dashboard clínico só inclui evolução/documentos para terapeuta ou administrador autorizado pelo fluxo;
 - secretária pode criar paciente, mas não alterar conteúdo de objeto existente pela permission principal.
@@ -95,7 +95,7 @@ Há suítes para CRUD, dashboard, listagem refatorada, lembretes, segurança e r
 
 ## Limitações
 
-- CPF único global pode conflitar com futura separação por tenant;
+- CPF é único dentro da organização (constraint `patient_org_cpf_uniq`); as validações de formulário e da importação seguem a mesma regra (`services/cpf.py`), então a mesma pessoa pode ser paciente em duas clínicas;
 - consentimento é um boolean/timestamp, não um módulo jurídico completo;
 - arquivamento não equivale a exclusão ou anonimização;
 - importação não deve receber dados reais fora de ambiente autorizado.

@@ -2,6 +2,13 @@
 
 A organização deve criar processo para receber, validar identidade, analisar e responder solicitações. O software oferece partes técnicas, não um portal completo de direitos.
 
+## Autoatendimento do profissional
+
+Em Configurações › Segurança e sessões, quem usa o sistema pode:
+
+- **baixar os dados da conta** (`GET /api/v1/auth/me/export/`): perfil, consentimentos, acessos, logins conectados, vínculos com organizações e assinaturas, em JSON. Prontuários e cadastros de pacientes não entram, porque pertencem ao consultório (controlador). A exportação gera evento `EXPORT` na auditoria;
+- **pedir a exclusão da conta** (`POST /api/v1/auth/me/deletion-request/`): abre um pedido (`AccountDeletionRequest`) e avisa `PRIVACY_CONTACT_EMAIL` sem dados pessoais no e-mail. Nada é apagado na hora: o encarregado confere pacientes a transferir e prontuários sob guarda e conclui pelo Django Admin. O titular pode cancelar enquanto o pedido está pendente.
+
 ## Acesso e confirmação
 
 Usar consultas e exportações autorizadas. Antes de entregar, revisar dados de terceiros, conteúdo confidencial, metadados e formato seguro.

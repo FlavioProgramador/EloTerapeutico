@@ -34,6 +34,7 @@ psycopg2-binary>=2.9,<3.0
 
 # Criptografia de campos sensíveis
 cryptography>=49.0.0,<50.0
+segno>=1.6,<1.7  # QR code da verificação em duas etapas (puro Python, sem dependências)
 
 # Servidor de produção
 gunicorn>=22.0,<23.0

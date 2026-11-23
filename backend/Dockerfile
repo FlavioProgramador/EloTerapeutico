@@ -12,6 +12,14 @@ RUN apt-get update \
         libpangoft2-1.0-0 \
     && rm -rf /var/lib/apt/lists/*
 
+# Usuário sem privilégios para rodar a aplicação. UID 1000 por padrão para
+# coincidir com o usuário comum do host quando o código é montado por volume
+# no docker-compose de desenvolvimento.
+ARG APP_UID=1000
+ARG APP_GID=1000
+RUN groupadd --gid "${APP_GID}" app \
+    && useradd --uid "${APP_UID}" --gid app --home-dir /app --shell /usr/sbin/nologin app
+
 WORKDIR /app
 
 ARG REQUIREMENTS_FILE=requirements-prod.txt
@@ -21,7 +29,12 @@ COPY requirements*.txt ./
 RUN python -m pip install --upgrade pip \
     && python -m pip install -r ${REQUIREMENTS_FILE}
 
-COPY . .
+COPY --chown=app:app . .
+
+# Pastas que a aplicação grava (collectstatic e mídia local de desenvolvimento).
+RUN mkdir -p /app/staticfiles /app/media && chown -R app:app /app/staticfiles /app/media
+
+USER app
 
 EXPOSE 8000
 

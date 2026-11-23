@@ -4,6 +4,8 @@ import { useCallback, useState } from "react";
 import { ShieldCheck, Video } from "lucide-react";
 import { toast } from "sonner";
 
+import { getPublicErrorMessage } from "@/lib/errors/public-error";
+
 import { telemedicineProfessionalService } from "../services/telemedicine.service";
 import type {
   TelemedicineCredentials,
@@ -46,14 +48,8 @@ export function ProfessionalTelemedicineFlow({
         setChoices(deviceChoices);
         setCredentials(issued);
         setStep("session");
-      } catch (reason: any) {
-        let msg = "Não foi possível iniciar o atendimento.";
-        if (reason?.response?.data?.detail) {
-          msg = reason.response.data.detail;
-        } else if (reason instanceof Error) {
-          msg = reason.message;
-        }
-        fail(msg);
+      } catch (reason: unknown) {
+        fail(getPublicErrorMessage(reason, "Não foi possível iniciar o atendimento."));
       } finally {
         setJoining(false);
       }
@@ -76,8 +72,8 @@ export function ProfessionalTelemedicineFlow({
       const response = await telemedicineProfessionalService.createInvitation(roomId);
       await navigator.clipboard.writeText(response.invitation_url);
       toast.success("Link copiado com sucesso!");
-    } catch (reason: any) {
-      toast.error("Não foi possível gerar ou copiar o link do atendimento.");
+    } catch (reason: unknown) {
+      toast.error(getPublicErrorMessage(reason, "Não foi possível gerar ou copiar o link do atendimento."));
     }
   }, [roomId]);
 
@@ -105,7 +101,6 @@ export function ProfessionalTelemedicineFlow({
             role="professional"
             joining={joining}
             onJoin={join}
-            onError={fail}
           />
         ) : null}
         {step === "session" && credentials && choices ? (

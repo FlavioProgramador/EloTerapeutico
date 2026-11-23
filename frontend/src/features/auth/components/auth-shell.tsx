@@ -53,13 +53,16 @@ export function AuthShell({
               <span className="hidden sm:inline">Voltar ao site</span>
               <span className="sm:hidden">Site</span>
             </Link>
+            {/* Os dois ícones vão no HTML e o CSS escolhe pelo tema: o servidor não
+                sabe o tema do visitante, então nada aqui pode depender dele. */}
             <button
               type="button"
               onClick={() => setTheme(isDark ? "light" : "dark")}
-              aria-label={isDark ? "Usar tema claro" : "Usar tema escuro"}
+              aria-label="Trocar tema claro/escuro"
               className="grid size-9 place-items-center rounded-full border border-border bg-card text-muted-foreground transition-colors hover:text-foreground"
             >
-              {isDark ? <Sun aria-hidden="true" className="h-4 w-4" /> : <Moon aria-hidden="true" className="h-4 w-4" />}
+              <Sun aria-hidden="true" className="hidden h-4 w-4 dark:block" />
+              <Moon aria-hidden="true" className="h-4 w-4 dark:hidden" />
             </button>
           </div>
         </div>

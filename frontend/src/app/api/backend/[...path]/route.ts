@@ -31,6 +31,8 @@ const PUBLIC_ORIGIN_ONLY_PATHS = new Set([
   "auth/register",
   "auth/password/reset",
   "auth/password/reset/confirm",
+  // Link do e-mail de confirmação: aberto por quem ainda não tem sessão.
+  "auth/email/confirm",
   "scheduling/telemedicine/public/exchange",
   "scheduling/telemedicine/public/consent",
   "scheduling/telemedicine/public/join",

@@ -47,8 +47,9 @@ Não existe fallback silencioso para mídia sem E2EE quando a proteção é obri
 
 O frontend configura:
 
-- `Content-Security-Policy` sem curingas em `connect-src`;
-- host LiveKit obtido da configuração operacional;
+- `Content-Security-Policy` com `connect-src` restrito ao host LiveKit obtido da configuração operacional (`LIVEKIT_URL`);
+- única exceção: com LiveKit Cloud (`*.livekit.cloud`), também `*.production.livekit.cloud`, os hosts de região que o SDK usa em falhas e reconexões. Sem isso a troca de região é bloqueada pelo navegador. LiveKit próprio continua com o host exato;
+- `ws://` só é aceito para `localhost`/`127.0.0.1` (`livekit-server --dev`);
 - `Permissions-Policy: camera=(self), microphone=(self)`;
 - `display-capture=()`;
 - `Referrer-Policy: no-referrer`;

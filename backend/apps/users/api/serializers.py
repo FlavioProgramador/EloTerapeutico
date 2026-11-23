@@ -120,6 +120,11 @@ class LoginSerializer(serializers.Serializer):
 
     def create(self, validated_data):
         user = validated_data["user"]
+        from ..services import mfa
+
+        if mfa.is_enabled(user):
+            # Senha certa, mas a sessão só sai com o código do app autenticador.
+            return mfa.challenge_response(user)
         tokens = issue_token_pair(
             user=user,
             request=self.context.get("request"),
@@ -162,6 +167,11 @@ class ChangePasswordSerializer(serializers.Serializer):
 
 
 class UserProfileSerializer(serializers.ModelSerializer):
+    email_verified = serializers.SerializerMethodField()
+
+    def get_email_verified(self, obj) -> bool:
+        return obj.email_verified_at is not None
+
     class Meta:
         model = User
         fields = [
@@ -187,6 +197,7 @@ class UserProfileSerializer(serializers.ModelSerializer):
             "time_format",
             "date_joined",
             "last_login",
+            "email_verified",
         ]
         read_only_fields = ["id", "email", "date_joined", "last_login", "role"]
 

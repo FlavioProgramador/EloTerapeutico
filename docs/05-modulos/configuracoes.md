@@ -95,8 +95,8 @@ Componentes visuais não acessam Axios diretamente. Estado remoto e invalidaçã
 
 ## Limitações
 
-- ainda não existe entidade de clínica, equipe ou vínculo multi-tenant;
+- clínica, equipe e convites ficam em [organizações](organizacoes/README.md) (`/dashboard/configuracoes/equipe`);
 - logo e avatar continuam usando os uploads já existentes, sem editor dedicado nesta entrega;
 - feriados precisam de fonte externa ou cadastro próprio;
-- 2FA está fora do escopo da infraestrutura atual;
+- verificação em duas etapas, logins conectados e autoatendimento LGPD ficam na aba Segurança e sessões;
 - direitos LGPD continuam documentados e operacionalizados pelos fluxos já existentes, sem exclusão automática pela tela de configurações.

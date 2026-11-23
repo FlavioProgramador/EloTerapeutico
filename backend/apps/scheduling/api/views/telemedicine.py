@@ -14,6 +14,7 @@ from apps.audit.models import AuditLog
 from apps.audit.services import log_access
 from apps.communications.services import CommunicationBlocked
 from apps.core.ratelimit import client_ip_key
+from apps.organizations.services.tenant_context import ensure_request_organization
 from apps.scheduling.api.v1.serializers import (
     AppointmentReminderSerializer,
     TelemedicineConsentSerializer,
@@ -60,6 +61,7 @@ from apps.scheduling.services.telemedicine_public import (
     leave_patient_telemedicine,
 )
 from apps.scheduling.services.telemedicine_rooms import (
+    telemedicine_availability,
     validate_professional_access,
 )
 
@@ -147,6 +149,13 @@ class TelemedicineRoomViewSet(ScopedAgendaMixin, viewsets.ReadOnlyModelViewSet):
                 status=status.HTTP_201_CREATED,
             )
         )
+
+    @action(detail=False, methods=["get"], url_path="availability")
+    def availability(self, request):
+        """Se o atendimento online pode ser usado agora, com o motivo quando não pode."""
+
+        organization, _ = ensure_request_organization(request=request, required=True)
+        return _no_store(Response(telemedicine_availability(organization=organization, user=request.user)))
 
     @action(detail=True, methods=["post"], url_path="create-invitation")
     def create_invitation(self, request, pk=None):

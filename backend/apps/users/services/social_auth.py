@@ -308,6 +308,11 @@ def read_pending(token: str, *, kind: str | None = None) -> dict[str, Any]:
 
 def _login_result(user: User, request) -> dict[str, Any]:
     from ..api.serializers import UserProfileSerializer
+    from . import mfa
+
+    if mfa.is_enabled(user):
+        # Google/Microsoft não dispensam a verificação em duas etapas.
+        return {"status": "mfa_required", "mfa_token": mfa.issue_challenge(user)}
 
     return {
         "status": "authenticated",

@@ -1,21 +1,35 @@
 # Riscos residuais
 
+Revisado em 23/11/2026 contra o código da branch `claude/project-audit-graphify-6de8b2`.
+
 | Risco | Severidade indicativa | Situação | Tratamento recomendado |
 | --- | --- | --- | --- |
-| JWT acessível ao JavaScript | Alta | Pendente | cookies HttpOnly/BFF + CSP |
-| Ausência de tenant explícito | Alta para multi-clínica | Pendente | modelar tenant e memberships |
-| Storage local permitido em prod | Alta | Configurável | exigir Azure privado |
-| Antivírus ausente | Média/Alta | Pendente | pipeline de quarentena |
+| Verificação em duas etapas opcional | Média | Implementada, opcional | tornar obrigatória para papéis clínicos por política da organização |
+| E-mail não confirmado não bloqueia o uso | Média | Implementado aviso | bloquear ações sensíveis (convites, comunicações) até confirmar |
+| Retenção e descarte não automatizados | Alta regulatória | Pendente | política + jobs + aprovação |
+| Backup/restauração não codificados | Alta | Operacional | serviço gerenciado e exercícios |
+| Storage local permitido em prod | Alta | Configurável | `PRIVATE_MEDIA_STORAGE_REQUIRED=True` com Azure privado |
+| Antivírus de anexos | Média/Alta | Implementado, depende de configuração | ClamAV (`CLINICAL_UPLOAD_SCANNER_BACKEND=clamd`); sem ele os anexos ficam em quarentena |
+| IP do cliente atrás do BFF | Alta se não configurado | Implementado, depende de configuração | `BFF_PROXY_SECRET` e `BFF_CLIENT_IP_HEADER`; sem eles o rate limit vale para o site inteiro |
 | Auditoria fail-open | Média | Aceito no código | alerta e trilha externa |
 | Cobertura de auditoria incompleta | Média | Possível | inventário por endpoint |
-| Admin/SQL Explorer | Alta | Implementado | restrição, MFA, menor privilégio |
+| CSP com `'unsafe-inline'` em scripts | Média | Pendente | nonce por requisição |
+| Admin/SQL Explorer | Alta | Implementado | restrição, MFA, menor privilégio; SQL Explorer proibido em produção |
 | Webhook sem token em dev | Alta se exposto | Dev only | nunca publicar dev settings |
-| Retenção não automatizada | Alta regulatória | Pendente | política + jobs + aprovação |
-| Backup/restauração não codificados | Alta | Operacional | serviço gerenciado e exercícios |
 | Frontend com testes limitados | Média | Pendente | unit/integration/E2E |
 | Muitos ignores de mypy | Baixa/Média | Conhecido | redução incremental |
 | Dependência de Asaas | Média | Aceito | retry, reconciliação e alertas |
 | IA clínica incompleta | Alta se mal utilizada | Indisponível/planejada | revisão humana e limites claros |
+
+Resolvidos e retirados da lista:
+
+- tokens acessíveis ao JavaScript: access e refresh ficam em cookies HttpOnly gravados pelo BFF, com CSRF double-submit;
+- ausência de tenant: organizações, membros, papéis e convites em `apps/organizations`;
+- documentação da API pública em produção: `API_DOCS_ENABLED` é forçado `False`;
+- enumeração de contas pelo tempo do reset de senha: o envio passou para o Celery;
+- containers como root: as imagens de produção rodam com usuário sem privilégios;
+- conta só com senha: verificação em duas etapas (TOTP) disponível, inclusive para login com Google/Microsoft;
+- cadastro sem confirmação de e-mail: link de confirmação no cadastro por senha.
 
 Severidade é uma triagem técnica, não uma avaliação formal. Reavalie com contexto de implantação, volume, exposição e controles compensatórios.
 

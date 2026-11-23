@@ -186,3 +186,18 @@ test("login social mantém tokens e identidades fora do navegador", async () => 
   assert.match(callback, /setAuthCookies\(response, tokens\)/);
   assert.doesNotMatch(callback, /searchParams\.set\("(access|refresh|token)/);
 });
+
+test("verificação em duas etapas não entrega sessão antes do código", async () => {
+  const loginRoute = await source("./src/app/api/auth/login/route.ts");
+  const mfaRoute = await source("./src/app/api/auth/login/mfa/route.ts");
+  const constants = await source("./src/lib/auth-constants.ts");
+  const callback = await source("./src/app/api/auth/oauth/[provider]/callback/route.ts");
+
+  // Senha certa com 2FA: só o desafio, em cookie HttpOnly; nada de tokens.
+  assert.match(loginRoute, /mfaChallengeFrom\(payload\)[\s\S]*setOAuthCookie\(response, MFA_CHALLENGE_COOKIE/);
+  // A troca do código por sessão só existe na rota própria, nunca pelo proxy genérico.
+  assert.match(constants, /"auth\/login\/mfa"/);
+  assert.match(mfaRoute, /setAuthCookies\(response, tokens\)[\s\S]*clearOAuthCookie\(response, MFA_CHALLENGE_COOKIE\)/);
+  // Google/Microsoft também caem no desafio quando a conta tem 2FA.
+  assert.match(callback, /status === "mfa_required"/);
+});

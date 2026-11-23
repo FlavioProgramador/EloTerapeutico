@@ -11,6 +11,7 @@ import { useAuth } from "@/contexts/auth";
 import { AuthAlert, AuthInput, AuthSubmit, PasswordInput } from "@/features/auth/components/auth-fields";
 import { AuthHeading, AuthShell } from "@/features/auth/components/auth-shell";
 import { discardPendingIdentity, LinkAccount, usePendingIdentity } from "@/features/auth/components/link-account";
+import { MfaChallenge } from "@/features/auth/components/mfa-challenge";
 import { oauthErrorMessage, SocialLogin } from "@/features/auth/components/social-login";
 import { loginSchema, type LoginFormData } from "@/features/auth/schemas/auth.schemas";
 import { safeInternalPath } from "@/lib/auth-flow";
@@ -51,6 +52,8 @@ function LoginForm() {
   const params = useSearchParams();
   const { login, completeExternalLogin } = useAuth();
   const [formError, setFormError] = useState<string | null>(null);
+  // Segunda etapa: depois da senha (estado) ou ao voltar do Google/Microsoft (?verificar=1).
+  const [askCode, setAskCode] = useState(params.get("verificar") === "1");
   const linkProvider = params.get("conectar");
   const pending = usePendingIdentity(Boolean(linkProvider));
   const oauthError = oauthErrorMessage(params.get("erro"));
@@ -66,7 +69,8 @@ function LoginForm() {
   const onSubmit = async (data: LoginFormData) => {
     setFormError(null);
     try {
-      await login({ email: data.email, password: data.password });
+      const result = await login({ email: data.email, password: data.password });
+      if (result === "mfa") setAskCode(true);
     } catch (error: unknown) {
       setFormError(getPublicErrorMessage(error, "E-mail ou senha incorretos. Confira e tente de novo."));
     }
@@ -78,26 +82,40 @@ function LoginForm() {
   }
 
   const entering = params.get("entrada") === "social";
-  const linking = Boolean(linkProvider) && pending.data?.kind === "link";
+  const linking = Boolean(linkProvider) && pending.data?.kind === "link" && !askCode;
+
+  function leaveCodeStep() {
+    setAskCode(false);
+    router.replace(`/login${carried}`);
+  }
 
   return (
     <AuthShell active="login" loginHref={`/login${carried}`} registerHref={`/register${carried}`}>
       <AuthHeading
-        title={linking ? "Conecte sua" : "Que bom ter você"}
-        accent={linking ? "conta" : "de volta"}
+        title={askCode ? "Confirme que" : linking ? "Conecte sua" : "Que bom ter você"}
+        accent={askCode ? "é você" : linking ? "conta" : "de volta"}
         description={
-          linking
-            ? "Depois disso, você entra com um clique."
-            : "Entre para ver sua agenda, seus pacientes e o que ficou pendente."
+          askCode
+            ? "Sua conta tem verificação em duas etapas."
+            : linking
+              ? "Depois disso, você entra com um clique."
+              : "Entre para ver sua agenda, seus pacientes e o que ficou pendente."
         }
       />
 
-      {entering ? (
+      {askCode ? (
+        <MfaChallenge onCancel={leaveCodeStep} />
+      ) : entering ? (
         <SocialEntry />
       ) : linkProvider && pending.isLoading ? (
         <div aria-hidden="true" className="h-40 animate-pulse rounded-[14px] bg-secondary" />
       ) : linking && pending.data ? (
-        <LinkAccount identity={pending.data} onDone={completeExternalLogin} onCancel={backToLogin} />
+        <LinkAccount
+          identity={pending.data}
+          onDone={completeExternalLogin}
+          onMfa={() => setAskCode(true)}
+          onCancel={backToLogin}
+        />
       ) : (
         <>
           <SocialLogin origin="login" next={next || undefined} />

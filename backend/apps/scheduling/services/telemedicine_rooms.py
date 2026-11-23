@@ -51,24 +51,71 @@ def _plan_allows_telemedicine(room: TelemedicineRoom) -> bool:
     )
 
 
+# Mensagens públicas: sem nomes de variáveis ou serviços (o frontend descarta
+# texto técnico). O passo a passo para administradores está em
+# docs/12-operacao/telemedicina.md.
+AVAILABILITY_MESSAGES = {
+    "server_disabled": (
+        "O atendimento online está desligado neste servidor. Quem administra o "
+        "sistema precisa ativá-lo e configurar o servidor de vídeo."
+    ),
+    "provider_not_configured": "O servidor de vídeo do atendimento online ainda não foi configurado.",
+    "organization_disabled": (
+        "O atendimento online está desativado para este consultório. "
+        "Ative em Configurações, na aba Atendimento."
+    ),
+    "plan": "O plano atual não inclui atendimento online.",
+}
+
+
+def _subscription_allows_telemedicine(user) -> bool:
+    return Subscription.objects.filter(
+        user=user,
+        status__in=[
+            Subscription.Status.TRIALING,
+            Subscription.Status.ACTIVE,
+            Subscription.Status.PAST_DUE,
+        ],
+        plan__has_telemedicine=True,
+    ).exists()
+
+
+def telemedicine_availability(*, organization, user) -> dict:
+    """Diz se o consultório pode usar o atendimento online e, se não, por quê.
+
+    Segue a mesma ordem de checagem das ações da sala, para a tela explicar o
+    motivo antes de o profissional clicar.
+    """
+
+    config = get_telemedicine_config()
+    organization_settings = getattr(organization, "settings", None)
+    if not config.enabled:
+        reason = "server_disabled"
+    elif not config.provider_configured:
+        reason = "provider_not_configured"
+    elif not (organization_settings and organization_settings.allow_telemedicine):
+        reason = "organization_disabled"
+    elif not _subscription_allows_telemedicine(user):
+        reason = "plan"
+    else:
+        return {"available": True, "reason": None, "message": ""}
+    return {"available": False, "reason": reason, "message": AVAILABILITY_MESSAGES[reason]}
+
+
 def validate_room_availability(
     *,
     room: TelemedicineRoom,
     require_join_window: bool,
 ) -> None:
     config = get_telemedicine_config()
-    if not config.enabled or not _organization_allows_telemedicine(room):
-        raise TelemedicineDisabledError(
-            "O atendimento online ainda não está disponível para esta organização."
-        )
+    if not config.enabled:
+        raise TelemedicineDisabledError(AVAILABILITY_MESSAGES["server_disabled"])
+    if not _organization_allows_telemedicine(room):
+        raise TelemedicineDisabledError(AVAILABILITY_MESSAGES["organization_disabled"])
     if not config.provider_configured:
-        raise TelemedicineProviderUnavailableError(
-            "O atendimento online está temporariamente indisponível."
-        )
+        raise TelemedicineProviderUnavailableError(AVAILABILITY_MESSAGES["provider_not_configured"])
     if not _plan_allows_telemedicine(room):
-        raise TelemedicineAccessDeniedError(
-            "O plano atual não inclui atendimento online."
-        )
+        raise TelemedicineAccessDeniedError(AVAILABILITY_MESSAGES["plan"])
 
     appointment = room.appointment
     if appointment.modality not in {

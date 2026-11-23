@@ -18,9 +18,10 @@ import {
   RoomEvent,
   Track,
 } from "livekit-client";
-import { Expand, Loader2, ShieldCheck, Users } from "lucide-react";
+import { CameraOff, Expand, Loader2, ShieldCheck, Users } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { deviceErrorMessage } from "../device-errors";
 import type {
   TelemedicineCredentials,
   TelemedicineDeviceChoices,
@@ -46,6 +47,7 @@ export function TelemedicineSession({
   const [room, setRoom] = useState<Room | null>(null);
   const [connecting, setConnecting] = useState(true);
   const [finishing, setFinishing] = useState(false);
+  const [deviceWarning, setDeviceWarning] = useState("");
   const disconnectHandled = useRef(false);
 
   useEffect(() => {
@@ -82,24 +84,38 @@ export function TelemedicineSession({
         await nextRoom.connect(credentials.server_url, credentials.token, {
           autoSubscribe: true,
         });
-        await nextRoom.localParticipant.setMicrophoneEnabled(
-          choices.audioEnabled,
-          choices.audioDeviceId ? { deviceId: choices.audioDeviceId } : undefined,
-        );
-        await nextRoom.localParticipant.setCameraEnabled(
-          choices.videoEnabled,
-          choices.videoDeviceId ? { deviceId: choices.videoDeviceId } : undefined,
-        );
-        if (active) {
-          setRoom(nextRoom);
-          setConnecting(false);
-        }
       } catch {
         if (active) {
           setConnecting(false);
           onError("Não foi possível iniciar a chamada com segurança.");
         }
         await nextRoom.disconnect();
+        return;
+      }
+
+      // Falha de câmera/microfone não derruba a sala: a pessoa continua ouvindo
+      // e vendo o outro lado e pode tentar de novo pela barra de controles.
+      let deviceError: unknown = null;
+      try {
+        await nextRoom.localParticipant.setMicrophoneEnabled(
+          choices.audioEnabled,
+          choices.audioDeviceId ? { deviceId: choices.audioDeviceId } : undefined,
+        );
+      } catch (reason: unknown) {
+        deviceError = reason;
+      }
+      try {
+        await nextRoom.localParticipant.setCameraEnabled(
+          choices.videoEnabled,
+          choices.videoDeviceId ? { deviceId: choices.videoDeviceId } : undefined,
+        );
+      } catch (reason: unknown) {
+        deviceError = deviceError ?? reason;
+      }
+      if (active) {
+        if (deviceError) setDeviceWarning(deviceErrorMessage(deviceError));
+        setRoom(nextRoom);
+        setConnecting(false);
       }
     }
 
@@ -149,6 +165,22 @@ export function TelemedicineSession({
           finishing={finishing}
           onCopyLink={onCopyLink}
         />
+        {deviceWarning ? (
+          <div
+            role="status"
+            className="flex items-start gap-2 border-b border-amber-400/20 bg-amber-500/10 px-4 py-3 text-sm text-amber-100"
+          >
+            <CameraOff className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+            <span className="flex-1">{deviceWarning}</span>
+            <button
+              type="button"
+              onClick={() => setDeviceWarning("")}
+              className="text-xs font-semibold text-amber-100/80 underline-offset-2 hover:underline"
+            >
+              Fechar aviso
+            </button>
+          </div>
+        ) : null}
         <SessionStage />
         <RoomAudioRenderer />
         <div className="border-t border-white/10 bg-black/40 p-3">

@@ -15,6 +15,10 @@ DEBUG = False
 if env.bool("ADMIN_SQL_EXPLORER_ENABLED", default=False):  # noqa: F405
     raise ImproperlyConfigured("ADMIN_SQL_EXPLORER_ENABLED deve permanecer False em produção.")
 ADMIN_SQL_EXPLORER_ENABLED = False
+# A documentação interativa da API não é publicada em produção.
+if env.bool("API_DOCS_ENABLED", default=False):  # noqa: F405
+    raise ImproperlyConfigured("API_DOCS_ENABLED deve permanecer False em produção.")
+API_DOCS_ENABLED = False
 ADMIN_SQL_EXPLORER_DATABASE_ALIAS = "default"
 ADMIN_SQL_EXPLORER_MAX_ROWS = 100
 ADMIN_SQL_EXPLORER_TIMEOUT_MS = 2_000

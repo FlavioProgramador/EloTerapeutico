@@ -1,7 +1,8 @@
 import type { NextRequest, NextResponse } from "next/server";
 
-import { OAUTH_FLOW_COOKIE, OAUTH_PENDING_COOKIE } from "@/lib/auth-constants";
+import { MFA_CHALLENGE_COOKIE, OAUTH_FLOW_COOKIE, OAUTH_PENDING_COOKIE } from "@/lib/auth-constants";
 import {
+  MFA_CHALLENGE_MAX_AGE_SECONDS,
   clearOAuthCookie,
   createBackendHeaders,
   extractTokenPair,
@@ -80,6 +81,18 @@ export async function GET(
       next: requested.startsWith("/register") ? "" : requested,
     });
     setAuthCookies(response, tokens);
+    clearOAuthCookie(response, OAUTH_PENDING_COOKIE);
+    return withFlowCleared(response);
+  }
+
+  // Conta com verificação em duas etapas: o provedor não dispensa o código.
+  if (status === "mfa_required" && typeof payload.mfa_token === "string") {
+    const requested = internalPath(typeof payload.next === "string" ? payload.next : "");
+    const response = redirectTo(request, "/login", {
+      verificar: "1",
+      next: requested.startsWith("/register") ? "" : requested,
+    });
+    setOAuthCookie(response, MFA_CHALLENGE_COOKIE, payload.mfa_token, MFA_CHALLENGE_MAX_AGE_SECONDS);
     clearOAuthCookie(response, OAUTH_PENDING_COOKIE);
     return withFlowCleared(response);
   }

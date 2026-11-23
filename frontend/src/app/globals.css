@@ -1,5 +1,8 @@
 @import "tailwindcss";
 
+/* `dark:` segue o tema escolhido no app (classe .dark do next-themes), não o do sistema. */
+@custom-variant dark (&:where(.dark, .dark *));
+
 :root {
   /* Fundo suave Papel Névoa (#EFF1EC) - tom natural, sutil e elegante */
   --background: 84 10% 95%;

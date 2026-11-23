@@ -99,10 +99,14 @@ def update_onboarding(
                 value = value.strip()
             setattr(organization, field, value)
 
-    step = data.get("step")
-    if step is not None:
-        organization.onboarding_step = max(1, min(int(step), 6))
-    organization.onboarding_status = Organization.OnboardingStatus.IN_PROGRESS
+    # As telas de Configurações reutilizam este caso de uso. Depois de concluído,
+    # o onboarding não volta para "em andamento" (isso mandava o usuário de volta
+    # ao assistente a cada ajuste salvo).
+    if organization.onboarding_status != Organization.OnboardingStatus.COMPLETED:
+        step = data.get("step")
+        if step is not None:
+            organization.onboarding_step = max(1, min(int(step), 6))
+        organization.onboarding_status = Organization.OnboardingStatus.IN_PROGRESS
     organization.save()
 
     settings_obj, _ = OrganizationSettings.objects.get_or_create(

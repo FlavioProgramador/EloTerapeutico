@@ -2,7 +2,13 @@ import { CircleCheck, ShieldAlert, ArrowLeft } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 
-export function TelemedicineErrorState({ message }: { message: string }) {
+export function TelemedicineErrorState({
+  message,
+  hint,
+}: {
+  message: string;
+  hint?: string;
+}) {
   const router = useRouter();
 
   const handleBack = () => {
@@ -26,9 +32,9 @@ export function TelemedicineErrorState({ message }: { message: string }) {
       <p className="mx-auto mt-2 max-w-md text-sm text-muted-foreground">
         {message}
       </p>
-      <p className="mt-4 text-xs text-muted-foreground">
-        Solicite um novo convite ao profissional quando necessário.
-      </p>
+      {hint ? (
+        <p className="mt-4 text-xs text-muted-foreground">{hint}</p>
+      ) : null}
       <div className="mt-8 flex justify-center">
         <Button variant="outline" onClick={handleBack}>
           <ArrowLeft className="mr-2 size-4" />

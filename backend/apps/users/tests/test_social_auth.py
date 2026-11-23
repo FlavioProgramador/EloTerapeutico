@@ -177,6 +177,7 @@ def test_new_identity_goes_to_signup_and_registration_creates_linked_user(client
     assert registration.status_code == 201, registration.data
     user = User.objects.get(email="pessoa.ficticia@example.com")
     assert not user.has_usable_password()
+    assert user.email_verified_at is not None  # o provedor já confirmou o e-mail
     assert user.terms_accepted_at is not None
     assert SocialAccount.objects.filter(user=user, provider="google", subject="google-sub-1").exists()
 

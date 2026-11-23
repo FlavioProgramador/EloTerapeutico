@@ -89,7 +89,7 @@ Há testes de workspace, confidencialidade, exportações, documentos, uploads, 
 ## Limitações e riscos
 
 - storage privado depende de configuração;
-- não há antivírus;
+- anexos ficam em quarentena até a varredura do ClamAV; sem `CLINICAL_UPLOAD_SCANNER_BACKEND=clamd` configurado, nenhum anexo é liberado (veja [quarentena de uploads](../../08-seguranca/quarentena-uploads-clinicos.md));
 - falha ao gravar auditoria não bloqueia a ação;
 - IA aparece como indisponível no dashboard quando não configurada e não deve gerar decisão autônoma;
 - expiração e retenção de exportações precisam de política operacional;

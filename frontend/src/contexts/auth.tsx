@@ -24,6 +24,8 @@ export interface User {
   clinic_name?: string;
   onboarding_completed?: boolean;
   default_session_value?: string;
+  /** Falso em cadastros por senha até o link de confirmação ser aberto. */
+  email_verified?: boolean;
 }
 
 interface SubscriptionSnapshot {
@@ -48,7 +50,10 @@ interface AuthContextType {
   user: User | null;
   isAuthenticated: boolean;
   isLoading: boolean;
-  login: (credentials: LoginCredentials) => Promise<void>;
+  /** Devolve "mfa" quando a conta pede o código do app autenticador. */
+  login: (credentials: LoginCredentials) => Promise<"done" | "mfa">;
+  /** Segunda etapa: envia o código (ou código de recuperação) e conclui o login. */
+  completeMfaLogin: (code: string) => Promise<void>;
   /** Conclui o login social: os cookies já foram gravados pelo BFF. */
   completeExternalLogin: () => Promise<void>;
   logout: () => Promise<void>;
@@ -140,16 +145,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     };
   }, []);
 
-  const login = async (credentials: LoginCredentials) => {
+  const login = async (credentials: LoginCredentials): Promise<"done" | "mfa"> => {
     setIsLoading(true);
     setUser(null);
     try {
-      await axios.post("/api/auth/login", credentials, {
+      const response = await axios.post<{ mfa_required?: boolean }>("/api/auth/login", credentials, {
         withCredentials: true,
         headers: { "Content-Type": "application/json" },
       });
+      if (response.data?.mfa_required) return "mfa";
       await fetchUserProfile();
       router.replace(await resolveRedirectAfterLogin());
+      return "done";
     } catch (error) {
       clearClientAuthState();
       setUser(null);
@@ -157,6 +164,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     } finally {
       setIsLoading(false);
     }
+  };
+
+  const completeMfaLogin = async (code: string) => {
+    await axios.post(
+      "/api/auth/login/mfa",
+      { code },
+      { withCredentials: true, headers: { "Content-Type": "application/json" } },
+    );
+    await completeExternalLogin();
   };
 
   const completeExternalLogin = async () => {
@@ -208,6 +224,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         isAuthenticated,
         isLoading,
         login,
+        completeMfaLogin,
         completeExternalLogin,
         logout,
         logoutAll,

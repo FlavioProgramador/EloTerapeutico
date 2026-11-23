@@ -1,13 +1,15 @@
 "use client";
 
 import { useDeferredValue, useMemo, useState } from "react";
-import { Ban, ChevronDown, Copy, RefreshCw, Send, Video } from "lucide-react";
+import Link from "next/link";
+import { AlertTriangle, Ban, ChevronDown, Copy, RefreshCw, Send, Video } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import {
   useCreateTelemedicineInvitation,
   useRevokeTelemedicineInvitation,
   useSendTelemedicineInvitation,
+  useTelemedicineAvailability,
   useTelemedicineRooms,
 } from "@/features/telemedicine/hooks/use-telemedicine";
 import { cn } from "@/lib/utils";
@@ -25,6 +27,9 @@ export function TelemedicinePanel() {
   const createInvitation = useCreateTelemedicineInvitation();
   const sendInvitation = useSendTelemedicineInvitation();
   const revokeInvitation = useRevokeTelemedicineInvitation();
+  const availability = useTelemedicineAvailability();
+  // Enquanto a checagem carrega, os botões ficam liberados; o servidor valida de novo.
+  const blocked = availability.data?.available === false;
   const rooms = (page?.results || []).filter(
     (room) =>
       !pendingOnly ||
@@ -75,6 +80,7 @@ export function TelemedicinePanel() {
 
   return (
     <section className="space-y-4">
+      {blocked && availability.data ? <AvailabilityNotice data={availability.data} /> : null}
       <Toolbar>
         <SearchInput
           value={search}
@@ -170,7 +176,7 @@ export function TelemedicinePanel() {
                     <div className="flex flex-wrap gap-2 lg:justify-end">
                       <Button
                         size="sm"
-                        disabled={!room.is_accessible}
+                        disabled={!room.is_accessible || blocked}
                         leftIcon={<Video className="size-3.5" />}
                         onClick={() =>
                           window.open(
@@ -185,7 +191,7 @@ export function TelemedicinePanel() {
                       <Button
                         size="sm"
                         variant="outline"
-                        disabled={!room.is_accessible || sendInvitation.isPending}
+                        disabled={!room.is_accessible || blocked || sendInvitation.isPending}
                         leftIcon={<Send className="size-3.5" />}
                         onClick={() => sendByEmail(room.id, invitationValid)}
                       >
@@ -194,7 +200,7 @@ export function TelemedicinePanel() {
                       <Button
                         size="sm"
                         variant="outline"
-                        disabled={!room.is_accessible || createInvitation.isPending}
+                        disabled={!room.is_accessible || blocked || createInvitation.isPending}
                         leftIcon={
                           invitationValid ? (
                             <RefreshCw className="size-3.5" />
@@ -229,5 +235,40 @@ export function TelemedicinePanel() {
         })
       )}
     </section>
+  );
+}
+
+/** Explica por que o atendimento online está indisponível e o que fazer. */
+function AvailabilityNotice({
+  data,
+}: {
+  data: { reason: string | null; message: string };
+}) {
+  const canFixHere = data.reason === "organization_disabled";
+  const needsAdmin = data.reason === "server_disabled" || data.reason === "provider_not_configured";
+  return (
+    <div
+      role="status"
+      className="flex flex-wrap items-start gap-3 rounded-2xl border border-warning/25 bg-warning-soft px-4 py-3 text-[13.5px] text-warning"
+    >
+      <AlertTriangle aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0" />
+      <div className="min-w-0 flex-1">
+        <p className="font-medium">Atendimento online indisponível</p>
+        <p className="mt-0.5">{data.message}</p>
+        {needsAdmin ? (
+          <p className="mt-1 text-foreground/70">
+            Enquanto isso, convites e entrada na sala ficam bloqueados. As consultas online continuam na agenda.
+          </p>
+        ) : null}
+      </div>
+      {canFixHere ? (
+        <Link
+          href="/dashboard/configuracoes/atendimento"
+          className="shrink-0 self-center rounded-full bg-foreground px-3.5 py-1.5 text-[13px] font-medium text-background hover:opacity-90"
+        >
+          Abrir configurações
+        </Link>
+      ) : null}
+    </div>
   );
 }

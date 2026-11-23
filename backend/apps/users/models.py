@@ -9,6 +9,7 @@ from django.contrib.auth.models import AbstractBaseUser, PermissionsMixin
 from django.db import models
 from django.utils import timezone as django_timezone
 
+from apps.core.fields.encrypted import EncryptedTextField
 from apps.core.validators import validate_crp, validate_phone
 
 from .managers import UserManager
@@ -106,6 +107,11 @@ class User(AbstractBaseUser, PermissionsMixin):
     time_format = models.CharField(max_length=10, default="24h")
 
     # ── Ciclo de vida da conta ──────────────────────────────────────────────
+    email_verified_at = models.DateTimeField(
+        null=True,
+        blank=True,
+        verbose_name="E-mail confirmado em",
+    )
     terms_accepted_at = models.DateTimeField(
         null=True,
         blank=True,
@@ -362,3 +368,96 @@ class PracticeSettings(models.Model):
 
     def __str__(self) -> str:
         return f"Configurações de {self.user.email}"
+
+
+class MFADevice(models.Model):
+    """App autenticador (TOTP) da verificação em duas etapas.
+
+    O segredo fica criptografado em repouso. ``last_used_step`` impede reutilizar
+    o mesmo código dentro da janela de 30 segundos.
+    """
+
+    user = models.OneToOneField(
+        User,
+        on_delete=models.CASCADE,
+        related_name="mfa_device",
+        verbose_name="Usuário",
+    )
+    secret = EncryptedTextField(verbose_name="Segredo TOTP")
+    confirmed_at = models.DateTimeField(null=True, blank=True, verbose_name="Ativado em")
+    last_used_step = models.BigIntegerField(default=0, verbose_name="Último passo usado")
+    created_at = models.DateTimeField(auto_now_add=True, verbose_name="Criado em")
+
+    class Meta:
+        verbose_name = "Verificação em duas etapas"
+        verbose_name_plural = "Verificações em duas etapas"
+
+    def __str__(self) -> str:
+        return f"Verificação em duas etapas do usuário {self.user_id}"
+
+    @property
+    def is_confirmed(self) -> bool:
+        return self.confirmed_at is not None
+
+
+class MFARecoveryCode(models.Model):
+    """Código de uso único para entrar sem o app autenticador. Só o hash é guardado."""
+
+    user = models.ForeignKey(
+        User,
+        on_delete=models.CASCADE,
+        related_name="mfa_recovery_codes",
+        verbose_name="Usuário",
+    )
+    code_hash = models.CharField(max_length=64, verbose_name="Hash do código")
+    used_at = models.DateTimeField(null=True, blank=True, verbose_name="Usado em")
+    created_at = models.DateTimeField(auto_now_add=True, verbose_name="Criado em")
+
+    class Meta:
+        verbose_name = "Código de recuperação"
+        verbose_name_plural = "Códigos de recuperação"
+        indexes = [models.Index(fields=["user", "used_at"], name="users_mfarc_user_used_idx")]
+
+    def __str__(self) -> str:
+        return f"Código de recuperação do usuário {self.user_id}"
+
+
+class AccountDeletionRequest(models.Model):
+    """Pedido do titular para excluir a conta (LGPD, art. 18).
+
+    Não apaga nada sozinho: prontuários têm prazo legal de guarda e pacientes
+    podem precisar ser transferidos. O encarregado analisa e conclui.
+    """
+
+    class Status(models.TextChoices):
+        PENDING = "pending", "Pendente"
+        CANCELED = "canceled", "Cancelado pelo titular"
+        COMPLETED = "completed", "Concluído"
+        REJECTED = "rejected", "Recusado"
+
+    user = models.ForeignKey(
+        User,
+        on_delete=models.CASCADE,
+        related_name="deletion_requests",
+        verbose_name="Usuário",
+    )
+    status = models.CharField(max_length=20, choices=Status.choices, default=Status.PENDING, db_index=True)
+    reason = models.TextField(blank=True, max_length=1000, verbose_name="Motivo informado")
+    requested_at = models.DateTimeField(auto_now_add=True, verbose_name="Pedido em")
+    resolved_at = models.DateTimeField(null=True, blank=True, verbose_name="Resolvido em")
+    resolution_note = models.TextField(blank=True, verbose_name="Observação da resolução")
+
+    class Meta:
+        verbose_name = "Pedido de exclusão de conta"
+        verbose_name_plural = "Pedidos de exclusão de conta"
+        ordering = ["-requested_at"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["user"],
+                condition=models.Q(status="pending"),
+                name="users_one_pending_deletion_request",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"Pedido de exclusão do usuário {self.user_id} ({self.status})"

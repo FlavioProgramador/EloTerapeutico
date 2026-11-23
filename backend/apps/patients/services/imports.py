@@ -12,6 +12,7 @@ from django.db import transaction
 from apps.patients.api.serializers.form_serializers import PatientFormSerializer
 
 from ..models import Patient
+from .cpf import cpfs_in_use
 
 
 class PatientImportError(ValueError):
@@ -68,15 +69,10 @@ def _read_rows(uploaded_file) -> list[dict]:
     return rows
 
 
-def preview_patient_import(*, uploaded_file, therapist):
+def preview_patient_import(*, uploaded_file, therapist, organization):
     rows = _read_rows(uploaded_file)
     normalized_cpfs = {re.sub(r"\D", "", _cell(row, "cpf")) for row in rows if _cell(row, "cpf")}
-    existing_cpfs = set(
-        Patient.all_objects.filter(cpf__in=normalized_cpfs).values_list(
-            "cpf",
-            flat=True,
-        )
-    )
+    existing_cpfs = cpfs_in_use(normalized_cpfs, organization=organization)
 
     valid_payloads = []
     errors = []
@@ -106,7 +102,7 @@ def preview_patient_import(*, uploaded_file, therapist):
         }
         serializer = PatientFormSerializer(
             data=payload,
-            context={"actor": therapist},
+            context={"actor": therapist, "organization": organization},
         )
         if serializer.is_valid():
             valid_payloads.append(serializer.validated_data)
@@ -123,15 +119,17 @@ def preview_patient_import(*, uploaded_file, therapist):
 
 
 @transaction.atomic
-def import_patients_from_csv(*, uploaded_file, therapist, confirm: bool):
+def import_patients_from_csv(*, uploaded_file, therapist, organization, confirm: bool):
     result, payloads = preview_patient_import(
         uploaded_file=uploaded_file,
         therapist=therapist,
+        organization=organization,
     )
     if not confirm or not result.ready:
         return result
 
     for payload in payloads:
-        Patient.objects.create(**payload)
+        # A organização vem da requisição; nunca do arquivo.
+        Patient.objects.create(**payload, organization=organization)
     result.imported = len(payloads)
     return result

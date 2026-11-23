@@ -21,3 +21,21 @@ def send_password_reset_email(*, recipient: str, user_name: str, reset_url: str)
         [recipient],
         fail_silently=False,
     )
+
+
+def send_email_confirmation(*, recipient: str, user_name: str, confirm_url: str) -> None:
+    subject = "Confirme seu e-mail — Elo Terapêutico"
+    message = (
+        f"Olá, {user_name}.\n\n"
+        "Para concluir seu cadastro no Elo Terapêutico, confirme seu e-mail pelo link abaixo:\n"
+        f"{confirm_url}\n\n"
+        "O link vale por 3 dias.\n"
+        "Se você não criou esta conta, desconsidere este e-mail.\n"
+    )
+    send_mail(
+        subject,
+        message,
+        settings.DEFAULT_FROM_EMAIL,
+        [recipient],
+        fail_silently=False,
+    )

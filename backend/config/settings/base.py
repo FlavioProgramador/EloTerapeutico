@@ -383,6 +383,8 @@ EMAIL_HOST_PASSWORD = env("EMAIL_HOST_PASSWORD", default="")
 EMAIL_USE_TLS = env.bool("EMAIL_USE_TLS", default=True)
 EMAIL_TIMEOUT = env.int("EMAIL_TIMEOUT", default=15)
 FRONTEND_URL = env("FRONTEND_URL", default="http://localhost:3000")
+# Schema OpenAPI e Swagger/Redoc. Desenvolvimento e testes ligam; produção força False.
+API_DOCS_ENABLED = env.bool("API_DOCS_ENABLED", default=False)
 
 # Login com Google e Microsoft (OpenID Connect). Um provedor só aparece na tela
 # quando client id e secret estão definidos. O retorno sempre passa pelo BFF:
@@ -395,6 +397,9 @@ MICROSOFT_OAUTH_CLIENT_SECRET = env("MICROSOFT_OAUTH_CLIENT_SECRET", default="")
 MICROSOFT_OAUTH_TENANT = env("MICROSOFT_OAUTH_TENANT", default="common")
 OAUTH_FLOW_MAX_AGE_SECONDS = env.int("OAUTH_FLOW_MAX_AGE_SECONDS", default=600)
 OAUTH_PENDING_MAX_AGE_SECONDS = env.int("OAUTH_PENDING_MAX_AGE_SECONDS", default=900)
+
+# Quem recebe os pedidos de exclusão de conta e outros direitos do titular (LGPD).
+PRIVACY_CONTACT_EMAIL = env("PRIVACY_CONTACT_EMAIL", default="")
 DOCUMENT_CLINIC_NAME = env("DOCUMENT_CLINIC_NAME", default="Elo Terapêutico")
 DOCUMENT_CLINIC_ADDRESS = env("DOCUMENT_CLINIC_ADDRESS", default="")
 DOCUMENT_CLINIC_PHONE = env("DOCUMENT_CLINIC_PHONE", default="")

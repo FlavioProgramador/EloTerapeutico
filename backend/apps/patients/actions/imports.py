@@ -6,6 +6,7 @@ from rest_framework.response import Response
 
 from apps.audit.models import AuditLog
 from apps.audit.services import log_access
+from apps.organizations.services.tenant_context import ensure_request_organization
 
 from ..services.imports import PatientImportError, import_patients_from_csv
 
@@ -24,10 +25,12 @@ class PatientImportActions:
                 {"detail": "Envie um arquivo CSV."},
                 status=status.HTTP_400_BAD_REQUEST,
             )
+        organization, _ = ensure_request_organization(request=request, required=True)
         try:
             result = import_patients_from_csv(
                 uploaded_file=uploaded,
                 therapist=request.user,
+                organization=organization,
                 confirm=str(request.data.get("confirm", "false")).lower() == "true",
             )
         except PatientImportError as exc:

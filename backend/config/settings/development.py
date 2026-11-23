@@ -96,3 +96,5 @@ LOGGING = {
         },
     },
 }
+
+API_DOCS_ENABLED = env.bool("API_DOCS_ENABLED", default=True)  # noqa: F405

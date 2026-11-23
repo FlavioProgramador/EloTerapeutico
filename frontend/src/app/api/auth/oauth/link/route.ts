@@ -1,7 +1,8 @@
 import type { NextRequest, NextResponse } from "next/server";
 
-import { OAUTH_PENDING_COOKIE } from "@/lib/auth-constants";
+import { MFA_CHALLENGE_COOKIE, OAUTH_PENDING_COOKIE } from "@/lib/auth-constants";
 import {
+  MFA_CHALLENGE_MAX_AGE_SECONDS,
   clearOAuthCookie,
   createBackendHeaders,
   extractTokenPair,
@@ -13,6 +14,7 @@ import {
   readOAuthCookie,
   readRequestBody,
   setAuthCookies,
+  setOAuthCookie,
   withoutTokenFields,
 } from "@/lib/server/auth-bff";
 import { jsonNoStore } from "@/lib/server/oauth-bff";
@@ -59,6 +61,13 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
   const payload = await parseBackendJson(backendResponse);
   if (!payload) return gatewayUnavailableResponse(request, new Error("INVALID_OAUTH_LINK_UPSTREAM_RESPONSE"));
   if (!backendResponse.ok) return jsonNoStore(payload, backendResponse.status);
+
+  if (payload.status === "mfa_required" && typeof payload.mfa_token === "string") {
+    const response = jsonNoStore({ mfa_required: true });
+    setOAuthCookie(response, MFA_CHALLENGE_COOKIE, payload.mfa_token, MFA_CHALLENGE_MAX_AGE_SECONDS);
+    clearOAuthCookie(response, OAUTH_PENDING_COOKIE);
+    return response;
+  }
 
   const tokens = extractTokenPair(payload);
   if (!tokens) return gatewayUnavailableResponse(request, new Error("OAUTH_LINK_TOKENS_MISSING"));

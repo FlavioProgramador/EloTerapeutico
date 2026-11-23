@@ -112,13 +112,13 @@ Assinatura via Asaas: a conta recém-criada aparecia como "assinatura cancelada"
 ### 10. Higiene e baixa severidade (pendentes)
 
 - `requirements.txt` da raiz está obsoleto (Django 5.0, `django-cryptography`) e diverge do `backend/requirements.txt`; remover ou apontar para o do backend.
-- `react` 19.2.7 e `react-dom` 19.2.4 com versões diferentes; o React exige versões idênticas.
+- ~~`react` 19.2.7 e `react-dom` 19.2.4 com versões diferentes~~ — corrigido em 23/11 (ambos 19.2.7).
 - `ruff format --check` encontraria 248 arquivos fora do padrão (desconsiderando CRLF); o CI não aplica o formatter.
-- `EvolutionViewSet.perform_update` retorna `Response` quando a evolução está bloqueada; o DRF ignora o retorno e responde `200` sem salvar. Deveria levantar `ValidationError`.
-- `PasswordResetRequestView` envia e-mail de forma síncrona só quando o usuário existe, o que permite enumeração por tempo de resposta; mover o envio para Celery.
+- ~~`EvolutionViewSet.perform_update` retorna `Response` quando a evolução está bloqueada~~ — corrigido em 23/11 (responde 400; teste em `test_security_legacy_views.py`).
+- ~~`PasswordResetRequestView` envia e-mail de forma síncrona~~ — corrigido em 23/11 (tarefa `apps.users.tasks.send_password_reset`).
 - CSP com `script-src 'unsafe-inline'`; migrar para nonce quando possível.
-- `src/middleware.ts` usa a convenção antiga; o Next.js 16 a renomeou para `proxy.ts`.
-- Dockerfiles rodam como root e o do frontend mantém dependências de desenvolvimento na imagem final.
+- ~~`src/middleware.ts` usa a convenção antiga~~ — corrigido em 23/11 (`src/proxy.ts`).
+- ~~Dockerfiles rodam como root~~ — corrigido em 23/11 (usuário `app` no backend; frontend em estágios, imagem final com `npm ci --omit=dev` e usuário `node`).
 - 349 avisos de ESLint (principalmente `any` e variáveis não usadas) e componentes acima de 1 000 linhas (`patient-form-drawer.tsx`, `documents-workspace.tsx`, `reports-dashboard.tsx`, `forms-page.tsx`).
 - Ciclo de importação em `apps/communications/api/v1/permissions` detectado pelo graphify.
 

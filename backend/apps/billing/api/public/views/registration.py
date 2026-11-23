@@ -25,6 +25,7 @@ from apps.users.api.serializers import (
     SocialRegisterSerializer,
     UserProfileSerializer,
 )
+from apps.users.services.email_verification import mark_verified as mark_email_verified
 from apps.users.services.sessions import issue_token_pair
 from apps.users.services.social_auth import attach_signup_identity
 
@@ -82,6 +83,16 @@ def _send_account_created_email(user, *, trial_started: bool) -> None:
         )
 
 
+def _enqueue_email_confirmation(user_id: int) -> None:
+    from apps.users.tasks import send_email_confirmation
+
+    try:
+        send_email_confirmation.apply_async(args=[user_id])
+    except Exception as exc:  # broker fora do ar: envia aqui mesmo
+        logger.warning("email_confirmation_enqueue_failed", extra={"exception_type": exc.__class__.__name__})
+        send_email_confirmation(user_id)
+
+
 class PlanRegistrationView(APIView):
     permission_classes = [AllowAny]
     authentication_classes: list[type] = []
@@ -120,6 +131,10 @@ class PlanRegistrationView(APIView):
         user = user_serializer.save()
         if social_identity:
             attach_signup_identity(user, social_identity, request=request)
+            # O provedor já confirmou o e-mail.
+            mark_email_verified(user)
+        else:
+            transaction.on_commit(lambda: _enqueue_email_confirmation(user.pk))
 
         accepted_at = timezone.now()
         user.terms_accepted_at = accepted_at

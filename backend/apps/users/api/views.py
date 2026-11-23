@@ -23,6 +23,7 @@ from rest_framework_simplejwt.views import TokenRefreshView
 from apps.core.ratelimit import client_ip_key
 
 from ..models import AuthSession, PracticeSettings, User, WorkingHours
+from ..services.credentials import request_password_reset
 from ..services.sessions import (
     SESSION_CLAIM,
     active_sessions_for_user,
@@ -304,6 +305,21 @@ class HealthCheckView(APIView):
         )
 
 
+def _enqueue_password_reset(email: str) -> None:
+    """Delega busca da conta e envio ao worker; se o broker falhar, envia aqui."""
+
+    from ..tasks import send_password_reset
+
+    try:
+        send_password_reset.apply_async(args=[email])
+    except Exception as exc:
+        logger.warning(
+            "password_reset_enqueue_failed",
+            extra={"exception_type": exc.__class__.__name__},
+        )
+        request_password_reset(email=email)
+
+
 @extend_schema(tags=["auth"])
 @method_decorator(ratelimit(key=client_ip_key, rate="3/h", block=True, method="POST"), name="post")
 class PasswordResetRequestView(APIView):
@@ -315,42 +331,7 @@ class PasswordResetRequestView(APIView):
         serializer = PasswordResetRequestSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         email = serializer.validated_data["email"]
-
-        try:
-            user = User.objects.get(email=email, is_active=True)
-            token = default_token_generator.make_token(user)
-            uidb64 = urlsafe_base64_encode(force_bytes(user.pk))
-            frontend_url = getattr(
-                settings,
-                "FRONTEND_URL",
-                "http://localhost:3000",
-            )
-            reset_url = f"{frontend_url}/forgot-password/reset?token={token}&uid={uidb64}"
-            subject = "Redefinição de senha — Elo Terapêutico"
-            message = (
-                f"Olá, {user.full_name}.\n\n"
-                "Você solicitou a redefinição de senha para "
-                "sua conta no Elo Terapêutico.\n"
-                "Para prosseguir, acesse o link abaixo:\n"
-                f"{reset_url}\n\n"
-                "Este link é válido por tempo limitado.\n"
-                "Caso não tenha solicitado, desconsidere este e-mail.\n"
-            )
-            try:
-                send_mail(
-                    subject,
-                    message,
-                    settings.DEFAULT_FROM_EMAIL,
-                    [email],
-                    fail_silently=False,
-                )
-            except Exception as exc:
-                logger.error(
-                    "password_reset_email_failed",
-                    extra={"exception_type": exc.__class__.__name__},
-                )
-        except User.DoesNotExist:
-            pass
+        _enqueue_password_reset(email)
 
         return Response(
             {"message": "Se o e-mail estiver cadastrado, você receberá um link para redefinir sua senha."},

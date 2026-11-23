@@ -36,6 +36,8 @@ import {
   useWorkingHours,
 } from "./use-settings";
 import type { PracticeSettings, SettingsProfile, WorkingHour } from "./types";
+import { ConnectedAccountsPanel, PrivacyPanel } from "./components/privacy-panels";
+import { TwoFactorPanel } from "./components/two-factor-panel";
 
 type SectionId =
   | "profile"
@@ -466,6 +468,7 @@ export function SettingsPageContent() {
 
           {active === "security" && (
             <div className="space-y-5">
+              <TwoFactorPanel />
               <Panel title="Sessões ativas" description="Revogue dispositivos que você não reconhece. Tokens e identificadores internos não são exibidos.">
                 {sessionsQuery.isLoading ? <Skeleton className="h-40 w-full" /> : (
                   <div className="space-y-2">
@@ -479,6 +482,8 @@ export function SettingsPageContent() {
                 <div className="grid gap-4 sm:grid-cols-3"><Field label="Senha atual" type="password" value={password.current_password} onChange={(value) => setPassword({ ...password, current_password: value })} /><Field label="Nova senha" type="password" value={password.new_password} onChange={(value) => setPassword({ ...password, new_password: value })} /><Field label="Confirmar nova senha" type="password" value={password.new_password_confirm} onChange={(value) => setPassword({ ...password, new_password_confirm: value })} /></div>
                 <div className="mt-5 flex justify-end"><Button onClick={changePassword}><KeyRound className="mr-2 h-4 w-4" />Alterar senha</Button></div>
               </Panel>
+              <ConnectedAccountsPanel />
+              <PrivacyPanel />
             </div>
           )}
 

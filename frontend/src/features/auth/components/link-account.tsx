@@ -53,7 +53,17 @@ export function ConnectedAs({ identity, onSwitch }: { identity: PendingIdentity;
  * O e-mail do provedor já tem conta no Elo: pedimos a senha uma vez antes de
  * conectar, para que ninguém assuma uma conta só por ter um e-mail parecido.
  */
-export function LinkAccount({ identity, onDone, onCancel }: { identity: PendingIdentity; onDone: () => Promise<void>; onCancel: () => void }) {
+export function LinkAccount({
+  identity,
+  onDone,
+  onMfa,
+  onCancel,
+}: {
+  identity: PendingIdentity;
+  onDone: () => Promise<void>;
+  onMfa: () => void;
+  onCancel: () => void;
+}) {
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -67,7 +77,15 @@ export function LinkAccount({ identity, onDone, onCancel }: { identity: PendingI
     setSubmitting(true);
     setError(null);
     try {
-      await axios.post("/api/auth/oauth/link", { password }, { withCredentials: true });
+      const response = await axios.post<{ mfa_required?: boolean }>(
+        "/api/auth/oauth/link",
+        { password },
+        { withCredentials: true },
+      );
+      if (response.data?.mfa_required) {
+        onMfa();
+        return;
+      }
       await onDone();
     } catch (caught) {
       setError(getPublicErrorMessage(caught, "E-mail ou senha incorretos."));

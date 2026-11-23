@@ -110,6 +110,7 @@ services:
     build:
       context: ./frontend
       dockerfile: Dockerfile
+      target: development
       args:
         LIVEKIT_URL: ${LIVEKIT_URL:-}
     env_file:
