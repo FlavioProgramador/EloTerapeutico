@@ -20,8 +20,13 @@ from apps.billing.api.v1.serializers import (
 )
 from apps.billing.models import Subscription
 from apps.billing.services.trials import start_trial
-from apps.users.api.serializers import RegisterSerializer, UserProfileSerializer
+from apps.users.api.serializers import (
+    RegisterSerializer,
+    SocialRegisterSerializer,
+    UserProfileSerializer,
+)
 from apps.users.services.sessions import issue_token_pair
+from apps.users.services.social_auth import attach_signup_identity
 
 logger = logging.getLogger(__name__)
 
@@ -90,19 +95,31 @@ class PlanRegistrationView(APIView):
         data = serializer.validated_data
         plan_price = data.get("plan_price")
 
+        social_identity = data.get("social_identity")
         user_payload = {
             "email": data["email"],
             "full_name": data["full_name"],
-            "password": data["password"],
-            "password_confirm": data["password_confirm"],
             "crp_number": data.get("crp_number") or data.get("crp", ""),
             "specialty": data.get("specialty", ""),
             "phone": data.get("phone", ""),
         }
-        user_serializer = RegisterSerializer(data=user_payload)
+        if social_identity:
+            # Conta criada pelo Google/Microsoft: sem senha local até a pessoa
+            # definir uma em "Esqueci minha senha".
+            user_serializer = SocialRegisterSerializer(data=user_payload)
+        else:
+            user_serializer = RegisterSerializer(
+                data={
+                    **user_payload,
+                    "password": data["password"],
+                    "password_confirm": data["password_confirm"],
+                }
+            )
         if not user_serializer.is_valid():
             return _validation_error_response(user_serializer.errors)
         user = user_serializer.save()
+        if social_identity:
+            attach_signup_identity(user, social_identity, request=request)
 
         accepted_at = timezone.now()
         user.terms_accepted_at = accepted_at

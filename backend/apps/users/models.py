@@ -251,6 +251,41 @@ class AuthSession(models.Model):
         return self.revoked_at is None and self.expires_at > django_timezone.now()
 
 
+class SocialAccount(models.Model):
+    """Identidade de um provedor externo (Google, Microsoft) ligada a um usuário.
+
+    Guarda só o identificador estável do provedor (``sub``) e o e-mail visto no
+    último login. Nenhum token do provedor é persistido.
+    """
+
+    class Provider(models.TextChoices):
+        GOOGLE = "google", "Google"
+        MICROSOFT = "microsoft", "Microsoft"
+
+    user = models.ForeignKey(
+        User,
+        on_delete=models.CASCADE,
+        related_name="social_accounts",
+        verbose_name="Usuário",
+    )
+    provider = models.CharField(max_length=20, choices=Provider.choices, verbose_name="Provedor")
+    subject = models.CharField(max_length=255, verbose_name="Identificador no provedor")
+    email = models.EmailField(blank=True, verbose_name="E-mail no provedor")
+    created_at = models.DateTimeField(auto_now_add=True, verbose_name="Conectada em")
+    last_login_at = models.DateTimeField(null=True, blank=True, verbose_name="Último acesso")
+
+    class Meta:
+        verbose_name = "Conta conectada"
+        verbose_name_plural = "Contas conectadas"
+        constraints = [
+            models.UniqueConstraint(fields=["provider", "subject"], name="users_social_provider_subject_uniq"),
+            models.UniqueConstraint(fields=["user", "provider"], name="users_social_user_provider_uniq"),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.get_provider_display()} do usuário {self.user_id}"
+
+
 class WorkingHours(models.Model):
     """Horários de atendimento configurados pelo terapeuta para cada dia da semana."""
 

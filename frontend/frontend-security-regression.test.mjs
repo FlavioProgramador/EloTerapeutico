@@ -27,10 +27,11 @@ test("tema global usa terracota acessível com neutros da marca", async () => {
   assert.match(brand, /bg-primary text-primary-foreground/);
   assert.doesNotMatch(brand, /177,57%|147,30%/);
 
-  assert.match(login, /src="\/login_illustration\.svg"/);
-  assert.match(register, /src="\/register_illustration\.svg"/);
-  assert.match(login, /bg-primary\/8/);
-  assert.match(register, /bg-primary\/8/);
+  // Telas de acesso usam a moldura compartilhada e os tokens do tema.
+  assert.match(login, /<AuthShell active="login"/);
+  assert.match(register, /<AuthShell active="register"/);
+  assert.doesNotMatch(login, /--color-primary|#f9f9f9/);
+  assert.doesNotMatch(register, /--color-primary|#f9f9f9/);
   assert.doesNotMatch(login, /bg-sidebar|text-sidebar/);
   assert.doesNotMatch(register, /bg-sidebar|text-sidebar/);
 });
@@ -161,4 +162,27 @@ test("erros de comunicação usam a política pública central", async () => {
   assert.doesNotMatch(utilities, /firstErrorMessage/);
   assert.match(shared, /getPublicErrorMessage/);
   assert.doesNotMatch(shared, /response\.data/);
+});
+
+test("login social mantém tokens e identidades fora do navegador", async () => {
+  const bff = await source("./src/lib/server/auth-bff.ts");
+  const constants = await source("./src/lib/auth-constants.ts");
+  const register = await source("./src/app/register/page.tsx");
+  const registerRoute = await source("./src/app/api/auth/register/route.ts");
+  const callback = await source("./src/app/api/auth/oauth/[provider]/callback/route.ts");
+  const start = await source("./src/app/api/auth/oauth/[provider]/start/route.ts");
+
+  // Cookies do fluxo social são HttpOnly e Lax (o provedor volta por GET de outro site).
+  assert.match(bff, /export function setOAuthCookie[\s\S]*httpOnly: true[\s\S]*sameSite: "lax"/);
+  // O proxy genérico não alcança as rotas OAuth do backend.
+  assert.match(constants, /normalized\.startsWith\("auth\/oauth\/"\)/);
+  // O token do cadastro social só sai do cookie; o que vier do navegador é descartado.
+  assert.match(registerRoute, /delete payload\.social_signup/);
+  assert.match(registerRoute, /readOAuthCookie\(request, OAUTH_PENDING_COOKIE\)/);
+  assert.doesNotMatch(register, /social_signup|localStorage|sessionStorage/);
+  // Só redireciona para os endereços oficiais dos provedores.
+  assert.match(start, /accounts\.google\.com", "login\.microsoftonline\.com/);
+  // O retorno grava a sessão em cookies e nunca põe tokens na URL.
+  assert.match(callback, /setAuthCookies\(response, tokens\)/);
+  assert.doesNotMatch(callback, /searchParams\.set\("(access|refresh|token)/);
 });

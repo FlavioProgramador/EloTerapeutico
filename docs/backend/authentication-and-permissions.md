@@ -49,6 +49,10 @@ O fluxo de login deve:
 
 Mensagens públicas devem permanecer genéricas para reduzir enumeração de contas.
 
+## Login com Google e Microsoft
+
+Além de e-mail e senha, a pessoa pode entrar com Google ou Microsoft (OpenID Connect, code + PKCE, feito no servidor). Quando o e-mail já tem conta, a ligação só acontece depois de confirmar a senha do Elo uma vez. Fluxo, regras e configuração em [login-social.md](login-social.md).
+
 ## Recuperação de senha
 
 O fluxo deve usar token de uso único e prazo configurado por `PASSWORD_RESET_TIMEOUT`. A resposta pública não deve confirmar a existência da conta.

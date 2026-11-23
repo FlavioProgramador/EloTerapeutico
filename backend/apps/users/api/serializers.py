@@ -71,6 +71,17 @@ class RegisterSerializer(serializers.ModelSerializer):
         return User.objects.create_user(**validated_data)
 
 
+class SocialRegisterSerializer(serializers.ModelSerializer):
+    """Cadastro vindo de Google/Microsoft: mesmos campos e validações, sem senha."""
+
+    class Meta:
+        model = User
+        fields = ["email", "full_name", "crp_number", "specialty", "phone"]
+
+    def create(self, validated_data):
+        return User.objects.create_user(password=None, **validated_data)
+
+
 class LoginSerializer(serializers.Serializer):
     email = serializers.EmailField()
     password = serializers.CharField(

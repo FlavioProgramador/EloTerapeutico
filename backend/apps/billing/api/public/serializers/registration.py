@@ -25,8 +25,11 @@ class PlanRegistrationSerializer(serializers.Serializer):
 
     email = serializers.EmailField()
     full_name = serializers.CharField(max_length=255)
-    password = serializers.CharField(write_only=True)
-    password_confirm = serializers.CharField(write_only=True)
+    password = serializers.CharField(write_only=True, required=False)
+    password_confirm = serializers.CharField(write_only=True, required=False)
+    # Preenchido só pelo BFF, a partir de um cookie HttpOnly, no cadastro com
+    # Google ou Microsoft. Vem assinado pelo backend; o navegador não o vê.
+    social_signup = serializers.CharField(write_only=True, required=False, allow_blank=True, max_length=4096)
     crp = serializers.CharField(required=False, allow_blank=True)
     crp_number = serializers.CharField(required=False, allow_blank=True)
     specialty = serializers.CharField(required=False, allow_blank=True)
@@ -35,6 +38,24 @@ class PlanRegistrationSerializer(serializers.Serializer):
     privacy_accepted = serializers.BooleanField()
 
     def validate(self, attrs):
+        social_token = attrs.pop("social_signup", "")
+        if social_token:
+            from apps.users.services.social_auth import SocialAuthError, read_pending
+
+            try:
+                identity = read_pending(social_token, kind="signup")
+            except SocialAuthError as exc:
+                raise serializers.ValidationError({"social_signup": exc.message}) from exc
+            from apps.users.models import SocialAccount
+
+            if SocialAccount.objects.filter(provider=identity["p"], subject=identity["sub"]).exists():
+                raise serializers.ValidationError({"social_signup": "Esta conta já está cadastrada. Entre pelo login."})
+            attrs["social_identity"] = identity
+            # O e-mail é o confirmado pelo provedor, não o digitado.
+            attrs["email"] = identity["email"]
+        elif not attrs.get("password") or not attrs.get("password_confirm"):
+            raise serializers.ValidationError({"password": "Informe e confirme a senha."})
+
         if not attrs.get("terms_accepted"):
             raise serializers.ValidationError(
                 {"terms_accepted": "É necessário aceitar os Termos de Uso."}

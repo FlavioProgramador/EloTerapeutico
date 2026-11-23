@@ -7,6 +7,8 @@ import {
   AUTH_CSRF_COOKIE,
   AUTH_REFRESH_COOKIE,
   isUnsafeHttpMethod,
+  OAUTH_FLOW_COOKIE,
+  OAUTH_PENDING_COOKIE,
 } from "@/lib/auth-constants";
 import {
   clientIpForwardingHeaders,
@@ -387,4 +389,47 @@ export async function refreshTokenPair(
   const payload = await parseBackendJson(response);
   const tokens = payload ? extractTokenPair(payload) : null;
   return { response, tokens, payload };
+}
+
+type OAuthCookie = typeof OAUTH_FLOW_COOKIE | typeof OAUTH_PENDING_COOKIE;
+
+const OAUTH_COOKIE_PATH: Record<OAuthCookie, string> = {
+  // Só volta ao servidor no retorno do provedor.
+  [OAUTH_FLOW_COOKIE]: "/api/auth/oauth",
+  // Lido pelas rotas de vincular, consultar e cadastro.
+  [OAUTH_PENDING_COOKIE]: "/api/auth",
+};
+
+/**
+ * Cookies do login social: HttpOnly e SameSite=Lax, porque o provedor devolve
+ * a pessoa por navegação (GET) de outro site. O valor vem assinado do backend.
+ */
+export function setOAuthCookie(
+  response: NextResponse,
+  name: OAuthCookie,
+  value: string,
+  maxAgeSeconds: number,
+): void {
+  response.cookies.set(name, value, {
+    httpOnly: true,
+    secure: COOKIE_SECURE,
+    sameSite: "lax",
+    path: OAUTH_COOKIE_PATH[name],
+    maxAge: maxAgeSeconds,
+  });
+}
+
+export function clearOAuthCookie(response: NextResponse, name: OAuthCookie): void {
+  response.cookies.set(name, "", {
+    httpOnly: true,
+    secure: COOKIE_SECURE,
+    sameSite: "lax",
+    path: OAUTH_COOKIE_PATH[name],
+    maxAge: 0,
+    expires: new Date(0),
+  });
+}
+
+export function readOAuthCookie(request: NextRequest, name: OAuthCookie): string | null {
+  return request.cookies.get(name)?.value || null;
 }

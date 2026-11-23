@@ -22,6 +22,18 @@
 
 Em produção, `DEBUG` deve ser falso e `ALLOWED_HOSTS`/CORS devem conter apenas domínios conhecidos.
 
+## Login com Google e Microsoft
+
+| Variável | Obrigatória | Padrão | Uso |
+| --- | --- | --- | --- |
+| `GOOGLE_OAUTH_CLIENT_ID` / `GOOGLE_OAUTH_CLIENT_SECRET` | Não | vazio | Liga o botão "Google" |
+| `MICROSOFT_OAUTH_CLIENT_ID` / `MICROSOFT_OAUTH_CLIENT_SECRET` | Não | vazio | Liga o botão "Microsoft" |
+| `MICROSOFT_OAUTH_TENANT` | Não | `common` | `common`, `consumers`, `organizations` ou o ID de um tenant |
+| `OAUTH_FLOW_MAX_AGE_SECONDS` | Não | `600` | Validade do estado enquanto a pessoa está no provedor |
+| `OAUTH_PENDING_MAX_AGE_SECONDS` | Não | `900` | Validade do pedido de vincular ou cadastrar |
+
+O retorno usa `FRONTEND_URL`, então ela precisa ser a URL pública do site. Passo a passo em [login-social.md](login-social.md).
+
 ## SQL Explorer administrativo
 
 | Variável | Obrigatória | Padrão local | Finalidade |

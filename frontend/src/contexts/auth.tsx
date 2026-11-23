@@ -49,6 +49,8 @@ interface AuthContextType {
   isAuthenticated: boolean;
   isLoading: boolean;
   login: (credentials: LoginCredentials) => Promise<void>;
+  /** Conclui o login social: os cookies já foram gravados pelo BFF. */
+  completeExternalLogin: () => Promise<void>;
   logout: () => Promise<void>;
   logoutAll: () => Promise<void>;
   updateUser: (updatedUser: Partial<User>) => void;
@@ -157,6 +159,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
+  const completeExternalLogin = async () => {
+    setIsLoading(true);
+    try {
+      await fetchUserProfile();
+      router.replace(await resolveRedirectAfterLogin());
+    } catch (error) {
+      clearClientAuthState();
+      setUser(null);
+      throw error;
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
   const logout = async () => {
     setIsLoading(true);
     try {
@@ -192,6 +208,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         isAuthenticated,
         isLoading,
         login,
+        completeExternalLogin,
         logout,
         logoutAll,
         updateUser,

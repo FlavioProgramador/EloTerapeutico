@@ -31,6 +31,8 @@ test("proxy genérico bloqueia endpoints que retornam ou revogam tokens", () => 
   assert.equal(isBlockedAuthProxyPath("/auth/logout/"), true);
   assert.equal(isBlockedAuthProxyPath("auth/logout-all"), true);
   assert.equal(isBlockedAuthProxyPath("auth/token/refresh"), true);
+  assert.equal(isBlockedAuthProxyPath("auth/oauth/link"), true);
+  assert.equal(isBlockedAuthProxyPath("/auth/oauth/google/callback/"), true);
   assert.equal(isBlockedAuthProxyPath("auth/me"), false);
   assert.equal(isBlockedAuthProxyPath("patients"), false);
 });

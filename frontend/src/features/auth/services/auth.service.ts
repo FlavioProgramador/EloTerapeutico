@@ -17,8 +17,10 @@ interface AuthResponse {
 
 export interface RegisterPayload {
   email: string;
-  password: string;
-  password_confirm: string;
+  password?: string;
+  password_confirm?: string;
+  /** Cadastro com Google/Microsoft: o BFF anexa a identidade guardada em cookie. */
+  social?: boolean;
   full_name: string;
   phone?: string;
   role?: "therapist" | "secretary" | "admin";

@@ -551,3 +551,18 @@ body {
 @keyframes fade-in {
   from { opacity: 0; }
 }
+
+/* Telas de acesso: entrada dos cartões, flutuação lenta e troca de formulário. */
+@keyframes auth-rise {
+  from { opacity: 0; transform: translateY(14px); }
+}
+@keyframes auth-drift {
+  50% { transform: translateY(-8px); }
+}
+@keyframes auth-swap {
+  from { opacity: 0; transform: translateY(8px); filter: blur(2px); }
+}
+@keyframes auth-shake {
+  20%, 60% { transform: translateX(-5px); }
+  40%, 80% { transform: translateX(5px); }
+}

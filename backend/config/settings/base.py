@@ -383,6 +383,18 @@ EMAIL_HOST_PASSWORD = env("EMAIL_HOST_PASSWORD", default="")
 EMAIL_USE_TLS = env.bool("EMAIL_USE_TLS", default=True)
 EMAIL_TIMEOUT = env.int("EMAIL_TIMEOUT", default=15)
 FRONTEND_URL = env("FRONTEND_URL", default="http://localhost:3000")
+
+# Login com Google e Microsoft (OpenID Connect). Um provedor só aparece na tela
+# quando client id e secret estão definidos. O retorno sempre passa pelo BFF:
+# {FRONTEND_URL}/api/auth/oauth/<provedor>/callback
+GOOGLE_OAUTH_CLIENT_ID = env("GOOGLE_OAUTH_CLIENT_ID", default="")
+GOOGLE_OAUTH_CLIENT_SECRET = env("GOOGLE_OAUTH_CLIENT_SECRET", default="")
+MICROSOFT_OAUTH_CLIENT_ID = env("MICROSOFT_OAUTH_CLIENT_ID", default="")
+MICROSOFT_OAUTH_CLIENT_SECRET = env("MICROSOFT_OAUTH_CLIENT_SECRET", default="")
+# "common" aceita contas pessoais e corporativas; use o ID do tenant para restringir.
+MICROSOFT_OAUTH_TENANT = env("MICROSOFT_OAUTH_TENANT", default="common")
+OAUTH_FLOW_MAX_AGE_SECONDS = env.int("OAUTH_FLOW_MAX_AGE_SECONDS", default=600)
+OAUTH_PENDING_MAX_AGE_SECONDS = env.int("OAUTH_PENDING_MAX_AGE_SECONDS", default=900)
 DOCUMENT_CLINIC_NAME = env("DOCUMENT_CLINIC_NAME", default="Elo Terapêutico")
 DOCUMENT_CLINIC_ADDRESS = env("DOCUMENT_CLINIC_ADDRESS", default="")
 DOCUMENT_CLINIC_PHONE = env("DOCUMENT_CLINIC_PHONE", default="")

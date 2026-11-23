@@ -10,6 +10,7 @@ Este diretório concentra a documentação técnica do backend do Elo Terapêuti
 | [apps.md](apps.md) | Inventário dos apps e responsabilidades |
 | [api.md](api.md) | Convenções HTTP, autenticação, paginação, erros e OpenAPI |
 | [authentication-and-permissions.md](authentication-and-permissions.md) | JWT, bloqueio, recuperação de senha, assinatura e autorização |
+- [Login com Google e Microsoft](login-social.md)
 | [multi-tenancy.md](multi-tenancy.md) | Isolamento atual por profissional e limitações de tenant explícito |
 | [clinical-records.md](clinical-records.md) | Prontuário, confidencialidade, autoria, auditoria e exportação |
 | [billing-and-integrations.md](billing-and-integrations.md) | Billing, Asaas, storage, e-mail e provedores externos |
