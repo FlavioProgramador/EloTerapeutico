@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { motion, useReducedMotion } from "framer-motion";
-import { AlertTriangle, CalendarDays, ChevronDown, DollarSign, Download, RefreshCw, TrendingUp, Users } from "lucide-react";
+import { AlertTriangle, CalendarDays, ChevronDown, DollarSign, Download, FileText, Loader2, RefreshCw, TrendingUp, Users } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -104,13 +104,22 @@ export function ReportsDashboard() {
       previousQuery?.queryKey[1] === activeTab ? previous : undefined,
   });
 
-  async function handleExport() {
+  const [exporting, setExporting] = useState<"csv" | "pdf" | null>(null);
+
+  async function handleExport(format: "csv" | "pdf") {
+    setExporting(format);
     try {
-      const blob = await reportsService.download(activeTab, "csv", params);
-      downloadBlob(blob, `relatorio-${activeTab}.csv`);
-      toast.success("Relatório exportado.");
+      const blob = await reportsService.download(activeTab, format, params);
+      downloadBlob(blob, `relatorio-${activeTab}.${format}`);
+      toast.success(format === "pdf" ? "PDF gerado." : "Relatório exportado.");
     } catch {
-      toast.error("Não foi possível exportar o relatório. Tente de novo.");
+      toast.error(
+        format === "pdf"
+          ? "Não foi possível gerar o PDF. Tente de novo ou exporte em CSV."
+          : "Não foi possível exportar o relatório. Tente de novo.",
+      );
+    } finally {
+      setExporting(null);
     }
   }
 
@@ -154,8 +163,21 @@ export function ReportsDashboard() {
                 />
               </>
             )}
-            <Button variant="outline" leftIcon={<Download className="h-4 w-4" />} onClick={handleExport}>
+            <Button
+              variant="outline"
+              leftIcon={exporting === "csv" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
+              disabled={exporting !== null}
+              onClick={() => void handleExport("csv")}
+            >
               Exportar CSV
+            </Button>
+            <Button
+              variant="outline"
+              leftIcon={exporting === "pdf" ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileText className="h-4 w-4" />}
+              disabled={exporting !== null}
+              onClick={() => void handleExport("pdf")}
+            >
+              Exportar PDF
             </Button>
           </>
         }

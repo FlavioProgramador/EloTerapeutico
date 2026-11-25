@@ -29,11 +29,13 @@ import {
   getEvolutionApiMessage,
   toDateInput,
 } from "../components/evolution-editor/evolution-editor.utils";
+import { useConfirm } from "@/components/ui/confirm-dialog";
 
 export function useEvolutionEditorController(
   props: EvolutionEditorProps,
   dialogRef: RefObject<HTMLDivElement | null>,
 ) {
+  const confirm = useConfirm();
   const { patientId: patientParam } = useParams<{ patientId: string }>();
   const patientId = Number(patientParam);
   const queryClient = useQueryClient();
@@ -124,18 +126,22 @@ export function useEvolutionEditorController(
     [],
   );
 
-  const requestClose = useCallback(() => {
+  const requestClose = useCallback(async () => {
     if (busy) return;
     if (
       dirty &&
-      !window.confirm(
-        "Há alterações não salvas. Deseja fechar e descartar o preenchimento?",
-      )
+      !(await confirm({
+        title: "Descartar o preenchimento?",
+        description: "Há alterações que ainda não foram salvas.",
+        confirmLabel: "Descartar",
+        cancelLabel: "Continuar editando",
+        tone: "danger",
+      }))
     ) {
       return;
     }
     props.onClose();
-  }, [busy, dirty, props.onClose]);
+  }, [busy, confirm, dirty, props.onClose]);
 
   useEffect(() => {
     if (!props.open) return;
@@ -206,7 +212,7 @@ export function useEvolutionEditorController(
     [],
   );
 
-  function selectAppointment(value: string) {
+  async function selectAppointment(value: string) {
     if (!value) {
       changeForm("appointment", "");
       setForm((current) => ({ ...current, dateOverrideConfirmed: false }));
@@ -220,9 +226,12 @@ export function useEvolutionEditorController(
     const shouldReplaceDate =
       form.sessionDate === suggestedDate ||
       !dirty ||
-      window.confirm(
-        `A consulta ocorreu em ${formatEvolutionDate(selected.start_time)}. Deseja atualizar a data do atendimento para esta data?`,
-      );
+      (await confirm({
+        title: "Atualizar a data do atendimento?",
+        description: `A consulta escolhida ocorreu em ${formatEvolutionDate(selected.start_time)}.`,
+        confirmLabel: "Usar esta data",
+        cancelLabel: "Manter a data atual",
+      }));
     setForm((current) => ({
       ...current,
       appointment: value,

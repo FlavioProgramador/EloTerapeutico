@@ -25,6 +25,7 @@ import type {
   RecordSummary,
   TreatmentGoal,
 } from "../types";
+import { useConfirm } from "@/components/ui/confirm-dialog";
 
 interface GoalsTabProps {
   goals: TreatmentGoal[];
@@ -81,6 +82,7 @@ export function GoalsTab({
   onUpdate,
   onArchive,
 }: GoalsTabProps) {
+  const confirm = useConfirm();
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<TreatmentGoal | null>(null);
   const [draft, setDraft] = useState<Partial<TreatmentGoal>>(emptyGoal);
@@ -359,9 +361,18 @@ export function GoalsTab({
                     <Button
                       size="sm"
                       variant="ghost"
-                      onClick={() =>
-                        window.confirm("Arquivar esta meta terapêutica?") && onArchive(goal.id)
-                      }
+                      onClick={async () => {
+                        if (
+                          await confirm({
+                            title: "Arquivar esta meta terapêutica?",
+                            description: "Ela sai da lista de metas ativas.",
+                            confirmLabel: "Arquivar",
+                            tone: "danger",
+                          })
+                        ) {
+                          onArchive(goal.id);
+                        }
+                      }}
                       leftIcon={<Archive className="h-3.5 w-3.5" />}
                     >
                       Arquivar

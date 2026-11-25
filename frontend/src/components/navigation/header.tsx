@@ -25,6 +25,7 @@ const TITLES: Array<[prefix: string, title: string]> = [
   ["/dashboard/formularios", "Formulários"],
   ["/dashboard/financeiro", "Financeiro"],
   ["/dashboard/comunicacoes", "Comunicações"],
+  ["/dashboard/lia", "Lia · assistente"],
   ["/dashboard/notificacoes", "Notificações"],
   ["/dashboard/assinatura", "Assinatura"],
   ["/dashboard/configuracoes", "Configurações"],

@@ -1,6 +1,7 @@
 import { api } from "@/lib/api";
 import type {
   AsaasIntegrationHealth,
+  BillingInterval,
   BillingOrder,
   CheckoutPayload,
   CheckoutPreview,
@@ -44,6 +45,31 @@ export async function getMySubscription(): Promise<Subscription | null> {
     "billing/subscription/me/",
   );
   return response.data.subscription;
+}
+
+export async function getSubscriptionState(): Promise<{
+  subscription: Subscription | null;
+  trialAvailable: boolean;
+}> {
+  const response = await api.get<{
+    subscription: Subscription | null;
+    trial_available?: boolean;
+  }>("billing/subscription/me/");
+  return {
+    subscription: response.data.subscription,
+    trialAvailable: Boolean(response.data.trial_available),
+  };
+}
+
+export async function startTrial(payload: {
+  plan: string;
+  billing_interval: BillingInterval;
+}): Promise<{ subscription: Subscription; next: string }> {
+  const response = await api.post<{ subscription: Subscription; next: string }>(
+    "billing/subscription/start-trial/",
+    payload,
+  );
+  return response.data;
 }
 
 export async function previewCheckout(

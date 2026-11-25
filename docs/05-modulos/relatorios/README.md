@@ -14,7 +14,7 @@ Gerar visões agregadas para consultas, pacientes, financeiro e agendamento onli
 | GET | `/api/v1/reports/patients/` | Relatório de pacientes |
 | GET | `/api/v1/reports/financial/` | Relatório financeiro |
 | GET | `/api/v1/reports/online-scheduling/` | Agendamento online |
-| GET/POST | `/api/v1/reports/export/` | Exportação conforme view |
+| GET | `/api/v1/reports/export/?type=<aba>&format=csv\|pdf` | Exportação em CSV ou PDF (mesmas linhas nos dois). A view ignora `format` na negociação do DRF, que antes respondia 404. |
 | GET | `/api/v1/reports/overview/?days=30` | Visão geral do painel inicial |
 
 Os parâmetros e formato exatos devem ser consultados no OpenAPI gerado pelo commit em execução.
@@ -33,7 +33,7 @@ Qualquer membro ativo pode chamar a rota, mas cada seção só aparece para quem
 
 ## Frontend
 
-`features/reports/reports-dashboard.tsx` cuida do período, da exportação CSV, das abas e dos estados de carregamento e erro. Cada aba tem a própria tela em `features/reports/components/`:
+`features/reports/reports-dashboard.tsx` cuida do período, da exportação CSV e PDF, das abas e dos estados de carregamento e erro. Cada aba tem a própria tela em `features/reports/components/`:
 
 | Aba | Arquivo | Gráficos |
 | --- | --- | --- |

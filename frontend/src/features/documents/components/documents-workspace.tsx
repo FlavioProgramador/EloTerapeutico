@@ -56,6 +56,7 @@ import {
   EvolutionTemplateModal,
 } from "./document-template-modal";
 import { GenerateDocumentModal } from "./generate-document-modal";
+import { useConfirm } from "@/components/ui/confirm-dialog";
 
 type Tab = "templates" | "generated" | "evolution";
 
@@ -169,6 +170,7 @@ const focusRingClass =
   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:ring-offset-2";
 
 export function DocumentsWorkspace() {
+  const confirm = useConfirm();
   const router = useRouter();
   const searchParams = useSearchParams();
   const tab = (searchParams.get("tab") as Tab) || "templates";
@@ -669,11 +671,14 @@ export function DocumentsWorkspace() {
                             </button>
                             <button
                               type="button"
-                              onClick={() => {
+                              onClick={async () => {
                                 if (
-                                  confirm(
-                                    `Arquivar o template “${template.name}”?`,
-                                  )
+                                  await confirm({
+                                    title: "Arquivar este template?",
+                                    description: `“${template.name}” deixa de aparecer na lista de templates.`,
+                                    confirmLabel: "Arquivar",
+                                    tone: "danger",
+                                  })
                                 ) {
                                   templateAction.mutate({
                                     publicId: template.public_id,
@@ -832,11 +837,14 @@ export function DocumentsWorkspace() {
                             {document.status !== "archived" && (
                               <button
                                 type="button"
-                                onClick={() => {
+                                onClick={async () => {
                                   if (
-                                    confirm(
-                                      `Arquivar o documento “${document.title}”?`,
-                                    )
+                                    await confirm({
+                                      title: "Arquivar este documento?",
+                                      description: `“${document.title}” deixa de aparecer na lista de documentos.`,
+                                      confirmLabel: "Arquivar",
+                                      tone: "danger",
+                                    })
                                   ) {
                                     generatedAction.mutate({
                                       publicId: document.public_id,
@@ -1009,11 +1017,14 @@ export function DocumentsWorkspace() {
                               {!template.is_system && (
                                 <button
                                   type="button"
-                                  onClick={() => {
+                                  onClick={async () => {
                                     if (
-                                      confirm(
-                                        `Arquivar o template “${template.name}”?`,
-                                      )
+                                      await confirm({
+                                        title: "Arquivar este template?",
+                                        description: `“${template.name}” deixa de aparecer na lista de templates.`,
+                                        confirmLabel: "Arquivar",
+                                        tone: "danger",
+                                      })
                                     ) {
                                       evolutionAction.mutate({
                                         id: template.id,

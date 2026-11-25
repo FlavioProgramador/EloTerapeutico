@@ -238,6 +238,7 @@ LOCAL_APPS = [
     "apps.forms",
     "apps.billing",
     "apps.communications",
+    "apps.assistant.apps.AssistantConfig",
     "apps.audit.apps.AuditConfig",
 ]
 INSTALLED_APPS = DJANGO_APPS + THIRD_PARTY_APPS + LOCAL_APPS
@@ -288,6 +289,19 @@ RATELIMIT_USE_CACHE = "default"
 # Segredo compartilhado com o BFF (Next.js) para repassar o IP real do cliente.
 # Vazio desativa o repasse; veja apps/audit/services/request_context.py.
 BFF_PROXY_SECRET = env("BFF_PROXY_SECRET", default="")
+
+# Lia, a assistente de escrita. Usa qualquer API compatível com a da OpenAI;
+# os planos gratuitos do Groq, do Google Gemini e do OpenRouter servem.
+# Sem provedor e chave a Lia aparece como "não ativada". Guia:
+# docs/05-modulos/assistente-lia.md
+ASSISTANT_PROVIDER = env("ASSISTANT_PROVIDER", default="")
+ASSISTANT_API_KEY = env("ASSISTANT_API_KEY", default="")
+ASSISTANT_MODEL = env("ASSISTANT_MODEL", default="")
+ASSISTANT_BASE_URL = env("ASSISTANT_BASE_URL", default="")
+ASSISTANT_TIMEOUT_SECONDS = env.int("ASSISTANT_TIMEOUT_SECONDS", default=40)
+ASSISTANT_RATE_LIMIT = env("ASSISTANT_RATE_LIMIT", default="30/h")
+# Liga a Lia só para planos com o recurso "IA". Desligar libera para todos.
+ASSISTANT_REQUIRE_PLAN_FEATURE = env.bool("ASSISTANT_REQUIRE_PLAN_FEATURE", default=True)
 
 # PDF vazio de substituição quando o WeasyPrint não tem as bibliotecas nativas.
 # Só para desenvolvimento e testes; produção força False (apps/core/pdf_engine.py).

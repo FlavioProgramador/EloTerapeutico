@@ -5,6 +5,7 @@ import Link from "next/link";
 import { AlertTriangle, Ban, ChevronDown, Copy, RefreshCw, Send, Video } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { useConfirm } from "@/components/ui/confirm-dialog";
 import {
   useCreateTelemedicineInvitation,
   useRevokeTelemedicineInvitation,
@@ -28,6 +29,7 @@ export function TelemedicinePanel() {
   const sendInvitation = useSendTelemedicineInvitation();
   const revokeInvitation = useRevokeTelemedicineInvitation();
   const availability = useTelemedicineAvailability();
+  const confirm = useConfirm();
   // Enquanto a checagem carrega, os botões ficam liberados; o servidor valida de novo.
   const blocked = availability.data?.available === false;
   const rooms = (page?.results || []).filter(
@@ -44,35 +46,42 @@ export function TelemedicinePanel() {
     return Array.from(map.entries());
   }, [rooms]);
 
-  function createOrRegenerate(roomId: number, hasValidInvitation: boolean) {
+  async function createOrRegenerate(roomId: number, hasValidInvitation: boolean) {
     if (
       hasValidInvitation &&
-      !window.confirm(
-        "O convite atual será revogado imediatamente. Deseja gerar outro?",
-      )
+      !(await confirm({
+        title: "Gerar um novo convite?",
+        description: "O link enviado antes deixa de funcionar na hora. O paciente vai precisar do link novo para entrar.",
+        confirmLabel: "Gerar novo convite",
+      }))
     ) {
       return;
     }
     createInvitation.mutate(roomId);
   }
 
-  function sendByEmail(roomId: number, hasValidInvitation: boolean) {
+  async function sendByEmail(roomId: number, hasValidInvitation: boolean) {
     if (
       hasValidInvitation &&
-      !window.confirm(
-        "O envio cria um novo convite e revoga o anterior. Deseja continuar?",
-      )
+      !(await confirm({
+        title: "Enviar um novo convite por e-mail?",
+        description: "O envio cria um link novo e o anterior deixa de funcionar.",
+        confirmLabel: "Enviar convite",
+      }))
     ) {
       return;
     }
     sendInvitation.mutate({ roomId, channel: "email" });
   }
 
-  function revoke(roomId: number) {
+  async function revoke(roomId: number) {
     if (
-      window.confirm(
-        "Revogar este convite impedirá novos acessos do paciente. Continuar?",
-      )
+      await confirm({
+        title: "Revogar o convite?",
+        description: "O paciente não conseguirá mais entrar por este link.",
+        confirmLabel: "Revogar convite",
+        tone: "danger",
+      })
     ) {
       revokeInvitation.mutate(roomId);
     }

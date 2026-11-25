@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Search, SlidersHorizontal, UserRound, X } from "lucide-react";
+import { Search, UserRound, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 
 import { usePatients } from "@/features/patients/hooks/use-patients";
@@ -97,14 +97,6 @@ export function PatientSelector({
               className="h-10 w-full rounded-md border border-emerald-400/15 bg-background/75 pl-9 pr-3 text-xs text-foreground outline-none transition placeholder:text-muted-foreground/70 focus:border-emerald-400/50 focus:ring-2 focus:ring-emerald-400/10"
             />
           </label>
-          <button
-            type="button"
-            className="grid h-10 w-10 place-items-center rounded-md border border-info/20 bg-info/5 text-info transition hover:bg-info/10"
-            aria-label="Filtros disponíveis: pacientes ativos"
-            title="Exibindo pacientes ativos"
-          >
-            <SlidersHorizontal className="h-4 w-4" />
-          </button>
         </div>
 
         <div className="mt-4 min-h-0 flex-1 space-y-1 overflow-y-auto pr-1">

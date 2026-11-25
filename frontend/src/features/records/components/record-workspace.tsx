@@ -27,6 +27,7 @@ import { EvolutionTimeline } from "./evolution-timeline";
 import { RecordHeader } from "./record-header";
 import { RecordSidePanel } from "./record-side-panel";
 import { RecordTabsNav } from "./record-tabs-nav";
+import { usePrompt } from "@/components/ui/confirm-dialog";
 
 function isRecordTab(value: string | null): value is RecordTab {
   return [
@@ -39,6 +40,7 @@ function isRecordTab(value: string | null): value is RecordTab {
 }
 
 export function RecordWorkspace({ patientId }: { patientId: number }) {
+  const prompt = usePrompt();
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -228,10 +230,14 @@ export function RecordWorkspace({ patientId }: { patientId: number }) {
             onSelect={setSelectedEvolutionId}
             onEdit={editEvolution}
             onDuplicate={async (evolution) => {
-              const date = window.prompt(
-                "Data da nova sessão (AAAA-MM-DD):",
-                new Date().toISOString().slice(0, 10),
-              );
+              const date = await prompt({
+                title: "Duplicar evolução",
+                description: "A nova evolução copia o conteúdo desta. Escolha a data da sessão.",
+                label: "Data da nova sessão",
+                inputType: "date",
+                defaultValue: new Date().toISOString().slice(0, 10),
+                confirmLabel: "Duplicar",
+              });
               if (!date) return;
               const created = await duplicateEvolution.mutateAsync({
                 id: evolution.id,

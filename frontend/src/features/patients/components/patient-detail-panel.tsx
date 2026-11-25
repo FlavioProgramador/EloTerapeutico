@@ -151,13 +151,20 @@ export function PatientDetailPanel({ data, loading, onClose }: Props) {
           >
             <FileText className="h-4 w-4" aria-hidden="true" /> Nova evolução
           </button>
-          <button
-            type="button"
-            disabled
-            className="flex items-center justify-center gap-2 border-t border-border px-3 py-3 text-xs font-semibold text-muted-foreground disabled:cursor-not-allowed disabled:opacity-60"
-          >
-            <MessageCircle className="h-4 w-4" aria-hidden="true" /> Mensagem indisponível
-          </button>
+          {whatsappLink(patient.whatsapp || patient.phone) ? (
+            <a
+              href={whatsappLink(patient.whatsapp || patient.phone)!}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex items-center justify-center gap-2 border-t border-border px-3 py-3 text-xs font-semibold text-foreground hover:bg-primary/8 hover:text-primary"
+            >
+              <MessageCircle className="h-4 w-4" aria-hidden="true" /> WhatsApp
+            </a>
+          ) : (
+            <span className="flex items-center justify-center gap-2 border-t border-border px-3 py-3 text-xs font-semibold text-muted-foreground opacity-60">
+              <MessageCircle className="h-4 w-4" aria-hidden="true" /> Sem telefone
+            </span>
+          )}
         </div>
       ) : (
         <button
@@ -304,4 +311,12 @@ export function PatientDetailPanel({ data, loading, onClose }: Props) {
       </div>
     </aside>
   );
+}
+
+/** Abre a conversa no WhatsApp do próprio terapeuta; nada é enviado pelo sistema. */
+function whatsappLink(phone?: string | null): string | null {
+  const digits = (phone || "").replace(/\D/g, "");
+  if (digits.length < 10) return null;
+  const withCountry = digits.length <= 11 ? `55${digits}` : digits;
+  return `https://wa.me/${withCountry}`;
 }

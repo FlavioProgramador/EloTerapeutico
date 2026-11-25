@@ -24,6 +24,7 @@ import { Input } from "@/components/ui/input";
 import { toast } from "sonner";
 import { agendaService } from "@/features/agenda/services/agenda.service";
 import type { AgendaAppointment } from "@/features/agenda/types";
+import { useConfirm } from "@/components/ui/confirm-dialog";
 
 // Note: Using AgendaAppointment since it has the detailed properties needed
 // and matches the response from agendaService.
@@ -40,6 +41,7 @@ export function AppointmentsTab({
   onNewEvolution,
   onViewEvolution,
 }: AppointmentsTabProps) {
+  const confirm = useConfirm();
   const [page, setPage] = useState(1);
   const [filter, setFilter] = useState<"all" | "active" | "archived">("active");
   const queryClient = useQueryClient();
@@ -289,21 +291,13 @@ export function AppointmentsTab({
                       Registrar evolução
                     </Button>
                   ) : isCancelledOrMissed ? (
-                    <Button
-                      variant="ghost"
-                      disabled
-                      className="w-full sm:w-auto opacity-50"
-                    >
+                    <span className="inline-flex h-9 w-full items-center justify-center rounded-full px-3 text-sm text-muted-foreground sm:w-auto">
                       Arquivada
-                    </Button>
+                    </span>
                   ) : (
-                    <Button
-                      variant="ghost"
-                      disabled
-                      className="w-full sm:w-auto opacity-50"
-                    >
+                    <span className="inline-flex h-9 w-full items-center justify-center rounded-full px-3 text-sm text-muted-foreground sm:w-auto">
                       Aguardando
-                    </Button>
+                    </span>
                   )}
 
                   {/* Ações Rápidas Inline */}
@@ -329,8 +323,14 @@ export function AppointmentsTab({
                           size="icon"
                           className="h-8 w-8 text-amber-500 hover:bg-amber-500/10 hover:text-amber-600 dark:hover:text-amber-400"
                           title="Marcar falta"
-                          onClick={() => {
-                            if(confirm("Deseja marcar que o paciente faltou?")) {
+                          onClick={async () => {
+                            if (
+                              await confirm({
+                                title: "Marcar falta?",
+                                description: "A consulta fica registrada como falta do paciente.",
+                                confirmLabel: "Marcar falta",
+                              })
+                            ) {
                               noShowMutation.mutate(appointment.id);
                             }
                           }}
@@ -342,8 +342,15 @@ export function AppointmentsTab({
                           size="icon"
                           className="h-8 w-8 text-amber-600 hover:bg-amber-500/10 dark:text-amber-500 dark:hover:text-amber-400"
                           title="Cancelar"
-                          onClick={() => {
-                            if(confirm("Deseja cancelar esta consulta?")) {
+                          onClick={async () => {
+                            if (
+                              await confirm({
+                                title: "Cancelar esta consulta?",
+                                confirmLabel: "Cancelar consulta",
+                                cancelLabel: "Voltar",
+                                tone: "danger",
+                              })
+                            ) {
                               cancelMutation.mutate(appointment.id);
                             }
                           }}
@@ -357,8 +364,15 @@ export function AppointmentsTab({
                       size="icon"
                       className="h-8 w-8 text-destructive hover:bg-destructive/10"
                       title="Excluir permanentemente"
-                      onClick={() => {
-                        if(confirm("Deseja excluir permanentemente esta consulta e seus dados associados?")) {
+                      onClick={async () => {
+                        if (
+                          await confirm({
+                            title: "Excluir esta consulta?",
+                            description: "A consulta e os dados ligados a ela serão apagados. Não dá para desfazer.",
+                            confirmLabel: "Excluir",
+                            tone: "danger",
+                          })
+                        ) {
                           deleteMutation.mutate(appointment.id);
                         }
                       }}

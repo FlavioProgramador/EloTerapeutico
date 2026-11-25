@@ -16,6 +16,7 @@ from .subscriptions import (
     CurrentSubscriptionView,
     ResumeSubscriptionView,
     ScheduleCancellationView,
+    StartTrialView,
 )
 
 __all__ = [
@@ -37,4 +38,5 @@ __all__ = [
     "PlanPriceListView",
     "ResumeSubscriptionView",
     "ScheduleCancellationView",
+    "StartTrialView",
 ]

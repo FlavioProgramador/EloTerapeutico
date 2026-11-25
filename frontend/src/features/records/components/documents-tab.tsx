@@ -12,7 +12,6 @@ import {
   FilePlus2,
   FileText,
   FileType2,
-  Filter,
   MoreHorizontal,
   Paperclip,
   Pencil,
@@ -21,11 +20,15 @@ import {
   X,
 } from "lucide-react";
 
+import Link from "next/link";
+
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
 import { cn } from "@/lib/utils";
 import { recordWorkspaceService } from "../services/record-workspace.service";
 import type { ClinicalDocument } from "../types";
+import { useConfirm } from "@/components/ui/confirm-dialog";
+import { toast } from "sonner";
 
 interface Props {
   patientId?: number;
@@ -62,6 +65,7 @@ function formatSize(size: number) {
 }
 
 export function DocumentsTab({
+  patientId,
   documents,
   loading,
   uploading,
@@ -70,6 +74,7 @@ export function DocumentsTab({
   onUpdate,
   onArchive,
 }: Props) {
+  const confirm = useConfirm();
   const inputRef = useRef<HTMLInputElement>(null);
   const [uploadOpen, setUploadOpen] = useState(false);
   const [editingDocument, setEditingDocument] =
@@ -134,11 +139,13 @@ export function DocumentsTab({
     const valid = selected.filter((file) => {
       const extension = file.name.split(".").pop()?.toLowerCase() ?? "";
       if (!allowedExtensions.includes(extension)) {
-        window.alert(`${file.name}: tipo de arquivo não permitido.`);
+        toast.error(`${file.name}: tipo de arquivo não permitido.`, {
+          description: "Envie PDF, JPG, PNG, TXT ou DOCX.",
+        });
         return false;
       }
       if (file.size > 10 * 1024 * 1024) {
-        window.alert(`${file.name}: o arquivo deve possuir no máximo 10 MB.`);
+        toast.error(`${file.name}: o arquivo passa de 10 MB.`);
         return false;
       }
       return true;
@@ -211,15 +218,17 @@ export function DocumentsTab({
           >
             Anexar documento
           </Button>
-          <Button
-            size="sm"
-            variant="outline"
-            disabled
-            title="A geração por modelos ainda não está configurada."
-            leftIcon={<FilePlus2 className="h-4 w-4" />}
+          <Link
+            href={
+              patientId
+                ? `/dashboard/documentos?tab=generated&patient=${patientId}`
+                : "/dashboard/documentos?tab=generated"
+            }
+            className="inline-flex h-9 items-center gap-2 rounded-full border border-border bg-card px-4 text-sm font-medium text-foreground transition hover:bg-muted"
           >
+            <FilePlus2 className="h-4 w-4" aria-hidden="true" />
             Gerar documento
-          </Button>
+          </Link>
         </div>
       </div>
 
@@ -248,14 +257,6 @@ export function DocumentsTab({
                 </option>
               ))}
             </select>
-            <button
-              type="button"
-              className="grid h-9 w-9 place-items-center rounded-md border border-border bg-background text-muted-foreground hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:ring-offset-2"
-              title="Filtros aplicados por nome e categoria"
-              aria-label="Filtros adicionais"
-            >
-              <Filter className="h-3.5 w-3.5" />
-            </button>
           </div>
 
           {documents.length === 0 ? (
@@ -509,10 +510,18 @@ export function DocumentsTab({
                 <Button
                   size="sm"
                   variant="ghost"
-                  onClick={() =>
-                    window.confirm("Arquivar este documento?") &&
-                    onArchive(selectedDocument.id)
-                  }
+                  onClick={async () => {
+                    if (
+                      await confirm({
+                        title: "Arquivar este documento?",
+                        description: "Ele sai da lista de documentos do paciente.",
+                        confirmLabel: "Arquivar",
+                        tone: "danger",
+                      })
+                    ) {
+                      onArchive(selectedDocument.id);
+                    }
+                  }}
                   leftIcon={<Archive className="h-3.5 w-3.5" />}
                   className="text-amber-600 hover:bg-amber-500/10 dark:text-amber-400"
                 >

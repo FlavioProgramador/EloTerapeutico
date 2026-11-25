@@ -21,6 +21,7 @@ from .views import (
     PlanPriceListView,
     ResumeSubscriptionView,
     ScheduleCancellationView,
+    StartTrialView,
 )
 
 urlpatterns = [
@@ -54,6 +55,11 @@ urlpatterns = [
         "subscription/create/",
         CreateSubscriptionView.as_view(),
         name="billing-subscription-create",
+    ),
+    path(
+        "subscription/start-trial/",
+        StartTrialView.as_view(),
+        name="billing-subscription-start-trial",
     ),
     path(
         "subscription/cancel/",

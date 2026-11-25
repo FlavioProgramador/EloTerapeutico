@@ -9,6 +9,8 @@ import {
   Target,
 } from "lucide-react";
 
+import Link from "next/link";
+
 import { cn } from "@/lib/utils";
 import type { RecordSummary } from "../types";
 
@@ -122,22 +124,20 @@ export function RecordSupportPanel({
             <span className="grid h-7 w-7 place-items-center rounded-md bg-info-soft text-info">
               <Sparkles className="h-4 w-4" aria-hidden="true" />
             </span>
-            <h3 className="text-sm font-semibold">Resumo assistido</h3>
+            <h3 className="text-sm font-semibold">Organizar com a Lia</h3>
           </div>
-          <span className="rounded-full border border-border bg-secondary px-2 py-0.5 text-xs font-semibold text-muted-foreground">
-            Indisponível
-          </span>
         </div>
         <p className="mt-3 text-sm leading-6 text-muted-foreground">
-          {summary.ai_summary.message}
+          Cole anotações da sessão, sem dados que identifiquem o paciente, e a Lia
+          devolve um rascunho em tópicos para você revisar. Nada do prontuário é
+          enviado automaticamente.
         </p>
-        <button
-          type="button"
-          disabled
-          className="mt-3 w-full rounded-md border border-border bg-secondary px-3 py-2 text-sm font-semibold text-muted-foreground opacity-70"
+        <Link
+          href="/dashboard/lia?tarefa=organizar"
+          className="mt-3 flex w-full items-center justify-center gap-2 rounded-md border border-border bg-card px-3 py-2 text-sm font-semibold text-foreground transition hover:bg-secondary"
         >
-          Recurso indisponível
-        </button>
+          <Sparkles className="h-4 w-4" aria-hidden="true" /> Abrir a Lia
+        </Link>
       </section>
 
       <section className="rounded-2xl border border-border bg-card shadow-[0_1px_0_rgba(0,0,0,0.03),0_12px_32px_-24px_rgba(0,0,0,0.28)] p-4">

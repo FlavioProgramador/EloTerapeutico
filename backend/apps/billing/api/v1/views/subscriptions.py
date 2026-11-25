@@ -9,6 +9,7 @@ from apps.billing.api.v1.serializers import (
     CreateSubscriptionSerializer,
     SubscriptionSerializer,
 )
+from apps.billing.models import Subscription
 from apps.billing.services.gateways.base import GatewayError
 from apps.billing.services.subscriptions import (
     cancel_subscription,
@@ -17,6 +18,11 @@ from apps.billing.services.subscriptions import (
     get_current_subscription,
     resume_subscription_cancellation,
     schedule_subscription_cancellation,
+)
+from apps.billing.services.trials import (
+    TrialUnavailable,
+    start_trial_for_plan,
+    trial_available,
 )
 
 from .common import gateway_error_response, validation_error_response
@@ -27,10 +33,58 @@ class CurrentSubscriptionView(APIView):
 
     def get(self, request):
         subscription = get_current_subscription(request.user)
-        if not subscription:
-            return Response({"subscription": None})
         return Response(
-            {"subscription": SubscriptionSerializer(subscription).data}
+            {
+                "subscription": (
+                    SubscriptionSerializer(subscription).data
+                    if subscription
+                    else None
+                ),
+                "trial_available": trial_available(request.user),
+            }
+        )
+
+
+class StartTrialView(APIView):
+    """Inicia o teste gratuito para quem criou a conta sem escolher plano."""
+
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        plan_slug = str(request.data.get("plan") or "").strip()
+        interval = str(request.data.get("billing_interval") or "MONTHLY").upper()
+        if not plan_slug:
+            return validation_error_response()
+
+        current = get_current_subscription(request.user)
+        if current and current.status in (
+            Subscription.Status.ACTIVE,
+            Subscription.Status.TRIALING,
+        ):
+            return Response(
+                {"detail": "Sua conta já tem um plano ativo."},
+                status=status.HTTP_409_CONFLICT,
+            )
+
+        try:
+            subscription = start_trial_for_plan(
+                user=request.user, plan_slug=plan_slug, billing_interval=interval
+            )
+        except TrialUnavailable as exc:
+            return Response({"detail": exc.messages[0]}, status=status.HTTP_400_BAD_REQUEST)
+        except DjangoValidationError:
+            return Response(
+                {"detail": "O teste gratuito desta conta já foi utilizado."},
+                status=status.HTTP_409_CONFLICT,
+            )
+        return Response(
+            {
+                "subscription": SubscriptionSerializer(subscription).data,
+                "next": "/dashboard"
+                if getattr(request.user, "onboarding_completed", False)
+                else "/onboarding",
+            },
+            status=status.HTTP_201_CREATED,
         )
 
 

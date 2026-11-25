@@ -21,6 +21,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import type { AnamnesisWorkspace } from "../types";
+import { useConfirm } from "@/components/ui/confirm-dialog";
 
 interface AnamnesisTabProps {
   data?: AnamnesisWorkspace;
@@ -141,6 +142,7 @@ export function AnamnesisTab({
   onSave,
   onExport,
 }: AnamnesisTabProps) {
+  const confirm = useConfirm();
   const baseId = useId();
   const [selectedSectionId, setSelectedSectionId] = useState<string>(
     sections[0].id,
@@ -198,11 +200,17 @@ export function AnamnesisTab({
     setEditing(false);
   };
 
-  const selectSection = (sectionId: string) => {
+  const selectSection = async (sectionId: string) => {
     if (saving) return;
     if (
       dirty &&
-      !window.confirm("Descartar alterações não salvas desta seção?")
+      !(await confirm({
+        title: "Descartar as alterações desta seção?",
+        description: "Há alterações que ainda não foram salvas.",
+        confirmLabel: "Descartar",
+        cancelLabel: "Continuar editando",
+        tone: "danger",
+      }))
     ) {
       return;
     }

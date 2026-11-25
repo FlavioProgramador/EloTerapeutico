@@ -12,6 +12,7 @@ import {
 } from "../components/patient-list-config";
 import type { PatientListItem } from "../components/patient-list-item";
 import type { PatientMetrics } from "../types";
+import { useConfirm } from "@/components/ui/confirm-dialog";
 
 interface Options {
   params: URLSearchParams;
@@ -28,6 +29,7 @@ export function usePatientReferenceData({
   birthdaysOnly,
   pageSize,
 }: Options) {
+  const confirm = useConfirm();
   const queryClient = useQueryClient();
   const [exporting, setExporting] = useState(false);
 
@@ -140,17 +142,23 @@ export function usePatientReferenceData({
     }
   };
 
-  const deactivatePatient = (patient: PatientListItem) => {
-    const confirmed = window.confirm(
-      `Inativar ${patient.display_name}? O histórico e o prontuário serão preservados.`,
-    );
+  const deactivatePatient = async (patient: PatientListItem) => {
+    const confirmed = await confirm({
+      title: "Inativar este paciente?",
+      description: `${patient.display_name} sai da lista de ativos. O histórico e o prontuário são preservados.`,
+      confirmLabel: "Inativar",
+      tone: "danger",
+    });
     if (confirmed) deactivate.mutate(patient.id);
   };
 
-  const archivePatient = (patient: PatientListItem) => {
-    const confirmed = window.confirm(
-      `Arquivar ${patient.display_name}? O cadastro sairá da listagem ativa, mas o histórico será preservado.`,
-    );
+  const archivePatient = async (patient: PatientListItem) => {
+    const confirmed = await confirm({
+      title: "Arquivar este paciente?",
+      description: `${patient.display_name} sai da listagem ativa. O histórico é preservado.`,
+      confirmLabel: "Arquivar",
+      tone: "danger",
+    });
     if (confirmed) archive.mutate(patient.id);
   };
 

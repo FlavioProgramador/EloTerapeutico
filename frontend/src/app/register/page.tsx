@@ -268,7 +268,15 @@ function RegisterForm() {
 
   return (
     <AuthShell active="register" loginHref={`/login${planQuery}`} registerHref={registerPath} showcase={showcase}>
-      <AuthHeading title="Comece em" accent="poucos minutos" description="7 dias para testar com seus pacientes antes de decidir." />
+      <AuthHeading
+        title="Comece em"
+        accent="poucos minutos"
+        description={
+          selection.accessMode === "PAID" && selection.plan
+            ? "Crie sua conta e conclua a assinatura na etapa seguinte."
+            : "7 dias para testar com seus pacientes antes de decidir."
+        }
+      />
       <Steps step={step} />
 
       {socialProvider && pending.isLoading ? (

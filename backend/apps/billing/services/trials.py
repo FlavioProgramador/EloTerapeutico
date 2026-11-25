@@ -96,3 +96,33 @@ def expire_finished_trials(*, at=None) -> int:
         subscription.save(update_fields=["status", "access_ends_at", "metadata", "updated_at"])
         updated += 1
     return updated
+
+
+class TrialUnavailable(ValidationError):
+    """O plano pedido não existe ou não está à venda agora."""
+
+
+def trial_available(user: User) -> bool:
+    """O teste gratuito é único por conta, como em ``start_trial``."""
+
+    if user.trial_used_at is not None:
+        return False
+    return not Subscription.objects.filter(user=user, metadata__trial_used=True).exists()
+
+
+def start_trial_for_plan(*, user: User, plan_slug: str, billing_interval: str) -> Subscription:
+    """Inicia o teste gratuito de quem criou a conta sem escolher plano."""
+
+    prices = PlanPrice.objects.select_related("plan").filter(
+        is_active=True,
+        plan__is_active=True,
+        plan__slug__iexact=plan_slug,
+    )
+    candidates = [
+        *prices.filter(billing_interval=billing_interval).order_by("total_amount", "billing_model"),
+        *prices.order_by("total_amount"),
+    ]
+    price = next((item for item in candidates if item.is_available()), None)
+    if price is None:
+        raise TrialUnavailable("Este plano não está disponível para teste.")
+    return start_trial(user=user, plan_price=price)

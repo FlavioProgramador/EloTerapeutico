@@ -41,6 +41,7 @@ import type {
   CommunicationChannelConfig,
   UpdateChannelConfigurationPayload,
 } from "./types";
+import { useConfirm } from "@/components/ui/confirm-dialog";
 
 const steps = [
   "Provedor",
@@ -102,6 +103,7 @@ export function ChannelConfigurationModal({
   channel: CommunicationChannelConfig;
   onClose: () => void;
 }) {
+  const confirm = useConfirm();
   const panelRef = useRef<HTMLDivElement>(null);
   const [currentChannel, setCurrentChannel] = useState(channel);
   const availableProviders = currentChannel.available_providers ?? [];
@@ -213,9 +215,11 @@ export function ChannelConfigurationModal({
     const confirmed =
       !providerChanged ||
       !currentChannel.is_active ||
-      window.confirm(
-        "Trocar o provedor desativará o canal atual. Deseja continuar?",
-      );
+      (await confirm({
+        title: "Trocar o provedor?",
+        description: "O canal atual será desativado até a nova configuração ser validada.",
+        confirmLabel: "Trocar provedor",
+      }));
     if (!confirmed) return null;
 
     const payload: UpdateChannelConfigurationPayload = {
@@ -322,9 +326,12 @@ export function ChannelConfigurationModal({
 
   async function handleRemove() {
     if (
-      !window.confirm(
-        "Remover esta configuração? As credenciais armazenadas serão apagadas.",
-      )
+      !(await confirm({
+        title: "Remover esta configuração?",
+        description: "As credenciais guardadas serão apagadas.",
+        confirmLabel: "Remover",
+        tone: "danger",
+      }))
     ) {
       return;
     }

@@ -5,8 +5,9 @@ import {
   ChevronLeft,
   ChevronRight,
   Download,
-  MoreHorizontal,
+  FileText,
 } from "lucide-react";
+import Link from "next/link";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -402,6 +403,13 @@ function AppointmentDetailModal({
           </Field>
         )}
         <div className="flex flex-wrap justify-end gap-2 border-t border-border pt-4">
+          <Link
+            href={`/dashboard/records/${appointment.patient}`}
+            className="mr-auto inline-flex h-9 items-center gap-2 rounded-full px-3 text-sm font-medium text-muted-foreground transition hover:bg-muted hover:text-foreground"
+          >
+            <FileText className="size-4" aria-hidden="true" />
+            Abrir prontuário
+          </Link>
           {appointment.status === "scheduled" && (
             <>
               <Button
@@ -442,14 +450,6 @@ function AppointmentDetailModal({
               Marcar realizada
             </Button>
           )}
-          <Button
-            size="icon"
-            variant="ghost"
-            aria-label="Mais ações"
-            disabled={transition.isPending}
-          >
-            <MoreHorizontal className="size-4" />
-          </Button>
         </div>
       </div>
     </Modal>

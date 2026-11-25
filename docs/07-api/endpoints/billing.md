@@ -71,6 +71,10 @@ JWT. Retorna assinatura operacional atual ou `null`, incluindo contratação, pe
 
 JWT. Endpoint legado. Cria assinatura para um plano usando a opção comercial compatível. Novas interfaces devem usar o checkout.
 
+### POST `subscription/start-trial/`
+
+JWT. Inicia o teste gratuito para quem criou a conta sem escolher plano. Corpo: `{"plan": "<slug>", "billing_interval": "MONTHLY|YEARLY"}`. Responde 201 com `{subscription, next}`, 409 se a conta já tem plano ativo ou já usou o teste e 400 se o plano não está disponível. `GET subscription/me/` passou a devolver também `trial_available`.
+
 ### POST `subscription/cancel/`
 
 JWT. Cancelamento imediato explícito. Não realiza estorno automático.

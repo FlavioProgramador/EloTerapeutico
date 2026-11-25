@@ -31,6 +31,7 @@ import {
   maskEmail,
   maskPhone,
 } from "@/lib/privacy/masks";
+import { useConfirm } from "@/components/ui/confirm-dialog";
 
 function Detail({ label, value }: { label: string; value?: ReactNode }) {
   return (
@@ -61,6 +62,7 @@ function addressLabel(value: unknown) {
 }
 
 export default function PatientDetailPage() {
+  const confirm = useConfirm();
   const params = useParams<{ id: string }>();
   const router = useRouter();
   const { user } = useAuth();
@@ -105,11 +107,14 @@ export default function PatientDetailPage() {
     ? new Date(patient.created_at).toLocaleDateString("pt-BR")
     : "Não informado";
 
-  const archive = () => {
+  const archive = async () => {
     if (
-      !window.confirm(
-        `Arquivar o cadastro de ${patient.full_name}? O histórico será preservado.`,
-      )
+      !(await confirm({
+        title: "Arquivar este cadastro?",
+        description: `${patient.full_name} sai da lista de pacientes ativos. O histórico e o prontuário são preservados.`,
+        confirmLabel: "Arquivar",
+        tone: "danger",
+      }))
     ) {
       return;
     }

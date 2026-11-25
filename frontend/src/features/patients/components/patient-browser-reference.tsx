@@ -15,8 +15,10 @@ import { PatientMetricsReference } from "./patient-metrics-reference";
 import { PatientPageHeader } from "./patient-page-header";
 import { PatientTable, PatientTableSkeleton } from "./patient-table";
 import { PatientToolbarReference } from "./patient-toolbar-reference";
+import { useConfirm } from "@/components/ui/confirm-dialog";
 
 export function PatientBrowserReference() {
+  const confirm = useConfirm();
   const { user } = useAuth();
   const [drawer, setDrawer] = useState<{
     open: boolean;
@@ -127,8 +129,14 @@ export function PatientBrowserReference() {
           }
           onEdit={(patient) => setDrawer({ open: true, patientId: patient.id })}
           onDeactivate={data.deactivatePatient}
-          onRestore={(patient) => {
-            if (window.confirm(`Reativar ${patient.display_name}?`)) {
+          onRestore={async (patient) => {
+            if (
+              await confirm({
+                title: "Reativar este paciente?",
+                description: `${patient.display_name} volta para a lista de pacientes ativos.`,
+                confirmLabel: "Reativar",
+              })
+            ) {
               data.restore.mutate(patient.id);
             }
           }}
