@@ -1,8 +1,8 @@
 "use client";
 
-import { useDeferredValue, useMemo, useState } from "react";
+import { useDeferredValue, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { AlertTriangle, Ban, ChevronDown, Copy, RefreshCw, Send, Video } from "lucide-react";
+import { AlertTriangle, Ban, ChevronDown, Clock, Copy, RefreshCw, Send, UserX, Video } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { useConfirm } from "@/components/ui/confirm-dialog";
@@ -14,6 +14,7 @@ import {
   useTelemedicineRooms,
 } from "@/features/telemedicine/hooks/use-telemedicine";
 import { cn } from "@/lib/utils";
+import { useAppointmentTransition } from "../hooks/use-agenda";
 import { SearchInput, StatusBadge, TableShell, Toolbar } from "./agenda-ui";
 
 export function TelemedicinePanel() {
@@ -30,6 +31,13 @@ export function TelemedicinePanel() {
   const revokeInvitation = useRevokeTelemedicineInvitation();
   const availability = useTelemedicineAvailability();
   const confirm = useConfirm();
+  const transition = useAppointmentTransition();
+  // Relógio do painel: decide se "Iniciar" já pode ser usado.
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 30_000);
+    return () => window.clearInterval(timer);
+  }, []);
   // Enquanto a checagem carrega, os botões ficam liberados; o servidor valida de novo.
   const blocked = availability.data?.available === false;
   const rooms = (page?.results || []).filter(
@@ -72,6 +80,19 @@ export function TelemedicinePanel() {
       return;
     }
     sendInvitation.mutate({ roomId, channel: "email" });
+  }
+
+  async function markMissed(appointmentId: number, patientName: string) {
+    if (
+      await confirm({
+        title: "Marcar falta na agenda?",
+        description: `A consulta de ${patientName} fica registrada como falta. Se você cobra faltas, a cobrança segue a regra do financeiro.`,
+        confirmLabel: "Marcar falta",
+        tone: "danger",
+      })
+    ) {
+      transition.mutate({ id: appointmentId, action: "mark-no-show" });
+    }
   }
 
   async function revoke(roomId: number) {
@@ -149,11 +170,19 @@ export function TelemedicinePanel() {
                 <div className="divide-y divide-border">
                   {items.map((room) => {
                 const invitationValid = room.invitation_status.status === "valid";
-                const participantState = room.patient_joined_at
-                  ? "Paciente já entrou"
-                  : invitationValid
-                    ? "Convite válido"
-                    : "Sem convite válido";
+                const opensAt = room.join_opens_at ? new Date(room.join_opens_at).getTime() : null;
+                const notOpenYet = opensAt !== null && now < opensAt;
+                const entryClosesAt = room.patient_entry_closes_at
+                  ? new Date(room.patient_entry_closes_at)
+                  : null;
+                const noShow = room.status === "no_show";
+                const participantState = noShow
+                  ? `Não entrou até ${formatTime(entryClosesAt)}`
+                  : room.patient_joined_at
+                    ? "Paciente já entrou"
+                    : invitationValid
+                      ? "Convite válido"
+                      : "Sem convite válido";
                 return (
                   <div
                     key={room.id}
@@ -181,11 +210,37 @@ export function TelemedicinePanel() {
                         {room.therapist_name} · {participantState}
                       </span>
                     </div>
-                    <StatusBadge status={room.status} />
+                    {notOpenYet && room.is_accessible ? (
+                      <span
+                        className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-secondary px-2.5 py-0.5 text-xs text-muted-foreground"
+                        title={`Entrada do paciente até ${formatTime(entryClosesAt)}`}
+                      >
+                        <Clock className="size-3" aria-hidden="true" />
+                        Abre {formatOpening(opensAt, now)}
+                      </span>
+                    ) : (
+                      <StatusBadge status={room.status} />
+                    )}
                     <div className="flex flex-wrap gap-2 lg:justify-end">
+                      {noShow && room.appointment_status !== "missed" ? (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          disabled={transition.isPending}
+                          leftIcon={<UserX className="size-3.5" />}
+                          onClick={() => markMissed(room.appointment, room.patient_name)}
+                        >
+                          Marcar falta
+                        </Button>
+                      ) : null}
                       <Button
                         size="sm"
-                        disabled={!room.is_accessible || blocked}
+                        title={
+                          notOpenYet
+                            ? `A sala abre ${formatOpening(opensAt, now)}, 15 minutos antes do horário.`
+                            : undefined
+                        }
+                        disabled={!room.is_accessible || blocked || notOpenYet}
                         leftIcon={<Video className="size-3.5" />}
                         onClick={() =>
                           window.open(
@@ -280,4 +335,17 @@ function AvailabilityNotice({
       ) : null}
     </div>
   );
+}
+
+function formatTime(date: Date | null) {
+  return date ? date.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }) : "—";
+}
+
+/** "às 08:45" hoje; "26/11 às 08:45" em outro dia. */
+function formatOpening(opensAt: number | null, now: number) {
+  if (opensAt === null) return "";
+  const date = new Date(opensAt);
+  const sameDay = new Date(now).toDateString() === date.toDateString();
+  const time = formatTime(date);
+  return sameDay ? `às ${time}` : `${date.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" })} às ${time}`;
 }

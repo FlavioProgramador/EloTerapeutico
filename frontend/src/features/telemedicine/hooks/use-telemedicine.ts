@@ -36,6 +36,9 @@ function buildQuery(filters?: Record<string, unknown>) {
 export function useTelemedicineRooms(filters?: Record<string, unknown>) {
   return useQuery({
     queryKey: [...TELEMEDICINE_QUERY_KEY, filters],
+    // O painel acompanha o relógio: a sala abre, o prazo de entrada passa e a
+    // sala vira "Paciente não compareceu" sem a pessoa precisar recarregar.
+    refetchInterval: 60_000,
     queryFn: async () => {
       const query = buildQuery(filters);
       const response = await api.get<TelemedicinePage>(

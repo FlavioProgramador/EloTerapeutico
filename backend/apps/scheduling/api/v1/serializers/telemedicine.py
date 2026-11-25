@@ -15,6 +15,7 @@ class TelemedicineRoomSerializer(serializers.ModelSerializer):
         read_only=True,
     )
     modality = serializers.CharField(source="appointment.modality", read_only=True)
+    appointment_status = serializers.CharField(source="appointment.status", read_only=True)
     patient_name = serializers.CharField(
         source="appointment.patient.display_name",
         read_only=True,
@@ -26,6 +27,8 @@ class TelemedicineRoomSerializer(serializers.ModelSerializer):
     is_accessible = serializers.BooleanField(read_only=True)
     invitation_status = serializers.SerializerMethodField()
     active_participants = serializers.SerializerMethodField()
+    join_opens_at = serializers.SerializerMethodField()
+    patient_entry_closes_at = serializers.SerializerMethodField()
 
     class Meta:
         model = TelemedicineRoom
@@ -36,6 +39,7 @@ class TelemedicineRoomSerializer(serializers.ModelSerializer):
             "appointment_start",
             "appointment_end",
             "modality",
+            "appointment_status",
             "patient_name",
             "therapist_name",
             "expires_at",
@@ -49,10 +53,24 @@ class TelemedicineRoomSerializer(serializers.ModelSerializer):
             "last_participant_left_at",
             "invitation_status",
             "active_participants",
+            "join_opens_at",
+            "patient_entry_closes_at",
             "created_at",
             "updated_at",
         ]
         read_only_fields = fields
+
+    def get_join_opens_at(self, obj):
+        from apps.scheduling.services.telemedicine_rooms import join_window
+
+        return join_window(obj, participant="professional")[0]
+
+    def get_patient_entry_closes_at(self, obj):
+        """Prazo para o paciente entrar (horário + tolerância)."""
+
+        from apps.scheduling.services.telemedicine_rooms import entry_deadline
+
+        return entry_deadline(obj)
 
     def get_invitation_status(self, obj):
         invitation = next(

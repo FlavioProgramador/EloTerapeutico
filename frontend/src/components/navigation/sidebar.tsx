@@ -15,7 +15,6 @@ import {
   LogOut,
   MessageSquare,
   Settings,
-  Sparkles,
   Users,
   Wallet,
   X,
@@ -66,7 +65,6 @@ const GROUPS: Array<{ label: string; items: NavItem[] }> = [
       { name: "Financeiro", href: "/dashboard/financeiro", icon: Wallet, badge: "overdue" },
       { name: "Relatórios", href: "/dashboard?view=reports", icon: ChartLine },
       { name: "Comunicações", href: "/dashboard/comunicacoes", icon: MessageSquare },
-      { name: "Lia", href: "/dashboard/lia", icon: Sparkles, roles: ["therapist", "admin"] },
     ],
   },
   {

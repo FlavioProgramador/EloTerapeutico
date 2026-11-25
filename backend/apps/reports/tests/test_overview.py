@@ -198,3 +198,20 @@ def test_colleague_payments_do_not_leak(clinic):
 
     assert all(day["income"] == "0.00" for day in data["finances"]["daily"])
     assert data["finances"]["payment_methods"] == []
+
+
+def test_appointments_report_has_weekday_occupancy_grid(clinic):
+    _organization, therapist = clinic["organization"], clinic["therapist"]
+    client = APIClient()
+    client.force_authenticate(therapist)
+    client.credentials(HTTP_X_ORGANIZATION_ID=str(_organization.pk))
+
+    response = client.get("/api/v1/reports/appointments/", {"period": "last_30_days"})
+
+    assert response.status_code == 200
+    grid = response.json()["charts"]["weekday_hours"]
+    assert len(grid) == 7 * len(response.json()["charts"]["busy_hours"])
+    assert sum(cell["value"] for cell in grid) == sum(
+        bucket["value"] for bucket in response.json()["charts"]["busy_hours"]
+    )
+    assert {cell["weekday"] for cell in grid} == set(range(7))

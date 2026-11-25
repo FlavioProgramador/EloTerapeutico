@@ -67,6 +67,80 @@ function BusyHours({ data }: { data: AppointmentsReport["charts"]["busy_hours"] 
   );
 }
 
+const WEEKDAYS = ["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"];
+
+/** Mapa de ocupação: dias da semana nas linhas, faixas de horário nas colunas. */
+function Occupancy({ data }: { data: AppointmentsReport["charts"] }) {
+  const grid = data.weekday_hours;
+  if (!grid || grid.length === 0) return <BusyHours data={data.busy_hours} />;
+  const labels = data.busy_hours.map((item) => item.label);
+  const max = Math.max(1, ...grid.map((cell) => toNumber(cell.value)));
+  const total = grid.reduce((sum, cell) => sum + toNumber(cell.value), 0);
+  if (!total) return <EmptyChart />;
+  const value = (weekday: number, label: string) =>
+    toNumber(grid.find((cell) => cell.weekday === weekday && cell.label === label)?.value);
+  // Domingo só aparece quando houve atendimento.
+  const days = WEEKDAYS.map((name, index) => ({ name, index })).filter(
+    (day) => day.index < 6 || labels.some((label) => value(day.index, label) > 0),
+  );
+  const peak = grid.reduce((best, cell) => (toNumber(cell.value) > toNumber(best.value) ? cell : best));
+
+  return (
+    <>
+      <div className="overflow-x-auto">
+        <table className="w-full min-w-[460px] border-separate border-spacing-1 text-[11px] text-muted-foreground" aria-label="Sessões por dia da semana e horário">
+          <thead>
+            <tr>
+              <th className="w-10" />
+              {labels.map((label) => (
+                <th key={label} scope="col" className="font-mono font-normal">
+                  {label.split("-")[0]}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {days.map((day) => (
+              <tr key={day.name}>
+                <th scope="row" className="pr-1 text-left font-normal">
+                  {day.name}
+                </th>
+                {labels.map((label) => {
+                  const count = value(day.index, label);
+                  const strength = count / max;
+                  return (
+                    <td key={label} className="p-0">
+                      <span
+                        title={`${day.name}, ${label}: ${count} ${count === 1 ? "sessão" : "sessões"}`}
+                        className="block h-6 rounded-[6px]"
+                        style={{
+                          background: count
+                            ? `color-mix(in srgb, hsl(var(--primary)) ${Math.round(20 + strength * 75)}%, hsl(var(--secondary)))`
+                            : "hsl(var(--secondary))",
+                        }}
+                      />
+                    </td>
+                  );
+                })}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className="mt-4 flex items-center gap-2 text-[13px] text-muted-foreground">
+        <Clock aria-hidden="true" className="h-4 w-4 shrink-0" />
+        <span>
+          Horário mais cheio:{" "}
+          <b className="font-medium text-foreground">
+            {WEEKDAYS[peak.weekday]?.toLowerCase()}, {peak.label.replace("-", " às ")}
+          </b>{" "}
+          ({toNumber(peak.value)} {toNumber(peak.value) === 1 ? "sessão" : "sessões"}).
+        </span>
+      </p>
+    </>
+  );
+}
+
 function WhereAndHow({ data }: { data: AppointmentsReport }) {
   const [group, setGroup] = useState<"room" | "insurance">("room");
   const points = (group === "room" ? data.charts.by_room : data.charts.by_insurance).map((item) => ({
@@ -174,8 +248,8 @@ export function AppointmentsReportView({ data }: { data: AppointmentsReport }) {
           <SegmentBreakdown data={status} ariaLabel="Sessões por situação" format={formatInt} />
         </Panel>
 
-        <Panel title="Horários mais procurados" description="Sessões por faixa de duas horas" className="xl:col-span-7">
-          <BusyHours data={data.charts.busy_hours} />
+        <Panel title="Ocupação da agenda" description="Sessões por dia da semana e faixa de horário" className="xl:col-span-7">
+          <Occupancy data={data.charts} />
         </Panel>
 
         <WhereAndHow data={data} />

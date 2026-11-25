@@ -185,3 +185,21 @@ Em indisponibilidade do provedor:
 4. revogar convites ativos se necessário;
 5. confirmar que consultas e demais módulos continuam operando;
 6. não executar migration destrutiva durante incidente.
+
+## Horários de entrada e "Paciente não compareceu"
+
+- A sala abre `TELEMEDICINE_JOIN_BEFORE_MINUTES` (15) antes do horário. Antes disso o
+  painel mostra "Abre às 08:45" e o botão Iniciar fica desativado.
+- O paciente entra pela primeira vez até `TELEMEDICINE_LATE_ENTRY_MINUTES` (15) depois
+  do horário marcado. Quem já entrou e caiu pode voltar até
+  `TELEMEDICINE_JOIN_AFTER_MINUTES` (30) depois do fim; o profissional também.
+- Passado o prazo sem o paciente, a sala vira **"Paciente não compareceu"**
+  (`no_show`), os convites são revogados e a sala no provedor é fechada. Isso acontece
+  na tarefa periódica `expire_stale_telemedicine_rooms` (a cada
+  `TELEMEDICINE_MAINTENANCE_INTERVAL_SECONDS`), ao abrir o painel de telemedicina e
+  em qualquer tentativa de entrar.
+- A consulta na agenda **não** vira falta sozinha: o painel oferece "Marcar falta",
+  porque falta pode gerar cobrança e é decisão do profissional.
+- Na sala, compartilhar tela, chat e gravação continuam desligados por política
+  (`ROOM_FEATURES` em `telemedicine-session.tsx`, verificado em
+  `telemedicine-security.test.mjs`).

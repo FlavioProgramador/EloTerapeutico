@@ -9,6 +9,7 @@ import { ChevronRight, Menu, Moon, Plus, Search, Sun } from "lucide-react";
 import { useOrganization } from "@/contexts/organization";
 import { NotificationBell } from "@/features/communications/notification-bell";
 import { OrganizationSwitcher } from "@/features/organizations/components/organization-switcher";
+import { LiaLogo } from "@/components/brand/lia-logo";
 import { cn } from "@/lib/utils";
 
 interface HeaderProps {
@@ -66,6 +67,8 @@ export function Header({ className, onOpenMenu, menuOpen = false }: HeaderProps)
   const canSchedule =
     !activeMembership ||
     ["owner", "admin", "therapist", "receptionist"].includes(activeMembership.role);
+  const canUseLia = !activeMembership || ["owner", "admin", "therapist"].includes(activeMembership.role);
+  const onLia = pathname.startsWith("/dashboard/lia");
 
   const submitSearch = (event: React.FormEvent) => {
     event.preventDefault();
@@ -124,6 +127,22 @@ export function Header({ className, onOpenMenu, menuOpen = false }: HeaderProps)
           /
         </kbd>
       </form>
+
+      {canUseLia && (
+        <Link
+          href="/dashboard/lia"
+          aria-label="Lia, assistente de escrita"
+          aria-current={onLia ? "page" : undefined}
+          title="Lia, assistente de escrita"
+          className={cn(
+            "group inline-flex h-10 shrink-0 items-center gap-2 rounded-full border bg-card pl-1.5 pr-3.5 text-sm font-medium transition hover:bg-secondary max-sm:w-10 max-sm:justify-center max-sm:px-0",
+            onLia ? "border-primary/50 bg-primary-soft/60 text-foreground" : "border-border text-foreground",
+          )}
+        >
+          <LiaLogo className="size-7" animated={false} />
+          <span className="max-sm:hidden">Lia</span>
+        </Link>
+      )}
 
       <button
         type="button"

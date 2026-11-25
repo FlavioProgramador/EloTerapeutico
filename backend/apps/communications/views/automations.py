@@ -13,7 +13,7 @@ from ..serializers import (
     CommunicationAutomationRunSerializer,
     CommunicationAutomationSerializer,
 )
-from ..services import enforce_automation_creation
+from ..services import enforce_automation_creation, ensure_default_automations
 from .common import _audit
 
 
@@ -40,6 +40,16 @@ class CommunicationAutomationViewSet(viewsets.ModelViewSet):
             .select_related("organization", "template", "owner")
             .prefetch_related("runs")
         )
+
+    def list(self, request, *args, **kwargs):
+        # As sugestões são instaladas no cadastro só quando a pessoa já tem uma
+        # clínica; quem cria a clínica depois (onboarding) ficava sem nenhuma.
+        # Como na tela de canais, a primeira abertura instala as sugestões,
+        # todas desativadas.
+        organization = self._organization()
+        if not CommunicationAutomation.objects.filter(organization=organization).exists():
+            ensure_default_automations(request.user, organization=organization)
+        return super().list(request, *args, **kwargs)
 
     def perform_create(self, serializer):
         enforce_automation_creation(self.request.user)

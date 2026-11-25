@@ -181,8 +181,8 @@ export function Kpi({
   tone?: "good" | "bad" | "warn";
 }) {
   return (
-    <article className="grid min-w-0 content-start gap-1 rounded-2xl border border-border bg-card px-[18px] py-4 shadow-[0_1px_0_rgba(0,0,0,0.03),0_12px_32px_-24px_rgba(0,0,0,0.28)]">
-      <span className="truncate text-[13px] text-muted-foreground">{label}</span>
+    <article className="grid min-w-0 content-start gap-1.5 rounded-2xl border border-border bg-card px-[18px] py-4 shadow-[0_14px_30px_-26px_rgba(0,0,0,0.5)]">
+      <span className="truncate text-[11px] font-medium uppercase tracking-[0.11em] text-muted-foreground">{label}</span>
       <div className="flex items-center justify-between gap-3">
         <div className="min-w-0">
           <CountUp

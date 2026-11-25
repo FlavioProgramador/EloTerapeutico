@@ -119,11 +119,16 @@ def appointments_report(user, params, organization=None) -> dict[str, Any]:
         {"label": f"{start_h:02d}h-{end_h:02d}h", "value": 0}
         for start_h, end_h in buckets
     ]
+    # Mesmas faixas, separadas por dia da semana (0 = segunda), para o mapa de
+    # ocupação da agenda. Usa o mesmo laço, sem consulta extra.
+    weekday_hours = [[0] * len(buckets) for _ in range(7)]
     for appointment in queryset:
-        hour = timezone.localtime(appointment.start_time).hour
+        local_start = timezone.localtime(appointment.start_time)
+        hour = local_start.hour
         for index, (start_h, end_h) in enumerate(buckets):
             if start_h <= hour < end_h:
                 busy_hours[index]["value"] += 1
+                weekday_hours[local_start.weekday()][index] += 1
                 break
 
     monthly = {
@@ -165,6 +170,11 @@ def appointments_report(user, params, organization=None) -> dict[str, Any]:
             "by_room": by_room,
             "by_insurance": by_insurance,
             "busy_hours": busy_hours,
+            "weekday_hours": [
+                {"weekday": weekday, "label": busy_hours[index]["label"], "value": value}
+                for weekday, row in enumerate(weekday_hours)
+                for index, value in enumerate(row)
+            ],
             "monthly_evolution": list(monthly.values()),
         },
         "table": {

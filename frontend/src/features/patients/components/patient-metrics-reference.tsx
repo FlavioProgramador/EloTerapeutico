@@ -27,7 +27,17 @@ const monthName = new Intl.DateTimeFormat("pt-BR", { month: "short" });
 const dayMonth = new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "2-digit" });
 
 const tile =
-  "relative flex min-w-0 flex-col gap-1.5 overflow-hidden rounded-[18px] border border-border bg-card p-[18px] shadow-[0_1px_0_rgba(0,0,0,0.03),0_12px_32px_-24px_rgba(0,0,0,0.28)]";
+  "relative flex min-w-0 flex-col gap-1.5 overflow-hidden rounded-2xl border border-border bg-card p-[18px] shadow-[0_14px_30px_-26px_rgba(0,0,0,0.5)]";
+
+/** Rótulo dos indicadores: caixa-alta discreta com o ponto de cor do indicador. */
+function TileLabel({ color, children }: { color: string; children: React.ReactNode }) {
+  return (
+    <span className="flex items-center gap-2 text-[11px] font-medium uppercase tracking-[0.11em] text-muted-foreground">
+      <i aria-hidden="true" className="size-2 rounded-[3px]" style={{ background: color }} />
+      {children}
+    </span>
+  );
+}
 
 /** "11/2026" → "nov". */
 function shortMonth(label: string) {
@@ -81,7 +91,7 @@ function NewPatientsBars({ points }: { points: PatientsReport["charts"]["new_pat
         return (
           <div key={point.label} className="grid flex-1 justify-items-center gap-1" title={`${value} em ${shortMonth(point.label)}`}>
             <motion.i
-              className={cn("block w-full max-w-7 origin-bottom rounded-[7px_7px_3px_3px]", last ? "bg-brand" : "bg-brand/30")}
+              className={cn("block w-full max-w-7 origin-bottom rounded-[7px_7px_3px_3px]", last ? "bg-primary" : "bg-border-strong")}
               style={{ height: Math.max(4, (value / max) * 48) }}
               initial={reduce ? false : { scaleY: 0 }}
               animate={{ scaleY: 1 }}
@@ -118,8 +128,10 @@ function ActiveRing({ active, total }: { active: number; total: number }) {
         />
       </svg>
       <div className="absolute inset-0 grid place-content-center text-center">
-        <b className="text-[22px] font-medium tracking-[-0.03em]">{active}</b>
-        <span className="text-xs text-muted-foreground">de {total}</span>
+        <b className="text-[22px] font-medium tracking-[-0.03em]">{Math.round(ratio * 100)}%</b>
+        <span className="text-xs text-muted-foreground">
+          {active} de {total}
+        </span>
       </div>
     </div>
   );
@@ -131,7 +143,7 @@ function Birthdays({ count, loading }: { count: number; loading: boolean }) {
   return (
     <article className={tile}>
       <div className="flex items-start justify-between gap-2 text-[13px] text-muted-foreground">
-        <span>Aniversariantes</span>
+        <TileLabel color="hsl(var(--info))">Aniversariantes</TileLabel>
         <Cake aria-hidden="true" className="h-4 w-4" />
       </div>
       <span className="text-[32px] font-medium leading-tight tracking-[-0.045em] tabular-nums">{loading ? "—" : count}</span>
@@ -178,7 +190,7 @@ export function PatientMetricsReference(props: Props) {
     >
       <article className={tile}>
         <div className="flex flex-wrap items-start justify-between gap-2 text-[13px] text-muted-foreground">
-          <span>Pacientes ativos</span>
+          <TileLabel color="hsl(var(--success))">Pacientes ativos</TileLabel>
           {newThisPeriod && Number(newThisPeriod.value) > 0 && (
             <span className="rounded-full bg-success-soft px-2 py-0.5 font-mono text-xs text-success">
               ↑ {newThisPeriod.value} {Number(newThisPeriod.value) === 1 ? "novo" : "novos"} este mês
@@ -198,7 +210,7 @@ export function PatientMetricsReference(props: Props) {
 
       <article className={tile}>
         <div className="flex items-start justify-between gap-2 text-[13px] text-muted-foreground">
-          <span>Ativos e inativos</span>
+          <TileLabel color="hsl(var(--success))">Ativos e inativos</TileLabel>
           <UsersRound aria-hidden="true" className="h-4 w-4" />
         </div>
         <ActiveRing active={props.active} total={props.total} />
@@ -216,10 +228,10 @@ export function PatientMetricsReference(props: Props) {
 
       <article className={tile}>
         <div className="flex items-start justify-between gap-2 text-[13px] text-muted-foreground">
-          <span>Risco de evasão</span>
+          <TileLabel color="hsl(var(--warning))">Risco de evasão</TileLabel>
           <span className="shrink-0 whitespace-nowrap rounded-full bg-warning-soft px-2 py-0.5 font-mono text-xs text-warning">{RISK_DAYS}+ dias</span>
         </div>
-        <span className={cn("text-[34px] font-medium leading-tight tracking-[-0.045em] tabular-nums", (data?.kpis.evasion_risk ?? 0) > 0 && "text-warning")}>
+        <span className="text-[34px] font-medium leading-tight tracking-[-0.045em] tabular-nums">
           {data ? data.kpis.evasion_risk : "—"}
         </span>
         <span className="text-[12.5px] text-muted-foreground">Ativos sem sessão marcada há mais de {RISK_DAYS} dias</span>

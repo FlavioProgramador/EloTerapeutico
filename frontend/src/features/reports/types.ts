@@ -58,6 +58,8 @@ export interface AppointmentsReport {
     by_room: ChartPoint[];
     by_insurance: ChartPoint[];
     busy_hours: ChartPoint[];
+    /** Sessões por dia da semana (0 = segunda) e faixa de duas horas. */
+    weekday_hours?: Array<{ weekday: number; label: string; value: number }>;
     monthly_evolution: MonthlyEvolutionPoint[];
   };
   table: ReportTable<AppointmentRow>;

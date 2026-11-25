@@ -1,7 +1,6 @@
 "use client";
 
-import { Bell, Mail, MessageCircle, Send, Smartphone } from "lucide-react";
-import { StatCard } from "@/components/ui/stat-card";
+import { Bell, Mail, MessageCircle, Smartphone } from "lucide-react";
 import type { CommunicationChannel, CommunicationStatus } from "./types";
 
 export function statusTone(status: CommunicationStatus) {
@@ -12,6 +11,13 @@ export function statusTone(status: CommunicationStatus) {
   if (["scheduled", "queued", "processing"].includes(status))
     return "border-transparent bg-warning-soft text-warning";
   return "border-transparent bg-secondary text-muted-foreground";
+}
+/** Cor da barra de cada status no painel "Status da operação". */
+export function statusBar(status: CommunicationStatus) {
+  if (["delivered", "read", "responded"].includes(status)) return "bg-success";
+  if (["failed", "expired"].includes(status)) return "bg-danger";
+  if (["scheduled", "queued", "processing"].includes(status)) return "bg-warning";
+  return "bg-border-strong";
 }
 export function channelIcon(channel: CommunicationChannel) {
   if (channel === "email") return Mail;
@@ -25,17 +31,4 @@ export function formatDate(value?: string | null) {
     dateStyle: "short",
     timeStyle: "short",
   }).format(new Date(value));
-}
-export function Metric({
-  title,
-  value,
-  icon,
-  detail,
-}: {
-  title: string;
-  value: string | number;
-  icon: typeof Send;
-  detail: string;
-}) {
-  return <StatCard label={title} value={value} icon={icon} detail={detail} />;
 }

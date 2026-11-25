@@ -1,13 +1,15 @@
-import { CircleCheck, ShieldAlert, ArrowLeft } from "lucide-react";
+import { CircleCheck, ShieldAlert, ArrowLeft, RotateCcw } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 
 export function TelemedicineErrorState({
   message,
   hint,
+  onRetry,
 }: {
   message: string;
   hint?: string;
+  onRetry?: () => void;
 }) {
   const router = useRouter();
 
@@ -35,7 +37,12 @@ export function TelemedicineErrorState({
       {hint ? (
         <p className="mt-4 text-xs text-muted-foreground">{hint}</p>
       ) : null}
-      <div className="mt-8 flex justify-center">
+      <div className="mt-8 flex flex-wrap justify-center gap-2">
+        {onRetry ? (
+          <Button onClick={onRetry} leftIcon={<RotateCcw className="size-4" />}>
+            Tentar de novo
+          </Button>
+        ) : null}
         <Button variant="outline" onClick={handleBack}>
           <ArrowLeft className="mr-2 size-4" />
           Voltar / Fechar
@@ -45,7 +52,7 @@ export function TelemedicineErrorState({
   );
 }
 
-export function TelemedicineEndedState() {
+export function TelemedicineEndedState({ onRejoin }: { onRejoin?: () => void } = {}) {
   const router = useRouter();
   
   const handleBack = () => {
@@ -71,7 +78,12 @@ export function TelemedicineEndedState() {
       <p className="mt-2 text-sm text-muted-foreground">
         A câmera, o microfone e as credenciais temporárias foram liberados.
       </p>
-      <div className="mt-8 flex justify-center">
+      <div className="mt-8 flex flex-wrap justify-center gap-2">
+        {onRejoin ? (
+          <Button onClick={onRejoin} leftIcon={<RotateCcw className="size-4" />}>
+            Entrar de novo
+          </Button>
+        ) : null}
         <Button variant="outline" onClick={handleBack}>
           <ArrowLeft className="mr-2 size-4" />
           Voltar / Fechar

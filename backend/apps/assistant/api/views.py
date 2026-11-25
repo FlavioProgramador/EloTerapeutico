@@ -12,14 +12,30 @@ from apps.assistant.services.assistant import (
     reply,
     status_for,
 )
+from apps.assistant.services.context import available_sources
+from apps.assistant.services.conversations import (
+    conversation_detail,
+    conversations_for,
+    list_conversations,
+    send_message,
+)
 from apps.assistant.services.providers import AssistantProviderError, AssistantUnavailable
+from apps.organizations.services.tenant_context import ensure_request_organization
+
+
+def _tenant(request):
+    """Clínica e vínculo ativos; a Lia funciona mesmo sem clínica (sem dados)."""
+
+    organization, membership = ensure_request_organization(request=request, required=False)
+    return organization, membership
 
 
 class AssistantStatusView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request):
-        return Response(status_for(request.user))
+        _, membership = _tenant(request)
+        return Response({**status_for(request.user), "sources": available_sources(membership)})
 
 
 def _rate() -> str:
@@ -31,7 +47,8 @@ def _rate() -> str:
     name="post",
 )
 class AssistantChatView(APIView):
-    """Gera um rascunho. Nada da conversa é salvo no banco nem nos logs."""
+    """Gera um rascunho. Com ``message`` a conversa é salva no histórico
+    (criptografada); com ``messages`` (formato antigo) nada é salvo."""
 
     permission_classes = [IsAuthenticated]
 
@@ -49,14 +66,28 @@ class AssistantChatView(APIView):
                 },
                 status=status.HTTP_403_FORBIDDEN,
             )
-        messages = request.data.get("messages")
-        if not isinstance(messages, list):
-            return Response(
-                {"detail": "Escreva o que você precisa."},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
+        task = str(request.data.get("task") or "livre")
         try:
-            result = reply(task_key=str(request.data.get("task") or "livre"), messages=messages)
+            if isinstance(request.data.get("message"), str):
+                organization, membership = _tenant(request)
+                sources = request.data.get("sources")
+                result = send_message(
+                    user=request.user,
+                    organization=organization,
+                    membership=membership,
+                    task_key=task,
+                    message=request.data["message"],
+                    conversation_id=request.data.get("conversation_id") or None,
+                    sources=sources if isinstance(sources, list) else [],
+                )
+            else:
+                messages = request.data.get("messages")
+                if not isinstance(messages, list):
+                    return Response(
+                        {"detail": "Escreva o que você precisa."},
+                        status=status.HTTP_400_BAD_REQUEST,
+                    )
+                result = reply(task_key=task, messages=messages)
         except AssistantInputError as exc:
             return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
         except AssistantUnavailable as exc:
@@ -74,3 +105,49 @@ class AssistantChatView(APIView):
                 ),
             )
         return Response(result)
+
+
+class AssistantConversationListView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        organization, _ = _tenant(request)
+        query = str(request.query_params.get("q") or "")[:120]
+        return Response(list_conversations(user=request.user, organization=organization, query=query))
+
+
+class AssistantConversationDetailView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request, conversation_id):
+        organization, membership = _tenant(request)
+        detail = conversation_detail(
+            user=request.user,
+            organization=organization,
+            membership=membership,
+            conversation_id=conversation_id,
+        )
+        if detail is None:
+            return Response({"detail": "Conversa não encontrada."}, status=status.HTTP_404_NOT_FOUND)
+        return Response(detail)
+
+    def patch(self, request, conversation_id):
+        organization, _ = _tenant(request)
+        conversation = conversations_for(user=request.user, organization=organization).filter(pk=conversation_id).first()
+        if conversation is None:
+            return Response({"detail": "Conversa não encontrada."}, status=status.HTTP_404_NOT_FOUND)
+        title = " ".join(str(request.data.get("title") or "").split())[:120]
+        if not title:
+            return Response({"detail": "Dê um nome à conversa."}, status=status.HTTP_400_BAD_REQUEST)
+        conversation.title = title
+        conversation.save(update_fields=["title", "updated_at"])
+        return Response({"id": str(conversation.pk), "title": title})
+
+    def delete(self, request, conversation_id):
+        organization, _ = _tenant(request)
+        deleted, _ = (
+            conversations_for(user=request.user, organization=organization).filter(pk=conversation_id).delete()
+        )
+        if not deleted:
+            return Response({"detail": "Conversa não encontrada."}, status=status.HTTP_404_NOT_FOUND)
+        return Response(status=status.HTTP_204_NO_CONTENT)

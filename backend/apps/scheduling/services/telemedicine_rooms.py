@@ -24,6 +24,12 @@ from apps.scheduling.integrations.telemedicine import (
 from apps.scheduling.models import Appointment, TelemedicineRoom
 from apps.scheduling.telemedicine_config import get_telemedicine_config
 
+NO_SHOW_ELIGIBLE = (
+    TelemedicineRoom.Status.PENDING,
+    TelemedicineRoom.Status.AVAILABLE,
+    TelemedicineRoom.Status.WAITING,
+)
+
 
 def _organization_allows_telemedicine(room: TelemedicineRoom) -> bool:
     organization_settings = getattr(room.organization, "settings", None)
@@ -102,10 +108,78 @@ def telemedicine_availability(*, organization, user) -> dict:
     return {"available": False, "reason": reason, "message": AVAILABILITY_MESSAGES[reason]}
 
 
+def join_window(room: TelemedicineRoom, *, participant: str = "professional"):
+    """Quando a pessoa pode entrar na sala.
+
+    Abre ``join_before_minutes`` antes do horário. O paciente só entra pela
+    primeira vez até ``late_entry_minutes`` depois do horário marcado; quem já
+    entrou (e caiu, por exemplo) e o profissional podem voltar até
+    ``join_after_minutes`` depois do fim da consulta.
+    """
+
+    config = get_telemedicine_config()
+    appointment = room.appointment
+    opens_at = appointment.start_time - timedelta(minutes=config.join_before_minutes)
+    reconnect_until = appointment.end_time + timedelta(minutes=config.join_after_minutes)
+    if participant == "patient" and not room.patient_joined_at:
+        closes_at = appointment.start_time + timedelta(minutes=config.late_entry_minutes)
+    else:
+        closes_at = reconnect_until
+    return opens_at, closes_at
+
+
+def entry_deadline(room: TelemedicineRoom):
+    config = get_telemedicine_config()
+    return room.appointment.start_time + timedelta(minutes=config.late_entry_minutes)
+
+
+def mark_room_no_show_if_due(room: TelemedicineRoom, *, now=None) -> bool:
+    """Passou o prazo de entrada e o paciente não entrou: encerra a sala como
+    "Paciente não compareceu" e revoga os convites. A consulta na agenda não é
+    marcada como falta aqui: isso é decisão do profissional (pode gerar cobrança)."""
+
+    now = now or timezone.now()
+    if (
+        room.patient_joined_at
+        or room.status not in NO_SHOW_ELIGIBLE
+        or now <= entry_deadline(room)
+    ):
+        return False
+    with transaction.atomic():
+        locked = TelemedicineRoom.objects.select_for_update().get(pk=room.pk)
+        if locked.patient_joined_at or locked.status not in NO_SHOW_ELIGIBLE:
+            return False
+        locked.transition_to(TelemedicineRoom.Status.NO_SHOW, save=False)
+        locked.revoked_at = locked.revoked_at or now
+        locked.ended_at = locked.ended_at or now
+        locked.save()
+        locked.invitations.filter(revoked_at__isnull=True).update(revoked_at=now, updated_at=now)
+    room.refresh_from_db()
+    if locked.provider_room_sid or locked.professional_joined_at:
+        from apps.scheduling.services.telemedicine_lifecycle import _close_provider_room_safely
+
+        transaction.on_commit(lambda: _close_provider_room_safely(locked.provider_room_name))
+    return True
+
+
+def mark_telemedicine_no_shows(*, organization=None, batch_size: int = 200) -> int:
+    config = get_telemedicine_config()
+    cutoff = timezone.now() - timedelta(minutes=config.late_entry_minutes)
+    queryset = TelemedicineRoom.objects.select_related("appointment").filter(
+        status__in=NO_SHOW_ELIGIBLE,
+        patient_joined_at__isnull=True,
+        appointment__start_time__lt=cutoff,
+    )
+    if organization is not None:
+        queryset = queryset.filter(organization=organization)
+    return sum(1 for room in queryset.order_by("appointment__start_time")[:batch_size] if mark_room_no_show_if_due(room))
+
+
 def validate_room_availability(
     *,
     room: TelemedicineRoom,
     require_join_window: bool,
+    participant: str = "professional",
 ) -> None:
     config = get_telemedicine_config()
     if not config.enabled:
@@ -133,6 +207,10 @@ def validate_room_availability(
         raise TelemedicineInvalidStateError(
             "O atendimento não pode ser iniciado neste estado."
         )
+    if mark_room_no_show_if_due(room):
+        raise TelemedicineInvalidStateError(
+            "O prazo para entrar terminou e o paciente não compareceu. A sala foi encerrada."
+        )
     if not room.is_accessible:
         raise TelemedicineInvalidStateError(
             "A sala expirou, foi revogada ou já foi encerrada."
@@ -140,15 +218,18 @@ def validate_room_availability(
 
     if require_join_window:
         now = timezone.now()
-        opens_at = appointment.start_time - timedelta(
-            minutes=config.join_before_minutes
-        )
-        closes_at = appointment.end_time + timedelta(
-            minutes=config.join_after_minutes
-        )
-        if now < opens_at or now > closes_at:
+        opens_at, closes_at = join_window(room, participant=participant)
+        if now < opens_at:
+            local = timezone.localtime(opens_at)
             raise TelemedicineOutsideJoinWindowError(
-                "A sala ainda não está disponível ou a janela de acesso terminou."
+                f"A sala abre em {local:%d/%m} às {local:%H:%M}, "
+                f"{config.join_before_minutes} minutos antes do horário."
+            )
+        if now > closes_at:
+            raise TelemedicineOutsideJoinWindowError(
+                f"O prazo para entrar terminou ({config.late_entry_minutes} minutos depois do horário)."
+                if participant == "patient" and not room.patient_joined_at
+                else "A janela de acesso desta sala terminou."
             )
 
 

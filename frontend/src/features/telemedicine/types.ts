@@ -30,8 +30,15 @@ export interface TelemedicineDashboardRoom {
     | "finished"
     | "cancelled"
     | "expired"
-    | "failed";
+    | "failed"
+    | "no_show";
   is_accessible: boolean;
+  /** Situação da consulta na agenda (para "Marcar falta"). */
+  appointment_status?: string;
+  /** A sala abre neste horário (15 min antes, por padrão). */
+  join_opens_at?: string;
+  /** Prazo para o paciente entrar (horário + 15 min, por padrão). */
+  patient_entry_closes_at?: string;
   e2ee_enabled: boolean;
   started_at: string | null;
   ended_at: string | null;

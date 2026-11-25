@@ -17,6 +17,10 @@ export interface FinancialDashboardSummary {
   overdue_receivable_count: number;
   overdue_payable_count: number;
   projected_balance: string;
+  /** Só com `include=breakdown`: entradas e saídas pagas por dia. */
+  daily?: Array<{ date: string; income: string; expense: string }>;
+  /** Só com `include=breakdown`: recebido por forma de pagamento. */
+  by_payment_method?: Array<{ method: string; amount: string; count: number }>;
 }
 
 export interface MonthlySubscription {
@@ -66,7 +70,7 @@ export const financeiroDashboardService = {
     const response = await api.get<FinancialDashboardSummary>(
       `${FINANCES_API_PREFIX}/summary/`,
       {
-        params: { start_date: startDate, end_date: endDate },
+        params: { start_date: startDate, end_date: endDate, include: "breakdown" },
       },
     );
     return response.data;

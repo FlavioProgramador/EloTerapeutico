@@ -185,6 +185,7 @@ const statusLabels: Record<string, string> = {
   paused: "Pausado",
   ended: "Encerrado",
   expired: "Expirado",
+  no_show: "Paciente não compareceu",
   pending: "Pendente",
   available: "Disponível",
   waiting: "Aguardando",
@@ -207,7 +208,7 @@ export function StatusBadge({
             ? "bg-warning-soft text-warning"
             : status === "completed" || status === "finished"
               ? "bg-success-soft text-success"
-              : status === "missed" || status === "expired"
+              : status === "missed" || status === "expired" || status === "no_show"
                 ? "bg-danger-soft text-danger"
                 : "bg-secondary text-muted-foreground",
       )}

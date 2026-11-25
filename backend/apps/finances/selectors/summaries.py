@@ -7,7 +7,7 @@ from datetime import date
 from decimal import Decimal
 
 from django.db.models import Count, DecimalField, Q, Sum, Value
-from django.db.models.functions import Coalesce
+from django.db.models.functions import Coalesce, TruncDate
 from django.utils import timezone
 
 from apps.finances.models import FinancialTransaction
@@ -32,7 +32,11 @@ def financial_summary(
     end_date: date,
     organization=None,
     membership=None,
+    include_breakdown: bool = False,
 ) -> dict:
+    """Resumo do período. ``include_breakdown`` acrescenta a série diária e as
+    formas de pagamento (duas consultas a mais), usadas só pela tela do financeiro."""
+
     today = timezone.localdate()
     period_filter = Q(due_date__range=(start_date, end_date)) | Q(
         paid_at__date__range=(start_date, end_date)
@@ -105,7 +109,7 @@ def financial_summary(
     receivable = metrics["receivable_amount"] - metrics["receivable_paid"]
     payable = metrics["payable_amount"] - metrics["payable_paid"]
     overdue = metrics["overdue_amount"] - metrics["overdue_paid"]
-    return {
+    summary = {
         "start_date": start_date,
         "end_date": end_date,
         "received": received,
@@ -126,6 +130,54 @@ def financial_summary(
         "balance": received - paid_expenses,
         "total_pending": receivable + payable,
     }
+    if include_breakdown:
+        summary["daily"] = _daily_cash_flow(queryset, start_date, end_date)
+        summary["by_payment_method"] = _received_by_method(queryset.filter(received_filter))
+    return summary
+
+
+def _daily_cash_flow(queryset, start_date: date, end_date: date) -> list[dict]:
+    """Entradas e saídas pagas por dia, para o gráfico do financeiro."""
+
+    rows = (
+        queryset.filter(
+            payment_status=FinancialTransaction.PaymentStatus.PAID,
+            paid_at__date__range=(start_date, end_date),
+        )
+        .annotate(day=TruncDate("paid_at"))
+        .values("day")
+        .annotate(
+            income=_sum(
+                "amount",
+                Q(transaction_type=FinancialTransaction.TransactionType.INCOME),
+            ),
+            expense=_sum(
+                "amount",
+                Q(transaction_type=FinancialTransaction.TransactionType.EXPENSE),
+            ),
+        )
+        .order_by("day")
+    )
+    return [
+        {"date": row["day"], "income": row["income"], "expense": row["expense"]}
+        for row in rows
+    ]
+
+
+def _received_by_method(queryset) -> list[dict]:
+    rows = (
+        queryset.values("payment_method")
+        .annotate(amount=Sum("amount"), count=Count("id"))
+        .order_by("-amount")
+    )
+    return [
+        {
+            "method": row["payment_method"] or "uninformed",
+            "amount": row["amount"] or Decimal("0.00"),
+            "count": row["count"],
+        }
+        for row in rows
+    ]
 
 
 def monthly_summary(

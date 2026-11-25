@@ -61,6 +61,7 @@ from apps.scheduling.services.telemedicine_public import (
     leave_patient_telemedicine,
 )
 from apps.scheduling.services.telemedicine_rooms import (
+    mark_telemedicine_no_shows,
     telemedicine_availability,
     validate_professional_access,
 )
@@ -103,6 +104,14 @@ def _telemedicine_error_response(exc: Exception) -> Response:
 class TelemedicineRoomViewSet(ScopedAgendaMixin, viewsets.ReadOnlyModelViewSet):
     serializer_class = TelemedicineRoomSerializer
     ordering = ["appointment__start_time"]
+
+    def list(self, request, *args, **kwargs):
+        # Sem depender do Celery: ao abrir o painel, salas cujo prazo de entrada
+        # passou sem o paciente viram "Paciente não compareceu".
+        organization = getattr(request, "organization", None)
+        if organization is not None:
+            mark_telemedicine_no_shows(organization=organization)
+        return super().list(request, *args, **kwargs)
 
     def get_queryset(self):
         queryset = self.scope_queryset(

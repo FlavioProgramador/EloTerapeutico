@@ -6,7 +6,8 @@ import { FinanceiroHeader } from "./components/financeiro-header";
 import { FinanceiroMarkPaidModal } from "./components/financeiro-mark-paid-modal";
 import { FinanceiroSubscriptionModal } from "./components/financeiro-subscription-modal";
 import { FinanceiroSubscriptionsPanel } from "./components/financeiro-subscriptions-panel";
-import { FinanceiroSummaryCards } from "./components/financeiro-summary-cards";
+import { FinanceiroOverview } from "./components/financeiro-overview";
+import { FinanceiroTabs } from "./components/financeiro-tabs";
 import { FinanceiroTransactionModal } from "./components/financeiro-transaction-modal";
 import { FinanceiroTransactionsPanel } from "./components/financeiro-transactions-panel";
 import { useFinanceiroPage } from "./hooks/use-financeiro-page";
@@ -21,47 +22,62 @@ export function FinanceiroDashboard() {
   return (
     <div className="space-y-5">
       <FinanceiroHeader
-        tab={page.tab}
         hidden={page.hidden}
         preset={page.preset}
         startDate={page.startDate}
         endDate={page.endDate}
-        onTab={page.setTab}
         onToggleHidden={page.toggleHidden}
         onPreset={page.changePreset}
         onStartDate={page.setStartDate}
         onEndDate={page.setEndDate}
         onNewLaunch={newLaunch}
       />
-      <FinanceiroSummaryCards
+      <FinanceiroOverview
         summary={page.summary.data}
         isLoading={page.summary.isLoading}
         hidden={page.hidden}
+        startDate={page.startDate}
+        endDate={page.endDate}
+        onShowOverdue={() => {
+          page.setTab("income");
+          page.setStatusFilter("pending");
+        }}
       />
 
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+        <FinanceiroTabs
+          value={page.tab}
+          onChange={page.setTab}
+          counts={
+            page.tab === "subscriptions"
+              ? { subscriptions: page.subscriptions.data?.length }
+              : { [page.tab]: page.transactions.isLoading ? undefined : page.visibleTransactions.length }
+          }
+        />
         {page.tab === "subscriptions" ? (
-          <select
-            className="h-10 rounded-lg border border-input bg-card px-3 text-sm"
+          <FilterPills
+            label="Situação das mensalidades"
             value={page.subscriptionStatus}
-            onChange={(event) => page.setSubscriptionStatus(event.target.value)}
-          >
-            <option value="active">Ativas</option>
-            <option value="paused">Pausadas</option>
-            <option value="ended">Encerradas</option>
-            <option value="cancelled">Canceladas</option>
-          </select>
+            onChange={page.setSubscriptionStatus}
+            options={[
+              ["active", "Ativas"],
+              ["paused", "Pausadas"],
+              ["ended", "Encerradas"],
+              ["cancelled", "Canceladas"],
+            ]}
+          />
         ) : (
-          <select
-            className="h-10 rounded-lg border border-input bg-card px-3 text-sm"
+          <FilterPills
+            label="Status dos lançamentos"
             value={page.statusFilter}
-            onChange={(event) => page.setStatusFilter(event.target.value)}
-          >
-            <option value="all">Todos os status</option>
-            <option value="pending">Pendentes</option>
-            <option value="paid">Pagos</option>
-            <option value="cancelled">Cancelados</option>
-          </select>
+            onChange={page.setStatusFilter}
+            options={[
+              ["all", "Todos"],
+              ["pending", "Pendentes"],
+              ["paid", "Pagos"],
+              ["cancelled", "Cancelados"],
+            ]}
+          />
         )}
       </div>
 
@@ -155,6 +171,39 @@ export function FinanceiroDashboard() {
         }}
         isPending={page.markPaid.isPending}
       />
+    </div>
+  );
+}
+
+function FilterPills({
+  label,
+  value,
+  onChange,
+  options,
+}: {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  options: Array<[string, string]>;
+}) {
+  return (
+    <div role="radiogroup" aria-label={label} className="inline-flex gap-0.5 rounded-full border border-border bg-secondary/50 p-[3px]">
+      {options.map(([option, text]) => (
+        <button
+          key={option}
+          type="button"
+          role="radio"
+          aria-checked={value === option}
+          onClick={() => onChange(option)}
+          className={
+            value === option
+              ? "rounded-full bg-card px-3 py-1.5 text-[12.5px] text-foreground shadow-[0_1px_2px_rgba(0,0,0,0.12)]"
+              : "rounded-full px-3 py-1.5 text-[12.5px] text-muted-foreground transition hover:text-foreground"
+          }
+        >
+          {text}
+        </button>
+      ))}
     </div>
   );
 }

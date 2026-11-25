@@ -113,8 +113,10 @@ export function ProfessionalTelemedicineFlow({
             onCopyLink={copyLink}
           />
         ) : null}
-        {step === "ended" ? <TelemedicineEndedState /> : null}
-        {step === "error" ? <TelemedicineErrorState message={error} /> : null}
+        {step === "ended" ? <TelemedicineEndedState onRejoin={() => setStep("prejoin")} /> : null}
+        {step === "error" ? (
+          <TelemedicineErrorState message={error} onRetry={() => setStep("prejoin")} />
+        ) : null}
       </section>
     </main>
   );

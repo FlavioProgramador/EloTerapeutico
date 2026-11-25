@@ -1,6 +1,7 @@
 from celery import shared_task
 
 from apps.scheduling.services.telemedicine import expire_telemedicine_rooms
+from apps.scheduling.services.telemedicine_rooms import mark_telemedicine_no_shows
 
 
 @shared_task(
@@ -13,4 +14,7 @@ from apps.scheduling.services.telemedicine import expire_telemedicine_rooms
 )
 def expire_stale_telemedicine_rooms(self, batch_size: int = 100) -> int:
     del self
-    return expire_telemedicine_rooms(batch_size=batch_size)
+    # Antes de expirar: sala sem paciente depois do prazo de entrada vira
+    # "Paciente não compareceu" em vez de "Expirada".
+    no_shows = mark_telemedicine_no_shows(batch_size=batch_size)
+    return no_shows + expire_telemedicine_rooms(batch_size=batch_size)

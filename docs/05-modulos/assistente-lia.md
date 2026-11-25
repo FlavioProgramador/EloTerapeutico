@@ -48,24 +48,57 @@ usuário, aplicado só com `RATELIMIT_ENABLE=True`) e
 Os planos gratuitos têm limite de pedidos por minuto e por dia. Quando o limite é
 atingido, a Lia mostra "Tente em alguns minutos".
 
+## Histórico de conversas
+
+Cada conversa fica salva e aparece no painel **Histórico** (botão no topo da tela da
+Lia), agrupada por data, com busca no título e no conteúdo, opção de renomear e de
+apagar. Só a pessoa que conversou vê as próprias conversas, dentro da clínica ativa.
+
+- Título e mensagens são gravados com o mesmo campo criptografado do prontuário
+  (`EncryptedTextField`). Por isso a busca acontece no servidor, depois de
+  descriptografar, limitada às 300 conversas mais recentes da pessoa.
+- Apagar remove a conversa e as mensagens de vez.
+
+## Dados do consultório
+
+Na barra da caixa de texto há três chaves: **Agenda**, **Financeiro** e
+**Pacientes**. Ligadas, a Lia recebe um resumo para responder perguntas como "como
+está minha semana?" ou "quem está com pagamento vencido?".
+
+| Fonte | O que entra | Permissão exigida |
+| --- | --- | --- |
+| Agenda | sessões de hoje e dos próximos 7 dias (horário, situação, modalidade) e faltas/realizadas dos últimos 30 dias | `scheduling.view` |
+| Financeiro | resumo do mês (recebido, a receber, a pagar, vencido, saldo) e cobranças em aberto que vencem em até 15 dias | `finances.view` |
+| Pacientes | ativos, total, novos no mês e aniversariantes | `patients.view` |
+
+- Cada fonte usa o mesmo recorte da tela correspondente: clínica ativa e, para o
+  papel terapeuta, só os próprios atendimentos e pacientes. A recepção, por exemplo,
+  não vê a chave Financeiro.
+- **Prontuário, evoluções e qualquer dado clínico nunca entram.**
+- Código: `apps/assistant/services/context.py`.
+
 ## Privacidade
 
-- Nada é enviado automaticamente: só o texto que o terapeuta escreve na tela.
-- Antes do envio, o backend remove CPF, telefone e e-mail do texto
-  (`apps/assistant/services/assistant.py`, função `redact`), e a tela avisa quantos
-  dados removeu.
-- A conversa não é salva no banco. Os logs registram só provedor e tempo de
-  resposta, nunca o conteúdo ou a chave.
-- A tela pede para não escrever o nome do paciente.
-- Atenção ao provedor: o plano gratuito do Google Gemini pode usar os dados para
-  melhorar os produtos do Google. Groq e OpenRouter variam por modelo; leia os termos
-  antes de usar em produção e prefira planos pagos sem retenção para dados clínicos.
+- **Nomes de pacientes nunca vão para o serviço de IA.** No resumo e nas respostas
+  eles aparecem como `[P1]`, `[P2]`; a conversa guarda só o vínculo marcador → id do
+  paciente (`patient_refs`). Na tela, o Elo troca o marcador pelo nome apenas para
+  quem tem acesso àquele paciente; na lista do histórico aparece "[paciente]".
+- Antes do envio, o backend remove CPF, telefone e e-mail do texto digitado
+  (`redact`), e a tela avisa quantos dados removeu.
+- O que o terapeuta digita é enviado como está (fora CPF, telefone e e-mail). A tela
+  pede para não escrever nomes de pacientes.
+- Os logs registram só provedor e tempo de resposta, nunca o conteúdo ou a chave.
+- Atenção ao provedor: planos gratuitos podem usar os dados enviados. Para uso em
+  produção com dados reais, prefira um plano sem retenção.
 
 ## API
 
-- `GET /api/v1/assistant/status/` → `{name, configured, allowed, provider, tasks[]}`.
-- `POST /api/v1/assistant/chat/` com `{task, messages: [{role, content}]}` →
-  `{reply, redactions, task}`. Erros: 400 (entrada), 403 `ASSISTANT_PLAN_REQUIRED`,
+- `GET /api/v1/assistant/status/` → `{name, configured, allowed, provider, tasks[], sources[]}`.
+- `POST /api/v1/assistant/chat/` com `{task, message, conversation_id?, sources: [...]}`
+  → `{conversation, reply, redactions, task, sources}` (salva no histórico). O formato
+  antigo `{task, messages: [{role, content}]}` continua aceito e não salva nada.
+- `GET /api/v1/assistant/conversations/?q=` → lista com título, prévia e datas.
+- `GET|PATCH|DELETE /api/v1/assistant/conversations/<id>/` → abrir, renomear e apagar. Erros: 400 (entrada), 403 `ASSISTANT_PLAN_REQUIRED`,
   429 (limite), 502 (provedor), 503 `ASSISTANT_NOT_CONFIGURED`.
 
 Tarefas: `mensagem`, `organizar`, `documento`, `psicoeducacao`, `livre`.
