@@ -37,7 +37,7 @@ PRESETS: dict[str, ProviderPreset] = {
     "openrouter": ProviderPreset(
         "OpenRouter",
         "https://openrouter.ai/api/v1",
-        "meta-llama/llama-3.3-70b-instruct:free",
+        "nvidia/nemotron-3-ultra-550b-a55b:free",
     ),
 }
 
@@ -61,6 +61,7 @@ class ProviderConfig:
     base_url: str
     model: str
     api_key: str
+    fallback_models: tuple[str, ...] = ()
 
 
 def provider_config() -> ProviderConfig | None:
@@ -83,7 +84,26 @@ def provider_config() -> ProviderConfig | None:
         base_url=base_url.rstrip("/"),
         model=model,
         api_key=api_key,
+        fallback_models=tuple(
+            item.strip()
+            for item in (getattr(settings, "ASSISTANT_FALLBACK_MODELS", "") or "").split(",")
+            if item.strip() and item.strip() != model
+        ),
     )
+
+
+def _payload(config: ProviderConfig, messages, temperature: float) -> dict:
+    payload = {
+        "model": config.model,
+        "messages": messages,
+        "temperature": temperature,
+        "max_tokens": 1400,
+    }
+    # A OpenRouter tenta os modelos da lista em ordem quando o principal está
+    # congestionado, o que é comum nos modelos gratuitos.
+    if config.provider == "openrouter" and config.fallback_models:
+        payload["models"] = [config.model, *config.fallback_models[:2]]
+    return payload
 
 
 def chat_completion(messages: list[dict[str, str]], *, temperature: float = 0.4) -> str:
@@ -99,12 +119,7 @@ def chat_completion(messages: list[dict[str, str]], *, temperature: float = 0.4)
                 "Authorization": f"Bearer {config.api_key}",
                 "Content-Type": "application/json",
             },
-            json={
-                "model": config.model,
-                "messages": messages,
-                "temperature": temperature,
-                "max_tokens": 1400,
-            },
+            json=_payload(config, messages, temperature),
             timeout=getattr(settings, "ASSISTANT_TIMEOUT_SECONDS", 40),
         )
     except httpx.HTTPError as exc:
@@ -126,12 +141,25 @@ def chat_completion(messages: list[dict[str, str]], *, temperature: float = 0.4)
             "assistant_provider_error",
             extra={"provider": config.provider, "status": response.status_code},
         )
+        if response.status_code in (401, 403):
+            raise AssistantProviderError(
+                "O serviço de IA recusou a chave configurada. Quem administra o sistema "
+                "precisa conferir a conta no provedor."
+            )
+        if response.status_code == 404:
+            raise AssistantProviderError(
+                "O modelo de IA configurado não está disponível. Quem administra o "
+                "sistema precisa escolher outro modelo."
+            )
         raise AssistantProviderError("O serviço de IA recusou o pedido. Tente de novo.")
 
     try:
         content = response.json()["choices"][0]["message"]["content"]
     except (ValueError, KeyError, IndexError, TypeError) as exc:
         raise AssistantProviderError("O serviço de IA devolveu uma resposta inválida.") from exc
+
+    if not str(content or "").strip():
+        raise AssistantProviderError("O serviço de IA devolveu uma resposta vazia. Tente de novo.")
 
     logger.info(
         "assistant_reply",

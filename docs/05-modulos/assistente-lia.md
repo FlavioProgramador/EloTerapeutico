@@ -17,7 +17,7 @@ preencher no `backend/.env` e reiniciar o backend:
 | --- | --- | --- | --- |
 | Groq (recomendado) | `groq` | console.groq.com → API Keys | `llama-3.3-70b-versatile` |
 | Google Gemini | `gemini` | aistudio.google.com → Get API key | `gemini-2.5-flash` |
-| OpenRouter | `openrouter` | openrouter.ai → Keys | `meta-llama/llama-3.3-70b-instruct:free` |
+| OpenRouter | `openrouter` | openrouter.ai → Keys | `nvidia/nemotron-3-ultra-550b-a55b:free` |
 
 ```env
 ASSISTANT_PROVIDER=groq
@@ -25,6 +25,20 @@ ASSISTANT_API_KEY=<sua chave>
 # opcional: outro modelo do mesmo provedor
 ASSISTANT_MODEL=
 ```
+
+Modelos gratuitos da OpenRouter ficam congestionados com frequência. Para isso existe
+`ASSISTANT_FALLBACK_MODELS` (só OpenRouter): até dois modelos reserva, separados por
+vírgula, que a própria OpenRouter tenta quando o principal não responde. Exemplo:
+
+```env
+ASSISTANT_PROVIDER=openrouter
+ASSISTANT_MODEL=nvidia/nemotron-3-ultra-550b-a55b:free
+ASSISTANT_FALLBACK_MODELS=google/gemma-4-31b-it:free,google/gemma-4-26b-a4b-it:free
+```
+
+A lista de modelos gratuitos muda; confira em openrouter.ai/models filtrando por "free".
+Se a OpenRouter responder "User not found" (401) com uma chave válida, gere uma chave
+nova na conta.
 
 Outras variáveis: `ASSISTANT_BASE_URL` (outro endpoint compatível),
 `ASSISTANT_TIMEOUT_SECONDS` (padrão 40), `ASSISTANT_RATE_LIMIT` (padrão `30/h` por

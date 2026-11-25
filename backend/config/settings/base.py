@@ -298,6 +298,8 @@ ASSISTANT_PROVIDER = env("ASSISTANT_PROVIDER", default="")
 ASSISTANT_API_KEY = env("ASSISTANT_API_KEY", default="")
 ASSISTANT_MODEL = env("ASSISTANT_MODEL", default="")
 ASSISTANT_BASE_URL = env("ASSISTANT_BASE_URL", default="")
+# Só OpenRouter: modelos reserva, separados por vírgula (até 2 são usados).
+ASSISTANT_FALLBACK_MODELS = env("ASSISTANT_FALLBACK_MODELS", default="")
 ASSISTANT_TIMEOUT_SECONDS = env.int("ASSISTANT_TIMEOUT_SECONDS", default=40)
 ASSISTANT_RATE_LIMIT = env("ASSISTANT_RATE_LIMIT", default="30/h")
 # Liga a Lia só para planos com o recurso "IA". Desligar libera para todos.

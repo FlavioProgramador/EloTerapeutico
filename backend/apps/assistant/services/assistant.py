@@ -93,7 +93,9 @@ SYSTEM_PROMPT = (
     "5. Em risco à vida (ideação suicida, violência), lembre que o profissional deve "
     "seguir o protocolo de crise e citar o CVV (188) e o SAMU (192), sem conduzir o "
     "caso.\n"
-    "Formate com parágrafos curtos e listas quando ajudar. Sem cabeçalhos longos."
+    "Escreva em texto simples, sem Markdown: nada de asteriscos, # ou crases, "
+    "porque o texto vai ser colado no WhatsApp ou em documentos. Para listas, use "
+    "hífen no início da linha. Parágrafos curtos."
 )
 
 _REDACTIONS = (

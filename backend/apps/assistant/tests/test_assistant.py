@@ -135,3 +135,49 @@ def test_redact_keeps_ordinary_text():
 def test_system_prompt_forbids_clinical_decisions():
     assert "não prescreve" in SYSTEM_PROMPT
     assert "rascunho" in SYSTEM_PROMPT
+
+
+@override_settings(**CONFIGURED)
+@patch("apps.assistant.services.providers.httpx.post")
+def test_rejected_key_has_clear_message(post):
+    from apps.assistant.services.providers import AssistantProviderError, chat_completion
+
+    post.return_value = _provider_response(status_code=401)
+    try:
+        chat_completion([{"role": "user", "content": "oi"}])
+    except AssistantProviderError as exc:
+        assert "chave" in str(exc)
+    else:
+        raise AssertionError("esperava erro")
+
+
+@override_settings(
+    **{
+        **CONFIGURED,
+        "ASSISTANT_PROVIDER": "openrouter",
+        "ASSISTANT_FALLBACK_MODELS": "a/reserva-1:free, a/reserva-2:free, a/reserva-3:free",
+    }
+)
+@patch("apps.assistant.services.providers.httpx.post")
+def test_openrouter_sends_fallback_models(post):
+    from apps.assistant.services.providers import chat_completion
+
+    post.return_value = _provider_response()
+    chat_completion([{"role": "user", "content": "oi"}])
+    sent = post.call_args.kwargs["json"]
+    assert sent["model"] == "nvidia/nemotron-3-ultra-550b-a55b:free"
+    assert sent["models"] == [sent["model"], "a/reserva-1:free", "a/reserva-2:free"]
+
+
+@override_settings(**CONFIGURED)
+@patch("apps.assistant.services.providers.httpx.post")
+def test_empty_reply_is_an_error(post):
+    from apps.assistant.services.providers import AssistantProviderError, chat_completion
+
+    post.return_value = _provider_response(content=None)
+    try:
+        chat_completion([{"role": "user", "content": "oi"}])
+    except AssistantProviderError:
+        pass
+    else:
+        raise AssertionError("esperava erro")
