@@ -43,6 +43,7 @@ import type {
 } from "./types";
 import { useConfirm } from "@/components/ui/confirm-dialog";
 import { fieldControlClass } from "@/lib/form-styles";
+import { testDestinationLabel } from "./channel-setup-guide";
 
 const steps = [
   "Provedor",
@@ -116,7 +117,6 @@ export function ChannelConfigurationModal({
     Record<string, string | number | boolean>
   >(() => initialMetadata(currentChannel, initialProvider));
   const [secrets, setSecrets] = useState<Record<string, string>>({});
-  const [testDestination, setTestDestination] = useState("");
   const [manualTestUrl, setManualTestUrl] = useState<string | null>(null);
   const updateChannel = useUpdateCommunicationChannel();
   const testConnection = useTestCommunicationChannelConnection();
@@ -288,7 +288,6 @@ export function ChannelConfigurationModal({
     try {
       const result = await sendTest.mutateAsync({
         channel: currentChannel.channel,
-        destination: testDestination || undefined,
       });
       setCurrentChannel(result.channel);
       const manualUrl = result.test.metadata.manual_url;
@@ -682,21 +681,13 @@ export function ChannelConfigurationModal({
                   </Button>
                 </div>
               </div>
-              <label
-                htmlFor="communication-test-destination"
-                className="mt-5 grid gap-2 text-xs font-semibold"
-              >
-                Destino da mensagem de teste
-              </label>
-              <input
-                id="communication-test-destination"
-                className={cn(fieldControlClass, "mt-2 font-normal")}
-                value={testDestination}
-                disabled={pending}
-                autoComplete="off"
-                onChange={(event) => setTestDestination(event.target.value)}
-                placeholder="Vazio usa seu contato cadastrado"
-              />
+              <p className="mt-5 text-xs text-muted-foreground">
+                A mensagem de teste vai para{" "}
+                <b className="text-foreground">
+                  {testDestinationLabel(currentChannel.channel)}
+                </b>
+                . Por segurança, o teste nunca é enviado a outras pessoas.
+              </p>
               <Button
                 type="button"
                 className="mt-4"

@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import math
+
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.utils import timezone
@@ -7,9 +9,33 @@ from django.utils import timezone
 from ..models import PublicCommunicationActionToken
 from .automations import cancel_pending_for_source
 
+APPOINTMENT_LINK_MIN_TTL_HOURS = 72
+APPOINTMENT_LINK_MAX_TTL_HOURS = 24 * 90
+
+
+def _appointment_link_ttl_hours(appointment) -> int:
+    """Validade dos links até o horário da sessão.
+
+    Os lembretes são renderizados quando a consulta é marcada; com validade
+    fixa de 72 horas, o link do lembrete de véspera de uma sessão marcada com
+    uma semana de antecedência já chegava vencido.
+    """
+
+    start_time = getattr(appointment, "start_time", None)
+    if start_time is None:
+        return APPOINTMENT_LINK_MIN_TTL_HOURS
+    hours_until_start = math.ceil(
+        (start_time - timezone.now()).total_seconds() / 3600
+    )
+    return min(
+        max(hours_until_start, APPOINTMENT_LINK_MIN_TTL_HOURS),
+        APPOINTMENT_LINK_MAX_TTL_HOURS,
+    )
+
 
 def issue_appointment_action_links(owner, patient, appointment) -> dict[str, str]:
     frontend_url = settings.FRONTEND_URL.rstrip("/")
+    ttl_hours = _appointment_link_ttl_hours(appointment)
     result = {}
     purposes = {
         "confirmation_link": PublicCommunicationActionToken.Purpose.CONFIRM_APPOINTMENT,
@@ -22,7 +48,7 @@ def issue_appointment_action_links(owner, patient, appointment) -> dict[str, str
             patient=patient,
             appointment=appointment,
             purpose=purpose,
-            ttl_hours=72,
+            ttl_hours=ttl_hours,
         )
         result[variable] = f"{frontend_url}/comunicacoes/acao/{raw}"
     return result

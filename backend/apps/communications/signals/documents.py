@@ -42,6 +42,7 @@ def enqueue_document_communications(sender, instance, created, **kwargs):
         if became_available and has_active_automation(
             instance.owner,
             "document.available",
+            instance.organization,
         ):
             document_link = issue_document_access_link(
                 instance.owner,

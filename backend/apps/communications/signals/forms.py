@@ -36,7 +36,11 @@ def enqueue_form_submission_communications(sender, instance, created, **kwargs):
         source_id = str(instance.pk)
         version = instance.updated_at.isoformat() if instance.updated_at else "1"
         if created and instance.status == FormSubmission.Status.DRAFT:
-            if not has_active_automation(instance.owner, "form.assigned"):
+            if not has_active_automation(
+                instance.owner,
+                "form.assigned",
+                instance.organization,
+            ):
                 return
             form_link = issue_form_access_link(
                 instance.owner,

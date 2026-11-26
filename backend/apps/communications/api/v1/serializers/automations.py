@@ -13,6 +13,8 @@ from apps.communications.models import (
 class CommunicationAutomationSerializer(serializers.ModelSerializer):
     template_name = serializers.CharField(source="template.name", read_only=True)
     last_run_at = serializers.SerializerMethodField()
+    last_run_status = serializers.SerializerMethodField()
+    last_run_reason = serializers.SerializerMethodField()
     failures = serializers.SerializerMethodField()
 
     class Meta:
@@ -38,6 +40,8 @@ class CommunicationAutomationSerializer(serializers.ModelSerializer):
             "priority",
             "fallback_channel",
             "last_run_at",
+            "last_run_status",
+            "last_run_reason",
             "failures",
             "created_at",
             "updated_at",
@@ -62,11 +66,32 @@ class CommunicationAutomationSerializer(serializers.ModelSerializer):
             )
         self.fields["template"].queryset = queryset
 
+    def _last_run(self, obj):
+        if not hasattr(obj, "_cached_last_run"):
+            obj._cached_last_run = obj.runs.order_by("-started_at").first()
+        return obj._cached_last_run
+
     def get_last_run_at(self, obj):
-        run = obj.runs.order_by("-started_at").first()
+        if hasattr(obj, "annotated_last_run_at"):
+            return obj.annotated_last_run_at
+        run = self._last_run(obj)
         return run.started_at if run else None
 
+    def get_last_run_status(self, obj):
+        if hasattr(obj, "annotated_last_run_status"):
+            return obj.annotated_last_run_status
+        run = self._last_run(obj)
+        return run.status if run else None
+
+    def get_last_run_reason(self, obj):
+        if hasattr(obj, "annotated_last_run_reason"):
+            return obj.annotated_last_run_reason or ""
+        run = self._last_run(obj)
+        return run.skip_reason if run else ""
+
     def get_failures(self, obj):
+        if hasattr(obj, "annotated_failures"):
+            return obj.annotated_failures
         return obj.runs.filter(
             status=CommunicationAutomationRun.Status.FAILED
         ).count()

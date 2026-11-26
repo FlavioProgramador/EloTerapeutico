@@ -7,6 +7,7 @@ import type {
   CommunicationDashboard,
   CommunicationDetail,
   CommunicationTemplate,
+  CommunicationTemplatePayload,
   CreateCommunicationPayload,
   InAppNotification,
   NotificationCategoryOption,
@@ -77,6 +78,26 @@ export const communicationsService = {
       Paginated<CommunicationTemplate> | CommunicationTemplate[]
     >("communications/templates/", { params: params(filters) });
     return Array.isArray(data) ? data : data.results;
+  },
+  async createTemplate(payload: CommunicationTemplatePayload) {
+    const { data } = await api.post<CommunicationTemplate>(
+      "communications/templates/",
+      payload,
+    );
+    return data;
+  },
+  async updateTemplate(id: number, payload: Partial<CommunicationTemplatePayload>) {
+    const { data } = await api.patch<CommunicationTemplate>(
+      `communications/templates/${id}/`,
+      payload,
+    );
+    return data;
+  },
+  async duplicateTemplate(id: number) {
+    const { data } = await api.post<CommunicationTemplate>(
+      `communications/templates/${id}/duplicate/`,
+    );
+    return data;
   },
   async automations() {
     const { data } = await api.get<

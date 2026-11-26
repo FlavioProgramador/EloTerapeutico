@@ -9,6 +9,7 @@ from apps.organizations.models import OrganizationMembership
 
 class CommunicationTemplateSerializer(serializers.ModelSerializer):
     can_edit = serializers.SerializerMethodField()
+    active_automation_count = serializers.SerializerMethodField()
 
     class Meta:
         model = CommunicationTemplate
@@ -26,6 +27,7 @@ class CommunicationTemplateSerializer(serializers.ModelSerializer):
             "is_active",
             "is_archived",
             "can_edit",
+            "active_automation_count",
             "created_at",
             "updated_at",
         ]
@@ -61,6 +63,16 @@ class CommunicationTemplateSerializer(serializers.ModelSerializer):
             OrganizationMembership.Role.ADMIN,
         }
 
+    def get_active_automation_count(self, obj):
+        annotated = getattr(obj, "active_automation_count", None)
+        if annotated is not None:
+            return annotated
+        organization = getattr(self.context.get("request"), "organization", None)
+        queryset = obj.automations.filter(is_active=True)
+        if organization is not None:
+            queryset = queryset.filter(organization=organization)
+        return queryset.count()
+
     def validate(self, attrs):
         request = self.context.get("request")
         organization = getattr(request, "organization", None)
@@ -90,6 +102,20 @@ class CommunicationTemplateSerializer(serializers.ModelSerializer):
                 raise serializers.ValidationError(
                     "Você não pode editar este template."
                 )
+            if attrs.get("is_active") is False and self.instance.is_active:
+                in_use = self.instance.automations.filter(
+                    organization=organization,
+                    is_active=True,
+                ).count()
+                if in_use:
+                    raise serializers.ValidationError(
+                        {
+                            "is_active": (
+                                f"Este modelo é usado por {in_use} automação(ões) "
+                                "ativa(s). Desative-as ou troque o modelo antes."
+                            )
+                        }
+                    )
         return attrs
 
     def create(self, validated_data):

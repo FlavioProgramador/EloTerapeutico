@@ -13,7 +13,7 @@ from ..channel_serializers import CommunicationChannelConfigSerializer
 from ..models import Communication, CommunicationChannelConfig
 from ..permissions import CanAccessCommunications, CanManageCommunicationChannels
 from ..providers import ProviderError, get_provider
-from ..services import ensure_default_channels
+from ..services import ensure_default_channels, normalize_phone
 from ..services.channels import (
     get_channel_catalog,
     remove_channel_configuration,
@@ -97,16 +97,10 @@ class CommunicationChannelViewSet(
             window_seconds=300,
         )
         config = validate_channel_configuration(self.get_object())
-        destination = str(request.data.get("destination") or "").strip()
-        if not destination:
-            if config.channel == Communication.Channel.EMAIL:
-                destination = request.user.email
-            elif config.channel in {
-                Communication.Channel.WHATSAPP_MANUAL,
-                Communication.Channel.WHATSAPP,
-                Communication.Channel.SMS,
-            }:
-                destination = request.user.phone or ""
+        destination = self._own_test_destination(
+            config.channel,
+            str(request.data.get("destination") or "").strip(),
+        )
 
         provider = get_provider(config.channel, config=config)
         try:
@@ -153,6 +147,38 @@ class CommunicationChannelViewSet(
             },
             status=status.HTTP_202_ACCEPTED,
         )
+
+    def _own_test_destination(self, channel: str, requested: str) -> str:
+        """O teste só vai para o e-mail ou telefone da própria conta.
+
+        Antes qualquer destino informado era aceito, o que permitia usar o
+        envio de teste para mandar mensagens a terceiros.
+        """
+
+        user = self.request.user
+        if channel == Communication.Channel.EMAIL:
+            own = (user.email or "").strip()
+            if requested and requested.casefold() != own.casefold():
+                raise ValidationError(
+                    {"destination": "O teste só pode ser enviado para o e-mail da sua conta."}
+                )
+            return own
+        if channel in {
+            Communication.Channel.WHATSAPP_MANUAL,
+            Communication.Channel.WHATSAPP,
+            Communication.Channel.SMS,
+        }:
+            own = normalize_phone(user.phone or "")
+            if not own:
+                raise ValidationError(
+                    {"destination": "Cadastre seu telefone no perfil para receber o teste."}
+                )
+            if requested and normalize_phone(requested) != own:
+                raise ValidationError(
+                    {"destination": "O teste só pode ser enviado para o telefone da sua conta."}
+                )
+            return own
+        return ""
 
     @action(detail=True, methods=["post"])
     def remove(self, request, channel=None):

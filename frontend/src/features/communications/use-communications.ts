@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { communicationsService } from "./communications.service";
 import type {
+  CommunicationTemplatePayload,
   CreateCommunicationPayload,
   NotificationPreference,
   UpdateChannelConfigurationPayload,
@@ -32,6 +33,34 @@ export function useCommunicationTemplates() {
     queryKey: ["communication-templates"],
     queryFn: () => communicationsService.templates(),
   });
+}
+function useTemplateMutation<TInput, TOutput>(
+  mutationFn: (input: TInput) => Promise<TOutput>,
+) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["communication-templates"] });
+      queryClient.invalidateQueries({ queryKey: ["communication-automations"] });
+    },
+  });
+}
+export function useSaveCommunicationTemplate() {
+  return useTemplateMutation(
+    ({ id, payload }: { id?: number; payload: CommunicationTemplatePayload }) =>
+      id
+        ? communicationsService.updateTemplate(id, payload)
+        : communicationsService.createTemplate(payload),
+  );
+}
+export function useDuplicateCommunicationTemplate() {
+  return useTemplateMutation((id: number) => communicationsService.duplicateTemplate(id));
+}
+export function useToggleCommunicationTemplate() {
+  return useTemplateMutation(({ id, active }: { id: number; active: boolean }) =>
+    communicationsService.updateTemplate(id, { is_active: active }),
+  );
 }
 export function useCommunicationAutomations() {
   return useQuery({

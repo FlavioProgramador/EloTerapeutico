@@ -114,6 +114,18 @@ export interface CommunicationTemplate {
   is_active: boolean;
   is_archived: boolean;
   can_edit: boolean;
+  /** Automações ativas que usam este modelo. */
+  active_automation_count: number;
+  updated_at?: string;
+}
+export interface CommunicationTemplatePayload {
+  name: string;
+  description?: string;
+  category: string;
+  channel: CommunicationChannel;
+  subject_template: string;
+  body_template: string;
+  is_active?: boolean;
 }
 export interface CommunicationAutomation {
   id: number;
@@ -129,6 +141,8 @@ export interface CommunicationAutomation {
   send_before_event: boolean;
   failures: number;
   last_run_at: string | null;
+  last_run_status?: "started" | "created" | "skipped" | "failed" | null;
+  last_run_reason?: string;
 }
 
 export type ChannelFieldKind =
