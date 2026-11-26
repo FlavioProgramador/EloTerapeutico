@@ -60,6 +60,9 @@ class AssistantMessage(models.Model):
     role = models.CharField(max_length=12, choices=Role.choices)
     # Texto já sem CPF/telefone/e-mail e com pacientes como [P1].
     content = EncryptedTextField()
+    # Propostas de ação da Lia (JSON criptografado): resumo, dados para a rota
+    # da tela e situação (proposed, done, dismissed). Nada é executado aqui.
+    actions_data = EncryptedTextField(blank=True, default="")
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:

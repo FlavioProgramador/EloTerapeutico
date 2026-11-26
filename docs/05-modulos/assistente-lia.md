@@ -1,9 +1,11 @@
-# Lia, a assistente de escrita
+# Lia, a assistente do consultório
 
-A Lia ajuda o terapeuta a escrever: mensagens para pacientes, textos de documentos,
-anotações organizadas em tópicos e material psicoeducativo. Tudo o que ela devolve é
-um rascunho para revisar. Ela não faz diagnóstico, não sugere CID/DSM, não fala de
-medicação e não decide conduta.
+A Lia ajuda o terapeuta no dia a dia: escreve mensagens, textos de documentos,
+anotações organizadas e material psicoeducativo; consulta agenda, financeiro e
+outros módulos sob demanda; prepara agendamentos, remarcações, cobranças e
+mensagens que o terapeuta confirma; mostra o resumo do dia; e explica como usar o
+sistema. Tudo o que ela devolve é rascunho ou proposta para revisar. Ela não faz
+diagnóstico, não sugere CID/DSM, não fala de medicação e não decide conduta.
 
 Tela: `/dashboard/lia` (menu lateral "Lia"). O card "Organizar com a Lia" do
 prontuário abre a tela já na tarefa "Organizar anotações".
@@ -40,13 +42,75 @@ A lista de modelos gratuitos muda; confira em openrouter.ai/models filtrando por
 Se a OpenRouter responder "User not found" (401) com uma chave válida, gere uma chave
 nova na conta.
 
-Outras variáveis: `ASSISTANT_BASE_URL` (outro endpoint compatível),
+Outras variáveis: `ASSISTANT_TOOLS_ENABLED` (padrão `True`: consultas sob demanda e
+ações com confirmação), `ASSISTANT_STREAMING` (padrão `True`: resposta em tempo
+real), `ASSISTANT_BASE_URL` (outro endpoint compatível),
 `ASSISTANT_TIMEOUT_SECONDS` (padrão 40), `ASSISTANT_RATE_LIMIT` (padrão `30/h` por
 usuário, aplicado só com `RATELIMIT_ENABLE=True`) e
 `ASSISTANT_REQUIRE_PLAN_FEATURE` (padrão `True`: só planos com o recurso "IA").
 
 Os planos gratuitos têm limite de pedidos por minuto e por dia. Quando o limite é
 atingido, a Lia mostra "Tente em alguns minutos".
+
+### Qual modelo usar
+
+As consultas e as ações dependem de um modelo que aceite **ferramentas** (*tool
+calling*). Se o modelo configurado não aceitar, a Lia percebe sozinha e responde só
+com o resumo fixo de dados, sem consultas nem cartões de ação. Modelos gratuitos
+costumam ser lentos e instáveis; para uso diário, um modelo pago barato com suporte a
+ferramentas (Groq, Gemini ou OpenRouter em plano pago) dá respostas mais rápidas e
+consultas mais confiáveis. Em produção com dados reais, prefira um plano sem retenção
+de dados.
+
+## Consultas sob demanda
+
+Além do resumo fixo (abaixo), a Lia chama ferramentas quando a pergunta pede algo
+específico: outro período, um paciente, uma comparação. Cada ferramenta respeita a
+mesma permissão da tela e só aparece se a chave do módulo estiver ligada.
+
+| Ferramenta | Para quê | Permissão |
+| --- | --- | --- |
+| `buscar_paciente` | achar o marcador `[Pn]` pelo nome | `patients.view` |
+| `listar_sessoes` | sessões de um período, com id | `scheduling.view` |
+| `comparecimento` | sessões por situação e taxa de comparecimento | `scheduling.view` |
+| `resumo_financeiro` | recebido, despesas, a receber, a pagar e vencido de um período | `finances.view` |
+| `listar_cobrancas` | cobranças abertas, vencidas ou pagas | `finances.view` |
+| `historico_paciente` | sessões, próxima sessão, valores em aberto e formulários pendentes (sem dado clínico) | `patients.view` |
+| `pacientes_sem_retorno` | ativos sem sessão há N dias | `patients.view` |
+| `ajuda_sistema` | guia de uso do Elo (`services/help.py`) | — |
+
+O resultado volta para a Lia com pacientes como `[Pn]`. Código:
+`apps/assistant/services/tools.py`.
+
+## Ações com confirmação
+
+A Lia **não executa nada**. As ferramentas `propor_agendamento`, `propor_remarcacao`,
+`propor_cancelamento`, `propor_cobranca` e `propor_mensagem` (permissões
+`scheduling.manage`, `finances.manage` e `communications.manage`) só montam uma
+proposta: um resumo e os dados no formato da rota da tela. Na conversa aparece um
+cartão com **Confirmar** e **Descartar**; na mensagem, o texto pode ser editado antes.
+
+Ao confirmar, a própria tela chama a rota de sempre (`scheduling/appointments/`,
+`.../reschedule/`, `.../cancel/`, `finances/`, `communications/`), com as permissões,
+validações (conflito de horário, por exemplo) e auditoria dela. Depois a tela registra
+o desfecho no histórico (`done` ou `dismissed`), só para a conversa lembrar. A
+proposta já avisa quando o horário escolhido conflita com outra sessão.
+
+## Resumo do dia
+
+Na abertura da Lia aparece o dia: sessões de hoje e alertas (sessões sem confirmação
+nas próximas 48h, sessões passadas sem registro, cobranças vencidas, formulários
+respondidos para revisar, pacientes sem retorno há 30 dias, aniversários e mensagens
+que falharam). É calculado no banco, **sem IA**, com as mesmas permissões das telas;
+o botão "Pedir à Lia" leva o alerta para a conversa. Código: `services/briefing.py`.
+
+## Resposta em tempo real
+
+`POST /api/v1/assistant/chat/stream/` devolve *Server-Sent Events*: `status` (o que
+está consultando), `delta` (pedaços do texto), `reset` (descarta o texto da rodada),
+`names` (marcadores que a pessoa pode ver, para a tela trocar pelo nome) e `done`
+(conversa salva, resposta, propostas). O BFF repassa o fluxo sem acumular
+(`backendResponseToNext`). Com `ASSISTANT_STREAMING=False` a resposta chega inteira.
 
 ## Histórico de conversas
 
@@ -89,8 +153,9 @@ semana?", "quem está com pagamento vencido?" ou "quais formulários estão sem 
   quem tem acesso àquele paciente; na lista do histórico aparece "[paciente]".
 - Antes do envio, o backend remove CPF, telefone e e-mail do texto digitado
   (`redact`), e a tela avisa quantos dados removeu.
-- O que o terapeuta digita é enviado como está (fora CPF, telefone e e-mail). A tela
-  pede para não escrever nomes de pacientes.
+- Nomes de pacientes digitados pelo terapeuta também viram marcadores antes do envio:
+  nome completo, nome social, primeiro + último nome e o primeiro nome sozinho quando
+  só um paciente ativo tem esse nome. O histórico guarda o texto já com marcadores.
 - Os logs registram só provedor e tempo de resposta, nunca o conteúdo ou a chave.
 - Atenção ao provedor: planos gratuitos podem usar os dados enviados. Para uso em
   produção com dados reais, prefira um plano sem retenção.
@@ -102,7 +167,14 @@ semana?", "quem está com pagamento vencido?" ou "quais formulários estão sem 
   → `{conversation, reply, redactions, task, sources}` (salva no histórico). O formato
   antigo `{task, messages: [{role, content}]}` continua aceito e não salva nada.
 - `GET /api/v1/assistant/conversations/?q=` → lista com título, prévia e datas.
-- `GET|PATCH|DELETE /api/v1/assistant/conversations/<id>/` → abrir, renomear e apagar. Erros: 400 (entrada), 403 `ASSISTANT_PLAN_REQUIRED`,
+- `POST /api/v1/assistant/chat/stream/` → mesma entrada do chat, resposta em eventos
+  (ver "Resposta em tempo real"). Entrada inválida volta 400 antes do fluxo.
+- O `chat/` (JSON) também devolve `message_id` e `actions[]`.
+- `GET /api/v1/assistant/briefing/` → `{date, today[], alerts[]}`.
+- `POST /api/v1/assistant/conversations/<id>/messages/<message_id>/actions/<action_id>/`
+  com `{status: "done"|"dismissed"|"failed", result?}` → registra o desfecho.
+- `GET|PATCH|DELETE /api/v1/assistant/conversations/<id>/` → abrir (com `actions` em
+  cada mensagem), renomear e apagar. Erros: 400 (entrada), 403 `ASSISTANT_PLAN_REQUIRED`,
   429 (limite), 502 (provedor), 503 `ASSISTANT_NOT_CONFIGURED`.
 
-Tarefas: `mensagem`, `organizar`, `documento`, `psicoeducacao`, `livre`.
+Tarefas: `mensagem`, `organizar`, `documento`, `psicoeducacao`, `relatorio`, `livre`.

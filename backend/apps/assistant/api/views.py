@@ -1,4 +1,7 @@
+import json
+
 from django.conf import settings
+from django.http import StreamingHttpResponse
 from django.utils.decorators import method_decorator
 from django_ratelimit.decorators import ratelimit
 from rest_framework import status
@@ -12,14 +15,22 @@ from apps.assistant.services.assistant import (
     reply,
     status_for,
 )
+from apps.assistant.services.briefing import build_briefing
 from apps.assistant.services.context import available_sources
 from apps.assistant.services.conversations import (
     conversation_detail,
     conversations_for,
     list_conversations,
+    prepare_turn,
+    run_turn,
     send_message,
+    update_action,
 )
-from apps.assistant.services.providers import AssistantProviderError, AssistantUnavailable
+from apps.assistant.services.providers import (
+    AssistantProviderError,
+    AssistantUnavailable,
+    provider_config,
+)
 from apps.organizations.services.tenant_context import ensure_request_organization
 
 
@@ -35,7 +46,14 @@ class AssistantStatusView(APIView):
 
     def get(self, request):
         _, membership = _tenant(request)
-        return Response({**status_for(request.user), "sources": available_sources(membership)})
+        return Response(
+            {
+                **status_for(request.user),
+                "sources": available_sources(membership),
+                "streaming": bool(getattr(settings, "ASSISTANT_STREAMING", True)),
+                "tools": bool(getattr(settings, "ASSISTANT_TOOLS_ENABLED", True)),
+            }
+        )
 
 
 def _rate() -> str:
@@ -151,3 +169,110 @@ class AssistantConversationDetailView(APIView):
         if not deleted:
             return Response({"detail": "Conversa não encontrada."}, status=status.HTTP_404_NOT_FOUND)
         return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+def _blocked(request):
+    """Mesmas barreiras do chat: limite de uso e plano com IA."""
+
+    if getattr(request, "limited", False):
+        return Response(
+            {"detail": "Você usou a Lia muitas vezes seguidas. Tente em alguns minutos."},
+            status=status.HTTP_429_TOO_MANY_REQUESTS,
+        )
+    if not plan_allows(request.user):
+        return Response(
+            {"detail": "A Lia faz parte dos planos com IA.", "code": "ASSISTANT_PLAN_REQUIRED"},
+            status=status.HTTP_403_FORBIDDEN,
+        )
+    return None
+
+
+def _sse(event: dict) -> str:
+    return f"data: {json.dumps(event, ensure_ascii=False, default=str)}\n\n"
+
+
+@method_decorator(
+    ratelimit(key="user", rate=lambda group, request: _rate(), method="POST", block=False),
+    name="post",
+)
+class AssistantStreamView(APIView):
+    """A mesma conversa do chat, com a resposta chegando em pedaços
+    (Server-Sent Events): status das consultas, texto, nomes e o fim."""
+
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        blocked = _blocked(request)
+        if blocked is not None:
+            return blocked
+        if provider_config() is None:
+            return Response(
+                {"detail": "A Lia ainda não foi ativada neste ambiente.", "code": "ASSISTANT_NOT_CONFIGURED"},
+                status=status.HTTP_503_SERVICE_UNAVAILABLE,
+            )
+        organization, membership = _tenant(request)
+        sources = request.data.get("sources")
+        try:
+            turn = prepare_turn(
+                user=request.user,
+                organization=organization,
+                membership=membership,
+                task_key=str(request.data.get("task") or "livre"),
+                message=str(request.data.get("message") or ""),
+                conversation_id=request.data.get("conversation_id") or None,
+                sources=sources if isinstance(sources, list) else [],
+            )
+        except AssistantInputError as exc:
+            return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+
+        streaming = bool(getattr(settings, "ASSISTANT_STREAMING", True))
+
+        def events():
+            yield ": ok\n\n"
+            try:
+                for event in run_turn(turn, streaming=streaming):
+                    yield _sse(event)
+            except AssistantUnavailable as exc:
+                yield _sse({"type": "error", "detail": str(exc), "status": 503})
+            except AssistantProviderError as exc:
+                yield _sse({"type": "error", "detail": str(exc), "status": 429 if exc.rate_limited else 502})
+
+        response = StreamingHttpResponse(events(), content_type="text/event-stream; charset=utf-8")
+        response["Cache-Control"] = "no-cache"
+        response["X-Accel-Buffering"] = "no"
+        return response
+
+
+class AssistantBriefingView(APIView):
+    """Resumo do dia e alertas (sem IA)."""
+
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        organization, membership = _tenant(request)
+        return Response(build_briefing(user=request.user, organization=organization, membership=membership))
+
+
+class AssistantActionView(APIView):
+    """Registra o desfecho de uma proposta (confirmada, descartada, falhou).
+    A ação em si foi feita pela rota da tela, com as permissões dela."""
+
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request, conversation_id, message_id, action_id):
+        organization, _ = _tenant(request)
+        try:
+            result = update_action(
+                user=request.user,
+                organization=organization,
+                conversation_id=conversation_id,
+                message_id=message_id,
+                action_id=str(action_id)[:32],
+                status=str(request.data.get("status") or ""),
+                result=request.data.get("result") if isinstance(request.data.get("result"), dict) else None,
+            )
+        except AssistantInputError as exc:
+            return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+        if result is None:
+            return Response({"detail": "Proposta não encontrada."}, status=status.HTTP_404_NOT_FOUND)
+        return Response(result)

@@ -35,7 +35,9 @@ TASKS: dict[str, Task] = {
             "Lembretes, remarcações, boas-vindas e retornos.",
             "Redija uma mensagem curta, acolhedora e profissional para enviar a um "
             "paciente por WhatsApp ou e-mail. Use [NOME] no lugar do nome. Não "
-            "inclua informação clínica.",
+            "inclua informação clínica. Se o terapeuta indicar um paciente específico "
+            "e a ferramenta propor_mensagem estiver disponível, prepare também o "
+            "envio para ele confirmar.",
             "Ex.: lembrete da sessão de quinta às 15h, com pedido de confirmação",
         ),
         Task(
@@ -68,17 +70,30 @@ TASKS: dict[str, Task] = {
             "Ex.: o que é higiene do sono, em tópicos curtos",
         ),
         Task(
+            "relatorio",
+            "Relatório do mês",
+            "Resumo de atendimentos e financeiro para você acompanhar o consultório.",
+            "Escreva um relatório administrativo do consultório com números reais: "
+            "use as ferramentas de comparecimento e resumo financeiro (ou o resumo de "
+            "dados) para o período pedido, compare com o período anterior quando fizer "
+            "sentido e termine com 2 ou 3 pontos de atenção práticos (por exemplo "
+            "cobranças vencidas ou faltas). Não cite nomes de pacientes nem dados "
+            "clínicos. Se um número não estiver disponível, diga.",
+            "Ex.: relatório de novembro comparado com outubro",
+        ),
+        Task(
             "livre",
             "Conversa livre",
             "Gestão do consultório, escrita e organização.",
-            "Ajude com dúvidas de gestão do consultório, escrita e organização.",
+            "Ajude com dúvidas de gestão do consultório, escrita e organização, "
+            "com consultas aos dados e propostas de ação quando pedirem.",
             "Pergunte o que quiser sobre o dia a dia do consultório",
         ),
     )
 }
 
 SYSTEM_PROMPT = (
-    f"Você é a {ASSISTANT_NAME}, assistente de escrita do Elo Terapêutico, uma "
+    f"Você é a {ASSISTANT_NAME}, assistente do consultório no Elo Terapêutico, uma "
     "plataforma usada por psicólogos e terapeutas no Brasil. Responda sempre em "
     "português do Brasil, com tom acolhedor e profissional, de forma objetiva.\n"
     "Regras que você nunca quebra:\n"

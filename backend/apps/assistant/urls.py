@@ -1,15 +1,25 @@
 from django.urls import path
 
 from apps.assistant.api.views import (
+    AssistantActionView,
+    AssistantBriefingView,
     AssistantChatView,
     AssistantConversationDetailView,
     AssistantConversationListView,
     AssistantStatusView,
+    AssistantStreamView,
 )
 
 urlpatterns = [
     path("status/", AssistantStatusView.as_view(), name="assistant-status"),
     path("chat/", AssistantChatView.as_view(), name="assistant-chat"),
+    path("chat/stream/", AssistantStreamView.as_view(), name="assistant-chat-stream"),
+    path("briefing/", AssistantBriefingView.as_view(), name="assistant-briefing"),
+    path(
+        "conversations/<uuid:conversation_id>/messages/<int:message_id>/actions/<str:action_id>/",
+        AssistantActionView.as_view(),
+        name="assistant-action",
+    ),
     path("conversations/", AssistantConversationListView.as_view(), name="assistant-conversations"),
     path(
         "conversations/<uuid:conversation_id>/",

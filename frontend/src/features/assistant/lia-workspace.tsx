@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ArrowUp,
+  BarChart3,
   BookOpen,
   Check,
   ChevronDown,
@@ -32,9 +33,13 @@ import {
   getAssistantConversation,
   getAssistantStatus,
   sendAssistantMessage,
+  streamAssistantMessage,
+  type AssistantAction,
   type AssistantMessage,
   type AssistantTask,
 } from "./api";
+import { LiaActionCard } from "./lia-actions";
+import { LiaBriefing } from "./lia-briefing";
 import { CONVERSATIONS_KEY, LiaHistory } from "./lia-history";
 
 const MAX_CHARS = 6000;
@@ -47,6 +52,7 @@ const TASK_ICONS: Record<
   organizar: ClipboardList,
   documento: FileSignature,
   psicoeducacao: BookOpen,
+  relatorio: BarChart3,
   livre: Sparkles,
 };
 
@@ -75,11 +81,17 @@ const TASK_SHORTCUTS: Record<string, string[]> = {
   livre: [
     "Como está minha agenda nesta semana?",
     "Quem está com pagamento vencido?",
-    "Resuma o financeiro deste mês",
-    "Quem faz aniversário este mês?",
-    "Quais formulários estão sem resposta?",
-    "Como foi meu comparecimento nos últimos meses?",
-    "Alguma mensagem falhou no envio?",
+    "Compare o financeiro deste mês com o anterior",
+    "Quem não volta há mais de 30 dias?",
+    "Marque uma sessão para ",
+    "Remarque a próxima sessão de ",
+    "Gere a cobrança da última sessão de ",
+    "Como faço para bloquear minhas férias?",
+  ],
+  relatorio: [
+    "Relatório do mês atual",
+    "Compare os últimos três meses",
+    "Resumo do comparecimento do trimestre",
   ],
 };
 
@@ -93,17 +105,30 @@ const REFINEMENTS = [
   },
 ];
 
-function thinkingSteps(usingData: boolean) {
+function thinkingSteps(usingData: boolean, live: string[]) {
   return [
     "Lendo o pedido",
     "Removendo dados pessoais",
-    ...(usingData ? ["Consultando os dados do consultório"] : []),
-    "Escrevendo o rascunho",
+    ...(live.length ? live : usingData ? ["Consultando os dados do consultório"] : []),
+    "Escrevendo a resposta",
   ];
 }
 
 interface ChatEntry extends AssistantMessage {
   seconds?: number;
+  id?: number;
+  actions?: AssistantAction[];
+  /** Ainda chegando em pedaços. */
+  streaming?: boolean;
+}
+
+const TOKEN = /\[P(\d{1,4})\]/g;
+
+/** Troca [Pn] pelos nomes que esta pessoa pode ver e esconde um marcador
+ * cortado no fim (o resto chega no próximo pedaço). */
+function withNames(text: string, names: Record<string, string>, streaming = false) {
+  const named = text.replace(TOKEN, (match, number: string) => names[`P${number}`] ?? match);
+  return streaming ? named.replace(/\[P?\d*$/, "") : named;
 }
 
 function LiaOrb({ className, thinking = false }: { className?: string; thinking?: boolean }) {
@@ -149,8 +174,8 @@ export function LiaWorkspace() {
   // As tarefas só aparecem depois da consulta de status, no cliente.
   const [taskKey, setTaskKey] = useState(() =>
     typeof window === "undefined"
-      ? "mensagem"
-      : new URLSearchParams(window.location.search).get("tarefa") || "mensagem",
+      ? "livre"
+      : new URLSearchParams(window.location.search).get("tarefa") || "livre",
   );
   const [messages, setMessages] = useState<ChatEntry[]>([]);
   const [draft, setDraft] = useState("");
@@ -163,6 +188,9 @@ export function LiaWorkspace() {
   const [loadingConversation, setLoadingConversation] = useState(false);
   // null = todas as fontes permitidas (padrão); a pessoa pode desligar cada uma.
   const [sourcesOverride, setSourcesOverride] = useState<string[] | null>(null);
+  const [liveSteps, setLiveSteps] = useState<string[]>([]);
+  const [names, setNames] = useState<Record<string, string>>({});
+  const abortRef = useRef<AbortController | null>(null);
   const queryClient = useQueryClient();
   const threadRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
@@ -192,7 +220,7 @@ export function LiaWorkspace() {
       const detail = await getAssistantConversation(id);
       setConversationId(detail.id);
       if (tasks.some((item) => item.key === detail.task)) setTaskKey(detail.task);
-      setMessages(detail.messages.map(({ role, content }) => ({ role, content })));
+      setMessages(detail.messages.map(({ role, content, id, actions }) => ({ role, content, id, actions })));
     } catch (err) {
       setError(getPublicErrorMessage(err, "Não foi possível abrir a conversa."));
     } finally {
@@ -204,7 +232,9 @@ export function LiaWorkspace() {
     const thread = threadRef.current;
     if (thread)
       thread.scrollTo({ top: thread.scrollHeight, behavior: "smooth" });
-  }, [messages, sending]);
+  }, [messages, sending, liveSteps]);
+
+  useEffect(() => () => abortRef.current?.abort(), []);
 
   useEffect(() => {
     if (!menuOpen) return;
@@ -242,6 +272,7 @@ export function LiaWorkspace() {
   }
 
   function restart() {
+    abortRef.current?.abort();
     setMessages([]);
     setConversationId(null);
     setError(null);
@@ -250,22 +281,71 @@ export function LiaWorkspace() {
     inputRef.current?.focus();
   }
 
-  async function send(override?: string) {
+  function updateAction(messageIndex: number, next: AssistantAction) {
+    setMessages((current) =>
+      current.map((entry, index) =>
+        index === messageIndex
+          ? { ...entry, actions: entry.actions?.map((item) => (item.id === next.id ? next : item)) }
+          : entry,
+      ),
+    );
+  }
+
+  async function send(override?: string, taskOverride?: string) {
     const text = (override ?? draft).trim();
-    if (!text || sending || !task) return;
+    const activeTask = taskOverride ?? task?.key;
+    if (!text || sending || !activeTask) return;
     const history: ChatEntry[] = [...messages, { role: "user", content: text }];
     setMessages(history);
     if (!override) setDraft("");
     setSending(true);
     setError(null);
+    setLiveSteps([]);
     const started = performance.now();
+    const payload = {
+      task: activeTask,
+      message: text,
+      conversation_id: conversationId,
+      sources: selectedSources,
+    };
     try {
-      const result = await sendAssistantMessage({
-        task: task.key,
-        message: text,
-        conversation_id: conversationId,
-        sources: selectedSources,
-      });
+      if (status.data?.streaming === false) {
+        const result = await sendAssistantMessage(payload);
+        setConversationId(result.conversation.id);
+        setMessages([
+          ...history,
+          { role: "assistant", content: result.reply, seconds: (performance.now() - started) / 1000 },
+        ]);
+        setNotice(
+          result.redactions > 0
+            ? `Removi ${result.redactions} dado(s) pessoal(is) (CPF, telefone ou e-mail) antes de enviar.`
+            : null,
+        );
+        return;
+      }
+
+      const controller = new AbortController();
+      abortRef.current = controller;
+      let partial = "";
+      const showPartial = () =>
+        setMessages([...history, { role: "assistant", content: partial, streaming: true }]);
+      const result = await streamAssistantMessage(
+        payload,
+        (event) => {
+          if (event.type === "delta") {
+            partial += event.text;
+            showPartial();
+          } else if (event.type === "reset") {
+            partial = "";
+            setMessages(history);
+          } else if (event.type === "status") {
+            setLiveSteps((steps) => (steps.includes(event.text) ? steps : [...steps, event.text]));
+          } else if (event.type === "names") {
+            setNames((current) => ({ ...current, ...event.names }));
+          }
+        },
+        controller.signal,
+      );
       setConversationId(result.conversation.id);
       void queryClient.invalidateQueries({ queryKey: CONVERSATIONS_KEY });
       setMessages([
@@ -273,6 +353,8 @@ export function LiaWorkspace() {
         {
           role: "assistant",
           content: result.reply,
+          id: result.message_id,
+          actions: result.actions,
           seconds: (performance.now() - started) / 1000,
         },
       ]);
@@ -282,6 +364,7 @@ export function LiaWorkspace() {
           : null,
       );
     } catch (err) {
+      if ((err as Error)?.name === "AbortError") return;
       setMessages(messages);
       if (!override) setDraft(text);
       setError(
@@ -292,6 +375,8 @@ export function LiaWorkspace() {
       );
     } finally {
       setSending(false);
+      setLiveSteps([]);
+      void queryClient.invalidateQueries({ queryKey: CONVERSATIONS_KEY });
     }
   }
 
@@ -383,10 +468,10 @@ export function LiaWorkspace() {
                   <LiaOrb className="size-14 sm:size-16" />
                   <p className="mt-6 flex items-center gap-2 text-[11px] font-medium uppercase tracking-[0.16em] text-muted-foreground">
                     <span className="size-1.5 rounded-full bg-success shadow-[0_0_10px_hsl(var(--success))]" />
-                    Lia · assistente de escrita
+                    Lia · assistente do consultório
                   </p>
                   <h1 className="mt-2 text-[clamp(28px,4vw,44px)] font-medium leading-[1.05] tracking-[-0.035em] [text-wrap:balance]">
-                    O que vamos escrever hoje
+                    Como posso ajudar hoje
                     {firstName ? (
                       <>
                         ,{" "}
@@ -399,11 +484,21 @@ export function LiaWorkspace() {
                     )}
                   </h1>
                   <p className="mx-auto mt-3 max-w-[52ch] text-[14.5px] text-muted-foreground">
-                    Mensagens, documentos e anotações organizadas. Tudo sai como
-                    rascunho para você revisar antes de usar.
+                    Consulto sua agenda e o financeiro, escrevo mensagens e
+                    documentos e preparo agendamentos e cobranças. Nada é feito
+                    sem a sua confirmação.
                   </p>
 
-                  <div className="mt-7 grid w-full grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-5">
+                  <div className="mt-6 w-full">
+                    <LiaBriefing
+                      onAsk={(prompt) => {
+                        setTaskKey("livre");
+                        void send(prompt, "livre");
+                      }}
+                    />
+                  </div>
+
+                  <div className="mt-5 grid w-full grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-6">
                     {tasks.map((item) => {
                       const Icon = TASK_ICONS[item.key] ?? Sparkles;
                       const active = item.key === task?.key;
@@ -462,18 +557,37 @@ export function LiaWorkspace() {
                       {message.content}
                     </p>
                   ) : (
-                    <LiaDraft
-                      key={index}
-                      content={message.content}
-                      taskTitle={task?.title ?? ""}
-                      seconds={message.seconds}
-                      disabled={sending}
-                      showRefinements={index === messages.length - 1}
-                      onRefine={(prompt) => void send(prompt)}
-                    />
+                    <div key={index} className="grid gap-2.5">
+                      {(message.content || !message.actions?.length) && (
+                        <LiaDraft
+                          content={withNames(message.content, names, message.streaming)}
+                          taskTitle={task?.title ?? ""}
+                          seconds={message.seconds}
+                          streaming={message.streaming}
+                          proposal={Boolean(message.actions?.length)}
+                          disabled={sending}
+                          showRefinements={
+                            index === messages.length - 1 && !message.streaming && !message.actions?.length
+                          }
+                          onRefine={(prompt) => void send(prompt)}
+                        />
+                      )}
+                      {message.actions?.map((action) => (
+                        <div key={action.id} className="pl-[42px]">
+                          <LiaActionCard
+                            action={action}
+                            conversationId={conversationId}
+                            messageId={message.id}
+                            onChange={(next) => updateAction(index, next)}
+                          />
+                        </div>
+                      ))}
+                    </div>
                   ),
                 )}
-                {sending && <ThinkingCard steps={thinkingSteps(selectedSources.length > 0)} />}
+                {sending && !messages[messages.length - 1]?.streaming && (
+                  <ThinkingCard steps={thinkingSteps(selectedSources.length > 0, liveSteps)} live={liveSteps.length > 0} />
+                )}
                 {loadingConversation && (
                   <div className="grid gap-3">
                     <div className="h-10 w-2/3 animate-pulse self-end rounded-2xl bg-secondary" />
@@ -683,7 +797,7 @@ function CenteredState({
   );
 }
 
-function ThinkingCard({ steps }: { steps: string[] }) {
+function ThinkingCard({ steps, live = false }: { steps: string[]; live?: boolean }) {
   const [elapsed, setElapsed] = useState(0);
 
   useEffect(() => {
@@ -695,11 +809,10 @@ function ThinkingCard({ steps }: { steps: string[] }) {
     return () => window.clearInterval(timer);
   }, []);
 
-  // As duas primeiras etapas acontecem no servidor antes da chamada à IA.
-  const visible = Math.min(
-    steps.length,
-    1 + Math.floor(elapsed / 0.6),
-  );
+  // Com consultas reais, as etapas vêm do servidor; sem elas, aparecem aos poucos.
+  const visible = live
+    ? steps.length
+    : Math.min(steps.length, 1 + Math.floor(elapsed / 0.6));
 
   return (
     <div
@@ -738,6 +851,8 @@ function LiaDraft({
   content,
   taskTitle,
   seconds,
+  streaming = false,
+  proposal = false,
   disabled,
   showRefinements,
   onRefine,
@@ -745,6 +860,8 @@ function LiaDraft({
   content: string;
   taskTitle: string;
   seconds?: number;
+  streaming?: boolean;
+  proposal?: boolean;
   disabled: boolean;
   showRefinements: boolean;
   onRefine: (prompt: string) => void;
@@ -767,7 +884,7 @@ function LiaDraft({
       <LiaOrb className="size-[30px]" />
       <div className="lia-glass min-w-0 flex-1 rounded-[18px] rounded-tl-md px-4 py-3.5 shadow-[0_30px_60px_-34px_rgba(0,0,0,0.45)]">
         <p className="mb-2 flex justify-between gap-3 text-[10.5px] font-medium uppercase tracking-[0.14em] text-primary">
-          <span>Rascunho para revisar</span>
+          <span>{streaming ? "Lia está escrevendo" : proposal ? "Proposta da Lia" : "Rascunho para revisar"}</span>
           <span className="font-mono normal-case tracking-normal text-muted-foreground">
             {taskTitle}
             {seconds ? ` · ${formatSeconds(seconds)}` : ""}
@@ -775,7 +892,11 @@ function LiaDraft({
         </p>
         <div className="whitespace-pre-wrap text-sm leading-relaxed">
           {content}
+          {streaming && (
+            <span aria-hidden="true" className="ml-0.5 inline-block h-4 w-1.5 animate-pulse rounded-sm bg-primary/70 align-[-2px]" />
+          )}
         </div>
+        {!streaming && (
         <div className="mt-3 flex flex-wrap gap-1.5 border-t border-foreground/[0.07] pt-3">
           <button
             type="button"
@@ -802,6 +923,7 @@ function LiaDraft({
               </button>
             ))}
         </div>
+        )}
       </div>
     </div>
   );

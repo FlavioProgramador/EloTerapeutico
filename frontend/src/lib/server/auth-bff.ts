@@ -361,6 +361,16 @@ export async function backendResponseToNext(
   headers.set("cache-control", "no-store");
   headers.set("x-content-type-options", "nosniff");
 
+  // Respostas em tempo real (a Lia escrevendo): repassa o fluxo sem acumular.
+  const contentType = backendResponse.headers.get("content-type") || "";
+  if (contentType.toLowerCase().startsWith("text/event-stream") && backendResponse.body) {
+    headers.set("x-accel-buffering", "no");
+    return new NextResponse(backendResponse.body, {
+      status: backendResponse.status,
+      headers,
+    });
+  }
+
   const body =
     backendResponse.status === 204 || backendResponse.status === 304
       ? null

@@ -302,6 +302,11 @@ ASSISTANT_BASE_URL = env("ASSISTANT_BASE_URL", default="")
 ASSISTANT_FALLBACK_MODELS = env("ASSISTANT_FALLBACK_MODELS", default="")
 ASSISTANT_TIMEOUT_SECONDS = env.int("ASSISTANT_TIMEOUT_SECONDS", default=40)
 ASSISTANT_RATE_LIMIT = env("ASSISTANT_RATE_LIMIT", default="30/h")
+# Ferramentas: a Lia consulta dados sob demanda e propõe ações (que o
+# terapeuta confirma). Modelos sem suporte voltam sozinhos ao resumo fixo.
+ASSISTANT_TOOLS_ENABLED = env.bool("ASSISTANT_TOOLS_ENABLED", default=True)
+# Resposta aparecendo enquanto é escrita (Server-Sent Events).
+ASSISTANT_STREAMING = env.bool("ASSISTANT_STREAMING", default=True)
 # Liga a Lia só para planos com o recurso "IA". Desligar libera para todos.
 ASSISTANT_REQUIRE_PLAN_FEATURE = env.bool("ASSISTANT_REQUIRE_PLAN_FEATURE", default=True)
 
