@@ -7,6 +7,11 @@ import type {
   PatientFormRequest,
   PatientProfessionalOption,
 } from "../types/patient-form.types";
+import type {
+  IssuedRegistrationLink,
+  RegistrationReview,
+  RegistrationStatus,
+} from "../types/registration.types";
 
 export interface PatientFilters {
   search?: string;
@@ -74,11 +79,46 @@ export const patientsService = {
     return response.data;
   },
 
+  registrationStatus: async (id: number): Promise<RegistrationStatus> => {
+    const response = await api.get<RegistrationStatus>(
+      `patients/${id}/registration-link/`,
+    );
+    return response.data;
+  },
+
+  /** Gera um link novo; o anterior deixa de funcionar. */
   createRegistrationLink: async (
     id: number,
-  ): Promise<{ path: string; expires_at: string }> => {
-    const response = await api.post<{ path: string; expires_at: string }>(
+  ): Promise<IssuedRegistrationLink> => {
+    const response = await api.post<IssuedRegistrationLink>(
       `patients/${id}/registration-link/`,
+    );
+    return response.data;
+  },
+
+  sendRegistrationLinkEmail: async (id: number, token: string) => {
+    const response = await api.post<{
+      communication_id: string;
+      status: string;
+    }>(`patients/${id}/registration-link-email/`, { token });
+    return response.data;
+  },
+
+  registrationSubmission: async (id: number): Promise<RegistrationReview> => {
+    const response = await api.get<RegistrationReview>(
+      `patients/${id}/registration-submission/`,
+    );
+    return response.data;
+  },
+
+  reviewRegistrationSubmission: async (
+    id: number,
+    submissionId: number,
+    decision: "apply" | "discard",
+  ): Promise<RegistrationStatus> => {
+    const response = await api.post<RegistrationStatus>(
+      `patients/${id}/registration-submission-review/`,
+      { submission_id: submissionId, decision },
     );
     return response.data;
   },

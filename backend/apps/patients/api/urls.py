@@ -8,6 +8,10 @@ from apps.patients.api.serializers.list_serializers import PatientReferenceListS
 from apps.patients.api.views.dashboard_actions import PatientDashboardActions
 from apps.patients.api.views.export_actions import PatientExportActions
 from apps.patients.api.views.patient_viewset import PatientViewSet
+from apps.patients.api.views.registration_public import (
+    PatientRegistrationPublicContextView,
+    PatientRegistrationPublicSubmitView,
+)
 from apps.patients.api.views.reminder_view import PatientReminderView
 from apps.patients.selectors.dashboard_queries import annotate_dashboard, annotate_essential, annotate_list
 from apps.patients.selectors.patients import patients_accessible_to
@@ -58,6 +62,17 @@ router = DefaultRouter()
 router.register(r"", PatientDashboardViewSet, basename="patient")
 
 urlpatterns = [
+    # Link de cadastro: rotas públicas (token no corpo, nunca na URL).
+    path(
+        "registration/public/context/",
+        PatientRegistrationPublicContextView.as_view(),
+        name="patient-registration-public-context",
+    ),
+    path(
+        "registration/public/submit/",
+        PatientRegistrationPublicSubmitView.as_view(),
+        name="patient-registration-public-submit",
+    ),
     path(
         "<int:pk>/reminders/",
         PatientReminderView.as_view(),
