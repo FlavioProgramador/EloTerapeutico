@@ -3,9 +3,9 @@
 import { ChevronDown, Search, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { AgendaPagination, AppointmentStatus } from "../types";
+import { fieldControlClass } from "@/lib/form-styles";
 
-export const fieldClass =
-  "h-10 w-full rounded-2xl border border-border bg-card shadow-[0_1px_0_rgba(0,0,0,0.03),0_12px_32px_-24px_rgba(0,0,0,0.28)] px-3 text-sm text-foreground outline-none transition focus:border-brand focus:ring-4 focus:ring-brand/15 disabled:cursor-not-allowed disabled:opacity-60";
+export const fieldClass = fieldControlClass;
 
 export function Toolbar({ children }: { children: React.ReactNode }) {
   return (

@@ -42,6 +42,7 @@ import type {
   UpdateChannelConfigurationPayload,
 } from "./types";
 import { useConfirm } from "@/components/ui/confirm-dialog";
+import { fieldControlClass } from "@/lib/form-styles";
 
 const steps = [
   "Provedor",
@@ -354,8 +355,7 @@ export function ChannelConfigurationModal({
       : (metadata[field.name] ?? field.default ?? "");
     const fieldId = `channel-field-${field.name}`;
     const hintId = configuredSecret ? `${fieldId}-configured` : undefined;
-    const commonClass =
-      "h-11 w-full rounded-lg border border-input bg-background px-3 text-base text-foreground outline-none transition focus:border-primary focus:ring-4 focus:ring-primary-soft";
+    const commonClass = fieldControlClass;
 
     return (
       <div key={field.name} className="grid gap-2">
@@ -690,7 +690,7 @@ export function ChannelConfigurationModal({
               </label>
               <input
                 id="communication-test-destination"
-                className="mt-2 h-11 w-full rounded-lg border border-input bg-background px-3 text-base font-normal text-foreground outline-none transition focus:border-primary focus:ring-4 focus:ring-primary-soft"
+                className={cn(fieldControlClass, "mt-2 font-normal")}
                 value={testDestination}
                 disabled={pending}
                 autoComplete="off"

@@ -6,6 +6,8 @@ import {
   PATIENT_FILTER_SELECTS,
   type PatientListFilters,
 } from "./patient-list-config";
+import { fieldControlClass } from "@/lib/form-styles";
+import { cn } from "@/lib/utils";
 
 interface Props {
   filters: PatientListFilters;
@@ -74,7 +76,7 @@ export function PatientFilterPanel({
                   event.target.value as PatientListFilters[typeof key],
                 )
               }
-              className="h-10 w-full rounded-md border border-border bg-background px-3 text-xs font-normal text-foreground"
+              className={cn(fieldControlClass, "font-normal")}
             >
               {options.map(([value, text]) => (
                 <option key={value} value={value}>
@@ -95,7 +97,7 @@ export function PatientFilterPanel({
                 update("therapist", event.target.value.replace(/\D/g, ""))
               }
               placeholder="ID do profissional"
-              className="h-10 w-full rounded-md border border-border bg-background px-3 text-xs font-normal text-foreground"
+              className={cn(fieldControlClass, "font-normal")}
             />
           </label>
         )}
@@ -111,7 +113,7 @@ export function PatientFilterPanel({
               value={String(filters[key])}
               onChange={(event) => update(key, event.target.value)}
               placeholder={placeholder}
-              className="h-10 w-full rounded-md border border-border bg-background px-3 text-xs font-normal text-foreground"
+              className={cn(fieldControlClass, "font-normal")}
             />
           </label>
         ))}

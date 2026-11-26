@@ -10,10 +10,11 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { PROVIDER_LOGOS } from "@/features/auth/components/social-login";
 import { api } from "@/lib/api";
 import { getPublicErrorMessage } from "@/lib/errors/public-error";
+import { fieldControlClass } from "@/lib/form-styles";
+import { cn } from "@/lib/utils";
 
 const card = "rounded-xl border border-border bg-card p-5 shadow-sm sm:p-6";
-const inputClass =
-  "h-11 w-full rounded-xl border border-border bg-background px-3.5 text-sm outline-none transition focus:border-brand focus:ring-4 focus:ring-brand/15";
+const inputClass = fieldControlClass;
 const dateFormat = new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric" });
 
 interface ConnectedAccount {
@@ -213,7 +214,7 @@ export function PrivacyPanel() {
                 <span className="font-medium text-foreground/80">
                   Motivo <span className="font-normal text-muted-foreground">(opcional)</span>
                 </span>
-                <textarea className={`${inputClass} h-20 py-2.5`} maxLength={1000} value={reason} onChange={(event) => setReason(event.target.value)} />
+                <textarea className={cn(inputClass, "h-20 py-2.5")} maxLength={1000} value={reason} onChange={(event) => setReason(event.target.value)} />
               </label>
               {error && <p className="text-sm text-danger">{error}</p>}
               <div className="flex flex-wrap gap-2">

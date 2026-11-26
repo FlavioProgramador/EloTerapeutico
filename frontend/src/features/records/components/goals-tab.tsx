@@ -18,7 +18,7 @@ import {
 
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
-import { cn } from "@/lib/utils";
+import { cn, todayISO } from "@/lib/utils";
 import type {
   GoalPriority,
   GoalStatus,
@@ -26,6 +26,7 @@ import type {
   TreatmentGoal,
 } from "../types";
 import { useConfirm } from "@/components/ui/confirm-dialog";
+import { fieldControlClass } from "@/lib/form-styles";
 
 interface GoalsTabProps {
   goals: TreatmentGoal[];
@@ -48,7 +49,7 @@ const emptyGoal: Partial<TreatmentGoal> = {
   strategies: "",
   evaluation_criteria: "",
   observations: "",
-  start_date: new Date().toISOString().slice(0, 10),
+  start_date: todayISO(),
   target_date: null,
   evolutions: [],
 };
@@ -500,7 +501,7 @@ export function GoalsTab({
               id={titleId}
               value={draft.title ?? ""}
               onChange={(event) => setDraft((current) => ({ ...current, title: event.target.value }))}
-              className="h-10 w-full rounded-md border border-border bg-background px-3 text-xs text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+              className={fieldControlClass}
             />
           </div>
           <div className="space-y-1.5 sm:col-span-2">
@@ -523,7 +524,7 @@ export function GoalsTab({
               id={categoryId}
               value={draft.category ?? ""}
               onChange={(event) => setDraft((current) => ({ ...current, category: event.target.value }))}
-              className="h-10 w-full rounded-md border border-border bg-background px-3 text-xs text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+              className={fieldControlClass}
             />
           </div>
           <div className="space-y-1.5">
@@ -534,7 +535,7 @@ export function GoalsTab({
               id={priorityId}
               value={draft.priority ?? "medium"}
               onChange={(event) => setDraft((current) => ({ ...current, priority: event.target.value as GoalPriority }))}
-              className="h-10 w-full rounded-md border border-border bg-background px-3 text-xs text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+              className={fieldControlClass}
             >
               <option value="low">Baixa</option>
               <option value="medium">Média</option>
@@ -550,7 +551,7 @@ export function GoalsTab({
               type="date"
               value={draft.start_date ?? ""}
               onChange={(event) => setDraft((current) => ({ ...current, start_date: event.target.value }))}
-              className="h-10 w-full rounded-md border border-border bg-background px-3 text-xs text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+              className={fieldControlClass}
             />
           </div>
           <div className="space-y-1.5">
@@ -562,7 +563,7 @@ export function GoalsTab({
               type="date"
               value={draft.target_date ?? ""}
               onChange={(event) => setDraft((current) => ({ ...current, target_date: event.target.value || null }))}
-              className="h-10 w-full rounded-md border border-border bg-background px-3 text-xs text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+              className={fieldControlClass}
             />
           </div>
           <div className="space-y-1.5">
@@ -573,7 +574,7 @@ export function GoalsTab({
               id={statusId}
               value={draft.status ?? "active"}
               onChange={(event) => setDraft((current) => ({ ...current, status: event.target.value as GoalStatus }))}
-              className="h-10 w-full rounded-md border border-border bg-background px-3 text-xs text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+              className={fieldControlClass}
             >
               <option value="active">Em andamento</option>
               <option value="paused">Pausada</option>

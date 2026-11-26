@@ -6,6 +6,8 @@ import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
 import type { Patient } from "@/types";
 import type { DocumentTemplate, GeneratedDocument } from "../types";
+import { PatientCombobox } from "@/features/patients/components/patient-combobox";
+import { fieldControlClass } from "@/lib/form-styles";
 
 interface Props {
   open: boolean;
@@ -25,8 +27,7 @@ interface Props {
   ) => Promise<GeneratedDocument | void>;
 }
 
-const fieldClass =
-  "h-10 w-full rounded-lg border border-border bg-background px-3 text-sm text-foreground outline-none focus:border-primary focus:ring-2 focus:ring-primary/20";
+const fieldClass = fieldControlClass;
 
 export function GenerateDocumentModal({
   open,
@@ -45,7 +46,6 @@ export function GenerateDocumentModal({
   const [pendingAction, setPendingAction] = useState<"draft" | "pdf" | null>(null);
 
   const baseId = useId();
-  const patientFieldId = `${baseId}-patient`;
   const templateFieldId = `${baseId}-template`;
   const titleFieldId = `${baseId}-title`;
   const localFieldId = `${baseId}-local`;
@@ -94,24 +94,13 @@ export function GenerateDocumentModal({
       className="max-w-xl"
     >
       <div className="space-y-4">
-        <div className="space-y-1.5">
-          <label htmlFor={patientFieldId} className="block text-xs font-semibold text-foreground">
-            Paciente <span className="text-danger">*</span>
-          </label>
-          <select
-            id={patientFieldId}
-            className={fieldClass}
-            value={patientId}
-            onChange={(event) => setPatientId(event.target.value)}
-          >
-            <option value="">Selecione um paciente</option>
-            {patients.map((patient) => (
-              <option key={patient.id} value={patient.id}>
-                {patient.social_name || patient.full_name}
-              </option>
-            ))}
-          </select>
-        </div>
+        <PatientCombobox
+          label="Paciente"
+          required
+          patients={patients}
+          value={patientId}
+          onChange={(id) => setPatientId(id === undefined ? "" : String(id))}
+        />
         <div className="space-y-1.5">
           <label htmlFor={templateFieldId} className="block text-xs font-semibold text-foreground">
             Template <span className="text-danger">*</span>

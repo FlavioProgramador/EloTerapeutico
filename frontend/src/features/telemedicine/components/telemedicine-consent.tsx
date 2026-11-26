@@ -5,6 +5,7 @@ import { Headphones, ShieldCheck, VideoOff } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import type { TelemedicinePublicContext } from "../types";
+import { fieldControlClass } from "@/lib/form-styles";
 
 interface TelemedicineConsentProps {
   context: TelemedicinePublicContext;
@@ -52,7 +53,7 @@ export function TelemedicineConsent({
           onChange={(event) => setGuardianName(event.target.value)}
           maxLength={180}
           autoComplete="name"
-          className="h-10 w-full rounded-lg border border-border bg-background px-3 text-sm"
+          className={fieldControlClass}
           placeholder="Deixe em branco quando não se aplicar"
         />
       </label>

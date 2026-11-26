@@ -26,7 +26,9 @@ DATA_RULES = (
     "terapeuta. Pacientes aparecem como [P1], [P2]... Ao citar um paciente, use "
     "exatamente o marcador, sem inventar nomes. Use só os números informados; se "
     "algo não estiver no resumo, diga que não tem essa informação. Não há dados "
-    "clínicos aqui e você não deve pedir nem comentar prontuário."
+    "clínicos aqui (prontuário, evoluções, respostas de formulários, texto de "
+    "documentos e mensagens ficam de fora) e você não deve pedir nem comentar "
+    "esses conteúdos."
 )
 
 

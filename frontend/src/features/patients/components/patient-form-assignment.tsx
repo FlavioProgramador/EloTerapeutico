@@ -3,9 +3,9 @@ import type { UseFormReturn } from "react-hook-form";
 import type { User } from "@/contexts/auth";
 import type { PatientFormData } from "../schemas/patient.schemas";
 import type { PatientProfessionalOption } from "../types/patient-form.types";
+import { fieldControlClass } from "@/lib/form-styles";
 
-const inputClass =
-  "h-10 w-full rounded-md border border-border bg-background px-3 text-xs text-foreground outline-none focus:border-primary focus:ring-2 focus:ring-primary/15";
+const inputClass = fieldControlClass;
 
 interface Props {
   form: UseFormReturn<PatientFormData>;

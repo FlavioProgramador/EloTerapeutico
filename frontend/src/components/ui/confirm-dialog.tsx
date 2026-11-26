@@ -5,6 +5,7 @@ import { AlertTriangle, CircleHelp } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { fieldControlClass } from "@/lib/form-styles";
 
 /**
  * Substitui window.confirm/window.prompt por um diálogo no visual do app.
@@ -221,7 +222,7 @@ function ConfirmDialog({
                     value={text}
                     onChange={(event) => setText(event.target.value)}
                     required
-                    className="h-10 w-full rounded-lg border border-border bg-background px-3 text-sm text-text-primary outline-none focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/20"
+                    className={fieldControlClass}
                   />
                 </div>
               ) : null}

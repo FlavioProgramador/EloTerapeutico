@@ -10,6 +10,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { api } from "@/lib/api";
 import { getPublicErrorMessage } from "@/lib/errors/public-error";
 import { cn } from "@/lib/utils";
+import { fieldControlClass } from "@/lib/form-styles";
 
 interface MfaStatus {
   enabled: boolean;
@@ -25,8 +26,7 @@ interface SetupData {
 }
 
 const QUERY_KEY = ["auth", "mfa"] as const;
-const inputClass =
-  "h-11 w-full rounded-xl border border-border bg-background px-3.5 text-sm outline-none transition focus:border-brand focus:ring-4 focus:ring-brand/15";
+const inputClass = fieldControlClass;
 
 function SmallField({
   label,

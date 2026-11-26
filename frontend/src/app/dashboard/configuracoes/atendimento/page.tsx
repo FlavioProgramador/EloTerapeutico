@@ -7,6 +7,7 @@ import { Loader2, Save, ShieldCheck, Video } from "lucide-react";
 import { useOrganization } from "@/contexts/organization";
 import { OrganizationSettingsLayout } from "@/features/organizations/components/settings-layout";
 import { api } from "@/lib/api";
+import { fieldControlClass } from "@/lib/form-styles";
 
 interface AttendanceSettings {
   default_timezone: string;
@@ -140,7 +141,7 @@ export default function AttendanceSettingsPage() {
                     [name]: Number(event.target.value),
                   }))
                 }
-                className="h-10 w-full rounded-lg border border-border bg-background px-3 text-sm disabled:opacity-60"
+                className={fieldControlClass}
               />
             </label>
           ))}
@@ -219,7 +220,7 @@ export default function AttendanceSettingsPage() {
                   business_name_on_documents: event.target.value,
                 }))
               }
-              className="h-10 w-full rounded-lg border border-border bg-background px-3 text-sm disabled:opacity-60"
+              className={fieldControlClass}
             />
           </label>
           <div className="flex items-center gap-3 md:col-span-2">

@@ -12,6 +12,8 @@ import {
   Loader2,
   ShieldCheck,
 } from "lucide-react";
+import { fieldControlClass } from "@/lib/form-styles";
+import { cn } from "@/lib/utils";
 
 const API_URL =
   process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000/api/v1/";
@@ -54,8 +56,7 @@ const appointmentActions = {
     icon: Clock3,
   },
 } as const;
-const inputClass =
-  "mt-2 min-h-11 w-full rounded-xl border border-border bg-background px-3 py-2 text-sm outline-none focus:border-primary";
+const inputClass = cn("mt-2", fieldControlClass);
 
 function Field({
   field,
@@ -70,7 +71,7 @@ function Field({
   if (field.type === "long_text")
     return (
       <textarea
-        className={`${inputClass} min-h-28`}
+        className={cn(inputClass, "min-h-28")}
         required={field.required}
         placeholder={field.placeholder}
         value={String(value ?? "")}

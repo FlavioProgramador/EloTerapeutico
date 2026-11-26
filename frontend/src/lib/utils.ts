@@ -74,3 +74,11 @@ export function getInitials(name: string): string {
   if (parts.length === 1) return parts[0][0].toUpperCase();
   return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
 }
+
+/** Data de hoje no fuso de quem usa (AAAA-MM-DD). toISOString usaria UTC e
+ * viraria "amanhã" depois das 21h no Brasil. */
+export function todayISO(date = new Date()): string {
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${date.getFullYear()}-${month}-${day}`;
+}

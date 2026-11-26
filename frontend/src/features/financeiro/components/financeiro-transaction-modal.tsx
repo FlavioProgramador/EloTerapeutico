@@ -1,11 +1,22 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useEffect } from "react";
+import { useEffect, useId } from "react";
 import { useForm, useWatch } from "react-hook-form";
+import { ArrowDownLeft, ArrowUpRight } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { CurrencyInput } from "@/components/ui/currency-input";
 import { Input, Textarea } from "@/components/ui/input";
+import { formatBRL, parseMoney, toApiMoney, toInputMoney } from "@/lib/money";
+import {
+  ChipGroup,
+  ChoiceCards,
+  FormSection,
+  SwitchRow,
+  fieldSelectClass,
+  relativeDueLabel,
+} from "@/components/ui/form-kit";
 import { Modal } from "@/components/ui/modal";
 import type { FinancialTransaction, Patient } from "@/types";
 
@@ -17,6 +28,8 @@ import {
   transactionSchema,
   type TransactionFormData,
 } from "../schemas/transaction.schemas";
+import { PatientCombobox } from "@/features/patients/components/patient-combobox";
+import { todayISO } from "@/lib/utils";
 
 interface Props {
   open: boolean;
@@ -38,7 +51,7 @@ export function FinanceiroTransactionModal({
   const createMutation = useCreateTransaction();
   const updateMutation = useUpdateTransaction(transaction?.id ?? 0);
   const mutation = isEditing ? updateMutation : createMutation;
-  const today = new Date().toISOString().slice(0, 10);
+  const today = todayISO();
   const form = useForm<TransactionFormData>({
     resolver: zodResolver(transactionSchema),
     defaultValues: {
@@ -56,13 +69,33 @@ export function FinanceiroTransactionModal({
   });
   const status = useWatch({ control: form.control, name: "status" });
   const formType = useWatch({ control: form.control, name: "type" });
+  const category = useWatch({ control: form.control, name: "category" });
+  const amountText = useWatch({ control: form.control, name: "amount" });
+  const dueDate = useWatch({ control: form.control, name: "due_date" });
+  const description = useWatch({ control: form.control, name: "description" });
+  const paymentMethodId = useId();
+  const amountValue = parseMoney(amountText ?? "");
+  const canSubmit = Boolean(amountValue && amountValue > 0 && description?.trim() && dueDate);
+  const categoryOptions = (
+    formType === "income"
+      ? [
+          { value: "session", label: "Sessão" },
+          { value: "subscription", label: "Mensalidade" },
+          { value: "material", label: "Material" },
+          { value: "other", label: "Outros" },
+        ]
+      : [
+          { value: "material", label: "Material" },
+          { value: "other", label: "Outros" },
+        ]
+  ) as Array<{ value: TransactionFormData["category"]; label: string }>;
 
   useEffect(() => {
     if (open && transaction && transaction.status !== "refunded") {
       form.reset({
         type: transaction.type,
         category: transaction.category,
-        amount: String(transaction.amount).replace(".", ","),
+        amount: toInputMoney(transaction.amount),
         status: transaction.status,
         due_date: transaction.due_date,
         payment_method: transaction.payment_method ?? "uninformed",
@@ -96,7 +129,7 @@ export function FinanceiroTransactionModal({
     run(
       {
         ...data,
-        amount: Number(data.amount.replace(",", ".")),
+        amount: Number(toApiMoney(data.amount)),
         patient: data.patient ? Number(data.patient) : undefined,
         appointment: data.appointment ? Number(data.appointment) : undefined,
         payment_date:
@@ -114,150 +147,167 @@ export function FinanceiroTransactionModal({
       description={
         isEditing
           ? "Ajuste os dados do lançamento."
-          : mode === "income"
-          ? "Registre uma receita ou cobrança a receber."
-          : "Registre uma despesa ou conta a pagar."
+          : "Campos com * são obrigatórios. Você pode editar depois."
       }
     >
-      <form className="space-y-4" onSubmit={submit}>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Input
-            label="Valor (R$)"
-            inputMode="decimal"
-            placeholder="0,00"
-            error={form.formState.errors.amount?.message}
-            {...form.register("amount")}
+      <form noValidate onSubmit={submit}>
+        <FormSection step={1} title="O que é">
+          <ChoiceCards
+            label="Tipo de lançamento"
+            value={formType}
+            onChange={(next) => {
+              form.setValue("type", next, { shouldDirty: true });
+              if (next === "expense" && (category === "session" || category === "subscription")) {
+                form.setValue("category", "other");
+              }
+              if (next === "expense") form.setValue("patient", "");
+            }}
+            options={[
+              {
+                value: "income",
+                title: "Receita",
+                description: "Dinheiro que entra",
+                icon: <ArrowDownLeft className="h-4 w-4" aria-hidden="true" />,
+                tone: "bg-success-soft text-success",
+              },
+              {
+                value: "expense",
+                title: "Despesa",
+                description: "Dinheiro que sai",
+                icon: <ArrowUpRight className="h-4 w-4" aria-hidden="true" />,
+                tone: "bg-danger-soft text-danger",
+              },
+            ]}
           />
-          <Input
-            label="Data de vencimento"
-            type="date"
-            error={form.formState.errors.due_date?.message}
-            {...form.register("due_date")}
-          />
-        </div>
+          <div className="grid content-start gap-1.5">
+            <span className="text-sm font-medium text-foreground">Categoria</span>
+            <ChipGroup
+              label="Categoria"
+              value={category}
+              onChange={(next) => form.setValue("category", next, { shouldDirty: true })}
+              options={categoryOptions}
+            />
+          </div>
+        </FormSection>
 
-        <label className="block space-y-1.5 text-sm font-semibold">
-          Tipo
-          <select
-            className="h-11 w-full rounded-lg border border-input bg-card px-3"
-            {...form.register("type")}
-          >
-            <option value="income">Receita (A receber)</option>
-            <option value="expense">Despesa (A pagar)</option>
-          </select>
-        </label>
-
-        <label className="block space-y-1.5 text-sm font-semibold">
-          Categoria
-          <select
-            className="h-11 w-full rounded-lg border border-input bg-card px-3"
-            {...form.register("category")}
-          >
-            {formType === "income" && (
-              <option value="session">Sessão terapêutica</option>
-            )}
-            {formType === "income" && (
-              <option value="subscription">Mensalidade</option>
-            )}
-            <option value="material">Material</option>
-            <option value="other">Outros</option>
-          </select>
-        </label>
+        <FormSection step={2} title="Valor e vencimento">
+          <div className="grid gap-4 sm:grid-cols-2">
+            <CurrencyInput
+              label="Valor"
+              required
+              error={form.formState.errors.amount?.message}
+              {...form.register("amount")}
+            />
+            <Input
+              label="Vencimento"
+              type="date"
+              required
+              hint={relativeDueLabel(dueDate ?? "") || undefined}
+              error={form.formState.errors.due_date?.message}
+              {...form.register("due_date")}
+            />
+          </div>
+        </FormSection>
 
         {formType === "income" && (
-          <label className="block space-y-1.5 text-sm font-semibold">
-            Paciente (opcional)
-            <select
-              className="h-11 w-full rounded-lg border border-input bg-card px-3"
-              {...form.register("patient")}
-            >
-              <option value="">Nenhum</option>
-              {patients.map((patient) => (
-                <option key={patient.id} value={patient.id}>
-                  {patient.full_name}
-                </option>
-              ))}
-            </select>
-          </label>
+          <FormSection step={3} title="Paciente">
+            <PatientCombobox
+              label="Paciente"
+              patients={patients}
+              value={form.watch("patient")}
+              onChange={(id) =>
+                form.setValue("patient", id === undefined ? "" : String(id), { shouldDirty: true })
+              }
+            />
+          </FormSection>
         )}
 
-        <label className="block space-y-1.5 text-sm font-semibold">
-          Meio de pagamento
-          <select
-            className="h-11 w-full rounded-lg border border-input bg-card px-3"
-            {...form.register("payment_method")}
-          >
-            <option value="uninformed">Não informado</option>
-            <option value="pix">PIX</option>
-            <option value="boleto">Boleto</option>
-            <option value="credit_card">Cartão de crédito</option>
-            <option value="debit_card">Cartão de débito</option>
-            <option value="cash">Dinheiro</option>
-            <option value="bank_transfer">Transferência bancária</option>
-            <option value="other">Outro</option>
-          </select>
-        </label>
-
-        <div>
-          <Input
-            label="Link pagamento (Opcional)"
-            placeholder="https://..."
-            error={form.formState.errors.payment_link?.message}
-            {...form.register("payment_link")}
-          />
-          <small className="block text-xs text-muted-foreground mt-1">
-            Se informado, será incluído na cobrança via WhatsApp em vez dos
-            dados bancários.
-          </small>
-        </div>
-
-        <label className="flex items-center justify-between rounded-lg border border-border p-3 text-sm">
-          <span>
-            <strong>Marcar como pago</strong>
-            <small className="block text-muted-foreground">
-              Registra o lançamento como já quitado.
-            </small>
-          </span>
-          <input
-            type="checkbox"
+        <FormSection step={formType === "income" ? 4 : 3} title="Pagamento">
+          <SwitchRow
+            title="Já foi pago"
+            description={
+              status === "paid"
+                ? "Lançamento registrado como quitado."
+                : "Deixe desligado para cobrar ou pagar depois."
+            }
             checked={status === "paid"}
-            onChange={(event) => {
-              form.setValue(
-                "status",
-                event.target.checked ? "paid" : "pending",
-              );
-              if (event.target.checked) form.setValue("payment_date", today);
+            onChange={(checked) => {
+              form.setValue("status", checked ? "paid" : "pending", { shouldDirty: true });
+              if (checked && !form.getValues("payment_date")) form.setValue("payment_date", today);
             }}
           />
-        </label>
-
-        {status === "paid" && (
-          <div>
+          {status === "paid" && (
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="grid content-start gap-1.5">
+                <label htmlFor={paymentMethodId} className="text-sm font-medium text-foreground">
+                  Forma de pagamento
+                </label>
+                <select id={paymentMethodId} className={fieldSelectClass} {...form.register("payment_method")}>
+                  <option value="uninformed">Não informado</option>
+                  <option value="pix">PIX</option>
+                  <option value="boleto">Boleto</option>
+                  <option value="credit_card">Cartão de crédito</option>
+                  <option value="debit_card">Cartão de débito</option>
+                  <option value="cash">Dinheiro</option>
+                  <option value="bank_transfer">Transferência bancária</option>
+                  <option value="other">Outro</option>
+                </select>
+              </div>
+              <Input
+                label="Data do pagamento"
+                type="date"
+                optional
+                hint="Vazio usa a data de hoje."
+                error={form.formState.errors.payment_date?.message}
+                {...form.register("payment_date")}
+              />
+            </div>
+          )}
+          {formType === "income" && status !== "paid" && (
             <Input
-              label="Data do pagamento (Opcional)"
-              type="date"
-              error={form.formState.errors.payment_date?.message}
-              {...form.register("payment_date")}
+              label="Link de pagamento"
+              optional
+              type="url"
+              placeholder="https://..."
+              hint="Se informado, vai na cobrança por WhatsApp no lugar dos dados bancários."
+              error={form.formState.errors.payment_link?.message}
+              {...form.register("payment_link")}
             />
-            <small className="block text-xs text-muted-foreground mt-1">
-              Deixe vazio para usar a data de hoje.
-            </small>
+          )}
+        </FormSection>
+
+        <FormSection step={formType === "income" ? 5 : 4} title="Descrição">
+          <Textarea
+            label="Descrição"
+            required
+            maxLength={255}
+            showCount
+            currentLength={description?.length ?? 0}
+            rows={2}
+            className="min-h-[72px]"
+            placeholder={formType === "income" ? "Ex.: Sessão individual de março" : "Ex.: Aluguel da sala"}
+            error={form.formState.errors.description?.message}
+            {...form.register("description")}
+          />
+        </FormSection>
+
+        <div className="sticky -bottom-6 -mx-6 -mb-6 mt-2 flex flex-wrap items-center gap-3 border-t border-border bg-card px-6 py-3.5">
+          <div className="mr-auto">
+            <span className="block text-xs text-muted-foreground">
+              {formType === "income" ? "Total a receber" : "Total a pagar"}
+            </span>
+            <strong className="text-lg tabular-nums">{formatBRL(amountValue ?? 0)}</strong>
           </div>
-        )}
-
-        <Textarea
-          label="Descrição"
-          placeholder="Descrição da transação"
-          error={form.formState.errors.description?.message}
-          {...form.register("description")}
-        />
-
-        <div className="flex justify-end gap-2 pt-2">
           <Button type="button" variant="outline" onClick={onClose}>
             Cancelar
           </Button>
-          <Button type="submit" isLoading={mutation.isPending}>
-            {isEditing ? "Salvar" : "Criar"}
+          <Button
+            type="submit"
+            isLoading={mutation.isPending}
+            disabled={!canSubmit || mutation.isPending}
+            title={canSubmit ? undefined : "Preencha valor, vencimento e descrição"}
+          >
+            {isEditing ? "Salvar" : formType === "income" ? "Registrar receita" : "Registrar despesa"}
           </Button>
         </div>
       </form>

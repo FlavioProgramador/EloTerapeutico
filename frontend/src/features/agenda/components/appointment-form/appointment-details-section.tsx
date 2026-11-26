@@ -4,6 +4,8 @@ import type {
   AppointmentFormSetter,
   AppointmentFormState,
 } from "./appointment-form.types";
+import { BareCurrencyInput } from "@/components/ui/currency-input";
+import { toApiMoney, toInputMoney } from "@/lib/money";
 
 interface AppointmentDetailsSectionProps {
   form: AppointmentFormState;
@@ -97,14 +99,13 @@ export function AppointmentDetailsSection({
           </select>
         </Field>
       </div>
-      <Field label="Valor (R$)">
-        <input
-          inputMode="decimal"
-          value={form.sessionValue}
+      <Field label="Valor da sessão">
+        <BareCurrencyInput
+          value={toInputMoney(form.sessionValue)}
           onChange={(event) =>
             setForm((current) => ({
               ...current,
-              sessionValue: event.target.value.replace(",", "."),
+              sessionValue: toApiMoney(event.target.value),
             }))
           }
           className={fieldClass}

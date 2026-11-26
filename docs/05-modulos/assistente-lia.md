@@ -61,15 +61,19 @@ apagar. Só a pessoa que conversou vê as próprias conversas, dentro da clínic
 
 ## Dados do consultório
 
-Na barra da caixa de texto há três chaves: **Agenda**, **Financeiro** e
-**Pacientes**. Ligadas, a Lia recebe um resumo para responder perguntas como "como
-está minha semana?" ou "quem está com pagamento vencido?".
+Na barra da caixa de texto há uma chave para cada módulo que a pessoa pode ver.
+Ligadas, a Lia recebe um resumo para responder perguntas como "como está minha
+semana?", "quem está com pagamento vencido?" ou "quais formulários estão sem resposta?".
 
 | Fonte | O que entra | Permissão exigida |
 | --- | --- | --- |
-| Agenda | sessões de hoje e dos próximos 7 dias (horário, situação, modalidade) e faltas/realizadas dos últimos 30 dias | `scheduling.view` |
-| Financeiro | resumo do mês (recebido, a receber, a pagar, vencido, saldo) e cobranças em aberto que vencem em até 15 dias | `finances.view` |
+| Agenda | sessões dos próximos 30 dias (horário, situação, modalidade), quantas sem confirmação e o resumo dos últimos 30 dias por situação | `scheduling.view` |
+| Financeiro | mês atual e os dois anteriores (recebido, despesas, a receber, a pagar, vencido), mensalidades ativas e cobranças em aberto que vencem em até 30 dias | `finances.view` |
 | Pacientes | ativos, total, novos no mês e aniversariantes | `patients.view` |
+| Relatórios | últimos 90 dias: comparecimento, cancelamentos, faltas, evolução mensal, horário mais procurado e risco de evasão | `reports.view` |
+| Documentos | últimos 60 dias por situação e rascunhos sem PDF (tipo do modelo, paciente e data; nunca o conteúdo) | `documents.view` |
+| Comunicações | últimos 30 dias por situação e canal, envios agendados, falhas e automações ativas (nunca o texto das mensagens) | `communications.view` |
+| Formulários | enviados sem resposta e respondidos aguardando revisão (nome do formulário, paciente e data; nunca as respostas) | `forms.view` |
 
 - Cada fonte usa o mesmo recorte da tela correspondente: clínica ativa e, para o
   papel terapeuta, só os próprios atendimentos e pacientes. A recepção, por exemplo,

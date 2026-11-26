@@ -28,6 +28,7 @@ import { RecordHeader } from "./record-header";
 import { RecordSidePanel } from "./record-side-panel";
 import { RecordTabsNav } from "./record-tabs-nav";
 import { usePrompt } from "@/components/ui/confirm-dialog";
+import { todayISO } from "@/lib/utils";
 
 function isRecordTab(value: string | null): value is RecordTab {
   return [
@@ -235,7 +236,7 @@ export function RecordWorkspace({ patientId }: { patientId: number }) {
                 description: "A nova evolução copia o conteúdo desta. Escolha a data da sessão.",
                 label: "Data da nova sessão",
                 inputType: "date",
-                defaultValue: new Date().toISOString().slice(0, 10),
+                defaultValue: todayISO(),
                 confirmLabel: "Duplicar",
               });
               if (!date) return;

@@ -7,6 +7,7 @@ import { Loader2, Save } from "lucide-react";
 import { useOrganization } from "@/contexts/organization";
 import { OrganizationSettingsLayout } from "@/features/organizations/components/settings-layout";
 import { api } from "@/lib/api";
+import { fieldControlClass } from "@/lib/form-styles";
 
 interface ProfessionalProfile {
   display_name: string;
@@ -122,7 +123,7 @@ export default function ProfessionalProfilePage() {
                     [name]: event.target.value,
                   }))
                 }
-                className="h-10 w-full rounded-lg border border-border bg-background px-3 text-sm"
+                className={fieldControlClass}
               />
             </label>
           ))}
@@ -131,7 +132,7 @@ export default function ProfessionalProfilePage() {
             <input
               value={specialties}
               onChange={(event) => setSpecialties(event.target.value)}
-              className="h-10 w-full rounded-lg border border-border bg-background px-3 text-sm"
+              className={fieldControlClass}
             />
           </label>
           <label className="space-y-1.5 text-xs font-medium md:col-span-2">

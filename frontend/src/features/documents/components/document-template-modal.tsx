@@ -11,6 +11,8 @@ import type {
   EvolutionTemplatePayload,
   PlaceholderDefinition,
 } from "../types";
+import { fieldControlClass, fieldTextareaClass } from "@/lib/form-styles";
+import { cn } from "@/lib/utils";
 
 const documentTypes: Array<{
   value: DocumentTemplatePayload["document_type"];
@@ -24,10 +26,8 @@ const documentTypes: Array<{
   { value: "other", label: "Outro" },
 ];
 
-const inputClass =
-  "h-10 w-full rounded-lg border border-border bg-background px-3 text-sm text-foreground outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20";
-const textareaClass =
-  "w-full resize-y rounded-lg border border-border bg-background px-3 py-2.5 text-sm leading-6 text-foreground outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20";
+const inputClass = fieldControlClass;
+const textareaClass = fieldTextareaClass;
 
 interface DocumentTemplateModalProps {
   open: boolean;
@@ -208,7 +208,7 @@ export function DocumentTemplateModal({
             Conteúdo do template <span className="text-danger">*</span>
             <textarea
               ref={contentRef}
-              className={`${textareaClass} min-h-72 font-mono text-xs`}
+              className={cn(textareaClass, "min-h-72 font-mono text-xs")}
               value={form.content}
               maxLength={50000}
               onChange={(event) =>
@@ -259,7 +259,7 @@ export function DocumentTemplateModal({
             <label className="space-y-1.5 text-xs font-semibold text-foreground">
               Cabeçalho opcional
               <textarea
-                className={`${textareaClass} min-h-24`}
+                className={cn(textareaClass, "min-h-24")}
                 value={form.header_content}
                 onChange={(event) =>
                   setForm({ ...form, header_content: event.target.value })
@@ -269,7 +269,7 @@ export function DocumentTemplateModal({
             <label className="space-y-1.5 text-xs font-semibold text-foreground">
               Rodapé opcional
               <textarea
-                className={`${textareaClass} min-h-24`}
+                className={cn(textareaClass, "min-h-24")}
                 value={form.footer_content}
                 onChange={(event) =>
                   setForm({ ...form, footer_content: event.target.value })
@@ -441,7 +441,7 @@ export function EvolutionTemplateModal({
         <label className="block space-y-1.5 text-xs font-semibold text-foreground">
           Conteúdo <span className="text-danger">*</span>
           <textarea
-            className={`${textareaClass} min-h-64 font-mono text-xs`}
+            className={cn(textareaClass, "min-h-64 font-mono text-xs")}
             value={form.content}
             maxLength={50000}
             onChange={(event) =>

@@ -38,6 +38,10 @@ import {
 import type { PracticeSettings, SettingsProfile, WorkingHour } from "./types";
 import { ConnectedAccountsPanel, PrivacyPanel } from "./components/privacy-panels";
 import { TwoFactorPanel } from "./components/two-factor-panel";
+import { BareCurrencyInput } from "@/components/ui/currency-input";
+import { toApiMoney, toInputMoney } from "@/lib/money";
+import { isValidEmail, isValidPhone, maskPhone } from "@/lib/masks";
+import { fieldControlClass } from "@/lib/form-styles";
 
 type SectionId =
   | "profile"
@@ -109,7 +113,7 @@ function Field({
         disabled={disabled}
         placeholder={placeholder}
         onChange={(event) => onChange(event.target.value)}
-        className="h-10 w-full rounded-lg border border-border bg-background px-3 text-sm outline-none transition focus:border-primary disabled:cursor-not-allowed disabled:opacity-60"
+        className={fieldControlClass}
       />
     </label>
   );
@@ -241,6 +245,10 @@ export function SettingsPageContent() {
 
   async function saveProfile() {
     if (!profilePayload) return;
+    if (profile?.phone && !isValidPhone(profile.phone)) {
+      toast.error("Telefone inválido. Use DDD e número, por exemplo (11) 91234-5678.");
+      return;
+    }
     try {
       const saved = await updateProfile.mutateAsync(profilePayload);
       setProfile(saved);
@@ -259,6 +267,14 @@ export function SettingsPageContent() {
 
   async function savePractice() {
     if (!practice) return;
+    if (practice.phone && !isValidPhone(practice.phone)) {
+      toast.error("Telefone institucional inválido. Use DDD e número, por exemplo (11) 3456-7890.");
+      return;
+    }
+    if (practice.email && !isValidEmail(practice.email)) {
+      toast.error("E-mail institucional inválido.");
+      return;
+    }
     try {
       const saved = await updatePractice.mutateAsync(practice);
       setPractice(saved);
@@ -330,15 +346,22 @@ export function SettingsPageContent() {
                 <Field label="Nome completo" value={profile.full_name} onChange={(value) => setProfile({ ...profile, full_name: value })} />
                 <Field label="Nome de exibição" value={profile.display_name} onChange={(value) => setProfile({ ...profile, display_name: value })} />
                 <Field label="E-mail" value={profile.email} disabled onChange={() => undefined} />
-                <Field label="Telefone" value={profile.phone} onChange={(value) => setProfile({ ...profile, phone: value })} />
+                <Field label="Telefone" type="tel" placeholder="(11) 91234-5678" value={profile.phone} onChange={(value) => setProfile({ ...profile, phone: maskPhone(value) })} />
                 <Field label="Profissão" value={profile.profession} onChange={(value) => setProfile({ ...profile, profession: value })} />
                 <Field label="Especialidade" value={profile.specialty} onChange={(value) => setProfile({ ...profile, specialty: value })} />
                 <Field label="Registro profissional" value={profile.crp_number} onChange={(value) => setProfile({ ...profile, crp_number: value })} />
                 <Field label="Duração padrão (min)" type="number" value={profile.default_session_duration} onChange={(value) => setProfile({ ...profile, default_session_duration: Number(value) })} />
-                <Field label="Valor padrão da sessão" type="number" value={profile.default_session_value} onChange={(value) => setProfile({ ...profile, default_session_value: value })} />
+                <label className="space-y-2">
+                  <span className="text-xs font-semibold text-foreground">Valor padrão da sessão</span>
+                  <BareCurrencyInput
+                    value={toInputMoney(profile.default_session_value)}
+                    onChange={(event) => setProfile({ ...profile, default_session_value: toApiMoney(event.target.value) || "0.00" })}
+                    className={fieldControlClass}
+                  />
+                </label>
                 <label className="space-y-2">
                   <span className="text-xs font-semibold text-foreground">Modalidade padrão</span>
-                  <select value={profile.default_modality} onChange={(event) => setProfile({ ...profile, default_modality: event.target.value as SettingsProfile["default_modality"] })} className="h-10 w-full rounded-lg border border-border bg-background px-3 text-sm">
+                  <select value={profile.default_modality} onChange={(event) => setProfile({ ...profile, default_modality: event.target.value as SettingsProfile["default_modality"] })} className={fieldControlClass}>
                     <option value="in_person">Presencial</option>
                     <option value="online">Online</option>
                     <option value="hybrid">Híbrida</option>
@@ -369,7 +392,7 @@ export function SettingsPageContent() {
                 <Field label="Nome da clínica" value={profile.clinic_name} onChange={(value) => setProfile({ ...profile, clinic_name: value })} />
                 <Field label="Nome fantasia" value={practice.trade_name} onChange={(value) => setPractice({ ...practice, trade_name: value })} />
                 <Field label="CPF/CNPJ" value={practice.document} onChange={(value) => setPractice({ ...practice, document: value })} />
-                <Field label="Telefone institucional" value={practice.phone} onChange={(value) => setPractice({ ...practice, phone: value })} />
+                <Field label="Telefone institucional" type="tel" placeholder="(11) 3456-7890" value={practice.phone} onChange={(value) => setPractice({ ...practice, phone: maskPhone(value) })} />
                 <Field label="E-mail institucional" type="email" value={practice.email} onChange={(value) => setPractice({ ...practice, email: value })} />
                 <Field label="Moeda" value={practice.currency} onChange={(value) => setPractice({ ...practice, currency: value.toUpperCase().slice(0, 3) })} />
                 <Field label="Fuso horário" value={practice.timezone} onChange={(value) => setPractice({ ...practice, timezone: value })} />

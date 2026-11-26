@@ -10,9 +10,10 @@ import {
   FINANCIAL_FIELD_CONFIG,
   GUARDIAN_FIELD_CONFIG,
 } from "./patient-form-financial-config";
+import { fieldTextareaClass } from "@/lib/form-styles";
+import { cn } from "@/lib/utils";
 
-const textareaClass =
-  "min-h-28 w-full resize-y rounded-md border border-border bg-background px-3 py-3 text-xs text-foreground outline-none focus:border-primary focus:ring-2 focus:ring-primary/15";
+const textareaClass = fieldTextareaClass;
 
 export function PatientFormSupplementary({
   form,
@@ -62,7 +63,7 @@ export function PatientFormSupplementary({
         </h3>
         <textarea
           {...register("notes")}
-          className={`${textareaClass} mt-4`}
+          className={cn(textareaClass, "mt-4")}
           placeholder="Observações sobre o paciente..."
         />
         <div className="mt-1 text-right text-xs text-muted-foreground">

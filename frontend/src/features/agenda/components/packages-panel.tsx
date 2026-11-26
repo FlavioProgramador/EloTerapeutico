@@ -38,6 +38,9 @@ import {
   fieldClass,
   formatDate,
 } from "./agenda-ui";
+import { BareCurrencyInput } from "@/components/ui/currency-input";
+import { toApiMoney, toInputMoney } from "@/lib/money";
+import { PatientCombobox } from "@/features/patients/components/patient-combobox";
 
 export function PackagesPanel() {
   const [search, setSearch] = useState("");
@@ -258,26 +261,18 @@ function CreatePackageModal({
         <section className="space-y-3">
           <SectionLabel>Paciente e profissional</SectionLabel>
           <div className="grid gap-3 sm:grid-cols-2">
-            <Field label="Paciente *">
-              <select
-                value={form.patient}
-                onChange={(event) =>
-                  setForm((current) => ({
-                    ...current,
-                    patient: event.target.value,
-                  }))
-                }
-                className={fieldClass}
-                required
-              >
-                <option value="">Selecione</option>
-                {patients.map((patient) => (
-                  <option key={patient.id} value={patient.id}>
-                    {patient.social_name || patient.full_name}
-                  </option>
-                ))}
-              </select>
-            </Field>
+            <PatientCombobox
+              label="Paciente"
+              required
+              patients={patients}
+              value={form.patient}
+              onChange={(id) =>
+                setForm((current) => ({
+                  ...current,
+                  patient: id === undefined ? "" : String(id),
+                }))
+              }
+            />
             <Field label="Profissional *">
               <select
                 value={form.therapist}
@@ -331,13 +326,12 @@ function CreatePackageModal({
               />
             </Field>
             <Field label="Valor total">
-              <input
-                inputMode="decimal"
-                value={form.totalValue}
+              <BareCurrencyInput
+                value={toInputMoney(form.totalValue)}
                 onChange={(event) =>
                   setForm((current) => ({
                     ...current,
-                    totalValue: event.target.value.replace(",", "."),
+                    totalValue: toApiMoney(event.target.value),
                   }))
                 }
                 className={fieldClass}

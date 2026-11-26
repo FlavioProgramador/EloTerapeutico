@@ -9,9 +9,9 @@ import { useAuth } from "@/contexts/auth";
 import { usePatientProfessionals } from "@/features/patients/hooks/use-patients";
 import { useCreateScheduleBlock } from "../hooks/use-agenda";
 import { toDateInput } from "../lib/calendar.mjs";
+import { fieldControlClass } from "@/lib/form-styles";
 
-const fieldClass =
-  "h-10 w-full rounded-md border border-border bg-background px-3 text-sm text-foreground outline-none focus:border-primary focus:ring-2 focus:ring-primary/15";
+const fieldClass = fieldControlClass;
 
 export function ScheduleBlockModal({
   open,

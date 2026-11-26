@@ -8,9 +8,9 @@ import {
   formatPhone,
 } from "./patient-form-formatters";
 import type { PatientFieldConfig } from "./patient-form-personal-config";
+import { fieldControlClass } from "@/lib/form-styles";
 
-const inputClass =
-  "h-10 w-full rounded-md border border-border bg-background px-3 text-xs text-foreground outline-none transition placeholder:text-muted-foreground/70 focus:border-primary focus:ring-2 focus:ring-primary/15";
+const inputClass = fieldControlClass;
 
 function applyMask(mask: PatientFieldConfig["mask"], value: string) {
   if (mask === "cpf") return formatCpf(value);

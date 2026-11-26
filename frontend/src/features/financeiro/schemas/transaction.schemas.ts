@@ -4,20 +4,19 @@
 
 import { z } from "zod";
 
+import { moneyError } from "../../../lib/money.ts";
+
 export const transactionSchema = z.object({
   description: z
     .string()
+    .trim()
     .min(1, "Descrição é obrigatória.")
     .max(255, "Descrição limitada a 255 caracteres."),
-  amount: z
-    .string()
-    .min(1, "Valor é obrigatório.")
-    .refine(
-      (val) =>
-        !isNaN(parseFloat(val.replace(",", "."))) &&
-        parseFloat(val.replace(",", ".")) > 0,
-      "Informe um valor válido maior que zero.",
-    ),
+  // "1.234,56" na tela; a conversão para a API é feita por toApiMoney.
+  amount: z.string().superRefine((value, context) => {
+    const message = moneyError(value, { label: "o valor" });
+    if (message) context.addIssue({ code: "custom", message });
+  }),
   type: z.enum(["income", "expense"], "Tipo é obrigatório."),
   category: z.enum(
     ["session", "subscription", "material", "refund", "other"],

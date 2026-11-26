@@ -47,6 +47,7 @@ import type {
   FormTemplate,
   TherapeuticForm,
 } from "./types";
+import { fieldControlClass } from "@/lib/form-styles";
 
 const fieldTypes: Array<{
   type: FormFieldType;
@@ -138,10 +139,7 @@ function categoryBadge(category: FormCategory) {
 }
 
 function inputClass(className?: string) {
-  return cn(
-    "h-11 rounded-xl border border-input bg-background px-3 text-sm text-foreground outline-none transition placeholder:text-muted-foreground focus:border-primary",
-    className,
-  );
+  return cn(fieldControlClass, className);
 }
 
 function Modal({

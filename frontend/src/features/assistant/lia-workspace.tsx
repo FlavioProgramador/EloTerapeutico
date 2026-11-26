@@ -77,6 +77,9 @@ const TASK_SHORTCUTS: Record<string, string[]> = {
     "Quem está com pagamento vencido?",
     "Resuma o financeiro deste mês",
     "Quem faz aniversário este mês?",
+    "Quais formulários estão sem resposta?",
+    "Como foi meu comparecimento nos últimos meses?",
+    "Alguma mensagem falhou no envio?",
   ],
 };
 
@@ -94,7 +97,7 @@ function thinkingSteps(usingData: boolean) {
   return [
     "Lendo o pedido",
     "Removendo dados pessoais",
-    ...(usingData ? ["Consultando agenda e financeiro"] : []),
+    ...(usingData ? ["Consultando os dados do consultório"] : []),
     "Escrevendo o rascunho",
   ];
 }

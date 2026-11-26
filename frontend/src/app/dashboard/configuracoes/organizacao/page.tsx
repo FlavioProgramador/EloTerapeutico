@@ -6,6 +6,7 @@ import { Loader2, Save } from "lucide-react";
 import { useOrganization } from "@/contexts/organization";
 import { OrganizationSettingsLayout } from "@/features/organizations/components/settings-layout";
 import { api } from "@/lib/api";
+import { fieldControlClass } from "@/lib/form-styles";
 
 export default function OrganizationSettingsPage() {
   const {
@@ -88,7 +89,7 @@ export default function OrganizationSettingsPage() {
                     [name]: event.target.value,
                   }))
                 }
-                className="h-10 w-full rounded-lg border border-border bg-background px-3 text-sm disabled:opacity-60"
+                className={fieldControlClass}
               />
             </label>
           ))}
@@ -103,7 +104,7 @@ export default function OrganizationSettingsPage() {
                   organization_type: event.target.value,
                 }))
               }
-              className="h-10 w-full rounded-lg border border-border bg-background px-3 text-sm disabled:opacity-60"
+              className={fieldControlClass}
             >
               <option value="individual">Profissional individual</option>
               <option value="clinic">Clínica</option>

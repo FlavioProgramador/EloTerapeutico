@@ -179,3 +179,62 @@ def test_cannot_continue_someone_elses_conversation(post, clinic):
         CHAT, {"message": "Oi", "conversation_id": mine.data["conversation"]["id"]}, format="json"
     )
     assert response.status_code == 400
+
+
+@override_settings(**SETTINGS)
+def test_all_sources_for_owner_and_reduced_set_for_reception(clinic):
+    from apps.assistant.services.context import PatientTokens, available_sources, build_context
+
+    owner_membership = OrganizationMembership.objects.get(user=clinic["owner"])
+    keys = {item["key"] for item in available_sources(owner_membership)}
+    assert keys == {"agenda", "financeiro", "pacientes", "relatorios", "documentos", "comunicacoes", "formularios"}
+
+    tokens = PatientTokens()
+    text, used = build_context(
+        user=clinic["owner"],
+        organization=clinic["organization"],
+        membership=owner_membership,
+        sources=sorted(keys),
+        tokens=tokens,
+    )
+    assert set(used) == keys
+    for heading in ("AGENDA", "FINANCEIRO", "PACIENTES", "RELATÓRIOS", "DOCUMENTOS", "COMUNICAÇÕES", "FORMULÁRIOS"):
+        assert heading in text
+    assert "Paciente Ficticia Zeta" not in text
+    assert "[P1]" in text and "mês anterior" in text
+
+    reception = OrganizationMembership.objects.get(user=clinic["reception"])
+    reception_keys = {item["key"] for item in available_sources(reception)}
+    assert "financeiro" not in reception_keys and "relatorios" not in reception_keys
+    _, used = build_context(
+        user=clinic["reception"],
+        organization=clinic["organization"],
+        membership=reception,
+        sources=sorted(keys),
+        tokens=PatientTokens(),
+    )
+    assert set(used) == reception_keys
+
+
+@override_settings(**SETTINGS)
+def test_agenda_now_covers_thirty_days(clinic):
+    from apps.assistant.services.context import PatientTokens, build_context
+
+    start = timezone.now() + timedelta(days=20)
+    Appointment.objects.create(
+        organization=clinic["organization"],
+        therapist=clinic["therapist"],
+        patient=clinic["patient"],
+        start_time=start,
+        end_time=start + timedelta(minutes=50),
+        session_value=Decimal("150.00"),
+    )
+    membership = OrganizationMembership.objects.get(user=clinic["therapist"])
+    text, _ = build_context(
+        user=clinic["therapist"],
+        organization=clinic["organization"],
+        membership=membership,
+        sources=["agenda"],
+        tokens=PatientTokens(),
+    )
+    assert f"{timezone.localtime(start):%d/%m}" in text

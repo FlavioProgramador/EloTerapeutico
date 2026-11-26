@@ -13,6 +13,8 @@ import {
   formatMoney,
   formatPhone,
 } from "./patient-form-formatters";
+import { BareCurrencyInput } from "@/components/ui/currency-input";
+import { fieldControlClass, fieldTextareaClass } from "@/lib/form-styles";
 
 interface Props {
   open: boolean;
@@ -21,12 +23,9 @@ interface Props {
   onSaved: (patientId: number) => void;
 }
 
-const inputClass =
-  "h-10 w-full rounded-md border border-border bg-background px-3 text-xs text-foreground outline-none transition placeholder:text-muted-foreground/50 focus:border-primary focus:ring-2 focus:ring-primary/15";
-const selectClass =
-  "h-10 w-full rounded-md border border-border bg-background px-3 text-xs text-foreground outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/15";
-const textareaClass =
-  "min-h-24 w-full resize-y rounded-md border border-border bg-background px-3 py-3 text-xs text-foreground outline-none focus:border-primary focus:ring-2 focus:ring-primary/15 placeholder:text-muted-foreground/50";
+const inputClass = fieldControlClass;
+const selectClass = fieldControlClass;
+const textareaClass = fieldTextareaClass;
 
 const UF_OPTIONS = [
   "",
@@ -449,7 +448,7 @@ export function PatientFormDrawer(props: Props) {
               error={errors.session_value?.message}
               id={`${baseId}-session-value`}
             >
-              <input
+              <BareCurrencyInput
                 id={`${baseId}-session-value`}
                 type="text"
                 placeholder="0,00"

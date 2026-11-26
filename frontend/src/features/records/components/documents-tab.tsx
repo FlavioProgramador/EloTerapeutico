@@ -29,6 +29,7 @@ import { recordWorkspaceService } from "../services/record-workspace.service";
 import type { ClinicalDocument } from "../types";
 import { useConfirm } from "@/components/ui/confirm-dialog";
 import { toast } from "sonner";
+import { fieldControlClass } from "@/lib/form-styles";
 
 interface Props {
   patientId?: number;
@@ -624,7 +625,7 @@ export function DocumentsTab({
               id={uploadCategoryId}
               value={category}
               onChange={(event) => setCategory(event.target.value)}
-              className="h-10 w-full rounded-md border border-border bg-background px-3 text-xs text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:ring-offset-2"
+              className={fieldControlClass}
             >
               {categories.slice(1).map(([value, label]) => (
                 <option key={value} value={value}>
@@ -642,7 +643,7 @@ export function DocumentsTab({
               value={description}
               onChange={(event) => setDescription(event.target.value)}
               placeholder="Descrição opcional"
-              className="h-10 w-full rounded-md border border-border bg-background px-3 text-xs text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:ring-offset-2"
+              className={fieldControlClass}
             />
           </div>
         </div>
@@ -678,7 +679,7 @@ export function DocumentsTab({
               id={editCategoryId}
               value={editCategory}
               onChange={(event) => setEditCategory(event.target.value)}
-              className="h-10 w-full rounded-md border border-border bg-background px-3 text-xs text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:ring-offset-2"
+              className={fieldControlClass}
             >
               {categories.slice(1).map(([value, label]) => (
                 <option key={value} value={value}>

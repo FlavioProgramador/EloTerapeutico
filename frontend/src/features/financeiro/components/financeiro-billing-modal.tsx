@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Modal } from "@/components/ui/modal";
 import { formatCurrency } from "../financeiro-formatters";
 import { useGenerateCharges } from "../hooks/use-financeiro-dashboard";
+import { todayISO } from "@/lib/utils";
 
 interface Item {
   id: number;
@@ -24,7 +25,7 @@ interface Props {
 export function FinanceiroBillingModal({ open, appointments, onClose }: Props) {
   const mutation = useGenerateCharges();
   const [selected, setSelected] = useState<number[]>([]);
-  const [dueDate, setDueDate] = useState(new Date().toISOString().slice(0, 10));
+  const [dueDate, setDueDate] = useState(todayISO());
 
   useEffect(() => {
     if (open) setSelected(appointments.map((item) => item.id));

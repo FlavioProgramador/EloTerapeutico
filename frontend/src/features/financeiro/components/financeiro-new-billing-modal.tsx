@@ -8,6 +8,8 @@ import { Modal } from "@/components/ui/modal";
 import { formatCurrency } from "../financeiro-formatters";
 import { useGenerateCharges } from "../hooks/use-financeiro-dashboard";
 import type { Patient } from "@/types";
+import { PatientCombobox } from "@/features/patients/components/patient-combobox";
+import { todayISO } from "@/lib/utils";
 
 interface UnbilledItem {
   id: number;
@@ -39,7 +41,6 @@ export function FinanceiroNewBillingModal({
   const [selectedSessions, setSelectedSessions] = useState<number[]>([]);
 
   const baseId = useId();
-  const patientSelectId = `${baseId}-patient`;
   const dueDateId = `${baseId}-due-date`;
   const paymentLinkId = `${baseId}-payment-link`;
   const paymentLinkHintId = `${baseId}-payment-link-hint`;
@@ -49,7 +50,7 @@ export function FinanceiroNewBillingModal({
   useEffect(() => {
     if (open) {
       setPatientId("");
-      setDueDate(new Date().toISOString().slice(0, 10));
+      setDueDate(todayISO());
       setPaymentLink("");
       setNotes("");
       setValueBase("session");
@@ -130,24 +131,12 @@ export function FinanceiroNewBillingModal({
       className="max-w-2xl"
     >
       <div className="space-y-6 pt-2">
-        <div className="space-y-1.5">
-          <label htmlFor={patientSelectId} className="text-sm font-semibold">Paciente</label>
-          <select
-            id={patientSelectId}
-            value={patientId}
-            onChange={(e) =>
-              setPatientId(e.target.value ? Number(e.target.value) : "")
-            }
-            className="flex h-10 w-full rounded-md border border-input bg-card px-3 py-2 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:ring-offset-2"
-          >
-            <option value="">Selecione um paciente</option>
-            {patients.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.full_name}
-              </option>
-            ))}
-          </select>
-        </div>
+        <PatientCombobox
+          label="Paciente"
+          patients={patients}
+          value={patientId}
+          onChange={(id) => setPatientId(id ?? "")}
+        />
 
         {patientId !== "" && (
           <div className="space-y-4">
