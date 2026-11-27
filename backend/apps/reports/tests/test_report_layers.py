@@ -67,26 +67,11 @@ class ReportLayerTests(APITestCase):
     def test_pdf_export_reports_unavailable_engine(self):
         from unittest.mock import patch
 
-        from django.test import override_settings
-
-        from apps.core.pdf_engine import _FallbackHTML
-
-        with override_settings(PDF_ALLOW_DUMMY_FALLBACK=False), patch(
-            "apps.reports.views.exports.HTML", _FallbackHTML
-        ):
+        with patch("apps.reports.services.pdf_report.FPDF_AVAILABLE", False):
             response = self.client.get(
                 "/api/v1/reports/export/", {"type": "patients", "format": "pdf"}
             )
         self.assertEqual(response.status_code, status.HTTP_503_SERVICE_UNAVAILABLE)
-
-    def test_pdf_html_escapes_values(self):
-        from apps.reports.views.exports import ReportExportView
-
-        markup = ReportExportView._pdf_html(
-            "patients", ["Paciente"], [["<script>x</script>"]], {}
-        )
-        self.assertNotIn("<script>x", markup)
-        self.assertIn("&lt;script&gt;", markup)
 
     def test_csv_export_with_format_query_is_not_404(self):
         response = self.client.get(

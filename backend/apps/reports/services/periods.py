@@ -78,9 +78,14 @@ def label_month(value: date | datetime) -> str:
     return value.strftime("%m/%Y")
 
 
-def page_queryset(queryset, params) -> dict[str, Any]:
-    page = safe_int(params.get("page"), 1, 1, 10_000)
-    page_size = safe_int(params.get("page_size"), 25, 1, 100)
+def page_queryset(queryset, params, *, limit: int | None = None) -> dict[str, Any]:
+    """Página pedida pela tela, ou as primeiras ``limit`` linhas na exportação."""
+
+    if limit is not None:
+        page, page_size = 1, max(1, limit)
+    else:
+        page = safe_int(params.get("page"), 1, 1, 10_000)
+        page_size = safe_int(params.get("page_size"), 25, 1, 100)
     total = queryset.count()
     start = (page - 1) * page_size
     end = start + page_size

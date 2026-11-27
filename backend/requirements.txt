@@ -47,8 +47,9 @@ argon2-cffi>=23.1,<23.2
 
 # Geração de PDF para recibos e prontuários
 weasyprint>=69.0,<70.0
-# Reserva só para desenvolvimento no Windows, onde o WeasyPrint não carrega
-# (Pango/GObject ausentes). Produção usa apenas o WeasyPrint.
+# Relatórios em PDF (apps.reports) em todos os ambientes e, só em
+# desenvolvimento no Windows, reserva do WeasyPrint (Pango/GObject ausentes)
+# para recibos e prontuários. Recibos e prontuários em produção seguem no WeasyPrint.
 fpdf2>=2.8,<3.0
 
 # Upload para Azure Blob Storage
