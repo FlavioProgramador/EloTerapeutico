@@ -19,6 +19,14 @@ from .api.privacy import (
     ConnectedAccountDetailView,
     ConnectedAccountsView,
 )
+from .api.settings_views import (
+    AvatarView,
+    MeView,
+    PaymentDetailsView,
+    PracticeLogoView,
+    PracticeSettingsView,
+    RevokeOtherSessionsView,
+)
 from .api.social import (
     OAuthCallbackView,
     OAuthLinkView,
@@ -32,10 +40,8 @@ from .api.views import (
     ChangePasswordView,
     LoginView,
     LogoutAllView,
-    MeView,
     PasswordResetConfirmView,
     PasswordResetRequestView,
-    PracticeSettingsView,
     SafeTokenRefreshView,
     WorkingHoursDetailView,
     WorkingHoursListCreateView,
@@ -68,6 +74,7 @@ urlpatterns = [
     path("logout/", LogoutView.as_view(), name="auth-logout"),
     path("logout-all/", LogoutAllView.as_view(), name="auth-logout-all"),
     path("sessions/", AuthSessionListView.as_view(), name="auth-session-list"),
+    path("sessions/revoke-others/", RevokeOtherSessionsView.as_view(), name="auth-session-revoke-others"),
     path(
         "sessions/<uuid:public_id>/revoke/",
         AuthSessionRevokeView.as_view(),
@@ -94,6 +101,7 @@ urlpatterns = [
         name="auth-password-reset-confirm",
     ),
     path("me/", MeView.as_view(), name="user-me"),
+    path("me/avatar/", AvatarView.as_view(), name="user-me-avatar"),
     path("me/export/", AccountExportView.as_view(), name="user-me-export"),
     path("me/deletion-request/", AccountDeletionRequestView.as_view(), name="user-me-deletion-request"),
     path("social-accounts/", ConnectedAccountsView.as_view(), name="auth-social-accounts"),
@@ -103,6 +111,8 @@ urlpatterns = [
         name="auth-social-account-detail",
     ),
     path("settings/", PracticeSettingsView.as_view(), name="user-settings"),
+    path("settings/logo/", PracticeLogoView.as_view(), name="user-settings-logo"),
+    path("settings/payment/", PaymentDetailsView.as_view(), name="user-settings-payment"),
     path("onboarding/", OnboardingView.as_view(), name="user-onboarding"),
     path(
         "working-hours/",

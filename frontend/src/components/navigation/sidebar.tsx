@@ -25,6 +25,7 @@ import { useAuth } from "@/contexts/auth";
 import { useOrganization } from "@/contexts/organization";
 import { useDashboardOverview } from "@/features/dashboard/overview/use-overview";
 import { membershipRoleLabels } from "@/features/organizations/types";
+import { AccountAvatar } from "@/features/settings/components/account-avatar";
 import { cn } from "@/lib/utils";
 
 interface SidebarProps {
@@ -294,12 +295,12 @@ export function Sidebar({ className, mobileOpen = false, onMobileClose }: Sideba
           )}
           <div className={cn("flex items-center gap-2.5 p-1.5", collapsed && "flex-col")}>
             <Link
-              href="/dashboard/configuracoes/perfil-profissional"
-              className="grid h-[34px] w-[34px] shrink-0 place-items-center rounded-full bg-primary-soft text-[13px] font-semibold text-primary"
+              href="/dashboard/configuracoes?tab=perfil"
+              className="grid h-[34px] w-[34px] shrink-0 place-items-center overflow-hidden rounded-full bg-primary-soft text-[13px] font-semibold text-primary"
               title={collapsed ? displayName : undefined}
-              aria-label="Abrir perfil profissional"
+              aria-label="Abrir meu perfil"
             >
-              {initials}
+              <AccountAvatar fallback={initials} />
             </Link>
             {!collapsed && (
               <span className="min-w-0 flex-1 leading-tight">

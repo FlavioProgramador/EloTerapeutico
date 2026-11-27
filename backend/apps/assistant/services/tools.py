@@ -181,12 +181,6 @@ def _amount(value) -> Decimal:
     return amount
 
 
-def _practice(therapist):
-    from apps.users.models import PracticeSettings
-
-    return PracticeSettings.objects.filter(user=therapist).first()
-
-
 def _propose(ctx: ToolContext, *, kind: str, title: str, summary: list[str], payload: dict, target=None) -> str:
     action = {
         "id": uuid.uuid4().hex[:12],
@@ -415,15 +409,14 @@ def propor_agendamento(ctx: ToolContext, args: dict) -> str:
     therapist: Any = (
         ctx.user if ctx.membership.role == OrganizationMembership.Role.THERAPIST else (patient.therapist or ctx.user)
     )
-    practice = _practice(therapist)
     try:
-        minutes = int(args.get("duracao_minutos") or getattr(practice, "default_session_duration", 0) or 50)
+        minutes = int(args.get("duracao_minutos") or getattr(therapist, "default_session_duration", 0) or 50)
     except (TypeError, ValueError):
         minutes = 50
     minutes = max(15, min(240, minutes))
     end = start + timedelta(minutes=minutes)
     modality = "online" if str(args.get("modalidade") or "").lower().startswith("on") else "in_person"
-    value = patient.session_value or getattr(practice, "default_session_value", None) or Decimal("0")
+    value = patient.session_value or getattr(therapist, "default_session_value", None) or Decimal("0")
     conflict = (
         _appointments(ctx)
         .filter(therapist=therapist, start_time__lt=end, end_time__gt=start)

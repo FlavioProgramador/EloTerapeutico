@@ -2,6 +2,7 @@
 
 from .appointment_charges import (
     AppointmentChargeResult,
+    apply_attendance_policy_for_appointment,
     cancel_transaction_for_appointment,
     create_transaction_for_appointment,
     create_transaction_for_package,
@@ -27,6 +28,7 @@ from .refunds import refund_transaction, reverse_payment
 __all__ = [
     "AppointmentChargeResult",
     "advance_next_billing_date",
+    "apply_attendance_policy_for_appointment",
     "cancel_transaction",
     "cancel_transaction_for_appointment",
     "change_monthly_subscription_status",

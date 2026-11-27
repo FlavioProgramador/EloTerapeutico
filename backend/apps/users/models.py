@@ -10,7 +10,7 @@ from django.db import models
 from django.utils import timezone as django_timezone
 
 from apps.core.fields.encrypted import EncryptedTextField
-from apps.core.validators import validate_crp, validate_phone
+from apps.core.validators import validate_phone, validate_professional_registration
 
 from .managers import UserManager
 
@@ -53,12 +53,23 @@ class User(AbstractBaseUser, PermissionsMixin):
         verbose_name="Especialidade",
         help_text="Ex: Psicologia Cognitivo-Comportamental, Fonoaudiologia...",
     )
-    crp_number = models.CharField(
+    council_type = models.CharField(
         max_length=20,
         blank=True,
-        validators=[validate_crp],
-        verbose_name="Número do CRP",
-        help_text="Formato: XX/XXXXXX (ex: 06/123456)",
+        verbose_name="Conselho profissional",
+        help_text="Sigla do conselho (CRP, CRM, CREFITO, CRFa...).",
+    )
+    crp_number = models.CharField(
+        max_length=24,
+        blank=True,
+        validators=[validate_professional_registration],
+        verbose_name="Registro profissional",
+        help_text="Número no conselho (ex.: 06/123456).",
+    )
+    therapeutic_approach = models.CharField(
+        max_length=160,
+        blank=True,
+        verbose_name="Abordagem terapêutica",
     )
     bio = models.TextField(blank=True, verbose_name="Apresentação / Bio")
     phone = models.CharField(
@@ -328,13 +339,25 @@ class WorkingHours(models.Model):
 class PracticeSettings(models.Model):
     """Preferências institucionais, de agenda e comunicação da conta proprietária."""
 
+    class PixKeyType(models.TextChoices):
+        CPF = "cpf", "CPF"
+        CNPJ = "cnpj", "CNPJ"
+        EMAIL = "email", "E-mail"
+        PHONE = "phone", "Telefone"
+        RANDOM = "random", "Chave aleatória"
+
+    class BankAccountType(models.TextChoices):
+        CHECKING = "checking", "Corrente"
+        SAVINGS = "savings", "Poupança"
+        PAYMENT = "payment", "Pagamento"
+
     user = models.OneToOneField(
         User,
         on_delete=models.CASCADE,
         related_name="practice_settings",
     )
-    trade_name = models.CharField(max_length=160, blank=True)
-    document = models.CharField(max_length=32, blank=True)
+    trade_name = models.CharField(max_length=160, blank=True, verbose_name="Razão social")
+    document = models.CharField(max_length=32, blank=True, verbose_name="CPF ou CNPJ")
     phone = models.CharField(max_length=20, blank=True, validators=[validate_phone])
     email = models.EmailField(blank=True)
     address = models.JSONField(default=dict, blank=True)
@@ -358,6 +381,34 @@ class PracticeSettings(models.Model):
     quiet_hours_start = models.TimeField(null=True, blank=True)
     quiet_hours_end = models.TimeField(null=True, blank=True)
     communication_policy = models.TextField(blank=True)
+
+    # Identidade visual usada no cabeçalho de documentos e PDFs.
+    logo = models.ImageField(upload_to="practice-logos/", null=True, blank=True, verbose_name="Logo")
+
+    # Políticas de falta e cancelamento comunicadas ao paciente.
+    cancellation_policy = models.TextField(blank=True, verbose_name="Política de cancelamento")
+    no_show_policy = models.TextField(blank=True, verbose_name="Política de faltas")
+    charge_late_cancellation = models.BooleanField(default=False, verbose_name="Cobrar cancelamento tardio")
+    late_cancellation_fee_percent = models.PositiveSmallIntegerField(
+        default=100, verbose_name="Percentual cobrado no cancelamento tardio"
+    )
+    charge_no_show = models.BooleanField(default=True, verbose_name="Cobrar falta sem aviso")
+    no_show_fee_percent = models.PositiveSmallIntegerField(default=100, verbose_name="Percentual cobrado na falta")
+
+    # Dados para recebimento usados em cobranças. Sensíveis: criptografados em
+    # repouso e nunca registrados em logs ou auditoria.
+    pix_key_type = models.CharField(max_length=10, choices=PixKeyType.choices, blank=True, verbose_name="Tipo da chave PIX")
+    pix_key = EncryptedTextField(blank=True, verbose_name="Chave PIX")
+    bank_code = models.CharField(max_length=3, blank=True, verbose_name="Código do banco")
+    bank_name = models.CharField(max_length=80, blank=True, verbose_name="Banco")
+    bank_agency = EncryptedTextField(blank=True, verbose_name="Agência")
+    bank_account = EncryptedTextField(blank=True, verbose_name="Conta")
+    bank_account_type = models.CharField(
+        max_length=10, choices=BankAccountType.choices, blank=True, verbose_name="Tipo de conta"
+    )
+    account_holder_name = models.CharField(max_length=160, blank=True, verbose_name="Titular da conta")
+    account_holder_document = EncryptedTextField(blank=True, verbose_name="CPF ou CNPJ do titular")
+    payment_instructions = models.TextField(blank=True, verbose_name="Instruções de pagamento")
 
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)

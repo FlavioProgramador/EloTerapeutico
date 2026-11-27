@@ -144,3 +144,63 @@ def create_transaction_for_package(*, package):
         category=FinancialTransaction.Category.SUBSCRIPTION,
         payment_status=FinancialTransaction.PaymentStatus.PENDING,
     )
+
+
+def _policy_amount(session_value, percent: int):
+    from decimal import ROUND_HALF_UP, Decimal
+
+    return (Decimal(session_value or 0) * Decimal(percent) / Decimal(100)).quantize(
+        Decimal("0.01"), rounding=ROUND_HALF_UP
+    )
+
+
+@transaction.atomic
+def apply_attendance_policy_for_appointment(*, appointment, event: str):
+    """Ajusta a cobrança da sessão conforme a política de faltas e cancelamentos.
+
+    ``event`` é ``"missed"`` (falta sem aviso) ou ``"cancelled"``. A política vem
+    das Configurações do terapeuta da sessão. Sessões de pacote seguem o pacote,
+    e cobranças já pagas ou parcialmente pagas nunca são alteradas.
+    """
+
+    from datetime import timedelta
+
+    from django.utils import timezone
+
+    from apps.users.models import PracticeSettings
+
+    if appointment.package_id:
+        if event == "cancelled":
+            return cancel_transaction_for_appointment(appointment=appointment)
+        return transaction_for_appointment(appointment=appointment)
+
+    practice = PracticeSettings.objects.filter(user_id=appointment.therapist_id).first()
+    if event == "missed":
+        charge_it = practice.charge_no_show if practice else True
+        percent = practice.no_show_fee_percent if practice else 100
+        label = "Falta"
+    elif event == "cancelled":
+        notice = timedelta(hours=practice.cancellation_notice_hours) if practice else timedelta(0)
+        is_late = appointment.start_time - timezone.now() < notice
+        charge_it = bool(practice and practice.charge_late_cancellation and is_late)
+        percent = practice.late_cancellation_fee_percent if practice else 0
+        label = "Cancelamento tardio"
+    else:
+        raise ValueError(f"Evento de política desconhecido: {event}")
+
+    amount = _policy_amount(appointment.session_value, percent)
+    if not charge_it or amount <= 0:
+        return cancel_transaction_for_appointment(appointment=appointment)
+
+    charge = transaction_for_appointment(appointment=appointment)
+    if charge is None:
+        charge = create_transaction_for_appointment(appointment=appointment)
+    if charge.payment_status != FinancialTransaction.PaymentStatus.PENDING or charge.paid_amount:
+        return charge
+    description = f"{label} — sessão de {appointment.start_time:%d/%m/%Y}"
+    if percent < 100:
+        description = f"{description} ({percent}%)"
+    charge.amount = amount
+    charge.description = description[:255]
+    charge.save(update_fields=["amount", "description", "updated_at"])
+    return charge

@@ -23,4 +23,5 @@ def enqueue_invitation_email(*, invitation, raw_token: str) -> None:
         idempotency_key=f"organization-invitation:{invitation.pk}:{invitation.updated_at.timestamp()}",
         source_object_type="organization_invitation",
         source_object_id=str(invitation.pk),
+        organization=invitation.organization,
     )

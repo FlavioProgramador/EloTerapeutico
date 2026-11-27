@@ -12,6 +12,7 @@ from django.utils import timezone
 from apps.organizations.models import OrganizationMembership
 from apps.scheduling.exceptions import CompletedAppointmentDeletionError
 from apps.scheduling.integrations.finance import (
+    apply_attendance_policy_transaction,
     cancel_appointment_transaction,
     create_appointment_transaction,
 )
@@ -316,11 +317,13 @@ def update_appointment_status(
         create_appointment_transaction(appointment=appointment)
     elif new_status == Appointment.Status.CANCELLED:
         release_package_session(appointment)
-        cancel_appointment_transaction(appointment=appointment)
+        apply_attendance_policy_transaction(appointment=appointment, event="cancelled")
         try:
             appointment.telemedicine_room.revoke()
         except TelemedicineRoom.DoesNotExist:
             pass
+    elif new_status == Appointment.Status.MISSED:
+        apply_attendance_policy_transaction(appointment=appointment, event="missed")
     return appointment
 
 
