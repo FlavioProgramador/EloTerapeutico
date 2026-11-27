@@ -15,7 +15,7 @@ from apps.finances.models import FinancialTransaction
 
 @transaction.atomic
 def register_payment(
-    *, financial_transaction, payment_method, paid_at=None, amount=None
+    *, financial_transaction, payment_method, paid_at=None, amount=None, actor=None
 ):
     current = FinancialTransaction.objects.select_for_update().get(
         pk=financial_transaction.pk
@@ -39,6 +39,9 @@ def register_payment(
         if current.paid_amount == current.amount
         else FinancialTransaction.PaymentStatus.PARTIAL
     )
+    # Quem registrou o pagamento: usado só para decidir se o terapeuta deve
+    # ser avisado (notificações internas), não é persistido.
+    current._notification_actor = actor
     current.save(
         update_fields=[
             "paid_amount",

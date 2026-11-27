@@ -223,13 +223,14 @@ def dispatch_communication(communication_id: int) -> Communication:
             communication=communication,
             title="Falha no envio de comunicação",
             message=(
-                "Não foi possível enviar uma comunicação. "
+                "Não foi possível enviar uma mensagem por "
+                f"{communication.get_channel_display()}. "
                 "Revise o canal e tente novamente."
             ),
             event_type="communications.failed",
             category="communications",
             priority="high",
-            internal_url=f"/dashboard/comunicacoes/{communication.public_id}",
+            internal_url="/dashboard/comunicacoes",
             action_label="Revisar comunicação",
             deduplication_key=f"communication-failed:{communication.pk}",
         )

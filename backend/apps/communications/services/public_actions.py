@@ -206,22 +206,27 @@ def handle_public_action(raw_token: str, action: str):
         title = "Paciente solicitou reagendamento"
         notification_type = "appointment.reschedule_requested"
     from .notifications import create_notification
+    from .system_notifications import appointment_agenda_url
 
+    local_start = timezone.localtime(appointment.start_time)
     create_notification(
         organization=appointment.organization,
         owner=token.owner,
         recipient=token.owner,
         title=title,
         message=(
-            "Uma ação foi registrada para uma consulta. "
-            "Abra a agenda para revisar."
+            "Resposta registrada pelo link enviado ao paciente para a sessão de "
+            f"{local_start:%d/%m} às {local_start:%H:%M}."
         ),
         event_type=notification_type,
         category="agenda",
         priority="high",
-        internal_url=f"/dashboard/agenda?appointment={appointment.pk}",
+        internal_url=appointment_agenda_url(appointment),
         action_label="Abrir agenda",
-        deduplication_key=f"{notification_type}:{appointment.pk}",
+        metadata={"source": "public_link"},
+        # Um token só pode ser usado uma vez: deduplicar por ele permite avisar
+        # de novo se o paciente responder a um link novo depois de remarcar.
+        deduplication_key=f"{notification_type}:token:{token.pk}",
     )
     token.used_at = now
     token.save(update_fields=["used_at"])

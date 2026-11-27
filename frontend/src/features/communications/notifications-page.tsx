@@ -1,304 +1,317 @@
 "use client";
 
-import Link from "next/link";
-import { useMemo, useState } from "react";
 import {
   Archive,
-  ArrowLeft,
   Bell,
   CheckCheck,
   ChevronLeft,
   ChevronRight,
+  Inbox,
   Loader2,
-  MailOpen,
   RotateCcw,
-  Search,
+  SlidersHorizontal,
 } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
 
 import { Button } from "@/components/ui/button";
-import { EmptyState } from "@/components/ui/empty-state";
+import { PageHeader } from "@/components/ui/page-header";
+import { SearchField } from "@/components/ui/search-field";
+import { SegmentedTabs } from "@/components/ui/segmented-tabs";
+import { fieldSelectClass } from "@/lib/form-styles";
 import { cn } from "@/lib/utils";
+import { NotificationListItem } from "./notification-list-item";
+import { NOTIFICATION_CATEGORIES, dayGroupLabel } from "./notification-meta";
+import { NotificationPreferencesPanel } from "./notification-preferences-panel";
+import type { InAppNotification, NotificationCategory } from "./types";
 import {
   useArchiveNotification,
   useArchiveReadNotifications,
   useMarkNotificationRead,
   useMarkNotificationUnread,
-  useNotificationCategories,
   useNotifications,
   useReadAllNotifications,
+  useUnreadNotificationsCount,
 } from "./use-communications";
-import type { NotificationCategory } from "./types";
 
-type Tab = "all" | "unread" | "archived";
+type View = "inbox" | "preferences";
+type ReadFilter = "all" | "unread" | "read" | "archived";
 
-const priorityLabels = {
-  low: "Baixa",
-  normal: "Normal",
-  high: "Alta",
-  critical: "Crítica",
-};
+const PAGE_SIZE = 20;
+const cardClass =
+  "overflow-hidden rounded-2xl border border-border bg-card shadow-[0_1px_0_rgba(0,0,0,0.03),0_12px_32px_-24px_rgba(0,0,0,0.28)]";
+
+function groupByDay(items: InAppNotification[]) {
+  const groups: Array<{ label: string; items: InAppNotification[] }> = [];
+  for (const item of items) {
+    const label = dayGroupLabel(item.created_at);
+    const last = groups[groups.length - 1];
+    if (last?.label === label) last.items.push(item);
+    else groups.push({ label, items: [item] });
+  }
+  return groups;
+}
 
 export function NotificationsPage() {
-  const [tab, setTab] = useState<Tab>("all");
-  const [page, setPage] = useState(1);
+  const [view, setView] = useState<View>("inbox");
+  const [readFilter, setReadFilter] = useState<ReadFilter>("all");
   const [category, setCategory] = useState<NotificationCategory | "">("");
-  const [priority, setPriority] = useState("");
+  const [searchInput, setSearchInput] = useState("");
   const [search, setSearch] = useState("");
+  const [page, setPage] = useState(1);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setSearch(searchInput.trim());
+      setPage(1);
+    }, 300);
+    return () => window.clearTimeout(timer);
+  }, [searchInput]);
+
   const filters = useMemo(
     () => ({
       page,
-      page_size: 20,
-      is_read: tab === "unread" ? "false" : undefined,
-      archived: tab === "archived" ? "true" : undefined,
+      page_size: PAGE_SIZE,
+      is_read: readFilter === "unread" ? "false" : readFilter === "read" ? "true" : undefined,
+      archived: readFilter === "archived" ? "true" : undefined,
       category: category || undefined,
-      priority: priority || undefined,
       search: search || undefined,
     }),
-    [category, page, priority, search, tab],
+    [category, page, readFilter, search],
   );
-  const notifications = useNotifications(filters);
-  const categories = useNotificationCategories();
+  const notifications = useNotifications(filters, view === "inbox");
+  const unread = useUnreadNotificationsCount();
   const markRead = useMarkNotificationRead();
   const markUnread = useMarkNotificationUnread();
   const archive = useArchiveNotification();
   const readAll = useReadAllNotifications();
   const archiveRead = useArchiveReadNotifications();
-  const totalPages = Math.max(
-    1,
-    Math.ceil((notifications.data?.count ?? 0) / 20),
-  );
 
-  function changeTab(next: Tab) {
-    setTab(next);
-    setPage(1);
+  const total = notifications.data?.count ?? 0;
+  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  const items = notifications.data?.results ?? [];
+  const groups = useMemo(() => groupByDay(items), [items]);
+  const unreadCount = unread.data ?? 0;
+  const filtered = readFilter !== "all" || Boolean(category) || Boolean(search);
+  const busy = markRead.isPending || markUnread.isPending || archive.isPending;
+
+  useEffect(() => {
+    if (page > totalPages) setPage(totalPages);
+  }, [page, totalPages]);
+
+  function changeFilter<T>(setter: (value: T) => void) {
+    return (value: T) => {
+      setter(value);
+      setPage(1);
+    };
   }
 
   return (
-    <main className="min-h-full bg-background p-4 sm:p-6 lg:p-8">
-      <div className="mx-auto max-w-6xl space-y-6">
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <Link
-              href="/dashboard/comunicacoes"
-              className="inline-flex items-center gap-1 text-xs font-semibold text-muted-foreground hover:text-foreground"
-            >
-              <ArrowLeft className="h-3.5 w-3.5" /> Comunicações
-            </Link>
-            <h1 className="mt-3 text-2xl font-bold text-foreground">
-              Central de notificações
-            </h1>
-            <p className="mt-1 text-sm text-muted-foreground">
-              Acompanhe eventos administrativos sem expor conteúdo clínico sensível.
-            </p>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <Button
-              variant="outline"
-              onClick={() => readAll.mutate(undefined)}
-              disabled={readAll.isPending}
-            >
-              {readAll.isPending ? (
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-              ) : (
-                <CheckCheck className="mr-2 h-4 w-4" />
-              )}
-              Marcar todas como lidas
-            </Button>
-            <Button
-              variant="outline"
-              onClick={() => archiveRead.mutate(undefined)}
-              disabled={archiveRead.isPending}
-            >
-              <Archive className="mr-2 h-4 w-4" /> Arquivar lidas
-            </Button>
-          </div>
-        </div>
+    <div className="mx-auto grid max-w-[1100px] grid-cols-[minmax(0,1fr)] gap-5">
+      <PageHeader
+        title="Notificações"
+        description="Avisos da agenda, do financeiro, da sua assinatura e da segurança da conta, sem conteúdo clínico."
+        actions={
+          view === "inbox" ? (
+            <>
+              <Button
+                variant="outline"
+                onClick={() => archiveRead.mutate(undefined)}
+                disabled={archiveRead.isPending}
+                leftIcon={<Archive className="size-4" />}
+              >
+                Arquivar lidas
+              </Button>
+              <Button
+                onClick={() => readAll.mutate(undefined)}
+                disabled={readAll.isPending || unreadCount === 0}
+                leftIcon={
+                  readAll.isPending ? (
+                    <Loader2 className="size-4 animate-spin" />
+                  ) : (
+                    <CheckCheck className="size-4" />
+                  )
+                }
+              >
+                Marcar todas como lidas
+              </Button>
+            </>
+          ) : null
+        }
+      />
 
-        <section className="rounded-2xl border border-border bg-card shadow-[0_1px_0_rgba(0,0,0,0.03),0_12px_32px_-24px_rgba(0,0,0,0.28)] p-4">
-          <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-            <div className="flex flex-wrap gap-2" role="tablist" aria-label="Estado das notificações">
-              {([
-                ["all", "Todas"],
-                ["unread", "Não lidas"],
-                ["archived", "Arquivadas"],
-              ] as const).map(([value, label]) => (
-                <button
-                  key={value}
-                  type="button"
-                  role="tab"
-                  aria-selected={tab === value}
-                  onClick={() => changeTab(value)}
-                  className={cn(
-                    "rounded-lg px-3 py-2 text-xs font-semibold transition",
-                    tab === value
-                      ? "bg-primary text-primary-foreground"
-                      : "bg-secondary text-muted-foreground hover:text-foreground",
-                  )}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-            <div className="grid gap-2 sm:grid-cols-[minmax(12rem,1fr)_10rem_9rem]">
-              <label className="relative">
-                <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-                <input
-                  value={search}
-                  onChange={(event) => {
-                    setSearch(event.target.value);
-                    setPage(1);
-                  }}
-                  placeholder="Buscar notificações"
-                  aria-label="Buscar notificações"
-                  className="h-10 w-full rounded-lg border border-border bg-background pl-9 pr-3 text-xs outline-none focus:border-primary"
-                />
-              </label>
+      <SegmentedTabs<View>
+        ariaLabel="Seções de notificações"
+        value={view}
+        onChange={setView}
+        items={[
+          { id: "inbox", label: "Caixa de entrada", icon: Inbox, count: unreadCount || null },
+          { id: "preferences", label: "Preferências", icon: SlidersHorizontal },
+        ]}
+      />
+
+      {view === "preferences" ? (
+        <section className={cardClass} aria-label="Preferências de notificação">
+          <NotificationPreferencesPanel />
+        </section>
+      ) : (
+        <section className={cardClass} aria-label="Lista de notificações">
+          <div className="flex flex-col gap-3 border-b border-border p-4 lg:flex-row lg:items-center lg:justify-between">
+            <SegmentedTabs<ReadFilter>
+              ariaLabel="Filtrar por leitura"
+              variant="filter"
+              size="sm"
+              value={readFilter}
+              onChange={changeFilter(setReadFilter)}
+              items={[
+                { id: "all", label: "Todas" },
+                { id: "unread", label: "Não lidas" },
+                { id: "read", label: "Lidas" },
+                { id: "archived", label: "Arquivadas" },
+              ]}
+            />
+            <div className="grid gap-2 sm:grid-cols-[minmax(12rem,1fr)_12rem]">
+              <SearchField
+                value={searchInput}
+                onChange={setSearchInput}
+                placeholder="Buscar nas notificações"
+              />
               <select
                 value={category}
-                onChange={(event) => {
-                  setCategory(event.target.value as NotificationCategory | "");
-                  setPage(1);
-                }}
-                aria-label="Filtrar por categoria"
-                className="h-10 rounded-lg border border-border bg-background px-3 text-xs"
+                onChange={(event) =>
+                  changeFilter(setCategory)(event.target.value as NotificationCategory | "")
+                }
+                aria-label="Filtrar por assunto"
+                className={cn(fieldSelectClass, "min-h-10 [&:is(select)]:h-10")}
               >
-                <option value="">Todas as categorias</option>
-                {categories.data?.map((item) => (
+                <option value="">Todos os assuntos</option>
+                {NOTIFICATION_CATEGORIES.map((item) => (
                   <option key={item.value} value={item.value}>
                     {item.label}
                   </option>
                 ))}
               </select>
-              <select
-                value={priority}
-                onChange={(event) => {
-                  setPriority(event.target.value);
-                  setPage(1);
-                }}
-                aria-label="Filtrar por prioridade"
-                className="h-10 rounded-lg border border-border bg-background px-3 text-xs"
-              >
-                <option value="">Prioridade</option>
-                {Object.entries(priorityLabels).map(([value, label]) => (
-                  <option key={value} value={value}>
-                    {label}
-                  </option>
-                ))}
-              </select>
             </div>
           </div>
-        </section>
 
-        <section className="overflow-hidden rounded-2xl border border-border bg-card shadow-[0_1px_0_rgba(0,0,0,0.03),0_12px_32px_-24px_rgba(0,0,0,0.28)]">
-          {notifications.isLoading && (
-            <div className="flex min-h-64 items-center justify-center gap-2 text-sm text-muted-foreground">
-              <Loader2 className="h-4 w-4 animate-spin" /> Carregando notificações...
-            </div>
-          )}
+          {notifications.isLoading && <ListSkeleton />}
+
           {notifications.isError && (
-            <div className="grid min-h-64 place-items-center gap-3 p-8 text-center">
-              <p className="text-sm text-destructive">Não foi possível carregar as notificações.</p>
-              <Button variant="outline" onClick={() => notifications.refetch()}>
-                <RotateCcw className="mr-2 h-4 w-4" /> Tentar novamente
+            <div className="grid place-items-center gap-3 px-6 py-16 text-center" role="alert">
+              <p className="text-sm text-muted-foreground">
+                Não foi possível carregar as notificações.
+              </p>
+              <Button variant="outline" size="sm" onClick={() => notifications.refetch()}>
+                <RotateCcw className="mr-1.5 size-4" aria-hidden="true" /> Tentar de novo
               </Button>
             </div>
           )}
-          {!notifications.isLoading && notifications.data?.results.length === 0 && (
-            <div className="grid min-h-64 place-items-center">
-              <EmptyState
-                icon={<Bell className="h-6 w-6" />}
-                title="Nenhuma notificação"
-                description="Não há notificações para os filtros selecionados."
-              />
-            </div>
-          )}
-          {notifications.data?.results.map((notification) => (
-            <article
-              key={notification.public_id}
-              className={cn(
-                "flex items-start gap-4 border-b border-border px-5 py-4 last:border-0",
-                !notification.is_read && !notification.archived_at && "bg-primary/5",
-              )}
-            >
-              <span className="mt-0.5 grid h-9 w-9 shrink-0 place-items-center rounded-full bg-primary/10 text-primary">
-                <Bell className="h-4 w-4" />
-              </span>
-              <div className="min-w-0 flex-1">
-                <div className="flex flex-wrap items-center gap-2">
-                  <strong className="text-sm text-foreground">{notification.title}</strong>
-                  {!notification.is_read && !notification.archived_at && (
-                    <span className="h-2 w-2 rounded-full bg-primary" aria-label="Não lida" />
-                  )}
-                  <span className="rounded-full bg-secondary px-2 py-0.5 text-xs text-muted-foreground">
-                    {notification.category_display}
-                  </span>
-                  <span className="rounded-full border border-border px-2 py-0.5 text-xs text-muted-foreground">
-                    {notification.priority_display}
-                  </span>
-                </div>
-                <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-                  {notification.message}
-                </p>
-                <time className="mt-2 block text-xs text-muted-foreground">
-                  {new Date(notification.created_at).toLocaleString("pt-BR")}
-                </time>
-                <div className="mt-3 flex flex-wrap gap-2">
-                  {notification.internal_url && (
-                    <Link
-                      href={notification.internal_url}
-                      onClick={() => {
-                        if (!notification.is_read) markRead.mutate(notification.public_id);
-                      }}
-                      className="rounded-lg bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground"
-                    >
-                      {notification.action_label || "Abrir"}
-                    </Link>
-                  )}
-                  {!notification.archived_at && (
-                    <button
-                      type="button"
-                      onClick={() =>
-                        notification.is_read
-                          ? markUnread.mutate(notification.public_id)
-                          : markRead.mutate(notification.public_id)
-                      }
-                      className="inline-flex items-center gap-1 rounded-lg border border-border px-3 py-1.5 text-xs font-semibold text-muted-foreground hover:text-foreground"
-                    >
-                      <MailOpen className="h-3.5 w-3.5" />
-                      {notification.is_read ? "Marcar não lida" : "Marcar lida"}
-                    </button>
-                  )}
-                  {!notification.archived_at && (
-                    <button
-                      type="button"
-                      onClick={() => archive.mutate(notification.public_id)}
-                      className="inline-flex items-center gap-1 rounded-lg border border-border px-3 py-1.5 text-xs font-semibold text-muted-foreground hover:text-foreground"
-                    >
-                      <Archive className="h-3.5 w-3.5" /> Arquivar
-                    </button>
-                  )}
-                </div>
-              </div>
-            </article>
-          ))}
-        </section>
 
-        {notifications.data && notifications.data.count > 20 && (
-          <nav className="flex items-center justify-between" aria-label="Paginação das notificações">
-            <span className="text-xs text-muted-foreground">
-              Página {page} de {totalPages}
-            </span>
-            <div className="flex gap-2">
-              <Button variant="outline" disabled={page <= 1} onClick={() => setPage((value) => value - 1)}>
-                <ChevronLeft className="h-4 w-4" />
-              </Button>
-              <Button variant="outline" disabled={page >= totalPages} onClick={() => setPage((value) => value + 1)}>
-                <ChevronRight className="h-4 w-4" />
-              </Button>
+          {notifications.isSuccess && items.length === 0 && (
+            <div className="grid place-items-center gap-1.5 px-6 py-16 text-center">
+              <span className="mb-1 grid size-11 place-items-center rounded-full bg-secondary text-muted-foreground">
+                <Bell className="size-5" aria-hidden="true" />
+              </span>
+              <p className="text-sm font-medium">
+                {filtered ? "Nada encontrado com esses filtros" : "Você não tem notificações"}
+              </p>
+              <p className="max-w-sm text-sm text-muted-foreground">
+                {filtered
+                  ? "Tente outro assunto ou limpe a busca."
+                  : "Quando a equipe mexer na sua agenda, um paciente responder ou houver algo na sua conta, o aviso aparece aqui."}
+              </p>
+              {filtered && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="mt-2"
+                  onClick={() => {
+                    setReadFilter("all");
+                    setCategory("");
+                    setSearchInput("");
+                    setPage(1);
+                  }}
+                >
+                  Limpar filtros
+                </Button>
+              )}
             </div>
-          </nav>
-        )}
-      </div>
-    </main>
+          )}
+
+          {groups.map((group) => (
+            <div key={group.label}>
+              <h2 className="border-b border-border bg-background-subtle px-5 py-2 text-xs font-medium text-muted-foreground">
+                {group.label}
+              </h2>
+              <ul className="divide-y divide-border border-b border-border last:border-b-0">
+                {group.items.map((notification) => (
+                  <NotificationListItem
+                    key={notification.public_id}
+                    notification={notification}
+                    busy={busy}
+                    onOpen={() => {
+                      if (!notification.is_read) markRead.mutate(notification.public_id);
+                    }}
+                    onToggleRead={() =>
+                      notification.is_read
+                        ? markUnread.mutate(notification.public_id)
+                        : markRead.mutate(notification.public_id)
+                    }
+                    onArchive={() => archive.mutate(notification.public_id)}
+                  />
+                ))}
+              </ul>
+            </div>
+          ))}
+
+          {total > PAGE_SIZE && (
+            <nav
+              className="flex items-center justify-between gap-3 border-t border-border px-5 py-3"
+              aria-label="Paginação das notificações"
+            >
+              <span className="text-xs text-muted-foreground">
+                Página {page} de {totalPages} · {total} notificações
+              </span>
+              <div className="flex gap-2">
+                <Button
+                  variant="outline"
+                  size="icon"
+                  aria-label="Página anterior"
+                  disabled={page <= 1 || notifications.isFetching}
+                  onClick={() => setPage((value) => value - 1)}
+                >
+                  <ChevronLeft className="size-4" />
+                </Button>
+                <Button
+                  variant="outline"
+                  size="icon"
+                  aria-label="Próxima página"
+                  disabled={page >= totalPages || notifications.isFetching}
+                  onClick={() => setPage((value) => value + 1)}
+                >
+                  <ChevronRight className="size-4" />
+                </Button>
+              </div>
+            </nav>
+          )}
+        </section>
+      )}
+    </div>
+  );
+}
+
+function ListSkeleton() {
+  return (
+    <div className="divide-y divide-border" aria-busy="true" aria-label="Carregando notificações">
+      {Array.from({ length: 4 }).map((_, index) => (
+        <div key={index} className="flex gap-4 px-5 py-4">
+          <div className="size-9 animate-pulse rounded-full bg-muted/70" />
+          <div className="flex-1 space-y-2">
+            <div className="h-3.5 w-2/5 animate-pulse rounded bg-muted/70" />
+            <div className="h-3 w-4/5 animate-pulse rounded bg-muted/60" />
+            <div className="h-3 w-1/4 animate-pulse rounded bg-muted/50" />
+          </div>
+        </div>
+      ))}
+    </div>
   );
 }
