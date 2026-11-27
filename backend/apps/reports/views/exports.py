@@ -1,7 +1,6 @@
 """Exportação CSV e PDF dos relatórios disponíveis."""
 
 import csv
-import html
 from io import StringIO
 from typing import Any
 
@@ -13,7 +12,7 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from apps.core.pdf_engine import HTML, PdfRendererUnavailable
+from apps.core.pdf_engine import PdfRendererUnavailable
 from apps.organizations.services.tenant_context import ensure_request_organization
 from apps.reports.permissions import CanExportReports
 from apps.reports.services import (
@@ -22,6 +21,12 @@ from apps.reports.services import (
     online_scheduling_report,
     patients_report,
 )
+from apps.reports.services.export_document import (
+    build_export_document,
+    report_branding,
+)
+from apps.reports.services.pdf_report import render_report_pdf
+from apps.reports.services.periods import safe_int
 from apps.reports.views.reports import INVALID_PERIOD_RESPONSE
 
 REPORT_BUILDERS = {
@@ -30,12 +35,10 @@ REPORT_BUILDERS = {
     "financial": financial_report,
     "online-scheduling": online_scheduling_report,
 }
-REPORT_TITLES = {
-    "appointments": "Relatório de atendimentos",
-    "patients": "Relatório de pacientes",
-    "financial": "Relatório financeiro",
-    "online-scheduling": "Relatório de agendamento online",
-}
+# A tela pagina de 25 em 25; o arquivo leva a lista inteira até estes limites.
+# O PDF é menor porque cada linha vira papel (1.000 linhas dão umas 35 páginas).
+PDF_ROW_LIMIT = 1_000
+CSV_ROW_LIMIT = 10_000
 PDF_UNAVAILABLE_RESPONSE = {
     "detail": "Exportacao em PDF temporariamente indisponivel. Use CSV neste momento."
 }
@@ -86,8 +89,9 @@ class ReportExportView(APIView):
         try:
             payload = builder(
                 request.user,
-                request.query_params,
+                self._builder_params(request.query_params),
                 organization=organization,
+                table_limit=PDF_ROW_LIMIT if export_format == "pdf" else CSV_ROW_LIMIT,
             )
         except ValueError:
             return Response(
@@ -95,14 +99,27 @@ class ReportExportView(APIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-        header, rows = self._table(report_type, payload)
         if export_format == "pdf":
-            return self._pdf_response(report_type, header, rows, request.query_params)
+            return self._pdf_response(request, organization, report_type, payload)
+        header, rows = self._table(report_type, payload)
         return self._csv_response(report_type, header, rows)
 
     @staticmethod
+    def _builder_params(query_params):
+        """Filtros do relatório sem os parâmetros da própria exportação.
+
+        ``type`` aqui é o tipo de relatório, mas o builder financeiro lê ``type``
+        como tipo de lançamento: repassado, ``type=financial`` zerava a tabela.
+        """
+
+        params = query_params.copy()
+        params.pop("type", None)
+        params.pop("format", None)
+        return params
+
+    @staticmethod
     def _table(report_type: str, payload: dict[str, Any]) -> tuple[list[str], list[list]]:
-        """Cabeçalho e linhas do relatório, os mesmos no CSV e no PDF."""
+        """Cabeçalho e linhas do CSV (valores crus, para planilha)."""
 
         if report_type == "appointments":
             header = [
@@ -201,13 +218,20 @@ class ReportExportView(APIView):
 
     def _pdf_response(
         self,
+        request,
+        organization,
         report_type: str,
-        header: list[str],
-        rows: list[list],
-        params,
+        payload: dict[str, Any],
     ) -> HttpResponse | Response:
+        document = build_export_document(
+            report_type,
+            payload,
+            branding=report_branding(request.user, organization),
+            generated_at=timezone.localtime(),
+            risk_days=safe_int(request.query_params.get("risk_days"), 30, 1, 3650),
+        )
         try:
-            pdf_bytes = HTML(string=self._pdf_html(report_type, header, rows, params)).write_pdf()
+            pdf_bytes = render_report_pdf(document)
         except PdfRendererUnavailable:
             return Response(
                 PDF_UNAVAILABLE_RESPONSE,
@@ -216,42 +240,5 @@ class ReportExportView(APIView):
         response = HttpResponse(pdf_bytes, content_type="application/pdf")
         return _private_headers(response, f"relatorio-{report_type}.pdf")
 
-    @staticmethod
-    def _pdf_html(report_type: str, header: list[str], rows: list[list], params) -> str:
-        def cell(value: Any) -> str:
-            return html.escape("" if value is None else str(value), quote=True)
 
-        period = ""
-        if params.get("start_date") or params.get("end_date"):
-            period = (
-                f"<p class=\"meta\">Período: {cell(params.get('start_date') or '...')}"
-                f" a {cell(params.get('end_date') or '...')}</p>"
-            )
-        head = "".join(f"<th>{cell(name)}</th>" for name in header)
-        body = "".join(
-            "<tr>" + "".join(f"<td>{cell(value)}</td>" for value in row) + "</tr>"
-            for row in rows
-        ) or f'<tr><td colspan="{len(header)}">Nenhum registro no período.</td></tr>'
-        generated = timezone.localtime().strftime("%d/%m/%Y %H:%M")
-        landscape = len(header) > 6
-        return f"""<!doctype html>
-<html lang="pt-BR">
-<head>
-<meta charset="utf-8">
-<style>
-@page {{ size: A4 {'landscape' if landscape else 'portrait'}; margin: 16mm 14mm; }}
-body {{ font-family: DejaVu Sans, sans-serif; color: #172033; font-size: 9pt; }}
-h1 {{ font-size: 15pt; margin: 0 0 4px; }}
-.meta {{ color: #64748b; font-size: 8.5pt; margin: 0 0 12px; }}
-table {{ width: 100%; border-collapse: collapse; }}
-th {{ text-align: left; background: #f1f5f9; border-bottom: 1px solid #cbd5e1; padding: 5px 6px; }}
-td {{ border-bottom: 1px solid #e2e8f0; padding: 4px 6px; vertical-align: top; }}
-</style>
-</head>
-<body>
-<h1>{cell(REPORT_TITLES.get(report_type, "Relatório"))}</h1>
-{period}
-<p class="meta">Gerado em {generated} · {len(rows)} registro(s)</p>
-<table><thead><tr>{head}</tr></thead><tbody>{body}</tbody></table>
-</body>
-</html>"""
+__all__ = ["ReportExportView"]

@@ -39,7 +39,7 @@ def serialize_appointment(appointment: Appointment) -> dict[str, Any]:
     }
 
 
-def appointments_report(user, params, organization=None) -> dict[str, Any]:
+def appointments_report(user, params, organization=None, table_limit=None) -> dict[str, Any]:
     start, end = resolve_period(params)
     organization = resolve_report_organization(user=user, organization=organization)
     queryset = appointments_for_period(
@@ -156,7 +156,9 @@ def appointments_report(user, params, organization=None) -> dict[str, Any]:
         elif item["status"] == Appointment.Status.MISSED:
             monthly[key]["missed"] = item["count"]
 
-    paginated = page_queryset(queryset.order_by("-start_time"), params)
+    paginated = page_queryset(
+        queryset.order_by("-start_time"), params, limit=table_limit
+    )
     return {
         "period": {"start_date": start.isoformat(), "end_date": end.isoformat()},
         "kpis": {

@@ -48,7 +48,7 @@ def serialize_patient_risk(patient: Patient, threshold: int) -> dict[str, Any]:
     }
 
 
-def patients_report(user, params, organization=None) -> dict[str, Any]:
+def patients_report(user, params, organization=None, table_limit=None) -> dict[str, Any]:
     start, end = resolve_period(params)
     organization = resolve_report_organization(user=user, organization=organization)
     risk_days = safe_int(params.get("risk_days"), 30, 1, 3650)
@@ -164,6 +164,7 @@ def patients_report(user, params, organization=None) -> dict[str, Any]:
     paginated = page_queryset(
         risk_query.order_by("last_appointment", "full_name"),
         params,
+        limit=table_limit,
     )
     return {
         "period": {"start_date": start.isoformat(), "end_date": end.isoformat()},
