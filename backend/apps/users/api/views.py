@@ -22,7 +22,7 @@ from rest_framework_simplejwt.views import TokenRefreshView
 
 from apps.core.ratelimit import client_ip_key
 
-from ..models import AuthSession, PracticeSettings, User, WorkingHours
+from ..models import AuthSession, User, WorkingHours
 from ..services.credentials import request_password_reset
 from ..services.sessions import (
     SESSION_CLAIM,
@@ -38,11 +38,9 @@ from .serializers import (
     LoginSerializer,
     PasswordResetConfirmSerializer,
     PasswordResetRequestSerializer,
-    PracticeSettingsSerializer,
     RegisterSerializer,
     SafeTokenRefreshSerializer,
     UserProfileSerializer,
-    UserProfileUpdateSerializer,
     WorkingHoursSerializer,
 )
 
@@ -224,51 +222,6 @@ class ChangePasswordView(APIView):
 
 
 @extend_schema(tags=["users"])
-class MeView(generics.RetrieveUpdateAPIView):
-    permission_classes = [IsAuthenticated]
-
-    def get_object(self):
-        return self.request.user
-
-    def get_serializer_class(self):
-        if self.request.method in ("PUT", "PATCH"):
-            return UserProfileUpdateSerializer
-        return UserProfileSerializer
-
-
-
-
-@extend_schema(tags=["users"], responses=PracticeSettingsSerializer)
-class PracticeSettingsView(generics.RetrieveUpdateAPIView):
-    permission_classes = [IsAuthenticated]
-    serializer_class = PracticeSettingsSerializer
-
-    def get_object(self):
-        settings_obj, _ = PracticeSettings.objects.get_or_create(
-            user=self.request.user,
-            defaults={
-                "trade_name": self.request.user.clinic_name,
-                "phone": self.request.user.phone,
-                "email": self.request.user.email,
-                "address": self.request.user.professional_address,
-                "timezone": self.request.user.timezone,
-            },
-        )
-        return settings_obj
-
-    def perform_update(self, serializer):
-        obj = serializer.save()
-        from apps.audit.models import AuditLog
-        from apps.audit.services import log_access
-
-        log_access(
-            self.request,
-            AuditLog.Action.UPDATE,
-            obj=obj,
-            obj_repr=f"users.PracticeSettings#{obj.pk} action=settings_updated",
-        )
-
-@extend_schema(tags=["users"])
 class WorkingHoursListCreateView(generics.ListCreateAPIView):
     serializer_class = WorkingHoursSerializer
     permission_classes = [IsAuthenticated]
@@ -369,10 +322,8 @@ __all__ = [
     "LoginView",
     "LogoutAllView",
     "LogoutView",
-    "MeView",
     "PasswordResetConfirmView",
     "PasswordResetRequestView",
-    "PracticeSettingsView",
     "RegisterView",
     "SafeTokenRefreshView",
     "WorkingHoursDetailView",
