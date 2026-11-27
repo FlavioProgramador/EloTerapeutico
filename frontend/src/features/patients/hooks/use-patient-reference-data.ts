@@ -74,6 +74,26 @@ export function usePatientReferenceData({
   const reminder = useMutation({
     mutationFn: ({ id, enabled }: { id: number; enabled: boolean }) =>
       api.patch(`patients/${id}/reminders/`, { enabled }),
+    // Mostra a mudança na hora; volta atrás se o servidor recusar.
+    onMutate: async ({ id, enabled }) => {
+      await queryClient.cancelQueries({ queryKey: ["patients", "reference-list"] });
+      const snapshot = queryClient.getQueriesData({ queryKey: ["patients", "reference-list"] });
+      queryClient.setQueriesData({ queryKey: ["patients", "reference-list"] }, (old: unknown) => {
+        if (!old || typeof old !== "object" || !("results" in old)) return old;
+        const page = old as { results: Array<{ id: number; reminders_enabled?: boolean }> };
+        return {
+          ...page,
+          results: page.results.map((item) =>
+            item.id === id ? { ...item, reminders_enabled: enabled } : item,
+          ),
+        };
+      });
+      return { snapshot };
+    },
+    onError: (_error, _values, context) => {
+      context?.snapshot.forEach(([key, value]) => queryClient.setQueryData(key, value));
+      toast.error("Não foi possível atualizar os lembretes.");
+    },
     onSuccess: async (_, values) => {
       await queryClient.invalidateQueries({
         queryKey: ["patients", "reference-list"],
@@ -82,7 +102,6 @@ export function usePatientReferenceData({
         values.enabled ? "Lembretes ativados." : "Lembretes desativados.",
       );
     },
-    onError: () => toast.error("Não foi possível atualizar os lembretes."),
   });
 
   const deactivate = useMutation({

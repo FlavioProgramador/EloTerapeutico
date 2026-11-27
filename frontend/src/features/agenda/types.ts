@@ -54,6 +54,7 @@ export interface AgendaAppointment {
   notes?: string;
   cancellation_reason?: string;
   telemedicine?: TelemedicineRoom | null;
+  reminders?: AppointmentReminder[];
 }
 
 export interface AppointmentFilters {
@@ -231,3 +232,56 @@ export interface TelemedicineRoom {
   status: string;
   is_accessible: boolean;
 }
+
+export type AgendaView = "day" | "week" | "month";
+
+export interface WorkingDay {
+  /** 0 = segunda-feira ... 6 = domingo (mesma convenção do backend). */
+  weekday: number;
+  start_time: string;
+  end_time: string;
+  is_active: boolean;
+}
+
+export interface AgendaPreferences {
+  default_view: AgendaView;
+  /** 0 = domingo, 1 = segunda-feira. */
+  week_starts_on: 0 | 1;
+  day_start_hour: number;
+  day_end_hour: number;
+  show_cancelled: boolean;
+  hide_past: boolean;
+  compact: boolean;
+}
+
+export interface AgendaSettings {
+  working_hours: WorkingDay[];
+  working_hours_configured: boolean;
+  session_duration: number;
+  interval_minutes: number;
+  minimum_notice_hours: number;
+  reminders_enabled: boolean;
+  reminder_minutes: number;
+  preferences: AgendaPreferences;
+}
+
+export type AgendaSettingsUpdate = Partial<
+  Omit<AgendaSettings, "preferences" | "working_hours_configured">
+> & { preferences?: Partial<AgendaPreferences> };
+
+export interface AppointmentReminder {
+  id: number;
+  appointment: number;
+  channel: "whatsapp" | "email";
+  channel_display: string;
+  scheduled_for: string;
+  status: "pending" | "sent" | "failed" | "cancelled";
+  status_display: string;
+  recipient_masked: string;
+  error_message: string;
+  sent_at: string | null;
+  patient_name: string;
+  appointment_start: string;
+}
+
+export type RecurrenceScope = "occurrence" | "following" | "all";

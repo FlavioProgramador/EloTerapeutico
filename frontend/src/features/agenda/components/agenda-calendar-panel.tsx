@@ -2,40 +2,47 @@
 
 import { useMemo, useState } from "react";
 import {
+  BellRing,
   ChevronLeft,
   ChevronRight,
   Download,
+  Eye,
+  EyeOff,
   FileText,
+  SlidersHorizontal,
 } from "lucide-react";
-import Link from "next/link";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { SegmentedTabs } from "@/components/ui/segmented-tabs";
-import { Modal } from "@/components/ui/modal";
 import { usePatients } from "@/features/patients/hooks/use-patients";
 import { cn } from "@/lib/utils";
 import {
-  useAppointmentTransition,
+  useAgendaSettings,
   useAppointments,
   useRooms,
   useScheduleBlocks,
+  useUpdateAgendaSettings,
 } from "../hooks/use-agenda";
+import { visibleAppointments } from "../lib/agenda-rules";
 import {
   addDays,
   periodBounds,
   startOfWeek,
   toDateInput,
 } from "../lib/calendar.mjs";
-import type { AgendaAppointment, AppointmentFilters } from "../types";
+import type { AgendaAppointment, AgendaView, AppointmentFilters } from "../types";
+import { FilterSelect } from "./agenda-ui";
+import { AppointmentDetailModal } from "./appointment-detail-modal";
+import { ReminderQueueModal } from "./reminder-queue-modal";
 import {
-  Field,
-  FilterSelect,
-  StatusBadge,
-  formatDateTime,
-  fieldClass,
-} from "./agenda-ui";
-import { DayView, MonthView, STATUS_COLOR, WeekView } from "./calendar-views";
+  DEFAULT_DISPLAY,
+  DayView,
+  MonthView,
+  STATUS_COLOR,
+  WeekView,
+  type CalendarDisplay,
+} from "./calendar-views";
 
 const LEGEND: Array<[string, string]> = [
   ["confirmed", "Confirmada"],
@@ -44,7 +51,7 @@ const LEGEND: Array<[string, string]> = [
   ["missed", "Falta"],
 ];
 
-export type AgendaView = "day" | "week" | "month";
+export type { AgendaView };
 
 export function AgendaCalendarPanel({
   selectedDate,
@@ -52,19 +59,34 @@ export function AgendaCalendarPanel({
   onDateChange,
   onViewChange,
   onNewAppointment,
+  onOpenPreferences,
 }: {
   selectedDate: Date;
   view: AgendaView;
   onDateChange: (date: Date) => void;
   onViewChange: (view: AgendaView) => void;
   onNewAppointment: (date: Date, time?: string) => void;
+  onOpenPreferences: () => void;
 }) {
+  const { data: settings } = useAgendaSettings();
+  const updateSettings = useUpdateAgendaSettings({ silent: true });
+  const prefs = settings?.preferences;
+  const display: CalendarDisplay = prefs
+    ? {
+        weekStartsOn: prefs.week_starts_on,
+        startHour: prefs.day_start_hour,
+        endHour: prefs.day_end_hour,
+        compact: prefs.compact,
+      }
+    : DEFAULT_DISPLAY;
+  const hidePast = prefs?.hide_past ?? false;
   const [patient, setPatient] = useState("");
   const [room, setRoom] = useState("");
   const [modality, setModality] = useState("");
   const [status, setStatus] = useState("");
   const [detail, setDetail] = useState<AgendaAppointment>();
-  const bounds = periodBounds(selectedDate, view);
+  const [remindersOpen, setRemindersOpen] = useState(false);
+  const bounds = periodBounds(selectedDate, view, display.weekStartsOn);
   const filters: AppointmentFilters = {
     start_time_gte: bounds.start.toISOString(),
     start_time_lte: bounds.end.toISOString(),
@@ -85,7 +107,17 @@ export function AgendaCalendarPanel({
     page_size: 100,
   });
   const { data: rooms = [] } = useRooms();
-  const appointments = page?.results || [];
+  const allAppointments = useMemo(() => page?.results || [], [page]);
+  const appointments = useMemo(
+    () =>
+      visibleAppointments(allAppointments, {
+        hidePast,
+        showCancelled: prefs?.show_cancelled ?? true,
+        statusFilter: status,
+      }),
+    [allAppointments, hidePast, prefs?.show_cancelled, status],
+  );
+  const hiddenCount = allAppointments.length - appointments.length;
   const blocks = blockPage?.results || [];
   const patients = patientsPage?.results || [];
 
@@ -98,7 +130,7 @@ export function AgendaCalendarPanel({
       return label.charAt(0).toUpperCase() + label.slice(1);
     }
     if (view === "week") {
-      const start = startOfWeek(selectedDate);
+      const start = startOfWeek(selectedDate, display.weekStartsOn);
       const end = addDays(start, 6);
       return `${start.toLocaleDateString("pt-BR", {
         day: "2-digit",
@@ -115,7 +147,7 @@ export function AgendaCalendarPanel({
       month: "long",
     });
     return label.charAt(0).toUpperCase() + label.slice(1);
-  }, [selectedDate, view]);
+  }, [selectedDate, view, display.weekStartsOn]);
   const todayMonth = new Date().toLocaleDateString("pt-BR", { month: "short" }).replace(".", "");
 
   function navigate(direction: number) {
@@ -191,7 +223,9 @@ export function AgendaCalendarPanel({
             <p className="text-[13px] text-muted-foreground">
               {isLoading
                 ? "Carregando sessões"
-                : `${appointments.length} ${appointments.length === 1 ? "sessão" : "sessões"} no período`}
+                : `${appointments.length} ${appointments.length === 1 ? "sessão" : "sessões"} no período${
+                    hiddenCount ? ` · ${hiddenCount} ${hiddenCount === 1 ? "oculta" : "ocultas"}` : ""
+                  }`}
             </p>
           </div>
         </div>
@@ -275,8 +309,37 @@ export function AgendaCalendarPanel({
               </li>
             ))}
           </ul>
+          <Button
+            size="sm"
+            variant={hidePast ? "primary" : "outline"}
+            aria-pressed={hidePast}
+            leftIcon={hidePast ? <EyeOff className="size-3.5" /> : <Eye className="size-3.5" />}
+            onClick={() => updateSettings.mutate({ preferences: { hide_past: !hidePast } })}
+            disabled={!settings}
+            title={hidePast ? "Mostrar de novo as sessões que já passaram" : "Esconder as sessões que já terminaram"}
+          >
+            {hidePast ? "Passadas ocultas" : "Ocultar passadas"}
+          </Button>
           <Button size="sm" variant="outline" leftIcon={<Download className="size-3.5" />} onClick={exportCsv}>
             Exportar
+          </Button>
+          <Button
+            size="icon"
+            variant="outline"
+            aria-label="Fila de lembretes"
+            title="Fila de lembretes"
+            onClick={() => setRemindersOpen(true)}
+          >
+            <BellRing className="size-4" />
+          </Button>
+          <Button
+            size="icon"
+            variant="outline"
+            aria-label="Preferências da agenda"
+            title="Preferências da agenda"
+            onClick={onOpenPreferences}
+          >
+            <SlidersHorizontal className="size-4" />
           </Button>
         </div>
       </div>
@@ -290,6 +353,7 @@ export function AgendaCalendarPanel({
           </div>
         ) : view === "month" ? (
           <MonthView
+            display={display}
             currentDate={selectedDate}
             appointments={appointments}
             blocks={blocks}
@@ -302,6 +366,7 @@ export function AgendaCalendarPanel({
           />
         ) : view === "week" ? (
           <WeekView
+            display={display}
             currentDate={selectedDate}
             appointments={appointments}
             blocks={blocks}
@@ -310,6 +375,7 @@ export function AgendaCalendarPanel({
           />
         ) : (
           <DayView
+            display={display}
             currentDate={selectedDate}
             appointments={appointments}
             blocks={blocks}
@@ -323,146 +389,7 @@ export function AgendaCalendarPanel({
         appointment={detail}
         onClose={() => setDetail(undefined)}
       />
+      <ReminderQueueModal open={remindersOpen} onClose={() => setRemindersOpen(false)} />
     </section>
-  );
-}
-
-function AppointmentDetailModal({
-  appointment,
-  onClose,
-}: {
-  appointment?: AgendaAppointment;
-  onClose: () => void;
-}) {
-  const transition = useAppointmentTransition();
-  const [reason, setReason] = useState("");
-  const [pendingAction, setPendingAction] = useState<string | null>(null);
-
-  if (!appointment) return null;
-
-  function run(action: "confirm" | "cancel" | "complete" | "mark-no-show") {
-    setPendingAction(action);
-    transition.mutate(
-      {
-        id: appointment!.id,
-        action,
-        payload:
-          action === "cancel" ? { cancellation_reason: reason } : undefined,
-      },
-      {
-        onSuccess: onClose,
-        onSettled: () => setPendingAction(null),
-      },
-    );
-  }
-
-  return (
-    <Modal
-      isOpen
-      onClose={onClose}
-      title="Detalhes da consulta"
-      description={`${appointment.patient_name} · ${formatDateTime(appointment.start_time)}`}
-      className="max-w-lg"
-    >
-      <div className="space-y-4">
-        <div className="flex items-start justify-between gap-3 rounded-lg border border-border p-4">
-          <div>
-            <strong className="block">{appointment.patient_name}</strong>
-            <span className="text-sm text-muted-foreground">
-              {appointment.type_display} · {appointment.modality_display}
-            </span>
-          </div>
-          <StatusBadge status={appointment.status} />
-        </div>
-        <dl className="grid grid-cols-2 gap-3 text-sm">
-          <Info label="Profissional" value={appointment.therapist_name} />
-          <Info label="Duração" value={appointment.duration_display} />
-          <Info label="Sala" value={appointment.room_name || "Sem sala"} />
-          <Info
-            label="Valor"
-            value={Number(appointment.session_value).toLocaleString("pt-BR", {
-              style: "currency",
-              currency: "BRL",
-            })}
-          />
-        </dl>
-        {appointment.notes && (
-          <div className="rounded-lg bg-secondary/30 p-3 text-sm">
-            <strong className="mb-1 block text-xs">Observações</strong>
-            {appointment.notes}
-          </div>
-        )}
-        {appointment.status === "scheduled" && (
-          <Field label="Motivo do cancelamento">
-            <input
-              value={reason}
-              onChange={(event) => setReason(event.target.value)}
-              placeholder="Obrigatório apenas ao cancelar"
-              className={fieldClass}
-            />
-          </Field>
-        )}
-        <div className="flex flex-wrap justify-end gap-2 border-t border-border pt-4">
-          <Link
-            href={`/dashboard/records/${appointment.patient}`}
-            className="mr-auto inline-flex h-9 items-center gap-2 rounded-full px-3 text-sm font-medium text-muted-foreground transition hover:bg-muted hover:text-foreground"
-          >
-            <FileText className="size-4" aria-hidden="true" />
-            Abrir prontuário
-          </Link>
-          {appointment.status === "scheduled" && (
-            <>
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={() => run("mark-no-show")}
-                isLoading={pendingAction === "mark-no-show"}
-                disabled={transition.isPending}
-              >
-                Marcar falta
-              </Button>
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={() => run("cancel")}
-                isLoading={pendingAction === "cancel"}
-                disabled={transition.isPending || !reason.trim()}
-              >
-                Cancelar
-              </Button>
-              <Button
-                size="sm"
-                onClick={() => run("confirm")}
-                isLoading={pendingAction === "confirm"}
-                disabled={transition.isPending}
-              >
-                Confirmar
-              </Button>
-            </>
-          )}
-          {appointment.status === "confirmed" && (
-            <Button
-              size="sm"
-              onClick={() => run("complete")}
-              isLoading={pendingAction === "complete"}
-              disabled={transition.isPending}
-            >
-              Marcar realizada
-            </Button>
-          )}
-        </div>
-      </div>
-    </Modal>
-  );
-}
-
-function Info({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="rounded-lg border border-border p-3">
-      <dt className="text-xs font-semibold uppercase text-muted-foreground">
-        {label}
-      </dt>
-      <dd className="mt-1 font-medium">{value}</dd>
-    </div>
   );
 }

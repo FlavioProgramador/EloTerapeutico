@@ -18,6 +18,7 @@ from apps.scheduling.models import AppointmentRecurrence
 from apps.scheduling.services import (
     apply_bulk_recurrence_change,
     end_recurrence,
+    occurrence_changes,
     set_recurrence_status,
 )
 
@@ -82,11 +83,13 @@ class AppointmentRecurrenceViewSet(ScopedAgendaMixin, viewsets.ModelViewSet):
             return Response({"scope": "Escopo inválido."}, status=status.HTTP_400_BAD_REQUEST)
         occurrence = get_object_or_404(recurrence.appointments.all(), pk=occurrence_id)
         changes = request.data.get("changes", {})
+        if not isinstance(changes, dict):
+            return Response({"changes": "Formato inválido."}, status=status.HTTP_400_BAD_REQUEST)
 
         if scope == "occurrence":
             serializer = AppointmentUpdateSerializer(
                 occurrence,
-                data=changes,
+                data=occurrence_changes(occurrence, changes),
                 partial=True,
                 context={"request": request},
             )

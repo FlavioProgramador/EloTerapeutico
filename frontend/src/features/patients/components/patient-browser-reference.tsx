@@ -121,7 +121,11 @@ export function PatientBrowserReference() {
           page={state.page}
           pageSize={state.pageSize}
           loading={data.list.isFetching}
-          reminderPendingId={data.reminder.variables?.id}
+          reminderPendingId={
+            // Só trava o interruptor enquanto a requisição está em andamento;
+            // `variables` continua preenchido depois e deixava o botão desativado.
+            data.reminder.isPending ? data.reminder.variables?.id : undefined
+          }
           canManage={canManage}
           canAccessRecords={canAccessRecords}
           onReminderChange={(patient, enabled) =>

@@ -20,6 +20,7 @@ import {
   formatDate,
 } from "./agenda-ui";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { getAgendaErrorMessage } from "../hooks/use-agenda";
 import { toast } from "sonner";
 import { AGENDA_QUERY_KEYS } from "../hooks/use-agenda";
 
@@ -176,6 +177,8 @@ export function RecurrencesPanel() {
       </TableShell>
       <PaginationSummary page={page?.pagination} />
       <RecurrenceEditModal
+        // Remonta a cada série para o formulário abrir com os dados dela.
+        key={editing?.id ?? "none"}
         item={editing}
         onClose={() => setEditing(undefined)}
       />
@@ -220,6 +223,10 @@ function RecurrenceEditModal({
       toast.success("Recorrência atualizada.");
       onClose();
     },
+    onError: (error) =>
+      toast.error("Não foi possível alterar a recorrência.", {
+        description: getAgendaErrorMessage(error, "Verifique conflitos de horário e tente de novo."),
+      }),
   });
 
   if (!item) return null;
@@ -235,7 +242,7 @@ function RecurrenceEditModal({
         <Field label="Aplicar alteração em">
           <div className="space-y-2 rounded-lg border border-border p-3 text-sm">
             {[
-              ["occurrence", "Apenas o próximo agendamento"],
+              ["occurrence", "Só a próxima sessão"],
               ["following", "Este e os seguintes"],
               ["all", "Todos da recorrência"],
             ].map(([value, label]) => (

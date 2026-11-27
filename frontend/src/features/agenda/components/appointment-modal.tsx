@@ -13,6 +13,7 @@ interface AppointmentModalProps {
   defaultDate: Date;
   defaultTime?: string;
   onClose: () => void;
+  onOpenPreferences?: () => void;
 }
 
 export function AppointmentModal({
@@ -20,6 +21,7 @@ export function AppointmentModal({
   defaultDate,
   defaultTime = "09:00",
   onClose,
+  onOpenPreferences,
 }: AppointmentModalProps) {
   const appointmentForm = useAppointmentForm({
     open,
@@ -44,14 +46,19 @@ export function AppointmentModal({
           <AppointmentWhoWhenSection
             form={appointmentForm.form}
             setForm={appointmentForm.setForm}
-            search={appointmentForm.search}
-            onSearchChange={appointmentForm.setSearch}
-            patients={appointmentForm.patients}
+            selectedPatient={appointmentForm.selectedPatient}
+            onPatientChange={appointmentForm.choosePatient}
+            patientError={appointmentForm.patientError}
             professionals={appointmentForm.professionals}
             slots={appointmentForm.slots}
             loadingSlots={appointmentForm.loadingSlots}
+            slotsError={appointmentForm.slotsError}
+            onRetrySlots={appointmentForm.retrySlots}
+            selectedSlotStart={appointmentForm.selectedSlotStart}
+            dayOff={appointmentForm.dayOff}
             showTherapistField={appointmentForm.showTherapistField}
             onApplySlot={appointmentForm.applySlot}
+            onOpenPreferences={onOpenPreferences}
           />
           <AppointmentDetailsSection
             form={appointmentForm.form}
@@ -64,6 +71,10 @@ export function AppointmentModal({
           <AppointmentOptionsSection
             form={appointmentForm.form}
             setForm={appointmentForm.setForm}
+            patientOptedOut={appointmentForm.patientOptedOut}
+            reminderMinutes={appointmentForm.settings?.reminder_minutes ?? 1440}
+            recurrenceDates={appointmentForm.recurrenceDates}
+            recurrenceError={appointmentForm.recurrenceError}
           />
           <AppointmentAdministrativeSection
             form={appointmentForm.form}
@@ -77,7 +88,9 @@ export function AppointmentModal({
             Cancelar
           </Button>
           <Button type="submit" isLoading={appointmentForm.isSubmitting}>
-            Agendar consulta
+            {appointmentForm.form.recurring && appointmentForm.recurrenceDates.length > 1
+              ? `Agendar ${appointmentForm.recurrenceDates.length} sessões`
+              : "Agendar consulta"}
           </Button>
         </div>
       </form>

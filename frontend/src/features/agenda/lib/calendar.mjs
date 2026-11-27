@@ -10,20 +10,22 @@ export function addDays(value, amount) {
     return date;
 }
 
-export function startOfWeek(value) {
+/** Início da semana; `weekStartsOn` 0 = domingo, 1 = segunda-feira. */
+export function startOfWeek(value, weekStartsOn = 0) {
     const date = startOfDay(value);
-    date.setDate(date.getDate() - date.getDay());
+    const offset = (date.getDay() - weekStartsOn + 7) % 7;
+    date.setDate(date.getDate() - offset);
     return date;
 }
 
-export function endOfWeek(value) {
-    return addDays(startOfWeek(value), 6);
+export function endOfWeek(value, weekStartsOn = 0) {
+    return addDays(startOfWeek(value, weekStartsOn), 6);
 }
 
-export function buildMonthDays(value) {
+export function buildMonthDays(value, weekStartsOn = 0) {
     const current = new Date(value);
     const first = new Date(current.getFullYear(), current.getMonth(), 1);
-    const gridStart = addDays(first, -first.getDay());
+    const gridStart = addDays(first, -((first.getDay() - weekStartsOn + 7) % 7));
     return Array.from({ length: 42 }, (_, index) => addDays(gridStart, index));
 }
 
@@ -51,7 +53,7 @@ export function toDateInput(value) {
     return `${year}-${month}-${day}`;
 }
 
-export function periodBounds(value, view) {
+export function periodBounds(value, view, weekStartsOn = 0) {
     const date = new Date(value);
     if (view === "month") {
         return {
@@ -68,8 +70,8 @@ export function periodBounds(value, view) {
         };
     }
     if (view === "week") {
-        const start = startOfWeek(date);
-        const end = endOfWeek(date);
+        const start = startOfWeek(date, weekStartsOn);
+        const end = endOfWeek(date, weekStartsOn);
         end.setHours(23, 59, 59, 999);
         return { start, end };
     }

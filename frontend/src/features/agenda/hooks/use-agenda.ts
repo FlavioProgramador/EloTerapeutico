@@ -2,7 +2,10 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { agendaService } from "../services/agenda.service";
 import type {
+  AgendaSettings,
+  AgendaSettingsUpdate,
   AppointmentFilters,
+  RecurrenceScope,
   CreateAppointmentPayload,
   CreatePackagePayload,
   CreateScheduleBlockPayload,
@@ -17,6 +20,8 @@ export const AGENDA_QUERY_KEYS = {
   packages: ["agenda", "packages"] as const,
   telemedicine: ["agenda", "telemedicine"] as const,
   availability: ["agenda", "availability"] as const,
+  settings: ["agenda", "settings"] as const,
+  reminders: ["agenda", "reminders"] as const,
 };
 
 function getErrorMessage(error: unknown, fallback: string) {
@@ -31,6 +36,10 @@ function getErrorMessage(error: unknown, fallback: string) {
     if (Array.isArray(value) && typeof value[0] === "string") return value[0];
   }
   return fallback;
+}
+
+export function getAgendaErrorMessage(error: unknown, fallback: string) {
+  return getErrorMessage(error, fallback);
 }
 
 function useInvalidateAgenda() {
@@ -51,6 +60,7 @@ function useInvalidateAgenda() {
       queryClient.invalidateQueries({
         queryKey: AGENDA_QUERY_KEYS.availability,
       }),
+      queryClient.invalidateQueries({ queryKey: AGENDA_QUERY_KEYS.reminders }),
     ]);
 }
 
@@ -356,5 +366,135 @@ export function useTelemedicineAction() {
         toast.success("Link de telemedicina atualizado.");
       }
     },
+  });
+}
+
+/** Expediente, ritmo das sessões e preferências visuais do usuário. */
+export function useAgendaSettings() {
+  return useQuery({
+    queryKey: AGENDA_QUERY_KEYS.settings,
+    queryFn: agendaService.settings.get,
+    staleTime: 5 * 60_000,
+  });
+}
+
+export function useUpdateAgendaSettings({ silent = false }: { silent?: boolean } = {}) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (payload: AgendaSettingsUpdate) =>
+      agendaService.settings.update(payload),
+    // Atualização otimista: a agenda reage na hora (ex.: ocultar passadas).
+    onMutate: async (payload) => {
+      await queryClient.cancelQueries({ queryKey: AGENDA_QUERY_KEYS.settings });
+      const previous = queryClient.getQueryData<AgendaSettings>(
+        AGENDA_QUERY_KEYS.settings,
+      );
+      if (previous) {
+        queryClient.setQueryData<AgendaSettings>(AGENDA_QUERY_KEYS.settings, {
+          ...previous,
+          ...payload,
+          working_hours: payload.working_hours ?? previous.working_hours,
+          preferences: { ...previous.preferences, ...payload.preferences },
+        });
+      }
+      return { previous };
+    },
+    onError: (error, _payload, context) => {
+      if (context?.previous) {
+        queryClient.setQueryData(AGENDA_QUERY_KEYS.settings, context.previous);
+      }
+      toast.error("Não foi possível salvar as preferências.", {
+        description: getErrorMessage(error, "Tente novamente."),
+      });
+    },
+    onSuccess: async (data) => {
+      queryClient.setQueryData(AGENDA_QUERY_KEYS.settings, data);
+      await queryClient.invalidateQueries({
+        queryKey: AGENDA_QUERY_KEYS.availability,
+      });
+      if (!silent) toast.success("Preferências da agenda salvas.");
+    },
+  });
+}
+
+export function useAppointmentReminders(filters?: {
+  status?: string;
+  appointment?: number;
+  page_size?: number;
+}) {
+  return useQuery({
+    queryKey: [...AGENDA_QUERY_KEYS.reminders, filters],
+    queryFn: () => agendaService.reminders.list(filters),
+    enabled: Boolean(filters),
+  });
+}
+
+export function useCancelReminder() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: number) => agendaService.reminders.cancel(id),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: AGENDA_QUERY_KEYS.reminders });
+      toast.success("Lembrete retirado da fila.");
+    },
+    onError: (error) =>
+      toast.error("Não foi possível cancelar o lembrete.", {
+        description: getErrorMessage(error, "Tente novamente."),
+      }),
+  });
+}
+
+export function useCancelAppointmentScope() {
+  const invalidate = useInvalidateAgenda();
+  return useMutation({
+    mutationFn: ({
+      id,
+      reason,
+      scope,
+    }: {
+      id: number;
+      reason: string;
+      scope: RecurrenceScope;
+    }) =>
+      agendaService.appointments.cancel(id, {
+        cancellation_reason: reason,
+        scope,
+      }),
+    onSuccess: async (data, variables) => {
+      await invalidate();
+      const count = data.cancelled_count ?? 1;
+      toast.success(
+        variables.scope === "occurrence" || count === 1
+          ? "Sessão cancelada."
+          : `${count} sessões canceladas.`,
+      );
+    },
+    onError: (error) =>
+      toast.error("Não foi possível cancelar.", {
+        description: getErrorMessage(error, "Tente novamente."),
+      }),
+  });
+}
+
+export function useApplyRecurrenceChange() {
+  const invalidate = useInvalidateAgenda();
+  return useMutation({
+    mutationFn: ({
+      recurrenceId,
+      ...payload
+    }: {
+      recurrenceId: number;
+      scope: RecurrenceScope;
+      occurrence_id: number;
+      changes: Record<string, unknown>;
+    }) => agendaService.recurrences.applyChange(recurrenceId, payload),
+    onSuccess: async () => {
+      await invalidate();
+      toast.success("Horário atualizado.");
+    },
+    onError: (error) =>
+      toast.error("Não foi possível alterar.", {
+        description: getErrorMessage(error, "Tente novamente."),
+      }),
   });
 }

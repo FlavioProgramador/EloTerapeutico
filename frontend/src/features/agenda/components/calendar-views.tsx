@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
+import { orderedWeekdayLabels, visibleHours } from "../lib/agenda-rules";
 import { addDays, buildMonthDays, isSameDay, startOfWeek } from "../lib/calendar.mjs";
 import type { AgendaAppointment, ScheduleBlock } from "../types";
 import { StatusBadge } from "./agenda-ui";
@@ -36,6 +37,16 @@ function byStart(left: AgendaAppointment, right: AgendaAppointment) {
   return +new Date(left.start_time) - +new Date(right.start_time);
 }
 
+/** Ajustes visuais vindos das preferências da agenda. */
+export interface CalendarDisplay {
+  weekStartsOn: 0 | 1;
+  startHour: number;
+  endHour: number;
+  compact: boolean;
+}
+
+export const DEFAULT_DISPLAY: CalendarDisplay = { weekStartsOn: 0, startHour: 7, endHour: 21, compact: false };
+
 /* ------------------------------------------------------------------ mês */
 
 export function MonthView({
@@ -45,7 +56,9 @@ export function MonthView({
   onSelectDate,
   onSelectAppointment,
   onNewAppointment,
+  display = DEFAULT_DISPLAY,
 }: {
+  display?: CalendarDisplay;
   currentDate: Date;
   appointments: AgendaAppointment[];
   blocks: ScheduleBlock[];
@@ -54,7 +67,9 @@ export function MonthView({
   onNewAppointment: (date: Date, time?: string) => void;
 }) {
   const reduce = useReducedMotion();
-  const days = buildMonthDays(currentDate);
+  const days = buildMonthDays(currentDate, display.weekStartsOn);
+  const labels = orderedWeekdayLabels(display.weekStartsOn);
+  const todayLabel = weekdays[new Date().getDay()];
   const today = new Date();
   const [open, setOpen] = useState<{ date: Date; rect: DOMRect } | null>(null);
   const triggerRef = useRef<HTMLButtonElement | null>(null);
@@ -67,12 +82,12 @@ export function MonthView({
   return (
     <div className="px-3 pb-4 pt-3 sm:px-[18px]">
       <div className="mb-2 grid grid-cols-7 gap-1.5 sm:gap-2" aria-hidden="true">
-        {weekdays.map((weekday, index) => (
+        {labels.map((weekday) => (
           <span
             key={weekday}
             className={cn(
               "rounded-full bg-secondary py-1.5 text-center text-xs font-medium text-muted-foreground max-sm:tracking-normal",
-              index === today.getDay() && "bg-card font-medium text-foreground shadow-[inset_0_0_0_1px_hsl(var(--border-strong))]",
+              weekday === todayLabel && "bg-card font-medium text-foreground shadow-[inset_0_0_0_1px_hsl(var(--border-strong))]",
             )}
           >
             {weekday}
@@ -102,7 +117,8 @@ export function MonthView({
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.4, delay: Math.min(index * 0.012, 0.4), ease: [0.2, 0.8, 0.2, 1] }}
               className={cn(
-                "relative flex min-h-16 min-w-0 flex-col gap-1.5 rounded-[14px] border border-transparent p-1.5 text-left transition sm:min-h-[112px] sm:p-2",
+                "relative flex min-h-16 min-w-0 flex-col gap-1.5 rounded-[14px] border border-transparent p-1.5 text-left transition sm:p-2",
+                display.compact ? "sm:min-h-[84px]" : "sm:min-h-[112px]",
                 "hover:-translate-y-px hover:border-border-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                 inMonth ? (weekend ? "bg-secondary/55" : "bg-secondary") : "border-dashed border-border bg-transparent text-muted-foreground",
               )}
@@ -117,7 +133,7 @@ export function MonthView({
                 {date.getDate()}
               </span>
               <span className="hidden min-w-0 flex-col gap-1 sm:flex">
-                {items.slice(0, 2).map((item) => (
+                {items.slice(0, display.compact ? 3 : 2).map((item) => (
                   <span
                     key={item.id}
                     className="flex min-w-0 items-center gap-1.5 rounded-[7px] border border-border bg-card px-1.5 py-[3px] text-xs"
@@ -129,7 +145,9 @@ export function MonthView({
                     <span className="truncate">{item.patient_name}</span>
                   </span>
                 ))}
-                {items.length > 2 && <span className="pl-1 text-xs text-muted-foreground">+ {items.length - 2} mais</span>}
+                {items.length > (display.compact ? 3 : 2) && (
+                  <span className="pl-1 text-xs text-muted-foreground">+ {items.length - (display.compact ? 3 : 2)} mais</span>
+                )}
                 {blocked && (
                   <span className="flex items-center gap-1 pl-1 text-xs text-muted-foreground">
                     <LockKeyhole aria-hidden="true" className="size-3" /> Bloqueado
@@ -305,14 +323,15 @@ function DayCard({
 /* ---------------------------------------------------------- semana e dia */
 
 const HOUR_HEIGHT = 56;
+const COMPACT_HOUR_HEIGHT = 40;
 
-function NowLine({ start }: { start: number }) {
+function NowLine({ start, hourHeight }: { start: number; hourHeight: number }) {
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
     const id = window.setInterval(() => setNow(new Date()), 60_000);
     return () => window.clearInterval(id);
   }, []);
-  const offset = (now.getHours() + now.getMinutes() / 60 - start) * HOUR_HEIGHT;
+  const offset = (now.getHours() + now.getMinutes() / 60 - start) * hourHeight;
   if (offset < 0) return null;
   return (
     <span
@@ -331,7 +350,9 @@ function TimeColumn({
   onNewAppointment,
   onSelectAppointment,
   wide,
+  hourHeight,
 }: {
+  hourHeight: number;
   date: Date;
   hours: number[];
   appointments: AgendaAppointment[];
@@ -346,11 +367,11 @@ function TimeColumn({
   const dayBlocks = blocks.filter((item) => isSameDay(item.start_time, date));
   const position = (value: string) => {
     const at = new Date(value);
-    return (at.getHours() + at.getMinutes() / 60 - first) * HOUR_HEIGHT;
+    return (at.getHours() + at.getMinutes() / 60 - first) * hourHeight;
   };
 
   return (
-    <div className={cn("relative border-l border-border", isToday && "bg-primary-soft/35")} style={{ height: hours.length * HOUR_HEIGHT }}>
+    <div className={cn("relative border-l border-border", isToday && "bg-primary-soft/35")} style={{ height: hours.length * hourHeight }}>
       {hours.map((hour) => (
         <button
           key={hour}
@@ -358,14 +379,14 @@ function TimeColumn({
           aria-label={`Marcar consulta em ${date.toLocaleDateString("pt-BR")} às ${String(hour).padStart(2, "0")}:00`}
           onClick={() => onNewAppointment(date, `${String(hour).padStart(2, "0")}:00`)}
           className="group absolute inset-x-0 border-t border-border/70 transition hover:bg-secondary/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
-          style={{ top: (hour - first) * HOUR_HEIGHT, height: HOUR_HEIGHT }}
+          style={{ top: (hour - first) * hourHeight, height: hourHeight }}
         >
           <Plus aria-hidden="true" className="absolute right-2 top-2 size-3.5 text-muted-foreground opacity-0 transition group-hover:opacity-100" />
         </button>
       ))}
       {dayBlocks.map((item) => {
         const top = Math.max(0, position(item.start_time));
-        const bottom = Math.min(hours.length * HOUR_HEIGHT, position(item.end_time));
+        const bottom = Math.min(hours.length * hourHeight, position(item.end_time));
         if (bottom <= top) return null;
         return (
           <span
@@ -380,7 +401,7 @@ function TimeColumn({
       {items.map((item) => {
         const top = position(item.start_time);
         const height = Math.max(28, position(item.end_time) - top - 4);
-        if (top + height < 0 || top > hours.length * HOUR_HEIGHT) return null;
+        if (top + height < 0 || top > hours.length * hourHeight) return null;
         return (
           <button
             key={item.id}
@@ -392,27 +413,39 @@ function TimeColumn({
             )}
             style={{ top: top + 2, height }}
           >
-            <b className="block truncate font-medium">{item.patient_name}</b>
-            <span className="font-mono text-xs text-muted-foreground">
-              {time.format(new Date(item.start_time))}
-              {wide ? ` · ${item.duration_display} · ${item.modality_display}` : ""}
-            </span>
+            {hourHeight < HOUR_HEIGHT && height < 44 ? (
+              // Compacto: horário e nome na mesma linha para não cortar.
+              <span className="flex min-w-0 items-baseline gap-1.5">
+                <span className="shrink-0 font-mono text-[11px] text-muted-foreground">
+                  {time.format(new Date(item.start_time))}
+                </span>
+                <b className="truncate font-medium">{item.patient_name}</b>
+              </span>
+            ) : (
+              <>
+                <b className="block truncate font-medium">{item.patient_name}</b>
+                <span className="font-mono text-xs text-muted-foreground">
+                  {time.format(new Date(item.start_time))}
+                  {wide ? ` · ${item.duration_display} · ${item.modality_display}` : ""}
+                </span>
+              </>
+            )}
           </button>
         );
       })}
-      {isToday && <NowLine start={first} />}
+      {isToday && <NowLine start={first} hourHeight={hourHeight} />}
     </div>
   );
 }
 
-function HoursRail({ hours }: { hours: number[] }) {
+function HoursRail({ hours, hourHeight }: { hours: number[]; hourHeight: number }) {
   return (
-    <div aria-hidden="true" style={{ height: hours.length * HOUR_HEIGHT }} className="relative">
+    <div aria-hidden="true" style={{ height: hours.length * hourHeight }} className="relative">
       {hours.map((hour, index) => (
         <span
           key={hour}
           className="absolute right-2 -translate-y-1/2 font-mono text-xs text-muted-foreground"
-          style={{ top: index * HOUR_HEIGHT }}
+          style={{ top: index * hourHeight }}
         >
           {index === 0 ? "" : `${String(hour).padStart(2, "0")}h`}
         </span>
@@ -427,16 +460,19 @@ export function WeekView({
   blocks,
   onNewAppointment,
   onSelectAppointment,
+  display = DEFAULT_DISPLAY,
 }: {
+  display?: CalendarDisplay;
   currentDate: Date;
   appointments: AgendaAppointment[];
   blocks: ScheduleBlock[];
   onNewAppointment: (date: Date, time: string) => void;
   onSelectAppointment: (appointment: AgendaAppointment) => void;
 }) {
-  const start = startOfWeek(currentDate);
+  const start = startOfWeek(currentDate, display.weekStartsOn);
   const days = Array.from({ length: 7 }, (_, index) => addDays(start, index));
-  const hours = Array.from({ length: 14 }, (_, index) => index + 7);
+  const hours = visibleHours(display.startHour, display.endHour);
+  const hourHeight = display.compact ? COMPACT_HOUR_HEIGHT : HOUR_HEIGHT;
   return (
     <div className="min-w-[820px] px-[18px] pb-[18px]">
       <div className="sticky top-0 z-[3] grid grid-cols-[56px_repeat(7,minmax(0,1fr))] bg-card">
@@ -452,12 +488,13 @@ export function WeekView({
         })}
       </div>
       <div className="grid grid-cols-[56px_repeat(7,minmax(0,1fr))]">
-        <HoursRail hours={hours} />
+        <HoursRail hours={hours} hourHeight={hourHeight} />
         {days.map((date) => (
           <TimeColumn
             key={date.toISOString()}
             date={date}
             hours={hours}
+            hourHeight={hourHeight}
             appointments={appointments}
             blocks={blocks}
             onNewAppointment={onNewAppointment}
@@ -475,21 +512,25 @@ export function DayView({
   blocks,
   onNewAppointment,
   onSelectAppointment,
+  display = DEFAULT_DISPLAY,
 }: {
+  display?: CalendarDisplay;
   currentDate: Date;
   appointments: AgendaAppointment[];
   blocks: ScheduleBlock[];
   onNewAppointment: (date: Date, time: string) => void;
   onSelectAppointment: (appointment: AgendaAppointment) => void;
 }) {
-  const hours = Array.from({ length: 15 }, (_, index) => index + 7);
+  const hours = visibleHours(display.startHour, display.endHour);
+  const hourHeight = display.compact ? COMPACT_HOUR_HEIGHT : HOUR_HEIGHT;
   return (
     <div className="min-w-[520px] px-[18px] pb-[18px] pt-2">
       <div className="grid grid-cols-[56px_minmax(0,1fr)]">
-        <HoursRail hours={hours} />
+        <HoursRail hours={hours} hourHeight={hourHeight} />
         <TimeColumn
           date={currentDate}
           hours={hours}
+          hourHeight={hourHeight}
           appointments={appointments}
           blocks={blocks}
           onNewAppointment={onNewAppointment}

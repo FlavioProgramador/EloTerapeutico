@@ -4,6 +4,7 @@ from django.urls import include, path
 from rest_framework.routers import DefaultRouter
 
 from .views import (
+    AgendaSettingsView,
     AppointmentRecurrenceViewSet,
     AppointmentReminderViewSet,
     AppointmentViewSet,
@@ -36,6 +37,7 @@ router.register(r"telemedicine", TelemedicineRoomViewSet, basename="telemedicine
 router.register(r"reminders", AppointmentReminderViewSet, basename="appointment-reminder")
 
 urlpatterns = [
+    path("agenda-settings/", AgendaSettingsView.as_view(), name="agenda-settings"),
     path(
         "telemedicine/operational-metrics/",
         TelemedicineOperationalMetricsView.as_view(),

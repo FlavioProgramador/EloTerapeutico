@@ -11,8 +11,8 @@ from django.db import transaction
 from django.utils import timezone
 
 from apps.scheduling.exceptions import InvalidRecurrenceScopeError, RecurrenceConflictError
-from apps.scheduling.models import Appointment, AppointmentRecurrence, PatientPackage, Room
-from apps.scheduling.services.resources import create_appointment_resources
+from apps.scheduling.models import Appointment, AppointmentRecurrence, AppointmentReminder, PatientPackage, Room
+from apps.scheduling.services.resources import create_appointment_resources, reschedule_pending_reminders
 
 
 def add_months(value: date, months: int) -> date:
@@ -30,15 +30,21 @@ def recurrence_dates(rule: AppointmentRecurrence, limit: int | None = None):
     current = rule.starts_on
     produced = 0
     weekdays = sorted({int(day) for day in (rule.weekdays or []) if 0 <= int(day) <= 6})
+    interval = max(rule.interval or 1, 1)
+    # Semana de referência (segunda-feira) para "a cada N semanas" nos dias escolhidos.
+    anchor_week = rule.starts_on - timedelta(days=rule.starts_on.weekday())
+    # Trava defensiva: dias específicos avançam de um em um dia.
+    max_steps = 366 * 5
+    steps = 0
 
-    while produced < max_items:
+    while produced < max_items and steps < max_steps:
+        steps += 1
         if rule.ends_on and current > rule.ends_on:
             break
-        include = not (
-            rule.frequency == AppointmentRecurrence.Frequency.CUSTOM
-            and weekdays
-            and current.weekday() not in weekdays
-        )
+        custom_days = rule.frequency == AppointmentRecurrence.Frequency.CUSTOM and weekdays
+        include = not (custom_days and current.weekday() not in weekdays)
+        if include and custom_days and interval > 1:
+            include = ((current - anchor_week).days // 7) % interval == 0
         if include:
             yield current
             produced += 1
@@ -58,9 +64,21 @@ def combine_local(rule: AppointmentRecurrence, target_date: date) -> datetime:
     return datetime.combine(target_date, rule.start_time, tzinfo=tz)
 
 
+def combine_local_date(rule: AppointmentRecurrence, value: datetime) -> date:
+    """Data local da sessão no fuso da série (evita trocar de dia perto da meia-noite)."""
+
+    tz = ZoneInfo(rule.timezone_name or "America/Sao_Paulo")
+    return value.astimezone(tz).date()
+
+
 def as_time(value):
     if isinstance(value, str):
-        return datetime.strptime(value, "%H:%M").time()
+        for pattern in ("%H:%M", "%H:%M:%S"):
+            try:
+                return datetime.strptime(value, pattern).time()
+            except ValueError:
+                continue
+        raise ValidationError({"start_time": "Horário inválido. Use HH:MM."})
     return value
 
 
@@ -81,7 +99,7 @@ def generate_recurrence_appointments(
         raise ValidationError("O pacote pertence a outra organização.")
 
     created: list[Appointment] = []
-    first_date = first_appointment.start_time.date() if first_appointment else None
+    first_date = combine_local_date(rule, first_appointment.start_time) if first_appointment else None
 
     for target_date in recurrence_dates(rule):
         if first_date and target_date == first_date:
@@ -164,14 +182,19 @@ def end_recurrence(
     recurrence.status = AppointmentRecurrence.Status.ENDED
     recurrence.ends_on = ends_on or timezone.localdate()
     recurrence.save(update_fields=["status", "ends_on", "updated_at"])
-    recurrence.appointments.filter(
+    closing = recurrence.appointments.filter(
         organization=recurrence.organization,
         start_time__date__gt=recurrence.ends_on,
         status__in=[
             Appointment.Status.SCHEDULED,
             Appointment.Status.CONFIRMED,
         ],
-    ).update(
+    )
+    AppointmentReminder.objects.filter(
+        appointment__in=closing,
+        status=AppointmentReminder.Status.PENDING,
+    ).update(status=AppointmentReminder.Status.CANCELLED, updated_at=timezone.now())
+    closing.update(
         status=Appointment.Status.CANCELLED,
         cancellation_reason="Recorrência encerrada.",
     )
@@ -233,6 +256,9 @@ def apply_bulk_recurrence_change(
     )
     if scope == "following":
         editable = editable.filter(start_time__gte=occurrence.start_time)
+    else:
+        # "Todas" vale para as sessões que ainda vão acontecer; o histórico fica como está.
+        editable = editable.filter(start_time__gte=min(occurrence.start_time, timezone.now()))
 
     for item in editable:
         local = timezone.localtime(item.start_time)
@@ -265,9 +291,16 @@ def apply_bulk_recurrence_change(
         item.room = room
         item.modality = changes.get("modality", target_rule.modality)
         item.appointment_type = changes.get("appointment_type", target_rule.appointment_type)
+        if "session_value" in changes:
+            item.session_value = changes["session_value"]
+        if "notes" in changes:
+            item.notes = changes["notes"]
         item.recurrence = target_rule
         item.updated_by = actor
+        previous_start = Appointment.objects.only("start_time").get(pk=item.pk).start_time
         item.save()
+        if item.start_time != previous_start:
+            reschedule_pending_reminders(item)
 
     for field in [
         "frequency",
@@ -291,3 +324,21 @@ def apply_bulk_recurrence_change(
         ).first()
     target_rule.save()
     return target_rule
+
+
+def occurrence_changes(occurrence: Appointment, changes: dict) -> dict:
+    """Traduz a alteração de uma série (hora e duração) para uma sessão avulsa."""
+
+    data = {
+        key: changes[key]
+        for key in ("modality", "appointment_type", "room", "session_value", "notes")
+        if key in changes
+    }
+    if "start_time" in changes or "duration_minutes" in changes:
+        local = timezone.localtime(occurrence.start_time)
+        new_time = as_time(changes.get("start_time")) or local.time()
+        start = local.replace(hour=new_time.hour, minute=new_time.minute, second=0, microsecond=0)
+        duration = int(changes.get("duration_minutes") or occurrence.duration_minutes or 50)
+        data["start_time"] = start.isoformat()
+        data["end_time"] = (start + timedelta(minutes=duration)).isoformat()
+    return data

@@ -10,7 +10,17 @@ import type { Patient } from "@/types";
 
 import { patientsService } from "../services/patients.service";
 
-type PatientOption = Pick<Patient, "id" | "full_name"> & { social_name?: string };
+type PatientOption = Pick<Patient, "id" | "full_name"> & {
+  social_name?: string;
+  masked_cpf?: string | null;
+  phone?: string | null;
+  email?: string | null;
+};
+
+/** Linha de apoio para diferenciar homônimos e mostrar por que o paciente apareceu. */
+function patientDetail(patient: PatientOption) {
+  return [patient.masked_cpf, patient.phone, patient.email].filter(Boolean).join(" · ");
+}
 
 function patientLabel(patient?: PatientOption | null) {
   if (!patient) return "";
@@ -69,10 +79,11 @@ export function PatientCombobox({
 
   const options = useMemo(() => {
     const fromServer = (remote.data?.results ?? []) as PatientOption[];
-    const source = fromServer.length || remote.isFetched ? fromServer : patients;
+    // A resposta do servidor já vem filtrada por nome (sem acento), CPF, e-mail e
+    // telefone; filtrar de novo pelo nome escondia quem foi achado por CPF ou e-mail.
+    if (fromServer.length || remote.isFetched) return fromServer.slice(0, 20);
     const needle = foldSearch(deferred);
-    // O servidor já filtra; o filtro local cobre a lista inicial e acentos.
-    return source.filter((patient) => !needle || foldSearch(patientLabel(patient)).includes(needle)).slice(0, 20);
+    return patients.filter((patient) => !needle || foldSearch(patientLabel(patient)).includes(needle)).slice(0, 20);
   }, [remote.data, remote.isFetched, patients, deferred]);
 
   const selected =
@@ -208,7 +219,12 @@ export function PatientCombobox({
                   index === active ? "bg-secondary" : "",
                 )}
               >
-                <span className="truncate">{patientLabel(patient)}</span>
+                <span className="min-w-0">
+                  <span className="block truncate">{patientLabel(patient)}</span>
+                  {patientDetail(patient) ? (
+                    <span className="block truncate text-xs text-muted-foreground">{patientDetail(patient)}</span>
+                  ) : null}
+                </span>
                 {patient.id === selectedId ? <Check className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" /> : null}
               </li>
             ))

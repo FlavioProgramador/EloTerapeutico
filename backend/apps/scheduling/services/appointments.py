@@ -27,7 +27,11 @@ from apps.scheduling.services.packages import (
     sync_package_session_status,
 )
 from apps.scheduling.services.recurrences import generate_recurrence_appointments
-from apps.scheduling.services.resources import create_appointment_resources
+from apps.scheduling.services.resources import (
+    cancel_pending_reminders,
+    create_appointment_resources,
+    reschedule_pending_reminders,
+)
 
 User = get_user_model()
 
@@ -42,9 +46,7 @@ def _raise_conflict_error(conflicts: dict[str, bool]) -> None:
         "block": "bloqueio de agenda",
     }
     active = [labels[key] for key, value in conflicts.items() if value]
-    raise ValidationError(
-        {"start_time": f"Conflito de horário com: {', '.join(active)}."}
-    )
+    raise ValidationError({"start_time": f"Conflito de horário com: {', '.join(active)}."})
 
 
 def _validate_locked_conflicts(
@@ -113,9 +115,7 @@ def create_appointment(*, actor, validated_data: dict) -> Appointment:
     validated_data["created_by"] = actor
     validated_data["updated_by"] = actor
 
-    therapist = User.objects.select_for_update().get(
-        pk=validated_data["therapist"].pk
-    )
+    therapist = User.objects.select_for_update().get(pk=validated_data["therapist"].pk)
     validated_data["therapist"] = therapist
     if package:
         package = PatientPackage.objects.select_for_update().get(
@@ -123,9 +123,7 @@ def create_appointment(*, actor, validated_data: dict) -> Appointment:
             organization=organization,
         )
         if not package.can_consume():
-            raise ValidationError(
-                {"package": "O pacote está sem saldo, expirado ou inativo."}
-            )
+            raise ValidationError({"package": "O pacote está sem saldo, expirado ou inativo."})
         validated_data["package"] = package
 
     _validate_tenant_relations(
@@ -158,14 +156,9 @@ def create_appointment(*, actor, validated_data: dict) -> Appointment:
             weekdays=weekdays,
             starts_on=local_start.date(),
             ends_on=ends_on,
-            max_occurrences=max_occurrences or 12,
+            max_occurrences=max_occurrences or (365 if ends_on else 12),
             start_time=local_start.time().replace(tzinfo=None),
-            duration_minutes=int(
-                (
-                    validated_data["end_time"] - validated_data["start_time"]
-                ).total_seconds()
-                // 60
-            ),
+            duration_minutes=int((validated_data["end_time"] - validated_data["start_time"]).total_seconds() // 60),
             timezone_name=str(timezone.get_current_timezone()),
             modality=validated_data.get(
                 "modality",
@@ -214,11 +207,7 @@ def update_appointment(
     )
     validated_data.pop("organization", None)
     participants = validated_data.pop("participants", None)
-    effective_participants = (
-        participants
-        if participants is not None
-        else list(appointment.participants.all())
-    )
+    effective_participants = participants if participants is not None else list(appointment.participants.all())
     therapist = validated_data.get("therapist", appointment.therapist)
     therapist = User.objects.select_for_update().get(pk=therapist.pk)
     validated_data["therapist"] = therapist
@@ -246,10 +235,13 @@ def update_appointment(
         exclude_id=appointment.pk,
     )
 
+    previous_start = appointment.start_time
     for field, value in validated_data.items():
         setattr(appointment, field, value)
     appointment.updated_by = actor
     appointment.save()
+    if appointment.start_time != previous_start:
+        reschedule_pending_reminders(appointment)
     if participants is not None:
         appointment.participants.set(participants)
     if appointment.modality in {
@@ -272,9 +264,7 @@ def update_appointment(
         if package_session:
             package_session.scheduled_for = appointment.start_time
             package_session.status = PackageSession.Status.RESCHEDULED
-            package_session.save(
-                update_fields=["scheduled_for", "status", "updated_at"]
-            )
+            package_session.save(update_fields=["scheduled_for", "status", "updated_at"])
     return appointment
 
 
@@ -295,22 +285,14 @@ def update_appointment_status(
         appointment.cancellation_reason,
     )
     if appointment.status == Appointment.Status.CANCELLED:
-        raise ValidationError(
-            {"status": "Uma consulta cancelada não pode ser reativada diretamente."}
-        )
+        raise ValidationError({"status": "Uma consulta cancelada não pode ser reativada diretamente."})
     if appointment.status in {
         Appointment.Status.COMPLETED,
         Appointment.Status.MISSED,
     }:
-        raise ValidationError(
-            {"status": "Uma sessão finalizada não pode voltar para um estado anterior."}
-        )
-    if new_status == Appointment.Status.CANCELLED and not (
-        cancellation_reason or ""
-    ).strip():
-        raise ValidationError(
-            {"cancellation_reason": "Informe o motivo do cancelamento."}
-        )
+        raise ValidationError({"status": "Uma sessão finalizada não pode voltar para um estado anterior."})
+    if new_status == Appointment.Status.CANCELLED and not (cancellation_reason or "").strip():
+        raise ValidationError({"cancellation_reason": "Informe o motivo do cancelamento."})
 
     appointment.status = new_status
     appointment.cancellation_reason = cancellation_reason
@@ -324,6 +306,12 @@ def update_appointment_status(
         ]
     )
     sync_package_session_status(appointment)
+    if new_status in {
+        Appointment.Status.CANCELLED,
+        Appointment.Status.COMPLETED,
+        Appointment.Status.MISSED,
+    }:
+        cancel_pending_reminders(appointment)
     if new_status == Appointment.Status.CONFIRMED:
         create_appointment_transaction(appointment=appointment)
     elif new_status == Appointment.Status.CANCELLED:
@@ -347,9 +335,7 @@ def cancel_appointment_for_deletion(
         organization=appointment.organization,
     )
     if appointment.status == Appointment.Status.COMPLETED:
-        raise CompletedAppointmentDeletionError(
-            "Consultas realizadas não podem ser excluídas."
-        )
+        raise CompletedAppointmentDeletionError("Consultas realizadas não podem ser excluídas.")
     appointment.status = Appointment.Status.CANCELLED
     appointment.cancellation_reason = "Cancelada por exclusão administrativa."
     appointment.updated_by = actor
@@ -363,4 +349,78 @@ def cancel_appointment_for_deletion(
     )
     release_package_session(appointment)
     cancel_appointment_transaction(appointment=appointment)
+    cancel_pending_reminders(appointment)
     return appointment
+
+
+CANCELLABLE_STATUSES = (Appointment.Status.SCHEDULED, Appointment.Status.CONFIRMED)
+
+
+@transaction.atomic
+def cancel_appointment_scope(
+    *,
+    actor,
+    appointment: Appointment,
+    scope: str,
+    cancellation_reason: str,
+) -> list[Appointment]:
+    """Cancela uma sessão ou parte da série a que ela pertence.
+
+    ``occurrence``: só esta. ``following``: esta e as próximas da série.
+    ``all``: todas as sessões ainda não realizadas da série, a partir de agora.
+    Sessões realizadas ou com falta registrada nunca são alteradas.
+    """
+
+    if scope not in {"occurrence", "following", "all"}:
+        raise ValidationError({"scope": "Escolha só esta, esta e as seguintes ou todas."})
+    if not (cancellation_reason or "").strip():
+        raise ValidationError({"cancellation_reason": "Informe o motivo do cancelamento."})
+
+    appointment = Appointment.objects.select_for_update().get(
+        pk=appointment.pk,
+        organization=appointment.organization,
+    )
+    recurrence = appointment.recurrence
+    if scope == "occurrence" or recurrence is None:
+        targets = [appointment]
+    else:
+        series = recurrence.appointments.select_for_update().filter(
+            organization=appointment.organization,
+            status__in=CANCELLABLE_STATUSES,
+        )
+        if scope == "following":
+            series = series.filter(start_time__gte=appointment.start_time)
+        else:
+            series = series.filter(start_time__gte=min(appointment.start_time, timezone.now()))
+        targets = list(series.order_by("start_time"))
+        if appointment.status in CANCELLABLE_STATUSES and appointment not in targets:
+            targets.insert(0, appointment)
+
+    cancelled: list[Appointment] = []
+    for item in targets:
+        if item.status not in CANCELLABLE_STATUSES:
+            continue
+        cancelled.append(
+            update_appointment_status(
+                actor=actor,
+                appointment=item,
+                validated_data={
+                    "status": Appointment.Status.CANCELLED,
+                    "cancellation_reason": cancellation_reason,
+                },
+            )
+        )
+
+    if recurrence is not None and scope in {"following", "all"}:
+        recurrence = AppointmentRecurrence.objects.select_for_update().get(pk=recurrence.pk)
+        if scope == "all":
+            recurrence.status = AppointmentRecurrence.Status.ENDED
+            recurrence.ends_on = timezone.localdate()
+        else:
+            recurrence.ends_on = timezone.localtime(appointment.start_time).date() - timedelta(days=1)
+            if recurrence.ends_on < recurrence.starts_on:
+                recurrence.status = AppointmentRecurrence.Status.ENDED
+        recurrence.save(update_fields=["status", "ends_on", "updated_at"])
+    if not cancelled:
+        raise ValidationError({"status": "Nenhuma sessão em aberto para cancelar nesse escopo."})
+    return cancelled

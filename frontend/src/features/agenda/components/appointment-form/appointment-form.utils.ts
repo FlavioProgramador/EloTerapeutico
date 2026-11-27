@@ -1,4 +1,5 @@
 import { toDateInput } from "../../lib/calendar.mjs";
+import { backendWeekday, recurrencePreview } from "../../lib/agenda-rules";
 import type { CreateAppointmentPayload } from "../../types";
 import type { AppointmentFormState } from "./appointment-form.types";
 
@@ -6,42 +7,95 @@ export function createInitialAppointmentForm(
   date: Date,
   time: string,
   userId?: number,
+  defaults: { duration?: number; reminder?: boolean } = {},
 ): AppointmentFormState {
   return {
     patient: "",
     therapist: String(userId || ""),
     date: toDateInput(date),
     time,
-    duration: "50",
+    duration: String(defaults.duration || 50),
     modality: "in_person",
     appointmentType: "psychotherapy",
     room: "",
     sessionValue: "0.00",
     notes: "",
-    reminder: true,
+    reminder: defaults.reminder ?? true,
     recurring: false,
     frequency: "weekly",
+    interval: "1",
+    weekdays: [backendWeekday(date)],
+    endMode: "count",
     occurrences: "4",
     endsOn: "",
     conflictStrategy: "error",
   };
 }
 
+export function appointmentStart(form: AppointmentFormState) {
+  return new Date(`${form.date}T${form.time}:00`);
+}
+
 export function calculateAppointmentEndTime(form: AppointmentFormState) {
-  const start = new Date(`${form.date}T${form.time}:00`);
+  const start = appointmentStart(form);
   const duration = Number(form.duration || 50);
   return new Date(start.getTime() + duration * 60_000);
+}
+
+/** Dias da série personalizada, sempre incluindo o dia da primeira sessão. */
+export function effectiveWeekdays(form: AppointmentFormState) {
+  const start = appointmentStart(form);
+  const first = Number.isNaN(start.getTime()) ? null : backendWeekday(start);
+  const days = new Set(form.weekdays);
+  if (first !== null) days.add(first);
+  return [...days].sort((a, b) => a - b);
+}
+
+export function previewRecurrence(form: AppointmentFormState, limit = 365) {
+  if (!form.recurring) return [];
+  return recurrencePreview({
+    start: appointmentStart(form),
+    frequency: form.frequency,
+    interval: Number(form.interval || 1),
+    weekdays: effectiveWeekdays(form),
+    count: form.endMode === "count" ? Number(form.occurrences || 0) : undefined,
+    endsOn: form.endMode === "date" ? form.endsOn : undefined,
+    limit,
+  });
+}
+
+/** Problema que impede salvar a série, em linguagem da tela (ou null). */
+export function recurrenceProblem(form: AppointmentFormState) {
+  if (!form.recurring) return null;
+  if (form.endMode === "count") {
+    const count = Number(form.occurrences);
+    if (!Number.isInteger(count) || count < 2 || count > 365) {
+      return "Informe de 2 a 365 sessões.";
+    }
+  } else {
+    if (!form.endsOn) return "Escolha a data de término da série.";
+    if (form.endsOn < form.date) return "O término precisa ser depois da primeira sessão.";
+    const limit = new Date(`${form.date}T12:00:00`);
+    limit.setDate(limit.getDate() + 366);
+    if (new Date(`${form.endsOn}T12:00:00`) > limit) return "A série pode durar no máximo um ano.";
+  }
+  const interval = Number(form.interval);
+  if (!Number.isInteger(interval) || interval < 1 || interval > 12) {
+    return "O intervalo deve ser de 1 a 12.";
+  }
+  return null;
 }
 
 export function buildAppointmentPayload(
   form: AppointmentFormState,
 ): CreateAppointmentPayload | null {
-  const start = new Date(`${form.date}T${form.time}:00`);
+  const start = appointmentStart(form);
   if (!form.patient || !form.therapist || Number.isNaN(start.getTime())) {
     return null;
   }
 
   const end = calculateAppointmentEndTime(form);
+  const recurring = form.recurring;
   return {
     patient: Number(form.patient),
     therapist: Number(form.therapist),
@@ -53,14 +107,18 @@ export function buildAppointmentPayload(
     session_value: Number(form.sessionValue || 0).toFixed(2),
     notes: form.notes,
     send_whatsapp_reminder: form.reminder,
-    is_recurring: form.recurring,
-    recurrence_frequency: form.recurring ? form.frequency : undefined,
-    recurrence_max_occurrences: form.recurring
-      ? Number(form.occurrences || 4)
-      : undefined,
+    is_recurring: recurring,
+    recurrence_frequency: recurring ? form.frequency : undefined,
+    // Quinzenal já anda de duas em duas semanas; o intervalo vale para os outros tipos.
+    recurrence_interval:
+      recurring && form.frequency !== "biweekly" ? Number(form.interval || 1) : undefined,
+    recurrence_weekdays:
+      recurring && form.frequency === "custom" ? effectiveWeekdays(form) : undefined,
+    recurrence_max_occurrences:
+      recurring && form.endMode === "count" ? Number(form.occurrences || 4) : undefined,
     recurrence_ends_on:
-      form.recurring && form.endsOn ? form.endsOn : undefined,
-    recurrence_conflict_strategy: form.conflictStrategy,
+      recurring && form.endMode === "date" && form.endsOn ? form.endsOn : undefined,
+    recurrence_conflict_strategy: recurring ? form.conflictStrategy : undefined,
   };
 }
 
