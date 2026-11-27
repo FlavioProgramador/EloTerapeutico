@@ -43,6 +43,7 @@ import type {
 } from "./types";
 import { useConfirm } from "@/components/ui/confirm-dialog";
 import { fieldControlClass } from "@/lib/form-styles";
+import { providerSetupGuide, testDestinationLabel } from "./channel-setup-guide";
 
 const steps = [
   "Provedor",
@@ -116,7 +117,6 @@ export function ChannelConfigurationModal({
     Record<string, string | number | boolean>
   >(() => initialMetadata(currentChannel, initialProvider));
   const [secrets, setSecrets] = useState<Record<string, string>>({});
-  const [testDestination, setTestDestination] = useState("");
   const [manualTestUrl, setManualTestUrl] = useState<string | null>(null);
   const updateChannel = useUpdateCommunicationChannel();
   const testConnection = useTestCommunicationChannelConnection();
@@ -288,7 +288,6 @@ export function ChannelConfigurationModal({
     try {
       const result = await sendTest.mutateAsync({
         channel: currentChannel.channel,
-        destination: testDestination || undefined,
       });
       setCurrentChannel(result.channel);
       const manualUrl = result.test.metadata.manual_url;
@@ -576,6 +575,7 @@ export function ChannelConfigurationModal({
                   </div>
                 )}
               </div>
+              {provider && <SetupGuide providerId={provider.id} />}
               {provider && (
                 <div className="mt-5 rounded-xl border border-primary/20 bg-primary/5 p-4 text-xs text-muted-foreground">
                   <ShieldCheck
@@ -682,21 +682,13 @@ export function ChannelConfigurationModal({
                   </Button>
                 </div>
               </div>
-              <label
-                htmlFor="communication-test-destination"
-                className="mt-5 grid gap-2 text-xs font-semibold"
-              >
-                Destino da mensagem de teste
-              </label>
-              <input
-                id="communication-test-destination"
-                className={cn(fieldControlClass, "mt-2 font-normal")}
-                value={testDestination}
-                disabled={pending}
-                autoComplete="off"
-                onChange={(event) => setTestDestination(event.target.value)}
-                placeholder="Vazio usa seu contato cadastrado"
-              />
+              <p className="mt-5 text-xs text-muted-foreground">
+                A mensagem de teste vai para{" "}
+                <b className="text-foreground">
+                  {testDestinationLabel(currentChannel.channel)}
+                </b>
+                . Por segurança, o teste nunca é enviado a outras pessoas.
+              </p>
               <Button
                 type="button"
                 className="mt-4"
@@ -858,5 +850,36 @@ export function ChannelConfigurationModal({
       </div>
     </div>,
     document.body,
+  );
+}
+
+function SetupGuide({ providerId }: { providerId: string }) {
+  const guide = providerSetupGuide(providerId);
+  if (!guide) return null;
+  return (
+    <div className="mt-5 rounded-2xl border border-border p-4">
+      <p className="text-xs font-semibold">Passo a passo</p>
+      <p className="mt-1 text-xs text-muted-foreground">{guide.needs}</p>
+      <ol className="mt-3 grid gap-3">
+        {guide.steps.map((item, index) => (
+          <li key={item.title} className="flex gap-3 text-xs">
+            <span className="grid size-5 shrink-0 place-items-center rounded-md border border-border bg-secondary/60 text-xs">{index + 1}</span>
+            <span>
+              <b className="block text-foreground">{item.title}</b>
+              <span className="text-muted-foreground">{item.detail}</span>
+              {item.link && (
+                <a href={item.link.href} target="_blank" rel="noopener noreferrer" className="mt-1 inline-flex items-center gap-1 font-medium text-primary underline-offset-2 hover:underline">
+                  {item.link.label}
+                  <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                </a>
+              )}
+            </span>
+          </li>
+        ))}
+      </ol>
+      {guide.caveats?.map((caveat) => (
+        <p key={caveat} className="mt-3 rounded-xl bg-warning-soft px-3 py-2 text-xs text-warning">{caveat}</p>
+      ))}
+    </div>
   );
 }

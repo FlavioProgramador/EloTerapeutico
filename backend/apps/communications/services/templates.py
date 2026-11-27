@@ -10,6 +10,12 @@ from ..validators import plain_text_to_safe_html, render_template_text
 from .privacy import _safe_variables
 
 
+def _default_meeting_link_text(appointment) -> str:
+    if appointment.modality == "in_person":
+        return "Atendimento presencial."
+    return "O link de acesso à sala online é enviado no convite do atendimento."
+
+
 def build_default_variables(owner, patient=None, appointment=None) -> dict[str, object]:
     variables = {
         "therapist_name": owner.full_name,
@@ -27,6 +33,10 @@ def build_default_variables(owner, patient=None, appointment=None) -> dict[str, 
                 "appointment_duration": str(appointment.duration_minutes),
                 "appointment_location": appointment.get_modality_display(),
                 "appointment_modality": appointment.get_modality_display(),
+                # O link da sala online é individual e sai no convite de
+                # teleconsulta. Sem este valor padrão, qualquer modelo com
+                # {{meeting_link}} (como o lembrete de 2 horas) falhava sempre.
+                "meeting_link": _default_meeting_link_text(appointment),
             }
         )
     return variables

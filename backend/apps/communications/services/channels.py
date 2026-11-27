@@ -520,10 +520,13 @@ def configure_channel(
     return config
 
 
-@transaction.atomic
 def validate_channel_configuration(
     config: CommunicationChannelConfig,
 ) -> CommunicationChannelConfig:
+    # Sem transação externa de propósito: o estado de erro precisa ficar
+    # gravado quando a validação falha (antes o rollback apagava o erro e o
+    # cartão do canal nunca mostrava a falha). Também evita segurar uma
+    # transação aberta durante a chamada de rede ao provedor.
     if get_missing_configuration_fields(config):
         config.connection_status = CommunicationChannelConfig.ConnectionStatus.INCOMPLETE
         config.last_tested_at = timezone.now()

@@ -1,4 +1,9 @@
-from .automations import cancel_pending_for_source, emit_domain_event, ensure_default_automations
+from .automations import (
+    cancel_pending_for_source,
+    emit_domain_event,
+    ensure_default_automations,
+    has_pending_automation_runs,
+)
 from .billing import (
     enforce_automation_creation,
     enforce_communication_access,

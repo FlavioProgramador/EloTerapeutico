@@ -1,7 +1,7 @@
 import uuid
 
 from django.core.exceptions import ValidationError as DjangoValidationError
-from django.db.models import Q
+from django.db.models import Count, Q
 from rest_framework import status, viewsets
 from rest_framework.decorators import action
 from rest_framework.exceptions import ValidationError
@@ -38,14 +38,32 @@ class CommunicationTemplateViewSet(viewsets.ModelViewSet):
             self.request.user,
             organization=organization,
         )
-        if self.request.query_params.get("channel"):
-            queryset = queryset.filter(channel=self.request.query_params["channel"])
+        params = self.request.query_params
+        if params.get("channel"):
+            queryset = queryset.filter(channel=params["channel"])
+        if params.get("category"):
+            queryset = queryset.filter(category=params["category"])
+        if params.get("is_active") in {"true", "false"}:
+            queryset = queryset.filter(is_active=params["is_active"] == "true")
         if self.request.query_params.get("search"):
             query = self.request.query_params["search"].strip()
             queryset = queryset.filter(
-                Q(name__icontains=query) | Q(description__icontains=query)
+                Q(name__icontains=query)
+                | Q(description__icontains=query)
+                | Q(subject_template__icontains=query)
+                | Q(body_template__icontains=query)
             )
-        return queryset
+        # Quantas automações ativas desta organização usam o modelo.
+        return queryset.annotate(
+            active_automation_count=Count(
+                "automations",
+                filter=Q(
+                    automations__organization=organization,
+                    automations__is_active=True,
+                ),
+                distinct=True,
+            )
+        ).order_by("name")
 
     def _ensure_editable(self, template):
         _, membership = self._context()

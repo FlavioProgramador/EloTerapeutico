@@ -7,6 +7,7 @@ import type {
   CommunicationDashboard,
   CommunicationDetail,
   CommunicationTemplate,
+  CommunicationTemplatePayload,
   CreateCommunicationPayload,
   InAppNotification,
   NotificationCategoryOption,
@@ -75,13 +76,36 @@ export const communicationsService = {
   async templates(filters?: Record<string, string | undefined>) {
     const { data } = await api.get<
       Paginated<CommunicationTemplate> | CommunicationTemplate[]
-    >("communications/templates/", { params: params(filters) });
+    >("communications/templates/", {
+      // A lista é filtrada na tela; sem page_size só viriam os 20 primeiros.
+      params: params({ page_size: 100, ...filters }),
+    });
     return Array.isArray(data) ? data : data.results;
+  },
+  async createTemplate(payload: CommunicationTemplatePayload) {
+    const { data } = await api.post<CommunicationTemplate>(
+      "communications/templates/",
+      payload,
+    );
+    return data;
+  },
+  async updateTemplate(id: number, payload: Partial<CommunicationTemplatePayload>) {
+    const { data } = await api.patch<CommunicationTemplate>(
+      `communications/templates/${id}/`,
+      payload,
+    );
+    return data;
+  },
+  async duplicateTemplate(id: number) {
+    const { data } = await api.post<CommunicationTemplate>(
+      `communications/templates/${id}/duplicate/`,
+    );
+    return data;
   },
   async automations() {
     const { data } = await api.get<
       Paginated<CommunicationAutomation> | CommunicationAutomation[]
-    >("communications/automations/");
+    >("communications/automations/", { params: { page_size: 100 } });
     return Array.isArray(data) ? data : data.results;
   },
   async toggleAutomation(id: number, active: boolean) {
