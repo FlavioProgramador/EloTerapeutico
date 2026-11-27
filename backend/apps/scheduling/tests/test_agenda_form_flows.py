@@ -1,0 +1,424 @@
+# ruff: noqa: F811  (fixtures do pytest importadas de test_agenda_complete)
+"""Fluxos do formulário de nova sessão: lembrete, recorrência, escopo, horários livres e preferências."""
+
+from datetime import datetime, time, timedelta
+
+import pytest
+from django.urls import reverse
+from django.utils import timezone
+from rest_framework import status
+
+from apps.patients.models import Patient
+from apps.scheduling.models import (
+    AgendaPreferences,
+    Appointment,
+    AppointmentRecurrence,
+    AppointmentReminder,
+)
+from apps.users.models import PracticeSettings, WorkingHours
+
+from .test_agenda_complete import (  # noqa: F401  (fixtures compartilhadas)
+    appointment_payload,
+    client,
+    other_patient,
+    other_therapist,
+    patient,
+    therapist,
+)
+
+
+def next_weekday_at(weekday: int, hour: int = 10, minute: int = 0, weeks_ahead: int = 1) -> datetime:
+    """Próxima data local no dia da semana pedido, sempre no futuro."""
+
+    today = timezone.localdate()
+    days = (weekday - today.weekday()) % 7 + 7 * weeks_ahead
+    target = today + timedelta(days=days)
+    return timezone.make_aware(datetime.combine(target, time(hour, minute)))
+
+
+def create(client, patient, **overrides):
+    start = overrides.pop("start", None) or next_weekday_at(0)
+    return client.post(
+        reverse("appointment-list"),
+        appointment_payload(patient, start=start, **overrides),
+        format="json",
+    )
+
+
+# ------------------------------------------------------------------ lembrete
+
+
+@pytest.mark.django_db
+def test_reminder_is_queued_with_practice_lead_time(client, patient, therapist):
+    PracticeSettings.objects.create(user=therapist, reminder_minutes=120)
+    patient.whatsapp = "11987654321"
+    patient.save(update_fields=["whatsapp"])
+    start = next_weekday_at(0)
+
+    response = create(client, patient, start=start, send_whatsapp_reminder=True)
+
+    assert response.status_code == status.HTTP_201_CREATED, response.data
+    reminder = AppointmentReminder.objects.get(appointment_id=response.data["id"])
+    assert reminder.status == AppointmentReminder.Status.PENDING
+    assert reminder.channel == AppointmentReminder.Channel.WHATSAPP
+    assert reminder.scheduled_for == start - timedelta(minutes=120)
+    assert reminder.recipient_masked == "***4321"
+
+    queue = client.get(reverse("appointment-reminder-list"))
+    assert queue.status_code == status.HTTP_200_OK
+    assert [item["id"] for item in queue.data["results"]] == [reminder.id]
+
+
+@pytest.mark.django_db
+def test_reminder_is_not_queued_when_unchecked(client, patient):
+    response = create(client, patient, send_whatsapp_reminder=False)
+    assert response.status_code == status.HTTP_201_CREATED
+    assert not AppointmentReminder.objects.exists()
+
+
+@pytest.mark.django_db
+def test_patient_opt_out_wins_over_form_toggle(client, patient):
+    patient.reminders_enabled = False
+    patient.save(update_fields=["reminders_enabled"])
+    response = create(client, patient, send_whatsapp_reminder=True)
+    assert response.status_code == status.HTTP_201_CREATED
+    assert not AppointmentReminder.objects.exists()
+
+
+@pytest.mark.django_db
+def test_cancel_and_reschedule_keep_reminder_queue_in_sync(client, patient):
+    response = create(client, patient, send_whatsapp_reminder=True)
+    appointment_id = response.data["id"]
+    reminder = AppointmentReminder.objects.get(appointment_id=appointment_id)
+
+    new_start = next_weekday_at(1, hour=14)
+    moved = client.post(
+        reverse("appointment-reschedule", args=[appointment_id]),
+        {"start_time": new_start.isoformat(), "end_time": (new_start + timedelta(minutes=50)).isoformat()},
+        format="json",
+    )
+    assert moved.status_code == status.HTTP_200_OK, moved.data
+    reminder.refresh_from_db()
+    assert reminder.scheduled_for == new_start - timedelta(minutes=1440)
+
+    cancelled = client.post(
+        reverse("appointment-cancel", args=[appointment_id]),
+        {"cancellation_reason": "Paciente pediu"},
+        format="json",
+    )
+    assert cancelled.status_code == status.HTTP_200_OK
+    reminder.refresh_from_db()
+    assert reminder.status == AppointmentReminder.Status.CANCELLED
+
+
+# --------------------------------------------------------------- recorrência
+
+
+@pytest.mark.django_db
+def test_recurring_series_queues_one_reminder_per_session(client, patient):
+    response = create(
+        client,
+        patient,
+        is_recurring=True,
+        recurrence_frequency="weekly",
+        recurrence_max_occurrences=3,
+        send_whatsapp_reminder=True,
+    )
+    assert response.status_code == status.HTTP_201_CREATED, response.data
+    recurrence = AppointmentRecurrence.objects.get()
+    assert recurrence.appointments.count() == 3
+    assert AppointmentReminder.objects.filter(appointment__recurrence=recurrence).count() == 3
+
+
+@pytest.mark.django_db
+def test_custom_weekdays_every_two_weeks(client, patient):
+    start = next_weekday_at(0)
+    response = create(
+        client,
+        patient,
+        start=start,
+        is_recurring=True,
+        recurrence_frequency="custom",
+        recurrence_weekdays=[0, 3],
+        recurrence_interval=2,
+        recurrence_max_occurrences=4,
+    )
+    assert response.status_code == status.HTTP_201_CREATED, response.data
+    dates = [timezone.localtime(item.start_time).date() for item in Appointment.objects.order_by("start_time")]
+    first = start.date()
+    assert dates == [
+        first,
+        first + timedelta(days=3),
+        first + timedelta(days=14),
+        first + timedelta(days=17),
+    ]
+
+
+@pytest.mark.django_db
+def test_custom_recurrence_requires_the_first_weekday(client, patient):
+    response = create(
+        client,
+        patient,
+        start=next_weekday_at(0),
+        is_recurring=True,
+        recurrence_frequency="custom",
+        recurrence_weekdays=[2],
+        recurrence_max_occurrences=4,
+    )
+    assert response.status_code == status.HTTP_400_BAD_REQUEST
+    assert "recurrence_weekdays" in response.data["error"]["details"]
+    assert not Appointment.objects.exists()
+
+
+@pytest.mark.django_db
+def test_recurrence_until_end_date(client, patient):
+    start = next_weekday_at(0)
+    response = create(
+        client,
+        patient,
+        start=start,
+        is_recurring=True,
+        recurrence_frequency="weekly",
+        recurrence_ends_on=(start.date() + timedelta(days=21)).isoformat(),
+    )
+    assert response.status_code == status.HTTP_201_CREATED, response.data
+    assert Appointment.objects.count() == 4
+
+
+@pytest.mark.django_db
+def test_recurrence_without_count_or_end_is_rejected(client, patient):
+    response = create(client, patient, is_recurring=True, recurrence_frequency="weekly")
+    assert response.status_code == status.HTTP_400_BAD_REQUEST
+    assert "recurrence_max_occurrences" in response.data["error"]["details"]
+
+
+@pytest.mark.django_db
+def test_recurrence_conflict_error_or_skip(client, patient, other_patient, therapist):
+    start = next_weekday_at(0)
+    # Sessão já marcada na segunda semana da série.
+    Appointment.objects.create(
+        patient=Patient.objects.create(
+            full_name="Paciente Fictício Conflito",
+            therapist=therapist,
+            status=Patient.Status.ACTIVE,
+            is_active=True,
+        ),
+        therapist=therapist,
+        start_time=start + timedelta(weeks=1),
+        end_time=start + timedelta(weeks=1, minutes=50),
+        session_value=150,
+    )
+    series = {
+        "start": start,
+        "is_recurring": True,
+        "recurrence_frequency": "weekly",
+        "recurrence_max_occurrences": 3,
+    }
+    blocked = create(client, patient, **series)
+    assert blocked.status_code == status.HTTP_400_BAD_REQUEST
+    assert Appointment.objects.filter(patient=patient).count() == 0
+
+    skipped = create(client, patient, recurrence_conflict_strategy="skip", **series)
+    assert skipped.status_code == status.HTTP_201_CREATED, skipped.data
+    assert Appointment.objects.filter(patient=patient).count() == 2
+
+
+def _series(client, patient, count=4):
+    response = create(
+        client,
+        patient,
+        is_recurring=True,
+        recurrence_frequency="weekly",
+        recurrence_max_occurrences=count,
+        send_whatsapp_reminder=True,
+    )
+    assert response.status_code == status.HTTP_201_CREATED, response.data
+    return list(Appointment.objects.filter(patient=patient).order_by("start_time"))
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    ("scope", "expected_cancelled"),
+    [("occurrence", [1]), ("following", [1, 2, 3]), ("all", [0, 1, 2, 3])],
+)
+def test_cancel_by_scope(client, patient, scope, expected_cancelled):
+    items = _series(client, patient)
+    response = client.post(
+        reverse("appointment-cancel", args=[items[1].id]),
+        {"cancellation_reason": "Férias do paciente", "scope": scope},
+        format="json",
+    )
+    assert response.status_code == status.HTTP_200_OK, response.data
+    for index, item in enumerate(items):
+        item.refresh_from_db()
+        expected = Appointment.Status.CANCELLED if index in expected_cancelled else Appointment.Status.SCHEDULED
+        assert item.status == expected, (scope, index)
+    pending = AppointmentReminder.objects.filter(status=AppointmentReminder.Status.PENDING).count()
+    assert pending == 4 - len(expected_cancelled)
+
+
+@pytest.mark.django_db
+def test_cancel_by_scope_requires_reason(client, patient):
+    items = _series(client, patient, count=2)
+    response = client.post(
+        reverse("appointment-cancel", args=[items[0].id]),
+        {"cancellation_reason": " ", "scope": "all"},
+        format="json",
+    )
+    assert response.status_code == status.HTTP_400_BAD_REQUEST
+    assert all(item.status == Appointment.Status.SCHEDULED for item in Appointment.objects.all())
+
+
+@pytest.mark.django_db
+def test_edit_only_this_occurrence_with_time(client, patient):
+    items = _series(client, patient, count=3)
+    recurrence = items[0].recurrence
+    response = client.post(
+        reverse("appointment-recurrence-apply-change", args=[recurrence.id]),
+        {
+            "scope": "occurrence",
+            "occurrence_id": items[1].id,
+            "changes": {"start_time": "15:30", "duration_minutes": 60},
+        },
+        format="json",
+    )
+    assert response.status_code == status.HTTP_200_OK, response.data
+    items[1].refresh_from_db()
+    local = timezone.localtime(items[1].start_time)
+    assert (local.hour, local.minute) == (15, 30)
+    assert items[1].end_time - items[1].start_time == timedelta(minutes=60)
+    items[2].refresh_from_db()
+    assert timezone.localtime(items[2].start_time).hour == 10
+
+
+@pytest.mark.django_db
+def test_edit_this_and_following(client, patient):
+    items = _series(client, patient, count=3)
+    recurrence = items[0].recurrence
+    response = client.post(
+        reverse("appointment-recurrence-apply-change", args=[recurrence.id]),
+        {"scope": "following", "occurrence_id": items[1].id, "changes": {"start_time": "16:00"}},
+        format="json",
+    )
+    assert response.status_code == status.HTTP_200_OK, response.data
+    hours = [timezone.localtime(Appointment.objects.get(pk=item.pk).start_time).hour for item in items]
+    assert hours == [10, 16, 16]
+    reminder = AppointmentReminder.objects.get(appointment=items[2])
+    assert reminder.scheduled_for == Appointment.objects.get(pk=items[2].pk).start_time - timedelta(minutes=1440)
+
+
+# ------------------------------------------------------------ horários livres
+
+
+def _slots(client, target_date, **extra):
+    return client.post(
+        reverse("appointment-check-availability"),
+        {"date": target_date.isoformat(), "duration": 50, **extra},
+        format="json",
+    )
+
+
+@pytest.mark.django_db
+def test_free_slots_use_default_hours_when_nothing_configured(client):
+    response = _slots(client, next_weekday_at(0).date())
+    assert response.status_code == status.HTTP_200_OK
+    starts = [item["start"] for item in response.data]
+    assert starts[0] == "08:00"
+    # Sessões de 50 min sem intervalo: 8h00, 8h50, ... até 17h10 (termina às 18h).
+    assert starts[-1] == "17:10"
+    assert len(starts) == 12
+
+    sunday = _slots(client, next_weekday_at(6).date())
+    assert sunday.data == []
+
+
+@pytest.mark.django_db
+def test_free_slots_follow_configuration_and_skip_busy_times(client, patient, therapist):
+    WorkingHours.objects.create(therapist=therapist, weekday=0, start_time=time(9), end_time=time(12))
+    PracticeSettings.objects.create(user=therapist, appointment_interval_minutes=10)
+    day = next_weekday_at(0, hour=9, minute=10)
+    Appointment.objects.create(
+        patient=patient,
+        therapist=therapist,
+        start_time=day,
+        end_time=day + timedelta(minutes=50),
+        session_value=150,
+    )
+    response = _slots(client, day.date())
+    assert [item["start"] for item in response.data] == ["10:00", "11:00"]
+
+    # Terça não está no expediente configurado.
+    assert _slots(client, next_weekday_at(1).date()).data == []
+
+
+# -------------------------------------------------------------- preferências
+
+
+@pytest.mark.django_db
+def test_agenda_settings_defaults_and_update(client, therapist):
+    url = reverse("agenda-settings")
+    initial = client.get(url)
+    assert initial.status_code == status.HTTP_200_OK
+    assert initial.data["working_hours_configured"] is False
+    assert [day["is_active"] for day in initial.data["working_hours"]] == [True] * 5 + [False] * 2
+    assert initial.data["preferences"]["default_view"] == "month"
+
+    payload = {
+        "working_hours": [
+            {"weekday": day, "start_time": "07:30", "end_time": "19:00", "is_active": day < 6} for day in range(7)
+        ],
+        "session_duration": 60,
+        "interval_minutes": 10,
+        "minimum_notice_hours": 12,
+        "preferences": {
+            "default_view": "week",
+            "week_starts_on": 1,
+            "day_start_hour": 8,
+            "day_end_hour": 20,
+            "show_cancelled": False,
+            "hide_past": True,
+            "compact": True,
+        },
+    }
+    saved = client.patch(url, payload, format="json")
+    assert saved.status_code == status.HTTP_200_OK, saved.data
+    assert saved.data["working_hours_configured"] is True
+    assert saved.data["working_hours"][5] == {
+        "weekday": 5,
+        "start_time": "07:30",
+        "end_time": "19:00",
+        "is_active": True,
+    }
+    therapist.refresh_from_db()
+    assert therapist.default_session_duration == 60
+    practice = PracticeSettings.objects.get(user=therapist)
+    assert (practice.appointment_interval_minutes, practice.minimum_booking_notice_hours) == (10, 12)
+    prefs = AgendaPreferences.objects.get(user=therapist)
+    assert (prefs.default_view, prefs.week_starts_on, prefs.hide_past, prefs.compact) == ("week", 1, True, True)
+
+    # Atualização parcial mexe só no que veio.
+    partial = client.patch(url, {"preferences": {"hide_past": False}}, format="json")
+    assert partial.status_code == status.HTTP_200_OK
+    prefs.refresh_from_db()
+    assert prefs.hide_past is False and prefs.compact is True
+
+
+@pytest.mark.django_db
+def test_agenda_settings_rejects_invalid_ranges(client):
+    url = reverse("agenda-settings")
+    bad_hours = client.patch(
+        url,
+        {"working_hours": [{"weekday": 0, "start_time": "18:00", "end_time": "08:00", "is_active": True}]},
+        format="json",
+    )
+    assert bad_hours.status_code == status.HTTP_400_BAD_REQUEST
+    bad_range = client.patch(url, {"preferences": {"day_start_hour": 20, "day_end_hour": 8}}, format="json")
+    assert bad_range.status_code == status.HTTP_400_BAD_REQUEST
+    assert not WorkingHours.objects.exists()
+
+
+@pytest.mark.django_db
+def test_agenda_settings_are_per_user(client, therapist, other_therapist):
+    client.patch(reverse("agenda-settings"), {"preferences": {"compact": True}}, format="json")
+    assert AgendaPreferences.objects.filter(user=therapist, compact=True).exists()
+    assert not AgendaPreferences.objects.filter(user=other_therapist).exists()

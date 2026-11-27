@@ -14,7 +14,9 @@ import {
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
 import { SegmentedTabs } from "@/components/ui/segmented-tabs";
+import { useAgendaSettings } from "../hooks/use-agenda";
 import { AgendaCalendarPanel, type AgendaView } from "./agenda-calendar-panel";
+import { AgendaPreferencesModal } from "./agenda-preferences-modal";
 import { AppointmentModal } from "./appointment-modal";
 import { PackagesPanel } from "./packages-panel";
 import { RecurrencesPanel } from "./recurrences-panel";
@@ -82,6 +84,7 @@ export function AgendaWorkspace({
     () => searchParams.get("nova") === "1",
   );
   const [blockOpen, setBlockOpen] = useState(false);
+  const [preferencesOpen, setPreferencesOpen] = useState(false);
   const [newAppointmentTime, setNewAppointmentTime] = useState("09:00");
 
   useEffect(() => {
@@ -92,17 +95,14 @@ export function AgendaWorkspace({
     router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
   }, [pathname, router, searchParams]);
 
-  useEffect(() => {
-    const saved = window.localStorage.getItem(
-      "elo-agenda-view",
-    ) as AgendaView | null;
-    if (
-      !viewParam &&
-      (saved === "day" || saved === "week" || saved === "month")
-    ) {
-      setView(saved);
-    }
-  }, [viewParam]);
+  // Sem ?view= na URL, a agenda abre na visão padrão escolhida nas preferências.
+  const { data: settings } = useAgendaSettings();
+  const preferredView = settings?.preferences.default_view;
+  const [appliedPreferredView, setAppliedPreferredView] = useState(false);
+  if (preferredView && !appliedPreferredView) {
+    setAppliedPreferredView(true);
+    if (!viewParam && preferredView !== view) setView(preferredView);
+  }
 
   function updateQuery(date: Date, nextView: AgendaView) {
     const params = new URLSearchParams(searchParams.toString());
@@ -118,7 +118,6 @@ export function AgendaWorkspace({
 
   function changeView(nextView: AgendaView) {
     setView(nextView);
-    window.localStorage.setItem("elo-agenda-view", nextView);
     updateQuery(selectedDate, nextView);
   }
 
@@ -163,6 +162,7 @@ export function AgendaWorkspace({
           onDateChange={changeDate}
           onViewChange={changeView}
           onNewAppointment={openAppointment}
+          onOpenPreferences={() => setPreferencesOpen(true)}
         />
       )}
       {tab === "recurrences" && <RecurrencesPanel />}
@@ -174,6 +174,11 @@ export function AgendaWorkspace({
         defaultDate={selectedDate}
         defaultTime={newAppointmentTime}
         onClose={() => setAppointmentOpen(false)}
+        onOpenPreferences={() => setPreferencesOpen(true)}
+      />
+      <AgendaPreferencesModal
+        open={preferencesOpen}
+        onClose={() => setPreferencesOpen(false)}
       />
       <ScheduleBlockModal
         open={blockOpen}

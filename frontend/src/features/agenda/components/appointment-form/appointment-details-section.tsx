@@ -33,7 +33,9 @@ export function AppointmentDetailsSection({
             }
             className={fieldClass}
           >
-            {[30, 45, 50, 60, 90, 120].map((value) => (
+            {[...new Set([30, 45, 50, 60, 90, 120, Number(form.duration) || 50])]
+              .sort((a, b) => a - b)
+              .map((value) => (
               <option key={value} value={value}>
                 {value} min
               </option>

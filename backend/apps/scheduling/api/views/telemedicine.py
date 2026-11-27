@@ -41,6 +41,7 @@ from apps.scheduling.integrations.communications import (
 from apps.scheduling.integrations.telemedicine import (
     TelemedicineWebhookVerificationError,
 )
+from apps.scheduling.models import AppointmentReminder
 from apps.scheduling.selectors.resources import (
     appointment_reminders_queryset,
     telemedicine_rooms_queryset,
@@ -300,10 +301,17 @@ class AppointmentReminderViewSet(ScopedAgendaMixin, viewsets.ReadOnlyModelViewSe
     serializer_class = AppointmentReminderSerializer
 
     def get_queryset(self):
-        return self.scope_queryset(
+        queryset = self.scope_queryset(
             appointment_reminders_queryset(),
             therapist_field="appointment__therapist",
         )
+        status_filter = self.request.query_params.get("status")
+        if status_filter in AppointmentReminder.Status.values:
+            queryset = queryset.filter(status=status_filter)
+        appointment_id = self.request.query_params.get("appointment")
+        if appointment_id and appointment_id.isdigit():
+            queryset = queryset.filter(appointment_id=int(appointment_id))
+        return queryset
 
     @action(detail=True, methods=["post"])
     def cancel(self, request, pk=None):
@@ -332,9 +340,7 @@ class TelemedicinePublicExchangeView(APIView):
         serializer = TelemedicineInvitationTokenSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         try:
-            context = exchange_patient_invitation(
-                raw_token=serializer.validated_data["token"]
-            )
+            context = exchange_patient_invitation(raw_token=serializer.validated_data["token"])
         except TelemedicineUnavailableError as exc:
             return _telemedicine_error_response(exc)
         return _no_store(Response(context))
@@ -355,9 +361,7 @@ class TelemedicinePublicConsentView(APIView):
             consent = record_telemedicine_consent(
                 raw_token=serializer.validated_data["token"],
                 accepted=serializer.validated_data["accepted"],
-                responsible_guardian_name=serializer.validated_data.get(
-                    "responsible_guardian_name", ""
-                ),
+                responsible_guardian_name=serializer.validated_data.get("responsible_guardian_name", ""),
             )
         except TelemedicineUnavailableError as exc:
             return _telemedicine_error_response(exc)
@@ -384,9 +388,7 @@ class TelemedicinePublicJoinView(APIView):
         serializer = TelemedicineInvitationTokenSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         try:
-            credentials = issue_patient_join_credentials(
-                raw_token=serializer.validated_data["token"]
-            )
+            credentials = issue_patient_join_credentials(raw_token=serializer.validated_data["token"])
         except TelemedicineUnavailableError as exc:
             return _telemedicine_error_response(exc)
         return _no_store(Response(credentials))

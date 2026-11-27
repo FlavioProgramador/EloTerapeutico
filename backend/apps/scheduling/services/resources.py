@@ -58,11 +58,68 @@ def create_appointment_resources(
         )
 
     if send_whatsapp_reminder:
-        phone = appointment.patient.whatsapp or appointment.patient.phone
-        AppointmentReminder.objects.create(
-            organization=appointment.organization,
-            appointment=appointment,
-            channel=AppointmentReminder.Channel.WHATSAPP,
-            scheduled_for=max(appointment.start_time - timedelta(hours=24), timezone.now()),
-            recipient_masked=mask_phone(phone),
-        )
+        schedule_appointment_reminder(appointment)
+
+
+def reminder_lead_minutes(therapist) -> int:
+    """Antecedência do lembrete definida pelo profissional (padrão: 24 horas)."""
+
+    from apps.users.models import PracticeSettings
+
+    practice = PracticeSettings.objects.filter(user=therapist).only("reminder_minutes").first()
+    return practice.reminder_minutes if practice and practice.reminder_minutes else 1440
+
+
+def _reminder_time(appointment: Appointment, lead_minutes: int):
+    return max(appointment.start_time - timedelta(minutes=lead_minutes), timezone.now())
+
+
+def schedule_appointment_reminder(appointment: Appointment) -> AppointmentReminder | None:
+    """Coloca o lembrete por WhatsApp na fila, sem enviar nada na requisição.
+
+    Respeita a escolha do paciente (``reminders_enabled``): quem pediu para não
+    receber lembretes não entra na fila, mesmo que a opção venha marcada.
+    Uma consulta tem no máximo um lembrete pendente por canal.
+    """
+
+    patient = appointment.patient
+    if not patient.reminders_enabled:
+        return None
+    if appointment.status in {Appointment.Status.CANCELLED, Appointment.Status.COMPLETED, Appointment.Status.MISSED}:
+        return None
+    existing = appointment.reminders.filter(
+        channel=AppointmentReminder.Channel.WHATSAPP,
+        status=AppointmentReminder.Status.PENDING,
+    ).first()
+    if existing:
+        return existing
+    phone = patient.whatsapp or patient.phone
+    return AppointmentReminder.objects.create(
+        organization=appointment.organization,
+        appointment=appointment,
+        channel=AppointmentReminder.Channel.WHATSAPP,
+        scheduled_for=_reminder_time(appointment, reminder_lead_minutes(appointment.therapist)),
+        recipient_masked=mask_phone(phone),
+    )
+
+
+def reschedule_pending_reminders(appointment: Appointment) -> int:
+    """Acompanha a nova data da consulta nos lembretes que ainda não saíram."""
+
+    pending = list(appointment.reminders.filter(status=AppointmentReminder.Status.PENDING))
+    if not pending:
+        return 0
+    scheduled_for = _reminder_time(appointment, reminder_lead_minutes(appointment.therapist))
+    for reminder in pending:
+        reminder.scheduled_for = scheduled_for
+        reminder.save(update_fields=["scheduled_for", "updated_at"])
+    return len(pending)
+
+
+def cancel_pending_reminders(appointment: Appointment) -> int:
+    """Tira da fila os lembretes de uma consulta cancelada."""
+
+    return appointment.reminders.filter(status=AppointmentReminder.Status.PENDING).update(
+        status=AppointmentReminder.Status.CANCELLED,
+        updated_at=timezone.now(),
+    )

@@ -118,14 +118,20 @@ export function Toggle({
   onChange,
   label,
   description,
+  disabled = false,
 }: {
   checked: boolean;
   onChange: (value: boolean) => void;
   label: string;
   description?: string;
+  disabled?: boolean;
 }) {
   return (
-    <label className="flex cursor-pointer items-start justify-between gap-4 rounded-lg border border-border bg-secondary/10 p-3">
+    <label
+      className={`flex items-start justify-between gap-4 rounded-lg border border-border bg-secondary/10 p-3 ${
+        disabled ? "cursor-not-allowed opacity-70" : "cursor-pointer"
+      }`}
+    >
       <span>
         <strong className="block text-sm font-medium">{label}</strong>
         {description && (
@@ -137,8 +143,9 @@ export function Toggle({
       <input
         type="checkbox"
         checked={checked}
+        disabled={disabled}
         onChange={(event) => onChange(event.target.checked)}
-        className="mt-1"
+        className="mt-1 size-4 accent-[hsl(var(--primary))]"
       />
     </label>
   );

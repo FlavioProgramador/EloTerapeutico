@@ -60,7 +60,8 @@ def appointment_reminders_queryset():
     return AppointmentReminder.objects.select_related(
         "appointment",
         "appointment__therapist",
-    )
+        "appointment__patient",
+    ).order_by("scheduled_for", "id")
 
 
 __all__ = [
