@@ -72,7 +72,8 @@ def _member(organization, user, role):
 
 
 def _appointment(organization, therapist, patient, *, days_ago, status, value="150.00"):
-    start = timezone.now().replace(hour=13, minute=0, second=0, microsecond=0) - timedelta(days=days_ago)
+    # Hora local: depois das 21h o dia em UTC já é outro e o período do relatório usa a data local.
+    start = timezone.localtime().replace(hour=13, minute=0, second=0, microsecond=0) - timedelta(days=days_ago)
     return Appointment.objects.create(
         organization=organization,
         therapist=therapist,
