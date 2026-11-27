@@ -20,11 +20,16 @@ class AppointmentListSerializer(serializers.ModelSerializer):
     telemedicine_status = serializers.SerializerMethodField()
     evolution_id = serializers.SerializerMethodField()
     evolution_status = serializers.SerializerMethodField()
+    patient_response_display = serializers.CharField(source="get_patient_response_display", read_only=True)
 
     class Meta:
         model = Appointment
         fields = [
             "id",
+            "patient_response",
+            "patient_response_display",
+            "patient_response_at",
+            "patient_response_note",
             "patient",
             "patient_name",
             "therapist",

@@ -55,7 +55,8 @@ class PublicCommunicationActionView(APIView):
                     raise DjangoValidationError("Respostas inválidas.")
                 payload = submit_public_form(token, answers)
             else:
-                payload = handle_public_action(token, action)
+                note = request.data.get("note") if isinstance(request.data, dict) else ""
+                payload = handle_public_action(token, action, note=str(note or ""))
         except DjangoValidationError:
             return Response({"status": "invalid", "message": "Não foi possível concluir esta ação."}, status=status.HTTP_400_BAD_REQUEST)
         return Response(payload)

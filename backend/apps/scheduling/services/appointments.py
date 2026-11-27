@@ -240,6 +240,11 @@ def update_appointment(
     for field, value in validated_data.items():
         setattr(appointment, field, value)
     appointment.updated_by = actor
+    if appointment.start_time != previous_start:
+        # Horário novo pede resposta nova: a anterior era sobre o horário antigo.
+        appointment.patient_response = ""
+        appointment.patient_response_at = None
+        appointment.patient_response_note = ""
     appointment.save()
     if appointment.start_time != previous_start:
         reschedule_pending_reminders(appointment)

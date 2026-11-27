@@ -121,11 +121,47 @@ def _agenda_section(*, user, organization, membership, first_day, today) -> dict
     )
 
     tomorrow = today + timedelta(days=1)
+    # Quem pediu para remarcar ou avisou que não vai já respondeu: aparece em
+    # "pedidos dos pacientes", não em "sem confirmação".
     unconfirmed = (
         appointments.filter(start_time__date=tomorrow, status=Appointment.Status.SCHEDULED)
+        .exclude(
+            patient_response__in=(
+                Appointment.PatientResponse.CANCEL_REQUESTED,
+                Appointment.PatientResponse.RESCHEDULE_REQUESTED,
+            )
+        )
         .select_related("patient")
         .order_by("start_time")
     )
+    requests = (
+        appointments.filter(
+            start_time__gte=timezone.now(),
+            start_time__date__lte=today + timedelta(days=14),
+            status__in=(Appointment.Status.SCHEDULED, Appointment.Status.CONFIRMED),
+            patient_response__in=(
+                Appointment.PatientResponse.CANCEL_REQUESTED,
+                Appointment.PatientResponse.RESCHEDULE_REQUESTED,
+            ),
+        )
+        .select_related("patient")
+        .order_by("start_time")
+    )
+    request_items = [
+        {
+            "id": appointment.pk,
+            "patient": appointment.patient.full_name if appointment.patient_id else "",
+            "start_time": timezone.localtime(appointment.start_time).isoformat(),
+            "response": appointment.patient_response,
+            "note": appointment.patient_response_note,
+            "answered_at": (
+                timezone.localtime(appointment.patient_response_at).isoformat()
+                if appointment.patient_response_at
+                else None
+            ),
+        }
+        for appointment in requests[:6]
+    ]
     unconfirmed_items = [
         {
             "id": appointment.pk,
@@ -139,6 +175,7 @@ def _agenda_section(*, user, organization, membership, first_day, today) -> dict
         "month": {"marked": month["marked"] or 0, "done": month["done"] or 0},
         "today": {"total": today_summary["total"] or 0, "online": today_summary["online"] or 0},
         "tomorrow_unconfirmed": {"count": unconfirmed.count(), "items": unconfirmed_items},
+        "patient_requests": {"count": requests.count(), "items": request_items},
     }
 
 

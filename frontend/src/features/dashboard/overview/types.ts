@@ -33,6 +33,15 @@ export interface OverviewActivity {
   at: string;
 }
 
+export interface PatientRequest {
+  id: number;
+  patient: string;
+  start_time: string;
+  response: "cancel_requested" | "reschedule_requested";
+  note: string;
+  answered_at: string | null;
+}
+
 export interface DashboardOverview {
   period: {
     days: OverviewDays;
@@ -50,6 +59,11 @@ export interface DashboardOverview {
     tomorrow_unconfirmed: {
       count: number;
       items: Array<{ id: number; patient: string; start_time: string }>;
+    };
+    /** Próximas sessões em que o paciente pediu para remarcar ou avisou que não vai. */
+    patient_requests?: {
+      count: number;
+      items: PatientRequest[];
     };
   } | null;
   /** `null` quando o papel não tem acesso ao financeiro. */

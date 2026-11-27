@@ -3,20 +3,18 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
+import { CalendarCheck, Download, FileText, Loader2, ShieldCheck } from "lucide-react";
 import {
-  CalendarCheck,
-  CalendarX,
-  Clock3,
-  Download,
-  FileText,
-  Loader2,
-  ShieldCheck,
-} from "lucide-react";
+  AppointmentResponse,
+  type AppointmentAction,
+  type PublicAppointment,
+} from "@/features/communications/public/appointment-response";
 import { fieldControlClass } from "@/lib/form-styles";
 import { cn } from "@/lib/utils";
 
 const API_URL =
-  process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000/api/v1/";
+  // Pelo BFF, como as demais páginas públicas: o navegador não fala direto com a API.
+  "/api/backend/";
 type PublicField = {
   id: number;
   type: string;
@@ -38,24 +36,8 @@ type State = {
   message?: string;
   form?: { name: string; description?: string; fields: PublicField[] };
   document?: { name: string };
+  appointment?: PublicAppointment;
 };
-const appointmentActions = {
-  confirm_appointment: {
-    action: "confirm",
-    label: "Confirmar presença",
-    icon: CalendarCheck,
-  },
-  cancel_request: {
-    action: "cancel-request",
-    label: "Solicitar cancelamento",
-    icon: CalendarX,
-  },
-  reschedule_request: {
-    action: "reschedule-request",
-    label: "Solicitar reagendamento",
-    icon: Clock3,
-  },
-} as const;
 const inputClass = cn("mt-2", fieldControlClass);
 
 function Field({
@@ -173,10 +155,11 @@ export default function PublicCommunicationActionPage() {
   const [state, setState] = useState<State>({ status: "loading" });
   const [answers, setAnswers] = useState<Record<string, unknown>>({});
   const [submitting, setSubmitting] = useState(false);
+  const [actionError, setActionError] = useState("");
   useEffect(() => {
     const controller = new AbortController();
     fetch(
-      `${API_URL}public/communications/actions/${encodeURIComponent(token)}/`,
+      `${API_URL}public/communications/actions/${encodeURIComponent(token)}`,
       { signal: controller.signal, cache: "no-store" },
     )
       .then(async (response) => ({
@@ -192,6 +175,7 @@ export default function PublicCommunicationActionPage() {
                 clinic_name: data.clinic_name,
                 form: data.form,
                 document: data.document,
+                appointment: data.appointment,
               }
             : {
                 status: "invalid",
@@ -208,15 +192,36 @@ export default function PublicCommunicationActionPage() {
       });
     return () => controller.abort();
   }, [token]);
-  const appointment =
-    state.purpose && state.purpose in appointmentActions
-      ? appointmentActions[state.purpose as keyof typeof appointmentActions]
-      : null;
+  const appointment = state.appointment ?? null;
+
+  /** Resposta à sessão: fica na mesma tela, para o paciente poder mudar de ideia. */
+  async function respond(action: AppointmentAction, note: string): Promise<boolean> {
+    setSubmitting(true);
+    setActionError("");
+    try {
+      const response = await fetch(
+        `${API_URL}public/communications/actions/${encodeURIComponent(token)}/${action}`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ note }),
+        },
+      );
+      const data = await response.json();
+      if (!response.ok || data.status !== "success") throw new Error();
+      return true;
+    } catch {
+      setActionError("Não foi possível registrar sua resposta. A sessão pode já ter acontecido ou o link expirou.");
+      return false;
+    } finally {
+      setSubmitting(false);
+    }
+  }
   async function post(action: string, body: unknown = {}) {
     setSubmitting(true);
     try {
       const response = await fetch(
-        `${API_URL}public/communications/actions/${encodeURIComponent(token)}/${action}/`,
+        `${API_URL}public/communications/actions/${encodeURIComponent(token)}/${action}`,
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -244,11 +249,11 @@ export default function PublicCommunicationActionPage() {
       setSubmitting(false);
     }
   }
-  const Icon =
-    appointment?.icon ??
-    (state.purpose === "form_access" || state.purpose === "document_access"
+  const Icon = appointment
+    ? CalendarCheck
+    : state.purpose === "form_access" || state.purpose === "document_access"
       ? FileText
-      : ShieldCheck);
+      : ShieldCheck;
   return (
     <main className="grid min-h-screen place-items-center bg-background p-4">
       <section className="w-full max-w-2xl rounded-2xl border border-border bg-card p-7 shadow-xl sm:p-10">
@@ -267,21 +272,14 @@ export default function PublicCommunicationActionPage() {
           </div>
         )}
         {state.status === "valid" && appointment && (
-          <div className="text-center">
-            <h1 className="mt-3 text-2xl font-bold">{appointment.label}</h1>
-            <p className="mt-3 text-sm text-muted-foreground">
-              Nenhum dado clínico é exibido nesta página.
-            </p>
-            <button
-              type="button"
-              onClick={() => post(appointment.action)}
-              disabled={submitting}
-              className="mt-7 inline-flex h-11 w-full items-center justify-center rounded-xl bg-primary px-5 text-sm font-bold text-primary-foreground"
-            >
-              {submitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-              {appointment.label}
-            </button>
-          </div>
+          <>
+            <AppointmentResponse appointment={appointment} submitting={submitting} onRespond={respond} />
+            {actionError && (
+              <p role="alert" className="mt-4 rounded-xl bg-danger-soft px-3.5 py-2.5 text-center text-[13px] text-danger">
+                {actionError}
+              </p>
+            )}
+          </>
         )}
         {state.status === "valid" &&
           state.purpose === "form_access" &&
@@ -345,7 +343,7 @@ export default function PublicCommunicationActionPage() {
                 {state.document.name}
               </p>
               <a
-                href={`${API_URL}public/communications/actions/${encodeURIComponent(token)}/document-download/`}
+                href={`${API_URL}public/communications/actions/${encodeURIComponent(token)}/document-download`}
                 className="mt-7 inline-flex h-11 w-full items-center justify-center rounded-xl bg-primary px-5 text-sm font-bold text-primary-foreground"
               >
                 <Download className="mr-2 h-4 w-4" />

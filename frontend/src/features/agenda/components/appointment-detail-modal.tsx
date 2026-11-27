@@ -15,6 +15,7 @@ import {
 } from "../hooks/use-agenda";
 import type { AgendaAppointment, AppointmentReminder, RecurrenceScope } from "../types";
 import { Field, StatusBadge, fieldClass, formatDateTime } from "./agenda-ui";
+import { PatientResponseNote } from "./patient-response-note";
 
 const SCOPES: Array<{ value: RecurrenceScope; label: string; hint: string }> = [
   { value: "occurrence", label: "Só esta sessão", hint: "As outras continuam como estão." },
@@ -181,6 +182,7 @@ function DetailContent({ appointment, onClose }: { appointment: AgendaAppointmen
             })}
           />
         </dl>
+        <PatientResponseNote appointment={detail.data ?? appointment} />
         <ReminderLine reminders={detail.data?.reminders} loading={detail.isLoading} />
         {detail.data?.notes ? (
           <div className="rounded-lg bg-secondary/30 p-3 text-sm">

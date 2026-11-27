@@ -331,3 +331,11 @@ que nada é entregue. Para receber de verdade, use uma das opções:
    Gmail, Outlook e Yahoo exigem uma **senha de app**, não a senha normal.
 2. **SMTP do servidor** no `backend/.env`: `EMAIL_BACKEND=django.core.mail.backends.smtp.EmailBackend`,
    `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD` e `DEFAULT_FROM_EMAIL`.
+
+## Resposta do paciente pelo link do lembrete
+
+- O link de confirmação (`{{confirmation_link}}`) é o link de resposta. Na página `/comunicacoes/acao/{token}` o paciente vê dia, horário, profissional e modalidade (nada clínico) e escolhe entre "Confirmo minha presença", "Preciso remarcar" e "Não vou poder ir", com recado opcional de até 300 caracteres. Ele pode mudar a resposta até o início da sessão.
+- A resposta fica na sessão (`patient_response`, `patient_response_at`, `patient_response_note`). Confirmar muda o status para confirmada. Pedir remarcação ou avisar que não vai não cancela nada: a equipe decide. Remarcar a sessão limpa a resposta anterior.
+- Terapeuta, dono, admin e recepção recebem um aviso sem nome do paciente e sem o recado. O recado aparece só na agenda e no cartão "Pedidos dos pacientes" da visão geral (`agenda.patient_requests` em `reports/overview`).
+- Os links antigos de uma ação só (`cancellation_link`, `reschedule_link`) continuam funcionando uma vez.
+- A página pública passa pelo BFF (`/api/backend/public/communications/actions/...`), liberado só para a própria origem.

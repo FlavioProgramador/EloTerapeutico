@@ -1,6 +1,7 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
   BellRing,
   ChevronLeft,
@@ -19,6 +20,7 @@ import { usePatients } from "@/features/patients/hooks/use-patients";
 import { cn } from "@/lib/utils";
 import {
   useAgendaSettings,
+  useAppointment,
   useAppointments,
   useRooms,
   useScheduleBlocks,
@@ -86,6 +88,35 @@ export function AgendaCalendarPanel({
   const [status, setStatus] = useState("");
   const [detail, setDetail] = useState<AgendaAppointment>();
   const [remindersOpen, setRemindersOpen] = useState(false);
+
+  // "?appointment=<id>" (links da visão geral e dos avisos) abre a sessão direto.
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const linkedId = Number(searchParams.get("appointment")) || undefined;
+  const linked = useAppointment(linkedId);
+  const [handledLink, setHandledLink] = useState<number>();
+  if (linked.data && linkedId && handledLink !== linkedId) {
+    setHandledLink(linkedId);
+    setDetail(linked.data);
+  }
+  const linkedDate = linked.data?.start_time;
+  useEffect(() => {
+    if (!linkedDate) return;
+    const date = new Date(linkedDate);
+    if (toDateInput(date) !== toDateInput(selectedDate)) onDateChange(date);
+    // Só ao chegar pelo link: depois a pessoa navega livremente.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [linkedDate]);
+
+  function closeDetail() {
+    setDetail(undefined);
+    if (!searchParams.get("appointment")) return;
+    const params = new URLSearchParams(searchParams.toString());
+    params.delete("appointment");
+    const query = params.toString();
+    router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
+  }
   const bounds = periodBounds(selectedDate, view, display.weekStartsOn);
   const filters: AppointmentFilters = {
     start_time_gte: bounds.start.toISOString(),
@@ -387,7 +418,7 @@ export function AgendaCalendarPanel({
 
       <AppointmentDetailModal
         appointment={detail}
-        onClose={() => setDetail(undefined)}
+        onClose={closeDetail}
       />
       <ReminderQueueModal open={remindersOpen} onClose={() => setRemindersOpen(false)} />
     </section>

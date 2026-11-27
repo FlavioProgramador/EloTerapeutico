@@ -51,6 +51,11 @@ export interface AgendaAppointment {
   recurrence: number | null;
   package: number | null;
   telemedicine_status: string | null;
+  /** Resposta do paciente pelo link do lembrete ("" quando ainda não respondeu). */
+  patient_response?: "" | "confirmed" | "cancel_requested" | "reschedule_requested";
+  patient_response_display?: string;
+  patient_response_at?: string | null;
+  patient_response_note?: string;
   notes?: string;
   cancellation_reason?: string;
   telemedicine?: TelemedicineRoom | null;

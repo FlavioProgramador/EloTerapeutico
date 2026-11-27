@@ -25,6 +25,7 @@ import { cn } from "@/lib/utils";
 
 import { ActivityFeed } from "./components/activity-feed";
 import { MonthProgress } from "./components/month-progress";
+import { PatientRequests } from "./components/patient-requests";
 import { Card, CardHeader, HIDDEN_MONEY, Pill } from "./components/primitives";
 import { TodayPanel } from "./components/today-panel";
 import { greeting, longDate, sentenceCase, shortTime } from "./overview/format";
@@ -105,7 +106,9 @@ export function FrontDeskHome() {
   const appointments = [...(today.data ?? [])].sort((a, b) => a.start_time.localeCompare(b.start_time));
   const open = appointments.filter((item) => !CLOSED.has(item.status));
   const next = open.find((item) => new Date(item.end_time) >= now) ?? null;
-  const unconfirmedToday = open.filter((item) => item.status === "scheduled").length;
+  // Quem já respondeu pedindo remarcação ou avisando que não vai está em "Pedidos".
+  const unconfirmedToday = open.filter((item) => item.status === "scheduled" && !item.patient_response).length;
+  const requests = agenda.patient_requests ?? { count: 0, items: [] };
   const name = user?.full_name?.split(" ")[0];
 
   return (
@@ -123,7 +126,12 @@ export function FrontDeskHome() {
               "."
             )}
           </h1>
-          <DayStory open={open.length} next={next} unconfirmedTomorrow={agenda.tomorrow_unconfirmed.count} />
+          <DayStory
+            open={open.length}
+            next={next}
+            unconfirmedTomorrow={agenda.tomorrow_unconfirmed.count}
+            requests={requests.count}
+          />
         </div>
         <div className="flex flex-wrap items-center gap-2.5 lg:justify-end">
           <Link
@@ -192,7 +200,12 @@ export function FrontDeskHome() {
         <motion.div className="flex min-w-0 [&>*]:flex-1" {...rise(0.25)}>
           <TodayPanel items={appointments} canOpenRecords={false} />
         </motion.div>
-        <div className="grid min-w-0 gap-3.5">
+        <div className="grid min-w-0 content-start gap-3.5">
+          {requests.count > 0 && (
+            <motion.div {...rise(0.28)}>
+              <PatientRequests count={requests.count} items={requests.items} />
+            </motion.div>
+          )}
           <motion.div {...rise(0.3)}>
             <ConfirmTomorrow items={agenda.tomorrow_unconfirmed.items} count={agenda.tomorrow_unconfirmed.count} />
           </motion.div>
@@ -219,10 +232,12 @@ function DayStory({
   open,
   next,
   unconfirmedTomorrow,
+  requests,
 }: {
   open: number;
   next: AgendaAppointment | null;
   unconfirmedTomorrow: number;
+  requests: number;
 }) {
   return (
     <p className="max-w-[64ch] text-[15px] text-muted-foreground [text-wrap:pretty]">
@@ -246,6 +261,14 @@ function DayStory({
         </span>
       ) : (
         "Amanhã está tudo confirmado."
+      )}
+      {requests > 0 && (
+        <>
+          {" "}
+          <span className="font-medium text-warning">
+            {requests} {requests === 1 ? "paciente pediu" : "pacientes pediram"} retorno.
+          </span>
+        </>
       )}
     </p>
   );

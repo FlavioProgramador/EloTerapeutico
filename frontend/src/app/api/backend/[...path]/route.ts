@@ -43,6 +43,13 @@ const PUBLIC_ORIGIN_ONLY_PATHS = new Set([
   // Tela de convite da equipe: abre sem login; o token vai no corpo.
   "organizations/invitations/preview",
 ]);
+// Links enviados ao paciente (confirmar sessão, formulário, documento): o
+// token faz parte do caminho e quem abre não tem sessão no Elo.
+const PUBLIC_ORIGIN_ONLY_PREFIXES = ["public/communications/actions/"];
+
+function isPublicOriginOnly(path: string): boolean {
+  return PUBLIC_ORIGIN_ONLY_PATHS.has(path) || PUBLIC_ORIGIN_ONLY_PREFIXES.some((prefix) => path.startsWith(prefix));
+}
 
 function validOrganizationId(value: string | null): value is string {
   return Boolean(
@@ -119,7 +126,7 @@ async function proxyRequest(
     );
   }
 
-  if (PUBLIC_ORIGIN_ONLY_PATHS.has(normalizedLowerPath)) {
+  if (isPublicOriginOnly(normalizedLowerPath)) {
     if (!isTrustedRequestOrigin(request)) return originRejectedResponse();
   } else if (!hasValidCsrf(request)) {
     return csrfRejectedResponse();

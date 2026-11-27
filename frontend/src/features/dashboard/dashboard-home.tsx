@@ -248,6 +248,24 @@ function ClinicHome() {
       icon: "alert",
     });
   }
+  if (data.agenda?.patient_requests && data.agenda.patient_requests.count > 0) {
+    const { count, items } = data.agenda.patient_requests;
+    const first = items[0];
+    attention.push({
+      id: "patient-requests",
+      title: `${count} ${count === 1 ? "paciente pediu" : "pacientes pediram"} retorno`,
+      detail: items
+        .slice(0, 3)
+        .map(
+          (item) =>
+            `${item.patient.split(" ")[0]} ${item.response === "reschedule_requested" ? "quer remarcar" : "não vai"}`,
+        )
+        .join(", "),
+      href: first ? `/dashboard/agenda?appointment=${first.id}` : "/dashboard/agenda",
+      tone: "bad",
+      icon: "clock",
+    });
+  }
   if (data.agenda && data.agenda.tomorrow_unconfirmed.count > 0) {
     const { count, items } = data.agenda.tomorrow_unconfirmed;
     attention.push({

@@ -15,6 +15,11 @@ ACTIVE_APPOINTMENT_STATUSES = ("scheduled", "confirmed")
 class Appointment(models.Model):
     """Consulta ou sessão agendada dentro de uma organização."""
 
+    class PatientResponse(models.TextChoices):
+        CONFIRMED = "confirmed", "Confirmou presença"
+        CANCEL_REQUESTED = "cancel_requested", "Avisou que não vai"
+        RESCHEDULE_REQUESTED = "reschedule_requested", "Pediu para remarcar"
+
     class Status(models.TextChoices):
         SCHEDULED = "scheduled", "Agendada"
         CONFIRMED = "confirmed", "Confirmada"
@@ -109,6 +114,17 @@ class Appointment(models.Model):
         blank=True,
         verbose_name="Motivo do cancelamento",
     )
+    # Resposta do paciente pelo link do lembrete. Pedido de cancelamento ou de
+    # remarcação não muda o status: a equipe decide o que fazer.
+    patient_response = models.CharField(
+        max_length=24,
+        blank=True,
+        default="",
+        choices=PatientResponse.choices,
+        verbose_name="Resposta do paciente",
+    )
+    patient_response_at = models.DateTimeField(null=True, blank=True)
+    patient_response_note = models.CharField(max_length=300, blank=True, default="")
     session_value = models.DecimalField(max_digits=10, decimal_places=2)
     origin = models.CharField(
         max_length=20,
