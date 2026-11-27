@@ -51,6 +51,8 @@ import {
   statusTone,
 } from "./communications-ui";
 import { NewCommunicationModal } from "./new-communication-modal";
+import { TemplatesTab } from "./templates-tab";
+import { ChannelsTab } from "./channels-tab";
 import type {
   ChannelConnectionStatus,
   CommunicationChannelConfig,
@@ -456,41 +458,7 @@ export function CommunicationsPage() {
           </section>
         )}
 
-        {tab === "templates" && (
-          <section className="mt-6 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-            {templates.isLoading && (
-              <p className="text-sm text-muted-foreground">
-                Carregando templates...
-              </p>
-            )}
-            {templates.data?.map((template) => (
-              <Card key={template.id}>
-                <CardContent className="p-5">
-                  <div className="flex items-start justify-between gap-3">
-                    <span className="grid h-10 w-10 place-items-center rounded-xl border border-border bg-secondary text-foreground">
-                      <FileText className="h-5 w-5" aria-hidden="true" />
-                    </span>
-                    <span className="rounded-full border border-border px-2 py-1 text-xs">
-                      {template.is_system_template ? "Sistema" : "Personalizado"}
-                    </span>
-                  </div>
-                  <h2 className="mt-4 text-[15px] font-medium">{template.name}</h2>
-                  <p className="mt-2 line-clamp-3 text-xs text-muted-foreground">
-                    {template.body_template}
-                  </p>
-                  <div className="mt-4 flex flex-wrap gap-1">
-                    {template.allowed_variables.slice(0, 4).map((variable) => (
-                      <span
-                        key={variable}
-                        className="rounded bg-secondary px-2 py-1 text-xs text-muted-foreground"
-                      >{`{{${variable}}}`}</span>
-                    ))}
-                  </div>
-                </CardContent>
-              </Card>
-            ))}
-          </section>
-        )}
+        {tab === "templates" && <TemplatesTab />}
 
         {tab === "automations" && (
           <section className="mt-6 grid gap-3">
@@ -554,6 +522,9 @@ export function CommunicationsPage() {
                   </p>
                   <p className="mt-1 text-xs text-muted-foreground">
                     Modelo: {automation.template_name}
+                    {automation.last_run_status === "skipped" && automation.last_run_reason && (
+                      <span> · última execução ignorada: {SKIP_REASONS[automation.last_run_reason] ?? automation.last_run_reason}</span>
+                    )}
                     {automation.failures > 0 && (
                       <span className="text-danger"> · {automation.failures} falha(s)</span>
                     )}
@@ -605,160 +576,7 @@ export function CommunicationsPage() {
           </section>
         )}
 
-        {tab === "channels" && (
-          <section className="grid gap-4">
-            {channels.isLoading && (
-              <div className="flex min-h-64 items-center justify-center text-sm text-muted-foreground">
-                <Loader2
-                  className="mr-2 h-5 w-5 animate-spin"
-                  aria-hidden="true"
-                />
-                Carregando canais...
-              </div>
-            )}
-            {channels.isError && (
-              <div
-                className="rounded-xl border border-danger/20 bg-danger/5 p-5 text-sm text-danger"
-                role="alert"
-              >
-                Não foi possível carregar os canais.
-              </div>
-            )}
-            {channels.data?.length === 0 && (
-              <div className="grid min-h-64 place-items-center">
-                <EmptyState
-                  icon={<Settings2 className="h-6 w-6" />}
-                  title="Nenhum canal disponível"
-                  description="Atualize a página ou verifique sua permissão de acesso."
-                />
-              </div>
-            )}
-            {!!channels.data?.length && (
-              <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-                {channels.data.map((item) => {
-                  const Icon = channelIcon(item.channel);
-                  return (
-                    <Card key={item.channel} className="overflow-hidden">
-                      <CardContent className="p-0">
-                        <div className="p-5">
-                          <div className="flex items-start justify-between gap-3">
-                            <span className="grid h-11 w-11 place-items-center rounded-xl border border-border bg-secondary text-foreground">
-                              <Icon className="h-5 w-5" aria-hidden="true" />
-                            </span>
-                            <span
-                              className={cn(
-                                "rounded-full border px-2.5 py-1 text-xs font-bold",
-                                channelStatusTone(item.connection_status),
-                              )}
-                            >
-                              {
-                                communicationConnectionStatusLabel[
-                                  item.connection_status
-                                ]
-                              }
-                            </span>
-                          </div>
-                          <h2 className="mt-4 text-[15px] font-medium">
-                            {channelLabel[item.channel]}
-                          </h2>
-                          <p className="mt-2 text-xs text-muted-foreground">
-                            Provedor:{" "}
-                            <span className="font-semibold text-foreground">
-                              {readableProvider(item)}
-                            </span>
-                          </p>
-                          <div className="mt-4 grid gap-2 rounded-xl border border-border bg-secondary/30 p-3 text-xs">
-                            <div className="flex justify-between gap-3">
-                              <span className="text-muted-foreground">
-                                Operação
-                              </span>
-                              <b
-                                className={
-                                  item.is_active
-                                    ? "text-success"
-                                    : "text-muted-foreground"
-                                }
-                              >
-                                {item.is_active ? "Ativo" : "Inativo"}
-                              </b>
-                            </div>
-                            <div className="flex justify-between gap-3">
-                              <span className="text-muted-foreground">
-                                Última verificação
-                              </span>
-                              <b>
-                                {item.last_tested_at
-                                  ? formatDate(item.last_tested_at)
-                                  : "Não realizada"}
-                              </b>
-                            </div>
-                            {item.last_error && (
-                              <div
-                                className="border-t border-border pt-2 text-danger"
-                                role="alert"
-                              >
-                                <AlertTriangle
-                                  className="mr-1 inline h-3.5 w-3.5"
-                                  aria-hidden="true"
-                                />
-                                {getPublicIntegrationError(item.last_error)}
-                              </div>
-                            )}
-                          </div>
-                        </div>
-                        <div className="grid grid-cols-2 gap-2 border-t border-border bg-secondary/20 p-4">
-                          <Button
-                            variant="outline"
-                            onClick={() => setSelectedChannel(item)}
-                          >
-                            <Settings2
-                              className="mr-2 h-4 w-4"
-                              aria-hidden="true"
-                            />
-                            Configurar
-                          </Button>
-                          <Button
-                            variant="outline"
-                            onClick={() => quickTest(item)}
-                            disabled={
-                              testChannel.isPending ||
-                              item.connection_status === "not_configured" ||
-                              item.connection_status === "incomplete"
-                            }
-                          >
-                            <FlaskConical
-                              className="mr-2 h-4 w-4"
-                              aria-hidden="true"
-                            />
-                            Testar
-                          </Button>
-                          <Button
-                            className="col-span-2"
-                            variant={item.is_active ? "outline" : "primary"}
-                            onClick={() => quickToggle(item)}
-                            disabled={
-                              toggleChannel.isPending ||
-                              (!item.is_active &&
-                                item.connection_status !== "configured")
-                            }
-                          >
-                            <Power
-                              className="mr-2 h-4 w-4"
-                              aria-hidden="true"
-                            />
-                            {item.is_active
-                              ? "Desativar canal"
-                              : "Ativar canal"}
-                          </Button>
-                        </div>
-                      </CardContent>
-                    </Card>
-                  );
-                })}
-              </div>
-            )}
-          </section>
-        )}
+        {tab === "channels" && <ChannelsTab onConfigure={setSelectedChannel} />}
       </div>
       {newOpen && <NewCommunicationModal onClose={() => setNewOpen(false)} />}
       {selectedId && (
@@ -790,6 +608,15 @@ const AUTOMATION_EVENTS: Record<string, string> = {
   "financial.payment_overdue": "Pagamento vencido",
   "financial.payment_confirmed": "Pagamento confirmado",
   "financial.package_ending": "Pacote de sessões no fim",
+};
+
+const SKIP_REASONS: Record<string, string> = {
+  conditions_not_met: "condições não atendidas",
+  maximum_executions_reached: "limite de execuções",
+  recipient_opted_out: "paciente pediu para não receber",
+  schedule_in_past: "horário já passou",
+  outside_delivery_window: "fora da janela de horário",
+  template_inactive: "modelo inativo",
 };
 
 const DELAY_UNITS: Record<string, [string, string]> = {

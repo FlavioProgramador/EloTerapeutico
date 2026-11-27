@@ -600,3 +600,37 @@ def test_whatsapp_manual_prepares_link_for_confirmation(clinic):
     )
     assert result.metadata["manual_url"].startswith("https://wa.me/5521999990000?text=")
     assert result.status == Communication.Status.DRAFT
+
+
+def test_template_api_creates_without_slug_and_blocks_unknown_variable(clinic, monkeypatch):
+    from ..views import templates as template_views
+
+    # O limite do plano tem teste próprio; aqui vale só o contrato da API.
+    monkeypatch.setattr(template_views, "enforce_template_creation", lambda user: None)
+    client = APIClient()
+    client.force_authenticate(clinic["therapist"])
+    client.credentials(HTTP_X_ORGANIZATION_ID=str(clinic["organization"].pk))
+    created = client.post(
+        "/api/v1/communications/templates/",
+        {
+            "name": "Lembrete fictício",
+            "channel": "email",
+            "category": "patient_message",
+            "subject_template": "Olá",
+            "body_template": "Olá, {{patient_name}}.",
+        },
+        format="json",
+    )
+    assert created.status_code == 201, created.data
+    assert created.data["slug"].startswith("lembrete-ficticio-")
+    blocked = client.post(
+        "/api/v1/communications/templates/",
+        {
+            "name": "Inválido",
+            "channel": "email",
+            "category": "other",
+            "body_template": "{{diagnostico}}",
+        },
+        format="json",
+    )
+    assert blocked.status_code == 400

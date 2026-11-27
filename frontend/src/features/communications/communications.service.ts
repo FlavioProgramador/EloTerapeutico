@@ -76,7 +76,10 @@ export const communicationsService = {
   async templates(filters?: Record<string, string | undefined>) {
     const { data } = await api.get<
       Paginated<CommunicationTemplate> | CommunicationTemplate[]
-    >("communications/templates/", { params: params(filters) });
+    >("communications/templates/", {
+      // A lista é filtrada na tela; sem page_size só viriam os 20 primeiros.
+      params: params({ page_size: 100, ...filters }),
+    });
     return Array.isArray(data) ? data : data.results;
   },
   async createTemplate(payload: CommunicationTemplatePayload) {
@@ -102,7 +105,7 @@ export const communicationsService = {
   async automations() {
     const { data } = await api.get<
       Paginated<CommunicationAutomation> | CommunicationAutomation[]
-    >("communications/automations/");
+    >("communications/automations/", { params: { page_size: 100 } });
     return Array.isArray(data) ? data : data.results;
   },
   async toggleAutomation(id: number, active: boolean) {

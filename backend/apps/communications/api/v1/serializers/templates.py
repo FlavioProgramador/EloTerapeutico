@@ -1,5 +1,8 @@
 from __future__ import annotations
 
+import uuid
+
+from django.utils.text import slugify
 from rest_framework import serializers
 
 from apps.communications.models import CommunicationTemplate
@@ -37,6 +40,8 @@ class CommunicationTemplateSerializer(serializers.ModelSerializer):
             "created_at",
             "updated_at",
         ]
+        # O identificador é gerado a partir do nome quando não vem do cliente.
+        extra_kwargs = {"slug": {"required": False, "allow_blank": True}}
 
     def _membership(self):
         request = self.context.get("request")
@@ -120,6 +125,8 @@ class CommunicationTemplateSerializer(serializers.ModelSerializer):
 
     def create(self, validated_data):
         request = self.context["request"]
+        base = slugify(validated_data.get("slug") or validated_data.get("name") or "modelo")[:160]
+        validated_data["slug"] = f"{base or 'modelo'}-{uuid.uuid4().hex[:8]}"
         return CommunicationTemplate.objects.create(
             organization=request.organization,
             owner=request.user,
