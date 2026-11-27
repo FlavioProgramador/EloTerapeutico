@@ -37,6 +37,9 @@ const PUBLIC_ORIGIN_ONLY_PATHS = new Set([
   "scheduling/telemedicine/public/consent",
   "scheduling/telemedicine/public/join",
   "scheduling/telemedicine/public/leave",
+  // Link de cadastro do paciente: token no corpo, sem sessão.
+  "patients/registration/public/context",
+  "patients/registration/public/submit",
 ]);
 
 function validOrganizationId(value: string | null): value is string {

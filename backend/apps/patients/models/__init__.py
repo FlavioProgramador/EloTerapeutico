@@ -15,7 +15,7 @@ from .mixins import PatientComputedPropertiesMixin, PatientLifecycleMixin
 from .paths import patient_photo_path
 from .patient import Patient
 from .professional import PatientProfessional
-from .registration_invite import PatientRegistrationInvite
+from .registration_invite import PatientRegistrationInvite, PatientRegistrationSubmission
 
 __all__ = [
     "AllPatientsManager",
@@ -31,6 +31,7 @@ __all__ = [
     "PatientPlannedFrequency",
     "PatientProfessional",
     "PatientRegistrationInvite",
+    "PatientRegistrationSubmission",
     "PatientReminderRecipient",
     "PatientStatus",
     "patient_photo_path",

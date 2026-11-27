@@ -1,12 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import { toast } from "sonner";
 
 import { useAuth } from "@/contexts/auth";
 import { usePatientReferenceData } from "../hooks/use-patient-reference-data";
 import { usePatientReferenceFilters } from "../hooks/use-patient-reference-filters";
-import { patientsService } from "../services/patients.service";
+import type { RegistrationLinkPatient } from "../types/registration.types";
 import { NewPatientModal } from "./new-patient-modal";
 import { countPatientFilters } from "./patient-list-config";
 import type { PatientListItem } from "./patient-list-item";
@@ -15,6 +14,7 @@ import { PatientMetricsReference } from "./patient-metrics-reference";
 import { PatientPageHeader } from "./patient-page-header";
 import { PatientTable, PatientTableSkeleton } from "./patient-table";
 import { PatientToolbarReference } from "./patient-toolbar-reference";
+import { RegistrationLinkModal } from "./registration-link-modal";
 import { useConfirm } from "@/components/ui/confirm-dialog";
 
 export function PatientBrowserReference() {
@@ -48,16 +48,16 @@ export function PatientBrowserReference() {
   };
   const filtered = Boolean(state.debouncedSearch || filterCount || state.pendingOnly);
 
-  const createRegistrationLink = async (patient: PatientListItem) => {
-    try {
-      const result = await patientsService.createRegistrationLink(patient.id);
-      const url = new URL(result.path, window.location.origin).toString();
-      await navigator.clipboard.writeText(url);
-      toast.success("Link seguro copiado para a área de transferência.");
-    } catch {
-      toast.error("Não foi possível gerar o link de cadastro.");
-    }
-  };
+  const [registrationPatient, setRegistrationPatient] =
+    useState<RegistrationLinkPatient | null>(null);
+  const createRegistrationLink = (patient: PatientListItem) =>
+    setRegistrationPatient({
+      id: patient.id,
+      name: patient.display_name || patient.full_name,
+      phone: patient.phone,
+      whatsapp: patient.whatsapp,
+      email: patient.email,
+    });
 
   return (
     <div className="space-y-5">
@@ -153,6 +153,11 @@ export function PatientBrowserReference() {
           }}
         />
       )}
+
+      <RegistrationLinkModal
+        patient={registrationPatient}
+        onClose={() => setRegistrationPatient(null)}
+      />
 
       <NewPatientModal
         open={drawer.open}
