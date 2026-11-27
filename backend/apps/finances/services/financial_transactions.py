@@ -142,6 +142,7 @@ def create_financial_transaction(*, actor, validated_data: dict, organization=No
             ),
             paid_at=data.get("paid_at"),
             amount=Decimal(str(current.amount)),
+            actor=actor,
         )
     return current
 
@@ -197,6 +198,7 @@ def update_financial_transaction(
                 financial_transaction=current,
                 payment_method=current.payment_method,
                 paid_at=current.paid_at,
+                actor=actor,
             )
         if target_status == FinancialTransaction.PaymentStatus.CANCELLED:
             from apps.finances.services.cancellations import cancel_transaction

@@ -107,3 +107,24 @@ def send_notification_delivery(self, delivery_id: int) -> None:
         if not final:
             raise self.retry(exc=exc, countdown=countdown)
         raise
+
+
+@shared_task(
+    name="apps.communications.tasks.run_scheduled_system_notifications",
+    acks_late=True,
+    ignore_result=True,
+    soft_time_limit=240,
+    time_limit=300,
+)
+def run_scheduled_system_notifications() -> dict[str, int]:
+    """Avisos que dependem do calendário: cobranças vencidas e fim do teste.
+
+    Roda uma vez por dia; a deduplicação das notificações torna seguro rodar de
+    novo (por exemplo, depois de uma falha do worker).
+    """
+
+    from apps.communications.services.system_notifications import (
+        run_scheduled_system_notifications as run,
+    )
+
+    return run()

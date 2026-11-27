@@ -17,7 +17,9 @@ class PaymentActionsMixin:
         serializer = MarkAsPaidSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         current = register_payment(
-            financial_transaction=current, **serializer.validated_data
+            financial_transaction=current,
+            actor=request.user,
+            **serializer.validated_data,
         )
         return Response(
             TransactionDetailSerializer(

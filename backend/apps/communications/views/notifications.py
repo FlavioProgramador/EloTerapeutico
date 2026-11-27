@@ -2,9 +2,10 @@ from __future__ import annotations
 
 from django.db.models import Q
 from django.utils import timezone
+from django.utils.dateparse import parse_date
 from rest_framework import mixins, status, viewsets
 from rest_framework.decorators import action
-from rest_framework.permissions import IsAuthenticated
+from rest_framework.permissions import BasePermission, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -12,7 +13,6 @@ from apps.audit.models import AuditLog
 from apps.organizations.services.tenant_context import ensure_request_organization
 
 from ..models import InAppNotification
-from ..permissions import CanAccessCommunications
 from ..serializers import (
     InAppNotificationSerializer,
     NotificationPreferenceSerializer,
@@ -26,12 +26,34 @@ from ..services import (
 from .common import _audit, _rate_limit
 
 
+def _query_date(value: str | None):
+    try:
+        return parse_date(value or "")
+    except ValueError:
+        return None
+
+
+class IsActiveOrganizationMember(BasePermission):
+    """Notificações são pessoais: qualquer membro ativo da organização vê as
+    suas, independentemente do plano incluir o módulo de Comunicações ou do
+    papel ter acesso a ele (avisos de assinatura e segurança precisam chegar
+    justamente quando o plano está em atraso ou o teste acabou)."""
+
+    message = "Selecione uma organização ativa para ver as notificações."
+
+    def has_permission(self, request, view) -> bool:
+        if not request.user or not request.user.is_authenticated:
+            return False
+        _, membership = ensure_request_organization(request=request, required=True)
+        return membership is not None
+
+
 class InAppNotificationViewSet(
     mixins.ListModelMixin,
     mixins.RetrieveModelMixin,
     viewsets.GenericViewSet,
 ):
-    permission_classes = [IsAuthenticated, CanAccessCommunications]
+    permission_classes = [IsAuthenticated, IsActiveOrganizationMember]
     serializer_class = InAppNotificationSerializer
     lookup_field = "public_id"
     lookup_url_kwarg = "public_id"
@@ -58,18 +80,18 @@ class InAppNotificationViewSet(
         if is_read in {"true", "false"}:
             queryset = queryset.filter(is_read=is_read == "true")
         category = self.request.query_params.get("category")
-        if category:
+        if category in InAppNotification.Category.values:
             queryset = queryset.filter(category=category)
         priority = self.request.query_params.get("priority")
-        if priority:
+        if priority in InAppNotification.Priority.values:
             queryset = queryset.filter(priority=priority)
         search = self.request.query_params.get("search", "").strip()
         if search:
             queryset = queryset.filter(
                 Q(title__icontains=search) | Q(message__icontains=search)
             )
-        start_date = self.request.query_params.get("start_date")
-        end_date = self.request.query_params.get("end_date")
+        start_date = _query_date(self.request.query_params.get("start_date"))
+        end_date = _query_date(self.request.query_params.get("end_date"))
         if start_date:
             queryset = queryset.filter(created_at__date__gte=start_date)
         if end_date:

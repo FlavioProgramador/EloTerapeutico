@@ -66,11 +66,20 @@ def get_notification_preferences(user) -> NotificationPreference:
     return preference
 
 
+# Canais que a pessoa não pode desligar: avisos de segurança da conta sempre
+# aparecem no sistema, para que um acesso indevido não passe despercebido.
+LOCKED_CATEGORY_CHANNELS: dict[str, frozenset[str]] = {
+    InAppNotification.Category.SECURITY: frozenset({"in_app"}),
+}
+
+
 def category_channel_enabled(
     preference: NotificationPreference,
     category: str,
     channel: str,
 ) -> bool:
+    if channel in LOCKED_CATEGORY_CHANNELS.get(category, frozenset()):
+        return True
     category_config = (preference.category_preferences or {}).get(category, {})
     if isinstance(category_config, dict) and channel in category_config:
         return bool(category_config[channel])
