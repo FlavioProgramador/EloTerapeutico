@@ -14,7 +14,8 @@ interface Props {
   hidden: boolean;
   startDate: string;
   endDate: string;
-  onShowOverdue: () => void;
+  /** Abre a lista nos lançamentos vencidos da aba indicada. */
+  onShowOverdue: (kind: "income" | "expense") => void;
 }
 
 type DayPoint = { date: string; income: number; expense: number };
@@ -284,7 +285,13 @@ export function FinanceiroOverview({ summary, isLoading, hidden, startDate, endD
           </div>
           <button
             type="button"
-            onClick={onShowOverdue}
+            onClick={() =>
+              onShowOverdue(
+                (summary?.overdue_receivable_count ?? 0) > 0 || (summary?.overdue_payable_count ?? 0) === 0
+                  ? "income"
+                  : "expense",
+              )
+            }
             className="h-9 rounded-full border border-border bg-card px-4 text-[13px] font-medium transition hover:bg-secondary"
           >
             Ver pendentes

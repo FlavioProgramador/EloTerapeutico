@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 
 import { usePatients } from "@/features/patients/hooks/use-patients";
+import { todayISO } from "@/lib/utils";
 import { currentMonthRange } from "../financeiro-formatters";
 import type { FinanceiroTab } from "../components/financeiro-header";
 import {
@@ -85,9 +86,21 @@ export function useFinanceiroPage() {
 
   const summary = useFinanceiroDashboard(startDate, endDate);
   const patients = usePatients({ status: "active" });
+  // "Vencidos" busca no servidor tudo o que venceu e segue em aberto, de
+  // qualquer mês: o período do topo não esconde cobrança atrasada antiga.
+  const overdueMode = statusFilter === "overdue";
+  const yesterday = (() => {
+    const date = new Date();
+    date.setDate(date.getDate() - 1);
+    return todayISO(date);
+  })();
   const transactions = useTransactions({
     transaction_type: tab === "subscriptions" ? undefined : tab,
-    payment_status: statusFilter === "all" ? undefined : statusFilter,
+    payment_status:
+      statusFilter === "all" ? undefined : overdueMode ? "pending" : statusFilter,
+    due_date_lte: overdueMode ? yesterday : undefined,
+    ordering: overdueMode ? "due_date" : undefined,
+    page_size: 100,
   });
   const subscriptions = useMonthlySubscriptions(subscriptionStatus);
   const unbilled = useUnbilledAppointments();
@@ -101,11 +114,12 @@ export function useFinanceiroPage() {
     () =>
       (transactions.data ?? []).filter((item) => {
         if (tab === "subscriptions" || item.type !== tab) return false;
+        if (overdueMode) return Boolean(item.due_date && item.due_date <= yesterday);
         const itemDate =
           item.due_date || item.payment_date || item.created_at.slice(0, 10);
         return itemDate >= startDate && itemDate <= endDate;
       }),
-    [transactions.data, tab, startDate, endDate],
+    [transactions.data, tab, startDate, endDate, overdueMode, yesterday],
   );
 
   return {

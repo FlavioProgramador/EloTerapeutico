@@ -38,13 +38,22 @@ export function FinanceiroDashboard() {
         hidden={page.hidden}
         startDate={page.startDate}
         endDate={page.endDate}
-        onShowOverdue={() => {
-          page.setTab("income");
-          page.setStatusFilter("pending");
+        onShowOverdue={(kind) => {
+          page.setTab(kind);
+          page.setStatusFilter("overdue");
+          // Leva até a lista, que fica abaixo dos gráficos.
+          window.requestAnimationFrame(() =>
+            document
+              .getElementById("financeiro-lancamentos")
+              ?.scrollIntoView({ behavior: "smooth", block: "start" }),
+          );
         }}
       />
 
-      <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+      <div
+        id="financeiro-lancamentos"
+        className="flex scroll-mt-4 flex-wrap items-center justify-between gap-3 pt-1"
+      >
         <FinanceiroTabs
           value={page.tab}
           onChange={page.setTab}
@@ -74,6 +83,7 @@ export function FinanceiroDashboard() {
             options={[
               ["all", "Todos"],
               ["pending", "Pendentes"],
+              ["overdue", "Vencidos"],
               ["paid", "Pagos"],
               ["cancelled", "Cancelados"],
             ]}
