@@ -17,10 +17,56 @@ from .base import (
     RetryableProviderError,
 )
 
+# Backends do Django que não entregam e-mail de verdade.
+TEST_EMAIL_BACKENDS = (
+    "django.core.mail.backends.console.EmailBackend",
+    "django.core.mail.backends.locmem.EmailBackend",
+    "django.core.mail.backends.filebased.EmailBackend",
+    "django.core.mail.backends.dummy.EmailBackend",
+)
+
+
+def explain_smtp_failure(exc: BaseException) -> str | None:
+    """Mensagem clara para as falhas de SMTP mais comuns (sem dados sensíveis)."""
+
+    import smtplib
+    import socket
+    import ssl
+
+    text = str(exc).lower()
+    if isinstance(exc, smtplib.SMTPAuthenticationError):
+        if "ip" in text and ("unauthori" in text or "not allowed" in text):
+            return (
+                "O provedor recusou o endereço de IP deste servidor. Autorize o IP no painel do "
+                "provedor (na Brevo: Segurança → IPs autorizados) e teste de novo."
+            )
+        return (
+            "Usuário ou senha SMTP recusados. Confira o login SMTP e use a chave SMTP ou a "
+            "senha de app, não a senha normal da conta."
+        )
+    if isinstance(exc, smtplib.SMTPSenderRefused):
+        return "O provedor recusou o e-mail do remetente. Verifique esse remetente no painel do provedor."
+    if isinstance(exc, ssl.SSLError) or "wrong version number" in text:
+        return "Falha na segurança da conexão. Use a porta 587 com TLS ou a 465 com SSL."
+    if isinstance(exc, (socket.gaierror, smtplib.SMTPConnectError, ConnectionRefusedError)):
+        return "Não foi possível conectar ao servidor SMTP. Confira o endereço do servidor e a porta."
+    if isinstance(exc, (TimeoutError, socket.timeout)):
+        return "O servidor SMTP não respondeu a tempo. Confira servidor e porta ou aumente o tempo limite."
+    return None
+
+
+def platform_email_is_simulated() -> bool:
+    """True quando o e-mail da plataforma só aparece no terminal ou na memória."""
+
+    return str(getattr(settings, "EMAIL_BACKEND", "")) in TEST_EMAIL_BACKENDS
+
 
 class EmailProvider(CommunicationProvider):
     channel = Communication.Channel.EMAIL
     name = "django_email"
+
+    def _simulated(self) -> bool:
+        return platform_email_is_simulated()
 
     def _sender(self, owner) -> str:
         metadata = self._metadata()
@@ -86,6 +132,11 @@ class EmailProvider(CommunicationProvider):
             raise RetryableProviderError("Falha temporária no backend de e-mail.") from exc
         if sent_count != 1:
             raise RetryableProviderError("O backend de e-mail não confirmou o envio.")
+        if self._simulated():
+            # Nada saiu do servidor: o histórico precisa mostrar isso.
+            return ProviderResult(
+                success=True, status=Communication.Status.SENT, metadata={"simulated": True}
+            )
         return ProviderResult(success=True, status=Communication.Status.SENT)
 
     def send(self, communication, recipient) -> ProviderResult:
@@ -109,6 +160,10 @@ class EmailProvider(CommunicationProvider):
 
 class SMTPEmailProvider(EmailProvider):
     name = "smtp"
+
+    def _simulated(self) -> bool:
+        # SMTP próprio usa a conexão do terapeuta, nunca o backend de teste.
+        return False
 
     def _connection(self):
         metadata = self._metadata()
@@ -148,8 +203,10 @@ class SMTPEmailProvider(EmailProvider):
         except ProviderError:
             raise
         except Exception as exc:
-            raise RetryableProviderError(
-                "Não foi possível autenticar no servidor SMTP."
-            ) from exc
+            explained = explain_smtp_failure(exc)
+            error = RetryableProviderError(explained or "Não foi possível autenticar no servidor SMTP.")
+            # Mensagem segura para mostrar à pessoa que configura o canal.
+            error.public_message = explained  # type: ignore[attr-defined]
+            raise error from exc
         finally:
             connection.close()

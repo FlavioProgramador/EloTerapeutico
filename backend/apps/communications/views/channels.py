@@ -133,6 +133,7 @@ class CommunicationChannelViewSet(
                 "provider_status",
                 "price",
                 "price_unit",
+                "simulated",
             }
         }
         return Response(

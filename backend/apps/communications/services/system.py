@@ -7,8 +7,8 @@ from django.utils import timezone
 
 from apps.communications.models import Communication, CommunicationRecipient
 from apps.communications.services.creation import _resolve_organization, ensure_default_channels
+from apps.communications.services.email_layout import render_branded_email
 from apps.communications.services.privacy import mask_email
-from apps.communications.validators import plain_text_to_safe_html
 
 
 @transaction.atomic
@@ -23,6 +23,7 @@ def create_system_email(
     source_object_type: str = "",
     source_object_id: str = "",
     organization=None,
+    body_html: str | None = None,
 ):
     """Cria e enfileira e-mail operacional sem associá-lo a um paciente.
 
@@ -52,7 +53,12 @@ def create_system_email(
         status=Communication.Status.QUEUED,
         subject=subject[:255],
         body=body,
-        body_html=plain_text_to_safe_html(body),
+        # Sem HTML próprio, o texto vira parágrafos no layout padrão do Elo.
+        body_html=body_html
+        or render_branded_email(
+            title=subject,
+            paragraphs=[part.strip() for part in body.split("\n\n") if part.strip()],
+        ),
         queued_at=timezone.now(),
         idempotency_key=normalized_key,
         source_event="system_notification",

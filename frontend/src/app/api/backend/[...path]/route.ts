@@ -40,6 +40,8 @@ const PUBLIC_ORIGIN_ONLY_PATHS = new Set([
   // Link de cadastro do paciente: token no corpo, sem sessão.
   "patients/registration/public/context",
   "patients/registration/public/submit",
+  // Tela de convite da equipe: abre sem login; o token vai no corpo.
+  "organizations/invitations/preview",
 ]);
 
 function validOrganizationId(value: string | null): value is string {

@@ -6,6 +6,8 @@ import { LandingHero } from "./components/hero";
 import { Manifesto } from "./components/manifesto";
 import { ModulesMarquee } from "./components/marquee";
 import { Modules } from "./components/modules";
+import { PatientSheet } from "./components/patient-sheet";
+import { Patients } from "./components/patients";
 import { LandingNav } from "./components/nav";
 import { Plans } from "./components/plans";
 import { Privacy } from "./components/privacy";
@@ -25,8 +27,10 @@ export function LandingPage() {
         <Gallery />
         <Facts />
         <Plans />
+        <Patients />
       </main>
       <Closing />
+      <PatientSheet />
     </div>
   );
 }

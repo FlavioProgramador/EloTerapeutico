@@ -6,7 +6,32 @@ from django.db.models import Count
 from django.db.models.functions import TruncDate
 from django.utils import timezone
 
-from apps.communications.models import Communication
+from apps.communications.models import Communication, CommunicationChannelConfig
+
+STALLED_AFTER_MINUTES = 10
+
+
+def delivery_health(*, user, organization=None) -> dict:
+    """Diagnóstico de entrega: fila sem processador e e-mail que não sai."""
+
+    from apps.communications.integrations.providers.email import platform_email_is_simulated
+
+    cutoff = timezone.now() - timedelta(minutes=STALLED_AFTER_MINUTES)
+    base = Communication.objects.all()
+    base = base.filter(organization=organization) if organization is not None else base.filter(owner=user)
+    waiting = base.filter(status=Communication.Status.QUEUED, created_at__lte=cutoff).exclude(
+        scheduled_at__gt=cutoff
+    ).exclude(next_retry_at__gt=cutoff)
+    oldest = waiting.order_by("created_at").values_list("created_at", flat=True).first()
+    channels = CommunicationChannelConfig.objects.filter(channel=Communication.Channel.EMAIL, is_active=True)
+    channels = channels.filter(organization=organization) if organization is not None else channels.filter(owner=user)
+    uses_platform_email = not channels.exclude(provider="django_email").exists()
+    return {
+        "queue_stalled": oldest is not None,
+        "queued_waiting": waiting.count(),
+        "oldest_queued_minutes": int((timezone.now() - oldest).total_seconds() // 60) if oldest else None,
+        "email_simulated": uses_platform_email and platform_email_is_simulated(),
+    }
 
 
 def communication_dashboard(user, start_date=None, end_date=None, *, organization=None):
@@ -42,6 +67,7 @@ def communication_dashboard(user, start_date=None, end_date=None, *, organizatio
         .order_by("day")
     )
     return {
+        "delivery": delivery_health(user=user, organization=organization),
         "period": {"start": start, "end": end},
         "metrics": {
             "total": total,

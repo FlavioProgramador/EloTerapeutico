@@ -22,16 +22,21 @@ const CHANNEL_PURPOSE: Record<CommunicationChannel, string> = {
   in_app: "Avisos para você dentro do Elo.",
 };
 
-type Health = "connected" | "pending" | "error";
+type Health = "connected" | "simulated" | "pending" | "error";
 
-export function channelHealth(config: CommunicationChannelConfig): Health {
+export function channelHealth(config: CommunicationChannelConfig, emailSimulated = false): Health {
   if (config.connection_status === "error" || config.connection_status === "unavailable" || config.last_error) return "error";
-  if (config.connection_status === "configured" && config.is_active) return "connected";
+  if (config.connection_status === "configured" && config.is_active) {
+    // E-mail da plataforma em modo de teste: "conectado", mas nada é entregue.
+    if (emailSimulated && config.channel === "email" && config.provider === "django_email") return "simulated";
+    return "connected";
+  }
   return "pending";
 }
 
 const HEALTH: Record<Health, { label: string; tone: string; Icon: typeof CheckCircle2 }> = {
   connected: { label: "Conectado", tone: "bg-success-soft text-success", Icon: CheckCircle2 },
+  simulated: { label: "Modo de teste", tone: "bg-info-soft text-info", Icon: FlaskConical },
   pending: { label: "Pendente", tone: "bg-warning-soft text-warning", Icon: CircleDashed },
   error: { label: "Com erro", tone: "bg-danger-soft text-danger", Icon: AlertTriangle },
 };
@@ -39,11 +44,17 @@ const HEALTH: Record<Health, { label: string; tone: string; Icon: typeof CheckCi
 function pendingReason(config: CommunicationChannelConfig) {
   if (config.connection_status === "not_configured") return "Ainda não configurado.";
   if (config.connection_status === "incomplete") return "Faltam dados obrigatórios.";
-  if (config.connection_status === "configured" && !config.is_active) return "Validado, mas desativado.";
+  if (config.connection_status === "configured" && !config.is_active) return "Configurado, mas desligado. Ative em Configurar.";
   return "Aguardando validação.";
 }
 
-export function ChannelsTab({ onConfigure }: { onConfigure: (config: CommunicationChannelConfig) => void }) {
+export function ChannelsTab({
+  onConfigure,
+  emailSimulated = false,
+}: {
+  onConfigure: (config: CommunicationChannelConfig) => void;
+  emailSimulated?: boolean;
+}) {
   const channels = useCommunicationChannels();
   const testChannel = useTestCommunicationChannelConnection();
 
@@ -80,7 +91,7 @@ export function ChannelsTab({ onConfigure }: { onConfigure: (config: Communicati
     );
   }
 
-  const connected = items.filter((item) => channelHealth(item) === "connected").length;
+  const connected = items.filter((item) => channelHealth(item, emailSimulated) === "connected").length;
 
   return (
     <section className="grid gap-4">
@@ -90,7 +101,7 @@ export function ChannelsTab({ onConfigure }: { onConfigure: (config: Communicati
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
         {items.map((item) => {
           const Icon = channelIcon(item.channel);
-          const health = channelHealth(item);
+          const health = channelHealth(item, emailSimulated);
           const { label, tone, Icon: HealthIcon } = HEALTH[health];
           const provider = item.available_providers.find((p) => p.id === item.provider);
           const guide = providerSetupGuide(item.provider || item.available_providers[0]?.id || "");
@@ -127,7 +138,14 @@ export function ChannelsTab({ onConfigure }: { onConfigure: (config: Communicati
                 )}
                 {health === "pending" && (
                   <p className="mt-3 rounded-xl bg-secondary/60 px-3 py-2 text-xs text-muted-foreground">
-                    {pendingReason(item)} {guide ? `Precisa de: ${guide.needs}` : ""}
+                    {pendingReason(item)}
+                    {guide && !/^nada/i.test(guide.needs) ? ` Precisa de: ${guide.needs}` : ""}
+                  </p>
+                )}
+                {health === "simulated" && (
+                  <p className="mt-3 rounded-xl bg-info-soft/70 px-3 py-2 text-xs text-info">
+                    Os e-mails só aparecem no terminal do servidor. Para entregar de verdade, configure um SMTP
+                    próprio em Configurar.
                   </p>
                 )}
               </div>

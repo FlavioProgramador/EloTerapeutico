@@ -179,6 +179,7 @@ def dispatch_communication(communication_id: int) -> Communication:
                     "provider_status",
                     "price",
                     "price_unit",
+                    "simulated",
                 }
             }
             recipient.status = (

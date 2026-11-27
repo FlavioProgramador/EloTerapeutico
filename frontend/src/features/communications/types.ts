@@ -86,7 +86,17 @@ export interface CommunicationDetail extends Communication {
     next_retry_at: string | null;
   }>;
 }
+export interface CommunicationDeliveryHealth {
+  /** Há envios na fila há mais de 10 minutos: o processador não está rodando. */
+  queue_stalled: boolean;
+  queued_waiting: number;
+  oldest_queued_minutes: number | null;
+  /** O e-mail da plataforma só aparece no terminal do servidor (nada é entregue). */
+  email_simulated: boolean;
+}
+
 export interface CommunicationDashboard {
+  delivery?: CommunicationDeliveryHealth;
   period: { start: string; end: string };
   metrics: {
     total: number;
@@ -162,6 +172,8 @@ export interface ChannelConfigurationField {
   secret?: boolean;
   read_only?: boolean;
   placeholder?: string;
+  /** Dica curta mostrada abaixo do campo. */
+  help?: string;
   default?: string | number | boolean;
 }
 export interface ChannelProviderDefinition {
@@ -208,6 +220,8 @@ export interface ChannelTestResponse {
     metadata: {
       manual_url?: string;
       requires_confirmation?: boolean;
+      /** O envio foi só simulado (e-mail de teste no servidor). */
+      simulated?: boolean;
       provider_status?: string;
       price?: string | null;
       price_unit?: string | null;

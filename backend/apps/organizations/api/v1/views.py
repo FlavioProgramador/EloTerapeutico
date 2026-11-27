@@ -3,11 +3,15 @@
 from __future__ import annotations
 
 from django.core.exceptions import ObjectDoesNotExist
+from django.utils.decorators import method_decorator
+from django_ratelimit.decorators import ratelimit
 from rest_framework import status
 from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
+from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.core.ratelimit import client_ip_key
 from apps.organizations.models import (
     Organization,
     OrganizationInvitation,
@@ -37,6 +41,7 @@ from apps.organizations.services import (
     update_onboarding,
     update_organization,
 )
+from apps.organizations.services.invitations import preview_invitation
 from apps.organizations.services.member_creation import add_existing_member
 
 from .serializers import (
@@ -307,6 +312,21 @@ class OrganizationInvitationActionView(APIView):
         else:
             raise NotFound("Ação não encontrada.")
         return Response(InvitationSerializer(invitation).data)
+
+
+@method_decorator(ratelimit(key=client_ip_key, rate="30/m", block=True, method="POST"), name="post")
+class InvitationPreviewView(APIView):
+    """Dados do convite para a tela de aceite, inclusive sem login."""
+
+    permission_classes = [AllowAny]
+
+    # POST com o token no corpo: na URL ele ficaria nos logs de acesso.
+    def post(self, request):
+        token = str(request.data.get("token") or "")
+        if not 32 <= len(token) <= 256:
+            return Response({"status": "invalid"})
+        user = request.user if getattr(request.user, "is_authenticated", False) else None
+        return Response(preview_invitation(raw_token=token, user=user))
 
 
 class InvitationAcceptView(APIView):

@@ -133,13 +133,17 @@ class PlanRegistrationView(APIView):
             attach_signup_identity(user, social_identity, request=request)
             # O provedor já confirmou o e-mail.
             mark_email_verified(user)
-        else:
+        elif data.get("invitation") is None:
             transaction.on_commit(lambda: _enqueue_email_confirmation(user.pk))
 
         accepted_at = timezone.now()
         user.terms_accepted_at = accepted_at
         user.privacy_accepted_at = accepted_at
         user.save(update_fields=["terms_accepted_at", "privacy_accepted_at"])
+
+        invitation = data.get("invitation")
+        if invitation is not None:
+            return self._join_team(request, user=user, raw_token=data["invitation_token"], invitation=invitation)
 
         subscription = None
         next_url = "/planos"
@@ -199,6 +203,38 @@ class PlanRegistrationView(APIView):
                     else None
                 ),
                 "next": next_url,
+            },
+            status=status.HTTP_201_CREATED,
+        )
+
+    def _join_team(self, request, *, user, raw_token: str, invitation):
+        """Conta nova de convidado: entra na equipe sem plano nem onboarding de terapeuta."""
+
+        from apps.organizations.models import OrganizationMembership
+        from apps.organizations.services.invitations import accept_invitation
+        from apps.users.models import User
+
+        # Quem abriu o link do e-mail provou que o endereço é seu.
+        mark_email_verified(user)
+        if invitation.role == OrganizationMembership.Role.RECEPTIONIST:
+            user.role = User.Role.SECRETARY
+            user.save(update_fields=["role"])
+        membership = accept_invitation(actor=user, raw_token=raw_token, request=request)
+        tokens = issue_token_pair(user=user, request=request)
+        return Response(
+            {
+                "message": f"Conta criada. Você agora faz parte de {membership.organization.name}.",
+                "tokens": tokens,
+                "user": UserProfileSerializer(user).data,
+                "access_mode": "TEAM",
+                "selected_plan": None,
+                "selected_plan_price": None,
+                "subscription": None,
+                "organization": {
+                    "id": str(membership.organization_id),
+                    "name": membership.organization.name,
+                },
+                "next": "/dashboard",
             },
             status=status.HTTP_201_CREATED,
         )

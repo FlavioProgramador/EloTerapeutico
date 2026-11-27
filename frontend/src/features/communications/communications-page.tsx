@@ -9,6 +9,7 @@ import {
   Eye,
   FileText,
   FlaskConical,
+  Info,
   Loader2,
   MessageSquare,
   Plus,
@@ -43,6 +44,7 @@ import {
   useToggleCommunicationAutomation,
   useToggleCommunicationChannel,
 } from "./use-communications";
+import type { CommunicationDeliveryHealth } from "./types";
 import { CommunicationDrawer } from "./communication-drawer";
 import {
   channelIcon,
@@ -169,6 +171,15 @@ export function CommunicationsPage() {
           value={tab}
           onChange={setTab}
           items={tabs.map(([value, label]) => ({ id: value, label }))}
+        />
+
+        <DeliveryHealthNotice
+          health={dashboard.data?.delivery}
+          onOpenChannels={() => {
+            setTab("channels");
+            const email = channels.data?.find((item) => item.channel === "email");
+            if (email) setSelectedChannel(email);
+          }}
         />
 
         {tab === "overview" && (
@@ -576,7 +587,12 @@ export function CommunicationsPage() {
           </section>
         )}
 
-        {tab === "channels" && <ChannelsTab onConfigure={setSelectedChannel} />}
+        {tab === "channels" && (
+          <ChannelsTab
+            onConfigure={setSelectedChannel}
+            emailSimulated={Boolean(dashboard.data?.delivery?.email_simulated)}
+          />
+        )}
       </div>
       {newOpen && <NewCommunicationModal onClose={() => setNewOpen(false)} />}
       {selectedId && (
@@ -589,6 +605,7 @@ export function CommunicationsPage() {
         <ChannelConfigurationModal
           channel={selectedChannel}
           onClose={() => setSelectedChannel(null)}
+          emailSimulated={Boolean(dashboard.data?.delivery?.email_simulated)}
         />
       )}
     </div>
@@ -640,4 +657,60 @@ function automationTiming(automation: {
   const [one, many] = DELAY_UNITS[automation.delay_unit] ?? [automation.delay_unit, automation.delay_unit];
   const amount = `${automation.delay_value} ${automation.delay_value === 1 ? one : many}`;
   return automation.send_before_event ? `${amount} antes` : `${amount} depois`;
+}
+
+/** Avisa quando nada está saindo: fila sem processador ou e-mail em modo de teste. */
+function DeliveryHealthNotice({
+  health,
+  onOpenChannels,
+}: {
+  health?: CommunicationDeliveryHealth;
+  onOpenChannels: () => void;
+}) {
+  if (!health || (!health.queue_stalled && !health.email_simulated)) return null;
+  return (
+    <div role="status" className="grid gap-2">
+      {health.queue_stalled && (
+        <div className="flex flex-wrap items-start gap-3 rounded-2xl border border-warning/35 bg-warning-soft/60 px-4 py-3">
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warning" aria-hidden="true" />
+          <div className="min-w-0 flex-1 text-[13px]">
+            <p className="font-semibold text-foreground">
+              {health.queued_waiting} {health.queued_waiting === 1 ? "envio parado" : "envios parados"} na fila
+              {health.oldest_queued_minutes ? ` há ${formatWaiting(health.oldest_queued_minutes)}` : ""}
+            </p>
+            <p className="mt-0.5 text-muted-foreground">
+              O processador de envios não está rodando. Em produção ele é o serviço <code>communications-worker</code>;
+              localmente, rode <code>python manage.py process_communications --automations-every 300</code>.
+            </p>
+          </div>
+        </div>
+      )}
+      {health.email_simulated && (
+        <div className="flex flex-wrap items-start gap-3 rounded-2xl border border-info/35 bg-info-soft/60 px-4 py-3">
+          <Info className="mt-0.5 h-4 w-4 shrink-0 text-info" aria-hidden="true" />
+          <div className="min-w-0 flex-1 text-[13px]">
+            <p className="font-semibold text-foreground">E-mails em modo de teste: nada é entregue</p>
+            <p className="mt-0.5 text-muted-foreground">
+              O e-mail da plataforma está só registrando no terminal do servidor. Configure um SMTP próprio no canal de
+              e-mail, ou o SMTP do servidor no <code>backend/.env</code>, para os pacientes e convidados receberem.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={onOpenChannels}
+            className="h-8 rounded-full border border-border bg-card px-3 text-[12.5px] font-medium transition hover:bg-secondary"
+          >
+            Configurar e-mail
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function formatWaiting(minutes: number) {
+  if (minutes < 60) return `${minutes} min`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 48) return `${hours} h`;
+  return `${Math.floor(hours / 24)} dias`;
 }

@@ -306,3 +306,28 @@ Providers reais nunca são chamados pela suíte. O backend de e-mail dos testes 
 - SMS depende da escolha do provedor;
 - confirmação de entrega e leitura externa depende do provider configurado;
 - o módulo não responde automaticamente por IA e mensagens recebidas não viram prontuário sem revisão humana.
+
+## Por que um envio fica "na fila" (diagnóstico)
+
+Nada sai do sistema sem o **processador de envios** rodando: e-mails, SMS, WhatsApp,
+comunicação interna e os convites da equipe entram todos na mesma fila persistente.
+
+- **Localmente:** `python manage.py process_communications --sleep 5 --automations-every 300`.
+  Esse comando também roda o agendador das automações e os avisos diários do sino
+  (cobranças vencidas, fim do teste).
+- **Produção:** o serviço `communications-worker` (veja `docs/backend/asynchronous-tasks.md`).
+- A tela de Comunicações avisa quando há envios parados há mais de 10 minutos
+  (`delivery.queue_stalled` no `GET communications/dashboard/`).
+
+### E-mail em modo de teste
+
+Em desenvolvimento, `EMAIL_BACKEND` é o console do Django: o "envio" só aparece no
+terminal do processador. O histórico marca esses envios como simulados
+(`metadata.simulated`), o cartão do canal mostra **Modo de teste** e o painel avisa
+que nada é entregue. Para receber de verdade, use uma das opções:
+
+1. **SMTP próprio** em Comunicações → Canais → E-mail → SMTP personalizado. Os atalhos
+   preenchem servidor e porta (Gmail, Outlook, Microsoft 365, Yahoo, Zoho, Hostinger).
+   Gmail, Outlook e Yahoo exigem uma **senha de app**, não a senha normal.
+2. **SMTP do servidor** no `backend/.env`: `EMAIL_BACKEND=django.core.mail.backends.smtp.EmailBackend`,
+   `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD` e `DEFAULT_FROM_EMAIL`.

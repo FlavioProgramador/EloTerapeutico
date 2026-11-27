@@ -45,6 +45,18 @@ class InvitationAlreadyUsedError(APIException):
     default_code = "invitation_already_used"
 
 
+class InvitationRevokedError(APIException):
+    status_code = 410
+    default_detail = "Este convite foi cancelado por quem convidou."
+    default_code = "invitation_revoked"
+
+
+class InvitationEmailMismatchError(APIException):
+    status_code = 403
+    default_detail = "Este convite é para outro e-mail. Entre com a conta do e-mail convidado."
+    default_code = "invitation_email_mismatch"
+
+
 class InvitationInvalidError(APIException):
     status_code = 404
     default_detail = "Convite inválido."

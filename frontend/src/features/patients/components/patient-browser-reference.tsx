@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useSearchParams } from "next/navigation";
 
 import { useAuth } from "@/contexts/auth";
 import { usePatientReferenceData } from "../hooks/use-patient-reference-data";
@@ -20,10 +21,12 @@ import { useConfirm } from "@/components/ui/confirm-dialog";
 export function PatientBrowserReference() {
   const confirm = useConfirm();
   const { user } = useAuth();
+  const searchParams = useSearchParams();
+  // "?novo=1" (atalho da visão geral) já abre o cadastro.
   const [drawer, setDrawer] = useState<{
     open: boolean;
     patientId?: number;
-  }>({ open: false });
+  }>(() => ({ open: searchParams.get("novo") === "1" }));
   const state = usePatientReferenceFilters();
   const data = usePatientReferenceData({
     params: state.params,

@@ -7,6 +7,7 @@ import { AlertTriangle, Eye, EyeOff, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/contexts/auth";
 import { useOrganization } from "@/contexts/organization";
+import { roleCan } from "@/features/organizations/capabilities";
 import { useTodayAppointments } from "@/features/agenda/hooks/use-agenda";
 import { cn } from "@/lib/utils";
 
@@ -29,20 +30,11 @@ import {
   seriesFor,
   type MetricId,
 } from "./overview/series";
+import { FrontDeskHome } from "./front-desk-home";
+import { greeting, longDate, percent, sentenceCase, shortTime } from "./overview/format";
 import type { DashboardOverview, OverviewDays } from "./overview/types";
 import { useDashboardOverview } from "./overview/use-overview";
 
-const longDate = new Intl.DateTimeFormat("pt-BR", { weekday: "long", day: "numeric", month: "long" });
-const shortTime = new Intl.DateTimeFormat("pt-BR", { hour: "2-digit", minute: "2-digit" });
-const sentenceCase = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
-const percent = (value: number) => `${Math.round(value * 100)}%`;
-
-function greeting(date: Date) {
-  const hour = date.getHours();
-  if (hour < 12) return "Bom dia";
-  if (hour < 18) return "Boa tarde";
-  return "Boa noite";
-}
 
 const SETUP_DISMISSED_KEY = "dashboard-setup-dismissed";
 const RECORDS_ROLES = new Set(["owner", "admin", "therapist"]);
@@ -127,7 +119,7 @@ function PeriodSwitch({ value, onChange }: { value: OverviewDays; onChange: (day
   );
 }
 
-export function DashboardHome() {
+function ClinicHome() {
   const { user } = useAuth();
   const { activeMembership } = useOrganization();
   const reduce = useReducedMotion();
@@ -293,7 +285,8 @@ export function DashboardHome() {
     <div className="mx-auto grid max-w-[1360px] grid-cols-[minmax(0,1fr)] gap-5 pb-10">
       <motion.div {...rise(0)}>{header}</motion.div>
 
-      {!dismissed && <FirstSteps onDismiss={hideSetup} />}
+      {/* A configuração inicial é de quem administra o consultório, não da equipe. */}
+      {!dismissed && roleCan(activeMembership?.role, "organization.manage_settings") && <FirstSteps onDismiss={hideSetup} />}
 
       {metric && (
         <section aria-label="Indicadores do período" className="grid grid-cols-2 gap-3 sm:gap-3.5 xl:grid-cols-4">
@@ -373,4 +366,10 @@ export function DashboardHome() {
       </motion.div>
     </div>
   );
+}
+
+/** A recepção tem uma visão do dia; os demais papéis, a visão de desempenho do consultório. */
+export function DashboardHome() {
+  const { activeMembership } = useOrganization();
+  return activeMembership?.role === "receptionist" ? <FrontDeskHome /> : <ClinicHome />;
 }

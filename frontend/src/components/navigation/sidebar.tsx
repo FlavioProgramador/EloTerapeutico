@@ -23,6 +23,7 @@ import {
 import { LogoMark } from "@/components/brand/logo-mark";
 import { useAuth } from "@/contexts/auth";
 import { useOrganization } from "@/contexts/organization";
+import { roleCan, type Capability } from "@/features/organizations/capabilities";
 import { useDashboardOverview } from "@/features/dashboard/overview/use-overview";
 import { membershipRoleLabels } from "@/features/organizations/types";
 import { AccountAvatar } from "@/features/settings/components/account-avatar";
@@ -40,7 +41,8 @@ interface NavItem {
   name: string;
   href: string;
   icon: React.ComponentType<{ className?: string }>;
-  roles?: string[];
+  /** Capacidade do papel na equipe para ver o item (o backend valida de novo). */
+  capability?: Capability;
   badge?: BadgeKey;
 }
 
@@ -49,29 +51,29 @@ const GROUPS: Array<{ label: string; items: NavItem[] }> = [
     label: "Consultório",
     items: [
       { name: "Visão geral", href: "/dashboard", icon: House },
-      { name: "Agenda", href: "/dashboard/agenda", icon: CalendarDays, badge: "today" },
-      { name: "Pacientes", href: "/dashboard/patients", icon: Users, badge: "patients" },
+      { name: "Agenda", href: "/dashboard/agenda", icon: CalendarDays, badge: "today", capability: "scheduling.view" },
+      { name: "Pacientes", href: "/dashboard/patients", icon: Users, badge: "patients", capability: "patients.view" },
       {
         name: "Documentos",
         href: "/dashboard/documentos",
         icon: FileText,
-        roles: ["therapist", "admin"],
+        capability: "documents.view",
       },
       {
         name: "Formulários",
         href: "/dashboard/formularios",
         icon: ClipboardList,
-        roles: ["therapist", "admin"],
+        capability: "forms.view",
       },
-      { name: "Financeiro", href: "/dashboard/financeiro", icon: Wallet, badge: "overdue" },
-      { name: "Relatórios", href: "/dashboard?view=reports", icon: ChartLine },
-      { name: "Comunicações", href: "/dashboard/comunicacoes", icon: MessageSquare },
+      { name: "Financeiro", href: "/dashboard/financeiro", icon: Wallet, badge: "overdue", capability: "finances.view" },
+      { name: "Relatórios", href: "/dashboard?view=reports", icon: ChartLine, capability: "reports.view" },
+      { name: "Comunicações", href: "/dashboard/comunicacoes", icon: MessageSquare, capability: "communications.view" },
     ],
   },
   {
     label: "Conta",
     items: [
-      { name: "Assinatura", href: "/dashboard/assinatura", icon: CreditCard },
+      { name: "Assinatura", href: "/dashboard/assinatura", icon: CreditCard, capability: "organization.manage_billing" },
       { name: "Configurações", href: "/dashboard/configuracoes", icon: Settings },
     ],
   },
@@ -193,7 +195,7 @@ export function Sidebar({ className, mobileOpen = false, onMobileClose }: Sideba
         <div className="-mx-1 flex-1 space-y-5 overflow-y-auto px-1">
           {GROUPS.map((group) => {
             const allowed = group.items.filter(
-              (item) => !item.roles || (user && item.roles.includes(user.role)),
+              (item) => !item.capability || roleCan(activeMembership?.role, item.capability),
             );
             if (!allowed.length) return null;
             return (
@@ -269,7 +271,7 @@ export function Sidebar({ className, mobileOpen = false, onMobileClose }: Sideba
         </div>
 
         <div className="grid gap-2.5">
-          {!collapsed && plan && planRatio !== null && (
+          {!collapsed && plan && planRatio !== null && roleCan(activeMembership?.role, "organization.manage_billing") && (
             <div className="rounded-xl border border-sidebar-border bg-sidebar-surface p-3">
               <div className="flex items-baseline justify-between gap-2 whitespace-nowrap">
                 <span className="text-[13px] font-medium">Pacientes</span>

@@ -7,6 +7,7 @@ import { X } from "lucide-react";
 import { gsap, prefersReducedMotion } from "@/lib/motion/gsap";
 import { cn } from "@/lib/utils";
 
+import { openPatientSheet } from "../patient-link";
 import { Logo, LogoMark } from "./logo";
 
 const LINKS = [
@@ -85,6 +86,10 @@ export function LandingNav() {
             ))}
           </nav>
           <div className="lp-nav-actions">
+            <button type="button" className="lp-nav-patient" onClick={() => openPatientSheet()}>
+              <i aria-hidden="true" />
+              Sou paciente
+            </button>
             <Link className="lp-nav-enter" href="/login">
               Entrar
             </Link>
@@ -133,6 +138,16 @@ export function LandingNav() {
           <Link href="/login" onClick={() => setOpen(false)}>
             Entrar
           </Link>
+          <button
+            type="button"
+            className="lp-overlay-patient"
+            onClick={() => {
+              setOpen(false);
+              openPatientSheet();
+            }}
+          >
+            Sou paciente
+          </button>
         </nav>
         <Link className="lp-btn lp-btn-light" href="/register" onClick={() => setOpen(false)}>
           Começar 7 dias grátis <span className="lp-btn-dot" aria-hidden="true" />

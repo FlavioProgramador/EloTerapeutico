@@ -1,11 +1,16 @@
+import logging
 import time
 
 from django.core.management.base import BaseCommand
+from django.db import OperationalError, close_old_connections
 
 from apps.communications.services import process_due_communications
 from apps.communications.services.scheduled_operations import schedule_operational_automations
+from apps.communications.services.system_notifications import run_scheduled_system_notifications
 
 from .schedule_communication_automations import format_counters
+
+logger = logging.getLogger(__name__)
 
 
 class Command(BaseCommand):
@@ -37,9 +42,30 @@ class Command(BaseCommand):
             ):
                 counters = schedule_operational_automations()
                 self.stdout.write(self.style.SUCCESS(format_counters(counters)))
+                # Avisos do sino (cobranças vencidas, fim do teste); não duplica.
+                notices = run_scheduled_system_notifications()
+                self.stdout.write(
+                    f"Avisos do sistema: {notices['overdue_charges']} cobrança(s) vencida(s), "
+                    f"{notices['trials_ending']} teste(s) perto do fim."
+                )
                 last_automation_run = now
-            result = process_due_communications(batch_size=options["batch_size"])
-            self.stdout.write(self.style.SUCCESS(f"Reivindicadas={result['claimed']} processadas={result['processed']} falhas={result['failed']}"))
+            try:
+                result = process_due_communications(batch_size=options["batch_size"])
+            except OperationalError as exc:
+                # Banco ocupado ou conexão perdida: o lote volta para a fila e o
+                # processador segue vivo na próxima rodada.
+                logger.warning("communications_worker_db_busy", extra={"error_type": exc.__class__.__name__})
+                close_old_connections()
+                if options["once"]:
+                    raise
+                time.sleep(max(options["sleep"], 1))
+                continue
+            if result["claimed"] or result["failed"]:
+                self.stdout.write(
+                    self.style.SUCCESS(
+                        f"Reivindicadas={result['claimed']} processadas={result['processed']} falhas={result['failed']}"
+                    )
+                )
             if options["once"]:
                 break
             time.sleep(max(options["sleep"], 1))

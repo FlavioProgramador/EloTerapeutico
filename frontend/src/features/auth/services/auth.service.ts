@@ -33,6 +33,8 @@ export interface RegisterPayload {
   billing_cycle?: "MONTHLY" | "YEARLY";
   payment_mode?: "RECURRING" | "ONE_TIME" | "INSTALLMENT";
   access_mode?: "TRIAL" | "PAID";
+  /** Cadastro de convidado: entra na equipe sem plano próprio. */
+  invitation_token?: string;
 }
 
 function csrfHeaders(): Record<string, string> {

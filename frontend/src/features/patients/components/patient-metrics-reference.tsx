@@ -6,6 +6,8 @@ import { motion, useReducedMotion } from "framer-motion";
 import { Cake, UsersRound } from "lucide-react";
 
 import { StatCard } from "@/components/ui/stat-card";
+import { useOrganization } from "@/contexts/organization";
+import { roleCan } from "@/features/organizations/capabilities";
 import { reportsService } from "@/features/reports/report-service";
 import type { PatientsReport } from "@/features/reports/types";
 import { api } from "@/lib/api";
@@ -51,6 +53,7 @@ function isoDate(date: Date) {
 }
 
 function usePatientsReport() {
+  const { activeMembership } = useOrganization();
   const today = new Date();
   const start = new Date(today.getFullYear(), today.getMonth() - 5, 1);
   return useQuery({
@@ -62,7 +65,8 @@ function usePatientsReport() {
         risk_days: RISK_DAYS,
         page_size: 5,
       }) as Promise<PatientsReport>,
-    // Sem permissão de relatórios a rota responde 403: mostramos os números simples.
+    // Sem permissão de relatórios (ex.: recepção) nem pedimos: mostramos os números simples.
+    enabled: roleCan(activeMembership?.role, "reports.view"),
     retry: false,
     staleTime: 60_000,
   });

@@ -6,6 +6,7 @@ import { useRef } from "react";
 
 import { gsap, MOTION_OK, useGSAP } from "@/lib/motion/gsap";
 
+import { openPatientSheet } from "../patient-link";
 import { Logo } from "./logo";
 import { HERO_PHOTO } from "./mocks";
 
@@ -106,6 +107,24 @@ export function Closing() {
               </ul>
             </nav>
           ))}
+          <nav aria-label="Pacientes">
+            <h3 className="lp-label">Pacientes</h3>
+            <ul>
+              <li>
+                <a href="#pacientes">Sou paciente</a>
+              </li>
+              <li>
+                <button type="button" className="lp-footer-link" onClick={() => openPatientSheet()}>
+                  Tenho um link
+                </button>
+              </li>
+              <li>
+                <button type="button" className="lp-footer-link" onClick={() => openPatientSheet({ faq: true })}>
+                  Não recebi o link
+                </button>
+              </li>
+            </ul>
+          </nav>
         </div>
         <p className="lp-footer-word" aria-hidden="true">
           elo
