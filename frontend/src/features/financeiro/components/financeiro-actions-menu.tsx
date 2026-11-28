@@ -7,6 +7,7 @@ import {
   CheckCircle2,
   XCircle,
   Pencil,
+  Link2,
 } from "lucide-react";
 import {
   type KeyboardEvent,
@@ -26,6 +27,8 @@ interface Props {
   onCancel?: (id: number) => void;
   onDelete?: (id: number) => void;
   onRefund?: (id: number) => void;
+  /** Só aparece em receitas em aberto com paciente. */
+  onPaymentLink?: (id: number) => void;
 }
 
 export function FinanceiroActionsMenu({
@@ -35,6 +38,7 @@ export function FinanceiroActionsMenu({
   onCancel,
   onDelete,
   onRefund,
+  onPaymentLink,
 }: Props) {
   const triggerRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -161,6 +165,21 @@ export function FinanceiroActionsMenu({
                 onClick={() => run(() => onMarkPaid(transaction.id))}
               >
                 <CheckCircle2 className="h-4 w-4" /> Marcar como Pago
+              </button>
+            )}
+
+          {(transaction.status === "pending" ||
+            transaction.status === "overdue") &&
+            transaction.type === "income" &&
+            transaction.patient &&
+            onPaymentLink && (
+              <button
+                type="button"
+                role="menuitem"
+                className={itemClass}
+                onClick={() => run(() => onPaymentLink(transaction.id))}
+              >
+                <Link2 className="h-4 w-4" /> Link de pagamento
               </button>
             )}
 

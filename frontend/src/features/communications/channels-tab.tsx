@@ -43,7 +43,12 @@ const HEALTH: Record<Health, { label: string; tone: string; Icon: typeof CheckCi
 
 function pendingReason(config: CommunicationChannelConfig) {
   if (config.connection_status === "not_configured") return "Ainda não configurado.";
-  if (config.connection_status === "incomplete") return "Faltam dados obrigatórios.";
+  if (config.connection_status === "incomplete") {
+    // Salvar não valida: com tudo preenchido, falta só testar a conexão.
+    return config.configuration_complete
+      ? "Dados preenchidos. Clique em Testar para validar a conexão."
+      : "Faltam dados obrigatórios.";
+  }
   if (config.connection_status === "configured" && !config.is_active) return "Configurado, mas desligado. Ative em Configurar.";
   return "Aguardando validação.";
 }
@@ -106,7 +111,7 @@ export function ChannelsTab({
           const provider = item.available_providers.find((p) => p.id === item.provider);
           const guide = providerSetupGuide(item.provider || item.available_providers[0]?.id || "");
           const testing = testChannel.isPending && testChannel.variables === item.channel;
-          const canTest = !["not_configured", "incomplete"].includes(item.connection_status);
+          const canTest = item.connection_status !== "not_configured" && item.configuration_complete;
           return (
             <article key={item.channel} className="flex flex-col rounded-2xl border border-border bg-card shadow-[0_1px_0_rgba(0,0,0,0.03),0_12px_32px_-24px_rgba(0,0,0,0.28)]">
               <div className="flex-1 p-5">

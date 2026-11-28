@@ -27,6 +27,7 @@ interface Props {
   onEdit?: (id: number) => void;
   onDelete?: (id: number) => void;
   onRefund?: (id: number) => void;
+  onPaymentLink?: (id: number) => void;
   onGenerateCharges?: () => void;
   onNewCharge?: () => void;
   actionPending?: boolean;
@@ -43,6 +44,7 @@ export function FinanceiroTransactionsPanel({
   onEdit,
   onDelete,
   onRefund,
+  onPaymentLink,
   onGenerateCharges,
   onNewCharge,
   actionPending,
@@ -186,6 +188,7 @@ export function FinanceiroTransactionsPanel({
                         onCancel={onCancel}
                         onDelete={onDelete}
                         onRefund={onRefund}
+                        onPaymentLink={onPaymentLink}
                       />
                     </div>
                   </td>

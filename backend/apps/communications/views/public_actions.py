@@ -12,7 +12,7 @@ from rest_framework.views import APIView
 
 from ..models import PublicCommunicationActionToken
 from ..services import handle_public_action, public_action_context, submit_public_form
-from ..services.public_actions import handle_waitlist_action
+from ..services.public_actions import handle_payment_action, handle_waitlist_action
 from .common import _rate_limit
 
 
@@ -57,6 +57,12 @@ class PublicCommunicationActionView(APIView):
                 payload = submit_public_form(token, answers)
             elif action in {"accept-offer", "decline-offer"}:
                 payload = handle_waitlist_action(token, action)
+            elif action in {"pay", "payment-status"}:
+                try:
+                    payload = handle_payment_action(token, action)
+                except DjangoValidationError as exc:
+                    # Mensagens já escritas para o paciente (sem detalhe técnico).
+                    return Response({"status": "invalid", "message": " ".join(exc.messages)}, status=status.HTTP_400_BAD_REQUEST)
             else:
                 note = request.data.get("note") if isinstance(request.data, dict) else ""
                 payload = handle_public_action(token, action, note=str(note or ""))

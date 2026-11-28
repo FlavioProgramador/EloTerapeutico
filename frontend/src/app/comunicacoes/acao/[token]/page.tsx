@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
-import { CalendarCheck, Download, FileText, Loader2, ShieldCheck } from "lucide-react";
+import { CalendarCheck, CreditCard, Download, FileText, Loader2, ShieldCheck } from "lucide-react";
 import {
   AppointmentResponse,
   type AppointmentAction,
@@ -14,6 +14,7 @@ import {
   type OfferStatus,
   type PublicOffer,
 } from "@/features/communications/public/waitlist-offer";
+import { OnlinePayment, type PublicPayment } from "@/features/communications/public/online-payment";
 import { fieldControlClass } from "@/lib/form-styles";
 import { cn } from "@/lib/utils";
 
@@ -37,13 +38,15 @@ type State = {
     | "reschedule_request"
     | "form_access"
     | "document_access"
-    | "waitlist_offer";
+    | "waitlist_offer"
+    | "payment";
   clinic_name?: string;
   message?: string;
   form?: { name: string; description?: string; fields: PublicField[] };
   document?: { name: string };
   appointment?: PublicAppointment;
   offer?: PublicOffer;
+  payment?: PublicPayment;
 };
 const inputClass = cn("mt-2", fieldControlClass);
 
@@ -184,6 +187,7 @@ export default function PublicCommunicationActionPage() {
                 document: data.document,
                 appointment: data.appointment,
                 offer: data.offer,
+                payment: data.payment,
               }
             : {
                 status: "invalid",
@@ -281,7 +285,9 @@ export default function PublicCommunicationActionPage() {
     ? CalendarCheck
     : state.purpose === "form_access" || state.purpose === "document_access"
       ? FileText
-      : ShieldCheck;
+      : state.payment
+        ? CreditCard
+        : ShieldCheck;
   return (
     <main className="grid min-h-screen place-items-center bg-background p-4">
       <section className="w-full max-w-2xl rounded-2xl border border-border bg-card p-7 shadow-xl sm:p-10">
@@ -298,6 +304,9 @@ export default function PublicCommunicationActionPage() {
             <Loader2 className="h-4 w-4 animate-spin" />
             Validando link seguro...
           </div>
+        )}
+        {state.status === "valid" && state.payment && (
+          <OnlinePayment token={token} apiUrl={API_URL} payment={state.payment} />
         )}
         {state.status === "valid" && state.offer && (
           <>

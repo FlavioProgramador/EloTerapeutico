@@ -1,0 +1,49 @@
+# Pagamento online (Mercado Pago · Checkout Pro)
+
+O paciente paga uma cobrança por Pix ou cartão num link enviado pela clínica. O dinheiro cai direto na conta Mercado Pago da organização: o Elo não intermedia o valor nem cobra comissão.
+
+## Como funciona
+
+1. **Conectar a conta.** Em Financeiro → A receber, a dona ou admin da organização cola o Access Token da própria aplicação Mercado Pago (`APP_USR-…`). O backend valida o token em `GET /users/me` antes de salvar. O token fica criptografado (`EncryptedTextField`) e nunca volta pela API.
+2. **Gerar o link.** No menu de uma receita pendente com paciente, use "Link de pagamento". O sistema cria um link público (`PublicCommunicationActionToken`, propósito `payment`, válido por 30 dias). A tela oferece WhatsApp e cópia do link, e envia por e-mail quando o canal de e-mail está configurado.
+3. **Pagar.** A página `/comunicacoes/acao/<token>` mostra o valor em aberto. "Pagar com Mercado Pago" cria uma preferência com o valor calculado no servidor e redireciona para o `init_point`.
+4. **Dar baixa.** A cobrança só é baixada depois de o pagamento aprovado ser lido na API do Mercado Pago, por um destes três caminhos:
+   - **Webhook:** `POST /api/v1/public/payments/mercadopago/<webhook_key>/`. Quando a organização cadastra a assinatura secreta, o `x-signature` é validado.
+   - **Volta do paciente:** a página chama `payment-status`, que busca o pagamento por `external_reference`.
+   - **"Conferir pagamento":** botão no modal do link, que usa `POST /api/v1/finances/<id>/payment-sync/`.
+
+A baixa usa `register_payment`. É idempotente (`OnlinePayment.applied_at`) e só aceita pagamentos em BRL do mesmo vendedor (`collector_id`). Ela nunca registra mais que o valor em aberto.
+
+## Modelos
+
+- `PaymentGatewayAccount`: uma por organização. Guarda o token e a assinatura do webhook (criptografados), além de `webhook_key`, `account_id` e `account_label`.
+- `OnlinePayment`: uma tentativa de pagamento. Guarda `external_reference` (UUID), preferência, id do pagamento, status e `applied_at`.
+
+## API
+
+| Método | Rota | Permissão |
+|---|---|---|
+| GET | `/api/v1/finances/payment-gateway/` | `finances.view` |
+| PUT, DELETE | `/api/v1/finances/payment-gateway/` | `organization.manage_settings` (dona/admin) |
+| POST | `/api/v1/finances/<id>/payment-link/` | `finances.manage` |
+| POST | `/api/v1/finances/<id>/payment-sync/` | `finances.manage` |
+| POST | `/api/v1/public/communications/actions/<token>/pay/` | link público |
+| POST | `/api/v1/public/communications/actions/<token>/payment-status/` | link público |
+| POST | `/api/v1/public/payments/mercadopago/<webhook_key>/` | Mercado Pago |
+
+## Configuração
+
+- `BACKEND_PUBLIC_URL`: endereço público HTTPS do backend, usado para montar a URL do webhook mostrada na tela. Sem ele, a baixa acontece pela volta do paciente ou por "Conferir pagamento".
+- O webhook é chamado direto no backend, não pelo BFF: o BFF recusa chamadas públicas sem origem confiável.
+- O `auto_return` só é enviado quando o `FRONTEND_URL` é HTTPS público, porque o Mercado Pago recusa retorno para localhost.
+
+## Testar antes de produção
+
+1. Crie uma aplicação (Checkout Pro) no [painel do Mercado Pago](https://www.mercadopago.com.br/developers/panel/app) e copie as credenciais de teste.
+2. Crie um usuário comprador de teste e use os cartões de teste do Brasil.
+3. Rode `/mp-review` antes de trocar para as credenciais de produção.
+
+## Limites conhecidos
+
+- Estorno ou chargeback no Mercado Pago só atualiza o status da tentativa. A cobrança continua paga até alguém estornar no Financeiro.
+- Uma organização tem uma única conta Mercado Pago. O valor de todos os terapeutas cai nela.

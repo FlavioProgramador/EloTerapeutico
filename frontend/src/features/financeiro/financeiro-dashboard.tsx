@@ -1,5 +1,9 @@
 "use client";
 
+import { useState } from "react";
+
+import type { FinancialTransaction } from "@/types";
+
 import { FinanceiroBillingModal } from "./components/financeiro-billing-modal";
 import { FinanceiroNewBillingModal } from "./components/financeiro-new-billing-modal";
 import { FinanceiroHeader } from "./components/financeiro-header";
@@ -11,9 +15,12 @@ import { FinanceiroTabs } from "./components/financeiro-tabs";
 import { FinanceiroTransactionModal } from "./components/financeiro-transaction-modal";
 import { FinanceiroTransactionsPanel } from "./components/financeiro-transactions-panel";
 import { useFinanceiroPage } from "./hooks/use-financeiro-page";
+import { OnlinePaymentsCard } from "./components/online-payments-card";
+import { PaymentLinkModal } from "./components/payment-link-modal";
 
 export function FinanceiroDashboard() {
   const page = useFinanceiroPage();
+  const [linkFor, setLinkFor] = useState<FinancialTransaction | null>(null);
   const newLaunch = () =>
     page.setModal(
       page.tab === "subscriptions" ? "subscription" : "transaction",
@@ -103,6 +110,8 @@ export function FinanceiroDashboard() {
           actionPending={page.updateSubscription.isPending}
         />
       ) : (
+        <div className="grid gap-3">
+        {page.tab === "income" && <OnlinePaymentsCard />}
         <FinanceiroTransactionsPanel
           mode={page.tab}
           transactions={page.visibleTransactions}
@@ -124,6 +133,10 @@ export function FinanceiroDashboard() {
           onCancel={(id) => page.cancel.mutate(id)}
           onDelete={(id) => page.remove.mutate(id)}
           onRefund={(id) => page.refund.mutate(id)}
+          onPaymentLink={(id) => {
+            const tx = page.visibleTransactions.find((t) => t.id === id);
+            if (tx) setLinkFor(tx);
+          }}
           onEdit={(id) => {
             const tx = page.visibleTransactions.find((t) => t.id === id);
             if (!tx) return;
@@ -143,7 +156,9 @@ export function FinanceiroDashboard() {
             page.refund.isPending
           }
         />
+        </div>
       )}
+      <PaymentLinkModal transaction={linkFor} onClose={() => setLinkFor(null)} />
 
       <FinanceiroTransactionModal
         open={page.modal === "transaction"}

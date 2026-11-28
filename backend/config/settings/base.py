@@ -404,6 +404,9 @@ EMAIL_HOST_PASSWORD = env("EMAIL_HOST_PASSWORD", default="")
 EMAIL_USE_TLS = env.bool("EMAIL_USE_TLS", default=True)
 EMAIL_TIMEOUT = env.int("EMAIL_TIMEOUT", default=15)
 FRONTEND_URL = env("FRONTEND_URL", default="http://localhost:3000")
+# Endereço público do backend (HTTPS) para webhooks de provedores, como o do
+# Mercado Pago. Vazio: o pagamento é conferido quando o paciente volta à página.
+BACKEND_PUBLIC_URL = env("BACKEND_PUBLIC_URL", default="")
 # Schema OpenAPI e Swagger/Redoc. Desenvolvimento e testes ligam; produção força False.
 API_DOCS_ENABLED = env.bool("API_DOCS_ENABLED", default=False)
 

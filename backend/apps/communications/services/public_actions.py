@@ -134,7 +134,40 @@ def public_action_context(raw_token: str) -> dict[str, object] | None:
         if offer is None:
             return None
         payload["offer"] = offer_payload(offer)
+    elif token.purpose == PublicCommunicationActionToken.Purpose.PAYMENT:
+        from apps.finances.services.online_payments import payment_page_payload, transaction_for_token
+
+        charge = transaction_for_token(token)
+        if charge is None:
+            return None
+        payload["clinic_name"] = charge.organization.name or payload["clinic_name"]
+        payload["payment"] = payment_page_payload(charge)
     return payload
+
+
+def handle_payment_action(raw_token: str, action: str) -> dict[str, object]:
+    """Paciente abre o checkout ("pay") ou volta dele ("payment-status")."""
+
+    from apps.finances.services.online_payments import (
+        payment_page_payload,
+        start_checkout,
+        sync_transaction,
+        transaction_for_token,
+    )
+
+    token = PublicCommunicationActionToken.resolve(raw_token)
+    if token is None or token.purpose != PublicCommunicationActionToken.Purpose.PAYMENT:
+        raise ValidationError("Não foi possível validar esta ação.")
+    charge = transaction_for_token(token)
+    if charge is None:
+        raise ValidationError("Não foi possível validar esta ação.")
+    if action == "pay":
+        return {"status": "success", "checkout_url": start_checkout(financial_transaction=charge, raw_token=raw_token)}
+    if action == "payment-status":
+        sync_transaction(charge)
+        charge.refresh_from_db()
+        return {"status": "success", "payment": payment_page_payload(charge)}
+    raise ValidationError("Não foi possível validar esta ação.")
 
 
 def handle_waitlist_action(raw_token: str, action: str) -> dict[str, object]:

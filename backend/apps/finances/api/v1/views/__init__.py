@@ -4,6 +4,7 @@ from .appointment_charges import AppointmentChargeActionsMixin
 from .exports import TransactionExportActionsMixin
 from .financial_transactions import FinancialTransactionViewSetBase
 from .monthly_subscriptions import MonthlySubscriptionActionsMixin
+from .online_payments import OnlinePaymentActionsMixin
 from .payments import PaymentActionsMixin
 from .states import TransactionStateActionsMixin
 from .summaries import FinancialSummaryActionsMixin
@@ -15,6 +16,7 @@ class FinancialTransactionViewSet(
     AppointmentChargeActionsMixin,
     MonthlySubscriptionActionsMixin,
     PaymentActionsMixin,
+    OnlinePaymentActionsMixin,
     TransactionStateActionsMixin,
     UnbilledAppointmentActionsMixin,
     TransactionExportActionsMixin,
