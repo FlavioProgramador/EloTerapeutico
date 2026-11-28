@@ -143,6 +143,7 @@ Variáveis `NEXT_PUBLIC_*` entram no bundle. Nunca use esse prefixo para tokens,
 | `LIVEKIT_API_KEY` | Quando ativa | vazio | Sim | Credencial LiveKit |
 | `LIVEKIT_API_SECRET` | Quando ativa | vazio | Sim | Segredo LiveKit |
 | `TELEMEDICINE_REQUIRE_E2EE` | Não | `True` | Não | Exigir E2EE |
+| `TELEMEDICINE_LATE_ENTRY_MINUTES` | Não | `15` | Não | Prazo para o paciente entrar depois do horário; depois disso a sala marca falta |
 | `TELEMEDICINE_JOIN_BEFORE_MINUTES` | Não | `15` | Não | Entrada antes do horário |
 | `TELEMEDICINE_JOIN_AFTER_MINUTES` | Não | `30` | Não | Entrada após o horário |
 | `TELEMEDICINE_PROVIDER_TOKEN_TTL_SECONDS` | Não | `300` | Não | TTL do token do provider |
@@ -196,6 +197,40 @@ Configurações por organização podem substituir valores globais conforme o fl
 | `BILLING_CHECKOUT_EXPIRATION_MINUTES` | Não | `30` | Não | Validade do checkout |
 
 Produção rejeita `ASAAS_BASE_URL` de sandbox.
+
+## Login social (Google e Microsoft)
+
+| Variável | Obrigatória | Default | Sensível | Finalidade |
+| --- | --- | --- | ---: | --- |
+| `GOOGLE_OAUTH_CLIENT_ID` | Para login com Google | vazio | Não | Client ID do app OAuth do Google |
+| `GOOGLE_OAUTH_CLIENT_SECRET` | Para login com Google | vazio | Sim | Segredo do app OAuth do Google |
+| `MICROSOFT_OAUTH_CLIENT_ID` | Para login com Microsoft | vazio | Não | Client ID do app no Entra ID |
+| `MICROSOFT_OAUTH_CLIENT_SECRET` | Para login com Microsoft | vazio | Sim | Segredo do app no Entra ID |
+| `MICROSOFT_OAUTH_TENANT` | Não | `common` | Não | Tenant aceito no login Microsoft |
+
+URL de retorno a cadastrar no provedor: `{FRONTEND_URL}/api/auth/oauth/<google|microsoft>/callback`. Vazio desliga o botão correspondente.
+
+## Lia (assistente de IA)
+
+| Variável | Obrigatória | Default | Sensível | Finalidade |
+| --- | --- | --- | ---: | --- |
+| `ASSISTANT_PROVIDER` | Para ativar | vazio | Não | Provedor do modelo (`groq`, `gemini`, `openrouter`) |
+| `ASSISTANT_API_KEY` | Para ativar | vazio | Sim | Chave do provedor |
+| `ASSISTANT_MODEL` | Não | do provedor | Não | Modelo principal |
+| `ASSISTANT_FALLBACK_MODELS` | Não | vazio | Não | Modelos reserva, separados por vírgula |
+| `ASSISTANT_REQUIRE_PLAN_FEATURE` | Não | `True` | Não | Exige plano com a Lia |
+| `ASSISTANT_TOOLS_ENABLED` | Não | `True` | Não | Consultas sob demanda e ações com confirmação |
+| `ASSISTANT_STREAMING` | Não | `True` | Não | Resposta em tempo real |
+
+## Pagamento online (Mercado Pago)
+
+| Variável | Obrigatória | Default | Sensível | Finalidade |
+| --- | --- | --- | ---: | --- |
+| `BACKEND_PUBLIC_URL` | Para webhook | vazio | Não | Endereço público HTTPS do backend, usado na URL do webhook e na `notification_url` |
+| `ONLINE_PAYMENTS_RECONCILE_INTERVAL_SECONDS` | Não | `60` | Não | Conferência dos pagamentos em aberto |
+| `ONLINE_PAYMENTS_REVERSALS_INTERVAL_SECONDS` | Não | `21600` | Não | Conferência de estornos e contestações |
+
+O Access Token de cada organização fica no banco, criptografado, e não em variável de ambiente. Veja [Pagamento online](../05-modulos/financeiro/pagamento-online.md).
 
 ## E-mail
 
