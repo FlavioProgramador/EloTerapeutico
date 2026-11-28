@@ -60,11 +60,11 @@ class OnlineBookingProfile(models.Model):
 
     @property
     def modalities(self) -> list[str]:
-        result = []
+        result: list[str] = []
         if self.offer_in_person:
-            result.append(Appointment.Modality.IN_PERSON)
+            result.append(str(Appointment.Modality.IN_PERSON))
         if self.offer_online:
-            result.append(Appointment.Modality.ONLINE)
+            result.append(str(Appointment.Modality.ONLINE))
         return result
 
     def clean(self):

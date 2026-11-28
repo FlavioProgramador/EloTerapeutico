@@ -26,6 +26,8 @@ CSRF_TRUSTED_ORIGINS=https://app.example.test
 DATABASE_URL=postgres://smoke:smoke@127.0.0.1:5432/smoke
 REDIS_URL=redis://127.0.0.1:6379/0
 PRIVATE_MEDIA_STORAGE_REQUIRED=False
+CLINICAL_UPLOAD_SCANNER_BACKEND=clamd
+CLAMAV_HOST=clamav.example.test
 ENV
 
 run() { docker run --rm --network none --env-file "$ENV_FILE" "$IMAGE" "$@"; }

@@ -382,7 +382,7 @@ def _notify_team(*, appointment, response: str, token) -> None:
     from .notifications import create_notification
     from .system_notifications import appointment_agenda_url
 
-    titles = {
+    titles: dict[str, tuple[str, str, str]] = {
         Appointment.PatientResponse.CONFIRMED: (
             "Sessão confirmada pelo paciente",
             "appointment.confirmed_by_patient",
