@@ -158,7 +158,8 @@ def test_link_requires_connected_account_and_open_amount(clinic, charge):
     assert client.post(f"/api/v1/finances/{charge.pk}/payment-link/").status_code == 400
 
 
-def test_patient_pays_and_return_confirms_from_api(clinic, owner, charge):
+def test_patient_pays_and_return_confirms_from_api(clinic, owner, charge, settings):
+    settings.BACKEND_PUBLIC_URL = ""
     fake = FakeSDK()
     _connect(clinic, owner, fake)
     token = _issue_link(clinic, charge)
@@ -179,7 +180,13 @@ def test_patient_pays_and_return_confirms_from_api(clinic, owner, charge):
         assert body["items"][0]["unit_price"] == 150.0
         assert body["items"][0]["currency_id"] == "BRL"
         assert "auto_return" not in body
+        assert "notification_url" not in body
         assert "sandbox_init_point" not in str(started.json())
+        # Nenhum dado do paciente vai para o Mercado Pago (título administrativo, sem payer).
+        assert "payer" not in body
+        patient = clinic["patient"]
+        for value in {patient.full_name, patient.email, patient.phone} - {"", None}:
+            assert value not in str(body)
 
         attempt = OnlinePayment.objects.get(financial_transaction=charge)
         fake.payments.append(_approved(str(attempt.external_reference)))
@@ -274,3 +281,16 @@ def test_reconcile_confirms_open_checkout_without_webhook(clinic, owner, charge)
     charge.refresh_from_db()
     assert charge.payment_status == FinancialTransaction.PaymentStatus.PAID
     assert charge.paid_amount == Decimal("150.00")
+
+
+def test_preference_sends_notification_url_when_backend_is_public(clinic, owner, charge, settings):
+    settings.BACKEND_PUBLIC_URL = "https://api.elo.example.test"
+    fake = FakeSDK()
+    _connect(clinic, owner, fake)
+    token = _issue_link(clinic, charge)
+    with mock.patch("apps.finances.services.online_payments._sdk", return_value=fake):
+        assert APIClient().post(f"{PUBLIC}{token}/pay/").status_code == 200
+    key = PaymentGatewayAccount.objects.get(organization=clinic["organization"]).webhook_key
+    assert fake.preferences[0]["notification_url"] == (
+        f"https://api.elo.example.test/api/v1/public/payments/mercadopago/{key}/?source_news=webhooks"
+    )

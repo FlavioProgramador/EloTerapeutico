@@ -292,6 +292,10 @@ def start_checkout(*, financial_transaction: FinancialTransaction, raw_token: st
     # O Mercado Pago recusa auto_return com retorno em localhost/HTTP.
     if _public_https(return_url):
         body["auto_return"] = "approved"
+    # Avisa este pagamento no nosso webhook mesmo sem cadastro no painel (só formato webhook, sem IPN).
+    notification_url = webhook_url(account)
+    if _public_https(notification_url):
+        body["notification_url"] = f"{notification_url}?source_news=webhooks"
     try:
         result = _sdk(account.access_token).preference().create(body)
     except Exception as exc:
