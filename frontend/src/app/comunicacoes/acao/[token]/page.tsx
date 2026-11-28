@@ -9,6 +9,11 @@ import {
   type AppointmentAction,
   type PublicAppointment,
 } from "@/features/communications/public/appointment-response";
+import {
+  WaitlistOffer,
+  type OfferStatus,
+  type PublicOffer,
+} from "@/features/communications/public/waitlist-offer";
 import { fieldControlClass } from "@/lib/form-styles";
 import { cn } from "@/lib/utils";
 
@@ -31,12 +36,14 @@ type State = {
     | "cancel_request"
     | "reschedule_request"
     | "form_access"
-    | "document_access";
+    | "document_access"
+    | "waitlist_offer";
   clinic_name?: string;
   message?: string;
   form?: { name: string; description?: string; fields: PublicField[] };
   document?: { name: string };
   appointment?: PublicAppointment;
+  offer?: PublicOffer;
 };
 const inputClass = cn("mt-2", fieldControlClass);
 
@@ -176,6 +183,7 @@ export default function PublicCommunicationActionPage() {
                 form: data.form,
                 document: data.document,
                 appointment: data.appointment,
+                offer: data.offer,
               }
             : {
                 status: "invalid",
@@ -193,6 +201,26 @@ export default function PublicCommunicationActionPage() {
     return () => controller.abort();
   }, [token]);
   const appointment = state.appointment ?? null;
+
+  /** Vaga da lista de espera: devolve o novo status (aceita, recusada ou já preenchida). */
+  async function respondOffer(action: "accept-offer" | "decline-offer"): Promise<OfferStatus | null> {
+    setSubmitting(true);
+    setActionError("");
+    try {
+      const response = await fetch(
+        `${API_URL}public/communications/actions/${encodeURIComponent(token)}/${action}`,
+        { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" },
+      );
+      const data = await response.json();
+      if (!response.ok || data.status !== "success") throw new Error();
+      return data.offer_status as OfferStatus;
+    } catch {
+      setActionError("Não foi possível registrar sua resposta. A vaga pode ter expirado.");
+      return null;
+    } finally {
+      setSubmitting(false);
+    }
+  }
 
   /** Resposta à sessão: fica na mesma tela, para o paciente poder mudar de ideia. */
   async function respond(action: AppointmentAction, note: string): Promise<boolean> {
@@ -249,7 +277,7 @@ export default function PublicCommunicationActionPage() {
       setSubmitting(false);
     }
   }
-  const Icon = appointment
+  const Icon = appointment || state.offer
     ? CalendarCheck
     : state.purpose === "form_access" || state.purpose === "document_access"
       ? FileText
@@ -270,6 +298,16 @@ export default function PublicCommunicationActionPage() {
             <Loader2 className="h-4 w-4 animate-spin" />
             Validando link seguro...
           </div>
+        )}
+        {state.status === "valid" && state.offer && (
+          <>
+            <WaitlistOffer offer={state.offer} submitting={submitting} onRespond={respondOffer} />
+            {actionError && (
+              <p role="alert" className="mt-4 rounded-xl bg-danger-soft px-3.5 py-2.5 text-center text-[13px] text-danger">
+                {actionError}
+              </p>
+            )}
+          </>
         )}
         {state.status === "valid" && appointment && (
           <>

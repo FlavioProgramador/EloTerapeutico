@@ -11,6 +11,7 @@ from .remote import (
 )
 from .rooms import AppointmentRecurrence, Room
 from .support import PackageSession, ScheduleBlock
+from .waitlist import WaitlistEntry, WaitlistOffer
 
 __all__ = [
     "AgendaPreferences",
@@ -26,4 +27,6 @@ __all__ = [
     "TelemedicineParticipantSession",
     "TelemedicineRoom",
     "TelemedicineWebhookEvent",
+    "WaitlistEntry",
+    "WaitlistOffer",
 ]

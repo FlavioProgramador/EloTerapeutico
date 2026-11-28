@@ -12,6 +12,7 @@ from rest_framework.views import APIView
 
 from ..models import PublicCommunicationActionToken
 from ..services import handle_public_action, public_action_context, submit_public_form
+from ..services.public_actions import handle_waitlist_action
 from .common import _rate_limit
 
 
@@ -54,6 +55,8 @@ class PublicCommunicationActionView(APIView):
                 if not isinstance(answers, dict):
                     raise DjangoValidationError("Respostas inválidas.")
                 payload = submit_public_form(token, answers)
+            elif action in {"accept-offer", "decline-offer"}:
+                payload = handle_waitlist_action(token, action)
             else:
                 note = request.data.get("note") if isinstance(request.data, dict) else ""
                 payload = handle_public_action(token, action, note=str(note or ""))

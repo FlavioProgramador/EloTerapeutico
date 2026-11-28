@@ -127,7 +127,41 @@ def public_action_context(raw_token: str) -> dict[str, object] | None:
         payload["document"] = {"name": document.title}
     elif token.purpose in APPOINTMENT_PURPOSES and token.appointment_id:
         payload["appointment"] = _appointment_payload(token)
+    elif token.purpose == PublicCommunicationActionToken.Purpose.WAITLIST_OFFER:
+        from apps.scheduling.services.waitlist import offer_for_token, offer_payload
+
+        offer = offer_for_token(token)
+        if offer is None:
+            return None
+        payload["offer"] = offer_payload(offer)
     return payload
+
+
+def handle_waitlist_action(raw_token: str, action: str) -> dict[str, object]:
+    """Paciente aceita ou recusa a vaga oferecida pela lista de espera."""
+
+    from apps.scheduling.models import WaitlistOffer
+    from apps.scheduling.services.waitlist import accept_offer, decline_offer, offer_for_token
+
+    token = PublicCommunicationActionToken.resolve(raw_token)
+    if token is None or token.purpose != PublicCommunicationActionToken.Purpose.WAITLIST_OFFER:
+        raise ValidationError("Não foi possível validar esta ação.")
+    offer = offer_for_token(token)
+    if offer is None:
+        raise ValidationError("Não foi possível validar esta ação.")
+    if action == "accept-offer":
+        offer = accept_offer(offer)
+    elif action == "decline-offer":
+        offer = decline_offer(offer)
+    else:
+        raise ValidationError("Não foi possível validar esta ação.")
+    return {
+        "status": "success",
+        "action": action,
+        # "taken": outra pessoa confirmou antes; a página explica com calma.
+        "offer_status": offer.status if offer.status != WaitlistOffer.Status.PENDING else "pending",
+        "clinic_name": token.owner.clinic_name or "Elo Terapêutico",
+    }
 
 
 def submit_public_form(

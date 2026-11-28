@@ -2,10 +2,12 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Bell, BellOff, FileText, Repeat2 } from "lucide-react";
+import { Bell, BellOff, FileText, Hourglass, Repeat2 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
+import { useOrganization } from "@/contexts/organization";
+import { roleCan } from "@/features/organizations/capabilities";
 import { cn } from "@/lib/utils";
 import {
   useAppointment,
@@ -15,6 +17,7 @@ import {
 } from "../hooks/use-agenda";
 import type { AgendaAppointment, AppointmentReminder, RecurrenceScope } from "../types";
 import { Field, StatusBadge, fieldClass, formatDateTime } from "./agenda-ui";
+import { FillSlotModal } from "./fill-slot-modal";
 import { PatientResponseNote } from "./patient-response-note";
 
 const SCOPES: Array<{ value: RecurrenceScope; label: string; hint: string }> = [
@@ -109,6 +112,18 @@ function DetailContent({ appointment, onClose }: { appointment: AgendaAppointmen
   const cancelScope = useCancelAppointmentScope();
   const applyChange = useApplyRecurrenceChange();
   const detail = useAppointment(appointment.id);
+  const { activeMembership } = useOrganization();
+  const [filling, setFilling] = useState(false);
+  // Horário que vagou (ou vai vagar): cancelada, ou o paciente avisou que não vai / quer remarcar.
+  const current = detail.data ?? appointment;
+  const [openedAt] = useState(() => Date.now());
+  const future = new Date(appointment.start_time).getTime() > openedAt;
+  const canFill =
+    future &&
+    roleCan(activeMembership?.role, "scheduling.view") &&
+    (appointment.status === "cancelled" ||
+      current.patient_response === "cancel_requested" ||
+      current.patient_response === "reschedule_requested");
   const [pendingAction, setPendingAction] = useState<string | null>(null);
   const [mode, setMode] = useState<"view" | "cancel" | "edit">("view");
   const [reason, setReason] = useState("");
@@ -183,6 +198,19 @@ function DetailContent({ appointment, onClose }: { appointment: AgendaAppointmen
           />
         </dl>
         <PatientResponseNote appointment={detail.data ?? appointment} />
+        {canFill && (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-primary/25 bg-primary/5 p-3 text-sm">
+            <p className="min-w-0 flex-1">
+              <strong className="block font-medium">
+                {appointment.status === "cancelled" ? "Este horário está livre" : "Este horário pode vagar"}
+              </strong>
+              <span className="text-xs text-muted-foreground">Veja quem da lista de espera combina e ofereça a vaga.</span>
+            </p>
+            <Button size="sm" variant="outline" onClick={() => setFilling(true)} leftIcon={<Hourglass className="h-4 w-4" />}>
+              Encaixar da lista
+            </Button>
+          </div>
+        )}
         <ReminderLine reminders={detail.data?.reminders} loading={detail.isLoading} />
         {detail.data?.notes ? (
           <div className="rounded-lg bg-secondary/30 p-3 text-sm">
@@ -251,13 +279,16 @@ function DetailContent({ appointment, onClose }: { appointment: AgendaAppointmen
         )}
 
         <div className="flex flex-wrap justify-end gap-2 border-t border-border pt-4">
-          <Link
-            href={`/dashboard/records/${appointment.patient}`}
-            className="mr-auto inline-flex h-9 items-center gap-2 rounded-full px-3 text-sm font-medium text-muted-foreground transition hover:bg-muted hover:text-foreground"
-          >
-            <FileText className="size-4" aria-hidden="true" />
-            Abrir prontuário
-          </Link>
+          {/* Recepção e financeiro não acessam prontuário (o backend também bloqueia). */}
+          {roleCan(activeMembership?.role, "records.view") && (
+            <Link
+              href={`/dashboard/records/${appointment.patient}`}
+              className="mr-auto inline-flex h-9 items-center gap-2 rounded-full px-3 text-sm font-medium text-muted-foreground transition hover:bg-muted hover:text-foreground"
+            >
+              <FileText className="size-4" aria-hidden="true" />
+              Abrir prontuário
+            </Link>
+          )}
           {mode === "view" && open && (
             <>
               <Button size="sm" variant="outline" onClick={() => setMode("cancel")}>
@@ -303,6 +334,20 @@ function DetailContent({ appointment, onClose }: { appointment: AgendaAppointmen
           )}
         </div>
       </div>
+      <FillSlotModal
+        slot={
+          filling
+            ? {
+                start_time: appointment.start_time,
+                end_time: appointment.end_time,
+                therapist: appointment.therapist,
+                modality: appointment.modality,
+                session_value: appointment.session_value,
+              }
+            : null
+        }
+        onClose={() => setFilling(false)}
+      />
     </Modal>
   );
 }

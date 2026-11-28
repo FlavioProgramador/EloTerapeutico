@@ -19,6 +19,7 @@ class PublicCommunicationActionToken(models.Model):
         FORM_ACCESS = "form_access", "Acessar formulário"
         DOCUMENT_ACCESS = "document_access", "Acessar documento"
         ACKNOWLEDGE = "acknowledge", "Confirmar recebimento"
+        WAITLIST_OFFER = "waitlist_offer", "Vaga da lista de espera"
 
     owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="communication_tokens")
     patient = models.ForeignKey(

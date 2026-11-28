@@ -18,6 +18,7 @@ from .telemedicine import (
     TelemedicineRoomViewSet,
 )
 from .telemedicine_metrics import TelemedicineOperationalMetricsView
+from .waitlist import WaitlistEntryViewSet
 
 __all__ = [
     "AgendaSettingsView",
@@ -36,4 +37,5 @@ __all__ = [
     "TelemedicinePublicJoinView",
     "TelemedicinePublicLeaveView",
     "TelemedicineRoomViewSet",
+    "WaitlistEntryViewSet",
 ]

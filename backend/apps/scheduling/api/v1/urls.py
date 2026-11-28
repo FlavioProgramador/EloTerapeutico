@@ -20,6 +20,7 @@ from .views import (
     TelemedicinePublicJoinView,
     TelemedicinePublicLeaveView,
     TelemedicineRoomViewSet,
+    WaitlistEntryViewSet,
 )
 
 router = DefaultRouter()
@@ -35,6 +36,7 @@ router.register(r"patient-packages", PatientPackageViewSet, basename="patient-pa
 router.register(r"package-sessions", PackageSessionViewSet, basename="package-session")
 router.register(r"telemedicine", TelemedicineRoomViewSet, basename="telemedicine")
 router.register(r"reminders", AppointmentReminderViewSet, basename="appointment-reminder")
+router.register(r"waitlist", WaitlistEntryViewSet, basename="waitlist")
 
 urlpatterns = [
     path("agenda-settings/", AgendaSettingsView.as_view(), name="agenda-settings"),

@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
   CalendarDays,
+  Hourglass,
   LockKeyhole,
   Package,
   Plus,
@@ -22,9 +23,10 @@ import { PackagesPanel } from "./packages-panel";
 import { RecurrencesPanel } from "./recurrences-panel";
 import { ScheduleBlockModal } from "./schedule-block-modal";
 import { TelemedicinePanel } from "./telemedicine-panel";
+import { WaitlistPanel } from "./waitlist-panel";
 import { toDateInput } from "../lib/calendar.mjs";
 
-export type AgendaTab = "agenda" | "recurrences" | "packages" | "telemedicine";
+export type AgendaTab = "agenda" | "waitlist" | "recurrences" | "packages" | "telemedicine";
 
 const tabs = [
   {
@@ -32,6 +34,12 @@ const tabs = [
     label: "Calendário",
     href: "/dashboard/agenda",
     icon: CalendarDays,
+  },
+  {
+    id: "waitlist" as const,
+    label: "Lista de espera",
+    href: "/dashboard/agenda/lista-de-espera",
+    icon: Hourglass,
   },
   {
     id: "recurrences" as const,
@@ -65,6 +73,7 @@ export function AgendaWorkspace({
     if (pathname.endsWith("/recurrences")) return "recurrences";
     if (pathname.endsWith("/packages")) return "packages";
     if (pathname.endsWith("/atendimento-online")) return "telemedicine";
+    if (pathname.endsWith("/lista-de-espera")) return "waitlist";
     return initialTab;
   }, [initialTab, pathname]);
 
@@ -168,6 +177,7 @@ export function AgendaWorkspace({
       {tab === "recurrences" && <RecurrencesPanel />}
       {tab === "packages" && <PackagesPanel />}
       {tab === "telemedicine" && <TelemedicinePanel />}
+      {tab === "waitlist" && <WaitlistPanel />}
 
       <AppointmentModal
         open={appointmentOpen}
