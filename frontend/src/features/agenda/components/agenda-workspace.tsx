@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
   CalendarDays,
+  CalendarPlus,
   Hourglass,
   LockKeyhole,
   Package,
@@ -19,6 +20,7 @@ import { useAgendaSettings } from "../hooks/use-agenda";
 import { AgendaCalendarPanel, type AgendaView } from "./agenda-calendar-panel";
 import { AgendaPreferencesModal } from "./agenda-preferences-modal";
 import { AppointmentModal } from "./appointment-modal";
+import { OnlineBookingPanel } from "./online-booking-panel";
 import { PackagesPanel } from "./packages-panel";
 import { RecurrencesPanel } from "./recurrences-panel";
 import { ScheduleBlockModal } from "./schedule-block-modal";
@@ -26,7 +28,7 @@ import { TelemedicinePanel } from "./telemedicine-panel";
 import { WaitlistPanel } from "./waitlist-panel";
 import { toDateInput } from "../lib/calendar.mjs";
 
-export type AgendaTab = "agenda" | "waitlist" | "recurrences" | "packages" | "telemedicine";
+export type AgendaTab = "agenda" | "waitlist" | "booking" | "recurrences" | "packages" | "telemedicine";
 
 const tabs = [
   {
@@ -40,6 +42,12 @@ const tabs = [
     label: "Lista de espera",
     href: "/dashboard/agenda/lista-de-espera",
     icon: Hourglass,
+  },
+  {
+    id: "booking" as const,
+    label: "Agendamento online",
+    href: "/dashboard/agenda/agendamento-online",
+    icon: CalendarPlus,
   },
   {
     id: "recurrences" as const,
@@ -74,6 +82,7 @@ export function AgendaWorkspace({
     if (pathname.endsWith("/packages")) return "packages";
     if (pathname.endsWith("/atendimento-online")) return "telemedicine";
     if (pathname.endsWith("/lista-de-espera")) return "waitlist";
+    if (pathname.endsWith("/agendamento-online")) return "booking";
     return initialTab;
   }, [initialTab, pathname]);
 
@@ -178,6 +187,7 @@ export function AgendaWorkspace({
       {tab === "packages" && <PackagesPanel />}
       {tab === "telemedicine" && <TelemedicinePanel />}
       {tab === "waitlist" && <WaitlistPanel />}
+      {tab === "booking" && <OnlineBookingPanel />}
 
       <AppointmentModal
         open={appointmentOpen}

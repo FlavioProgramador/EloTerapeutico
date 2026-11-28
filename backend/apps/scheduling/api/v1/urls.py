@@ -9,6 +9,8 @@ from .views import (
     AppointmentReminderViewSet,
     AppointmentViewSet,
     LiveKitWebhookView,
+    OnlineBookingProfileView,
+    OnlineBookingRequestViewSet,
     PackageSessionViewSet,
     PatientPackageViewSet,
     RoomViewSet,
@@ -37,9 +39,11 @@ router.register(r"package-sessions", PackageSessionViewSet, basename="package-se
 router.register(r"telemedicine", TelemedicineRoomViewSet, basename="telemedicine")
 router.register(r"reminders", AppointmentReminderViewSet, basename="appointment-reminder")
 router.register(r"waitlist", WaitlistEntryViewSet, basename="waitlist")
+router.register(r"online-booking/requests", OnlineBookingRequestViewSet, basename="online-booking-request")
 
 urlpatterns = [
     path("agenda-settings/", AgendaSettingsView.as_view(), name="agenda-settings"),
+    path("online-booking/profile/", OnlineBookingProfileView.as_view(), name="online-booking-profile"),
     path(
         "telemedicine/operational-metrics/",
         TelemedicineOperationalMetricsView.as_view(),

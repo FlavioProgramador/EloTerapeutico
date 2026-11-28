@@ -45,7 +45,8 @@ const PUBLIC_ORIGIN_ONLY_PATHS = new Set([
 ]);
 // Links enviados ao paciente (confirmar sessão, formulário, documento): o
 // token faz parte do caminho e quem abre não tem sessão no Elo.
-const PUBLIC_ORIGIN_ONLY_PREFIXES = ["public/communications/actions/"];
+// Página pública de agendamento online: escolhe horário e faz o pedido sem sessão.
+const PUBLIC_ORIGIN_ONLY_PREFIXES = ["public/communications/actions/", "public/booking/"];
 
 function isPublicOriginOnly(path: string): boolean {
   return PUBLIC_ORIGIN_ONLY_PATHS.has(path) || PUBLIC_ORIGIN_ONLY_PREFIXES.some((prefix) => path.startsWith(prefix));

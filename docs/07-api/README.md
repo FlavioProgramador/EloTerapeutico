@@ -32,6 +32,7 @@ A API principal usa o prefixo `/api/v1/` e é documentada por `drf-spectacular`.
 | Comunicações | `/api/v1/communications/` |
 | Ações públicas de comunicações | `/api/v1/public/communications/` |
 | Webhook de pagamento online (Mercado Pago) | `/api/v1/public/payments/` |
+| Agendamento online (página pública) | `/api/v1/public/booking/` |
 | Lia (assistente de IA) | `/api/v1/assistant/` |
 
 Uma rota legada de Billing pode ser registrada em `/api/billing/` quando a feature de compatibilidade estiver habilitada. Não use a rota legada em novos consumidores.

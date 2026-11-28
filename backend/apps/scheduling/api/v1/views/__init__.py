@@ -2,6 +2,13 @@
 
 from .agenda_settings import AgendaSettingsView
 from .appointments import AppointmentViewSet
+from .online_booking import (
+    OnlineBookingProfileView,
+    OnlineBookingRequestViewSet,
+    PublicBookingContextView,
+    PublicBookingRequestView,
+    PublicBookingSlotsView,
+)
 from .package_sessions import PackageSessionViewSet
 from .packages import PatientPackageViewSet
 from .recurrences import AppointmentRecurrenceViewSet
@@ -38,4 +45,9 @@ __all__ = [
     "TelemedicinePublicLeaveView",
     "TelemedicineRoomViewSet",
     "WaitlistEntryViewSet",
+    "OnlineBookingProfileView",
+    "OnlineBookingRequestViewSet",
+    "PublicBookingContextView",
+    "PublicBookingRequestView",
+    "PublicBookingSlotsView",
 ]

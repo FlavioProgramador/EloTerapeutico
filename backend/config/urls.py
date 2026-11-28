@@ -28,6 +28,7 @@ api_v1_patterns = [
     path("assistant/", include("apps.assistant.urls")),
     path("public/communications/", include("apps.communications.urls_public")),
     path("public/payments/", include("apps.finances.api.public_urls")),
+    path("public/booking/", include("apps.scheduling.api.public_booking_urls")),
 ]
 
 

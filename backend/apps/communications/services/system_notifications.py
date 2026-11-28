@@ -217,16 +217,11 @@ _REVERSAL_TEXT = {
 }
 
 
-def _financial_team(organization, therapist) -> list:
-    """Terapeuta da cobrança e quem cuida do financeiro da organização (sem repetir)."""
+def _team(organization, therapist, roles) -> list:
+    """Terapeuta do caso e os membros ativos com os papéis pedidos (sem repetir)."""
 
     from apps.organizations.models import OrganizationMembership
 
-    roles = [
-        OrganizationMembership.Role.OWNER,
-        OrganizationMembership.Role.ADMIN,
-        OrganizationMembership.Role.FINANCE,
-    ]
     people = {}
     if therapist is not None:
         people[therapist.pk] = therapist
@@ -239,6 +234,27 @@ def _financial_team(organization, therapist) -> list:
         people.setdefault(membership.user_id, membership.user)
     return list(people.values())
 
+
+def _financial_team(organization, therapist) -> list:
+    from apps.organizations.models import OrganizationMembership
+
+    roles = [
+        OrganizationMembership.Role.OWNER,
+        OrganizationMembership.Role.ADMIN,
+        OrganizationMembership.Role.FINANCE,
+    ]
+    return _team(organization, therapist, roles)
+
+
+def _agenda_team(organization, therapist) -> list:
+    from apps.organizations.models import OrganizationMembership
+
+    roles = [
+        OrganizationMembership.Role.OWNER,
+        OrganizationMembership.Role.ADMIN,
+        OrganizationMembership.Role.RECEPTIONIST,
+    ]
+    return _team(organization, therapist, roles)
 
 def notify_online_payment_reversed(*, online_payment, kind: str, amount, reverted: bool) -> int:
     """Avisa a equipe de estorno, contestação ou estorno parcial feito no Mercado Pago."""
@@ -265,6 +281,38 @@ def notify_online_payment_reversed(*, online_payment, kind: str, amount, reverte
             internal_url=FINANCIAL_URL,
             action_label="Abrir financeiro",
             deduplication_key=f"financial.online_payment_{kind}:{online_payment.pk}:{amount}:{person.pk}",
+        )
+        if notification is not None:
+            created += 1
+    return created
+
+
+def notify_online_booking(*, booking, confirmed: bool) -> int:
+    """Avisa terapeuta e recepção de um pedido (ou sessão confirmada) vindo do agendamento online."""
+
+    when = _when(booking.start_time)
+    if confirmed:
+        title = "Nova sessão agendada online"
+        message = f"Uma sessão foi agendada pela página pública para {when}."
+        event = "agenda.online_booking_confirmed"
+    else:
+        title = "Pedido de agendamento online"
+        message = f"Há um pedido de sessão para {when} aguardando aprovação."
+        event = "agenda.online_booking_requested"
+    created = 0
+    for person in _agenda_team(booking.organization, booking.therapist):
+        notification = _notify(
+            organization=booking.organization,
+            owner=booking.therapist,
+            recipient=person,
+            title=title,
+            message=message,
+            event_type=event,
+            category=InAppNotification.Category.AGENDA,
+            priority=InAppNotification.Priority.NORMAL if confirmed else InAppNotification.Priority.HIGH,
+            internal_url=f"{AGENDA_URL}/agendamento-online",
+            action_label="Ver pedidos" if not confirmed else "Abrir agenda",
+            deduplication_key=f"{event}:{booking.pk}:{person.pk}",
         )
         if notification is not None:
             created += 1

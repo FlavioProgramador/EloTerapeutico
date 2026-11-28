@@ -46,6 +46,7 @@ class Appointment(models.Model):
         RECURRENCE = "recurrence", "Recorrência"
         PACKAGE = "package", "Pacote"
         RESCHEDULE = "reschedule", "Remarcação"
+        ONLINE_BOOKING = "online_booking", "Agendamento online"
 
     class RecurrenceRule(models.TextChoices):
         WEEKLY = "WEEKLY", "Semanal"
