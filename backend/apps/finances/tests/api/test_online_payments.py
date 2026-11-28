@@ -242,3 +242,35 @@ def test_other_organization_cannot_issue_link(clinic, owner, charge):
     other_org = make_organization(stranger, "outra-clinica")
     response = client_for(stranger, other_org).post(f"/api/v1/finances/{charge.pk}/payment-link/")
     assert response.status_code == 404
+
+
+def test_reconcile_confirms_open_checkout_without_webhook(clinic, owner, charge):
+    """Sem webhook, a rotina periódica confere a tentativa aberta e dá baixa."""
+
+    from apps.finances.services.online_payments import reconcile_open_payments
+
+    fake = FakeSDK()
+    _connect(clinic, owner, fake)
+    token = _issue_link(clinic, charge)
+    with mock.patch("apps.finances.services.online_payments._sdk", return_value=fake):
+        APIClient().post(f"{PUBLIC}{token}/pay/")
+        attempt = OnlinePayment.objects.get(financial_transaction=charge)
+        # Antes de pagar: confere, mas nada muda.
+        assert reconcile_open_payments() == 1
+        charge.refresh_from_db()
+        assert charge.payment_status == FinancialTransaction.PaymentStatus.PENDING
+
+        fake.payments.append(_approved(str(attempt.external_reference)))
+        assert reconcile_open_payments() == 1
+        # Já aplicada: sai da lista de conferência.
+        assert reconcile_open_payments() == 0
+
+        # Tentativas antigas ficam de fora.
+        OnlinePayment.objects.filter(pk=attempt.pk).update(
+            applied_at=None, status=OnlinePayment.Status.PENDING, created_at=timezone.now() - timedelta(days=3)
+        )
+        assert reconcile_open_payments() == 0
+
+    charge.refresh_from_db()
+    assert charge.payment_status == FinancialTransaction.PaymentStatus.PAID
+    assert charge.paid_amount == Decimal("150.00")

@@ -55,17 +55,10 @@ export function OnlinePayment({ token, apiUrl, payment: initial }: { token: stri
   const checkedReturn = useRef(false);
   const base = `${apiUrl}public/communications/actions/${encodeURIComponent(token)}`;
 
-  // Na volta do Mercado Pago, confere o pagamento no servidor (nunca pelos parâmetros da URL).
-  useEffect(() => {
-    if (checkedReturn.current) return;
-    checkedReturn.current = true;
-    if (!new URLSearchParams(window.location.search).has("retorno")) return;
-    void refresh();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  const [returned, setReturned] = useState(false);
 
-  async function refresh() {
-    setChecking(true);
+  async function refresh({ silent = false }: { silent?: boolean } = {}) {
+    if (!silent) setChecking(true);
     try {
       const response = await fetch(`${base}/payment-status`, {
         method: "POST",
@@ -80,6 +73,32 @@ export function OnlinePayment({ token, apiUrl, payment: initial }: { token: stri
       setChecking(false);
     }
   }
+
+  // Na volta do Mercado Pago, confere o pagamento no servidor (nunca pelos parâmetros da URL).
+  useEffect(() => {
+    if (checkedReturn.current) return;
+    checkedReturn.current = true;
+    if (!new URLSearchParams(window.location.search).has("retorno")) return;
+    // A URL só existe no navegador; marcar aqui é o caminho mais simples.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setReturned(true);
+    void refresh();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Enquanto o pagamento não se resolve (voltou do checkout ou está em processamento),
+  // confere sozinho a cada poucos segundos, por até 10 minutos.
+  const waiting = payment.state === "processing" || (returned && payment.state === "open");
+  useEffect(() => {
+    if (!waiting) return;
+    const startedAt = Date.now();
+    const timer = window.setInterval(() => {
+      if (Date.now() - startedAt > 10 * 60_000) return window.clearInterval(timer);
+      if (document.visibilityState === "visible") void refresh({ silent: true });
+    }, 8_000);
+    return () => window.clearInterval(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [waiting]);
 
   async function pay() {
     setRedirecting(true);
@@ -157,10 +176,10 @@ export function OnlinePayment({ token, apiUrl, payment: initial }: { token: stri
         </div>
       )}
 
-      {payment.state === "processing" && !checking && (
-        <button type="button" onClick={() => void refresh()} className="text-sm font-medium text-primary hover:underline">
-          Atualizar situação
-        </button>
+      {waiting && !checking && (
+        <p className="inline-flex items-center justify-center gap-2 text-xs text-muted-foreground" aria-live="polite">
+          <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" /> Esta página atualiza sozinha quando o pagamento for confirmado.
+        </p>
       )}
 
       {!payment.can_pay && payment.state === "open" && (

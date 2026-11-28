@@ -46,7 +46,9 @@ DATABASES = {"default": env.db("DATABASE_URL", default="sqlite:///db.sqlite3")} 
 if DATABASES["default"]["ENGINE"].endswith("sqlite3"):
     # O processador de envios e o servidor gravam ao mesmo tempo: espera o
     # bloqueio do SQLite em vez de falhar com "database is locked".
-    DATABASES["default"].setdefault("OPTIONS", {})["timeout"] = 20
+    # IMMEDIATE: uma transação que lê e depois grava não consegue esperar o bloqueio
+    # (o SQLite recusa na hora); pegando o bloqueio de escrita no início, o timeout vale.
+    DATABASES["default"].setdefault("OPTIONS", {}).update({"timeout": 20, "transaction_mode": "IMMEDIATE"})
 
 # Redis é opcional fora do Docker; quando configurado, cache e Celery usam o mesmo serviço.
 _redis_url = env("REDIS_URL", default="")  # noqa: F405

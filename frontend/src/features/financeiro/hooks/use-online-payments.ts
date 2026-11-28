@@ -69,6 +69,12 @@ export function useIssuePaymentLink() {
   });
 }
 
+/** Conferência silenciosa (sem aviso de erro), usada enquanto o modal do link está aberto. */
+export async function checkOnlinePayment(transactionId: number): Promise<string | undefined> {
+  const { data } = await api.post<{ payment_status?: string }>(`finances/${transactionId}/payment-sync/`);
+  return data?.payment_status;
+}
+
 /** Confere no Mercado Pago se o paciente já pagou (útil sem webhook). */
 export function useSyncOnlinePayment() {
   const queryClient = useQueryClient();

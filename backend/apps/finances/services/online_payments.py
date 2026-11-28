@@ -421,6 +421,36 @@ def sync_transaction(financial_transaction: FinancialTransaction) -> None:
             apply_provider_payment(account, results[0])
 
 
+def reconcile_open_payments(*, max_age_hours: int = 48, limit: int = 50) -> int:
+    """Rede de segurança sem webhook: confere no Mercado Pago as tentativas recentes em aberto.
+
+    Só olha tentativas em que o paciente chegou a abrir o checkout (``checkout_url``) nas
+    últimas ``max_age_hours``; cada cobrança é conferida uma vez por rodada.
+    """
+
+    since = timezone.now() - timedelta(hours=max_age_hours)
+    transaction_ids = list(
+        OnlinePayment.objects.filter(
+            status__in=[OnlinePayment.Status.CREATED, OnlinePayment.Status.PENDING],
+            applied_at__isnull=True,
+            created_at__gte=since,
+        )
+        .exclude(checkout_url="")
+        .order_by("-created_at")
+        .values_list("financial_transaction_id", flat=True)
+        .distinct()[:limit]
+    )
+    checked = 0
+    for current in FinancialTransaction.objects.filter(pk__in=transaction_ids).select_related("organization"):
+        try:
+            sync_transaction(current)
+        except Exception as exc:  # uma cobrança com problema não para as outras
+            logger.info("mercadopago_reconcile_failed", extra={"reason": exc.__class__.__name__})
+            continue
+        checked += 1
+    return checked
+
+
 def handle_webhook(*, webhook_key: str, query: dict, body: dict, headers) -> None:
     """Webhook do Mercado Pago. O corpo só diz *qual* pagamento olhar."""
 

@@ -48,7 +48,13 @@ class PublicCommunicationActionView(APIView):
         return Response(payload)
 
     def post(self, request, token, action):
-        _rate_limit(f"public-post:{hashlib.sha256(token.encode()).hexdigest()[:16]}", limit=8, window_seconds=300)
+        fingerprint = hashlib.sha256(token.encode()).hexdigest()[:16]
+        if action == "payment-status":
+            # Só consulta (a página confere sozinha enquanto o pagamento processa): cota própria,
+            # para não esgotar a do "pagar" e das demais ações.
+            _rate_limit(f"public-payment-status:{fingerprint}", limit=100, window_seconds=600)
+        else:
+            _rate_limit(f"public-post:{fingerprint}", limit=8, window_seconds=300)
         try:
             if action == "form-submit":
                 answers = request.data.get("answers")

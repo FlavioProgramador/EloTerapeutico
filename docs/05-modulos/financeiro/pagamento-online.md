@@ -11,6 +11,13 @@ O paciente paga uma cobrança por Pix ou cartão num link enviado pela clínica.
    - **Webhook:** `POST /api/v1/public/payments/mercadopago/<webhook_key>/`. Quando a organização cadastra a assinatura secreta, o `x-signature` é validado.
    - **Volta do paciente:** a página chama `payment-status`, que busca o pagamento por `external_reference`.
    - **"Conferir pagamento":** botão no modal do link, que usa `POST /api/v1/finances/<id>/payment-sync/`.
+   - **Conferência periódica:** a cada 60 s, o Celery beat (`apps.finances.tasks.reconcile_online_payments`, intervalo em `ONLINE_PAYMENTS_RECONCILE_INTERVAL_SECONDS`) confere as tentativas com checkout aberto nas últimas 48 h. Em desenvolvimento, quem faz isso é o `process_communications --automations-every`. Serve de rede de segurança quando o webhook não chega.
+
+### Atualização automática das telas
+
+- **Financeiro → A receber:** com receita em aberto na tela, a lista recarrega a cada 15 s. Quando uma cobrança aparece paga, a tela mostra o aviso "Pagamento recebido" e atualiza os totais.
+- **Modal do link:** enquanto está aberto, confere a cada 6 s, por até 15 min, e mostra "Pagamento recebido" assim que o pagamento é aprovado.
+- **Página do paciente:** depois de voltar do checkout, ou enquanto o pagamento está em processamento, confere a cada 8 s, por até 10 min. O `payment-status` tem uma cota própria de 100 consultas a cada 10 min por link, separada da cota das outras ações (8 a cada 5 min).
 
 A baixa usa `register_payment`. É idempotente (`OnlinePayment.applied_at`) e só aceita pagamentos em BRL do mesmo vendedor (`collector_id`). Ela nunca registra mais que o valor em aberto.
 

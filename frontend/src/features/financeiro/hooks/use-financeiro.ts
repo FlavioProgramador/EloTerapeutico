@@ -14,12 +14,23 @@ import type { CreateTransactionPayload, FinancialPaymentMethod } from "@/types";
 /**
  * Hook para listar transações financeiras com filtros.
  */
-export function useTransactions(filters?: TransactionFilters) {
+export function useTransactions(filters?: TransactionFilters, options?: { watchOpenIncome?: boolean }) {
   return useQuery({
     queryKey: [...QUERY_KEYS.transactions, filters],
     queryFn: () => financeiroService.list(filters),
+    // Com receita em aberto na tela, recarrega de tempos em tempos: um pagamento online
+    // (webhook ou conferência automática) aparece sem a equipe atualizar a página.
+    refetchInterval: (query) =>
+      options?.watchOpenIncome &&
+      (query.state.data ?? []).some(
+        (item) => item.type === "income" && (item.status === "pending" || item.status === "overdue"),
+      )
+        ? OPEN_INCOME_REFRESH_MS
+        : false,
   });
 }
+
+const OPEN_INCOME_REFRESH_MS = 15_000;
 
 /**
  * Hook para buscar o resumo financeiro do período.

@@ -7,6 +7,7 @@ from django.db import OperationalError, close_old_connections
 from apps.communications.services import process_due_communications
 from apps.communications.services.scheduled_operations import schedule_operational_automations
 from apps.communications.services.system_notifications import run_scheduled_system_notifications
+from apps.finances.services.online_payments import reconcile_open_payments
 
 from .schedule_communication_automations import format_counters
 
@@ -34,6 +35,9 @@ class Command(BaseCommand):
     def handle(self, *args, **options):
         automations_every = max(options["automations_every"], 0)
         last_automation_run = None
+        # Os pagamentos seguem o agendador: sem --automations-every, ficam a cargo do Celery beat.
+        payments_every = 60 if automations_every else 0
+        last_payments_run = None
         while True:
             now = time.monotonic()
             if automations_every and (
@@ -49,6 +53,16 @@ class Command(BaseCommand):
                     f"{notices['trials_ending']} teste(s) perto do fim."
                 )
                 last_automation_run = now
+            if payments_every and (last_payments_run is None or now - last_payments_run >= payments_every):
+                # Sem Celery beat: confere os pagamentos online em aberto (caso o webhook não chegue).
+                try:
+                    checked = reconcile_open_payments()
+                except OperationalError:
+                    close_old_connections()
+                    checked = 0
+                if checked:
+                    self.stdout.write(f"Pagamentos online conferidos: {checked} cobrança(s).")
+                last_payments_run = now
             try:
                 result = process_due_communications(batch_size=options["batch_size"])
             except OperationalError as exc:

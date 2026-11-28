@@ -1,6 +1,8 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
 
 import { usePatients } from "@/features/patients/hooks/use-patients";
 import { todayISO } from "@/lib/utils";
@@ -49,6 +51,42 @@ function range(preset: string) {
     };
   }
   return currentMonthRange();
+}
+
+/**
+ * Avisa quando uma receita que estava em aberto aparece paga numa recarga
+ * (pagamento online confirmado) e atualiza os totais do topo.
+ */
+function usePaidNotice(items: FinancialTransaction[] | undefined) {
+  const queryClient = useQueryClient();
+  const openIds = useRef<Set<number> | null>(null);
+
+  useEffect(() => {
+    if (!items) return;
+    const previous = openIds.current;
+    const nowOpen = new Set<number>();
+    const newlyPaid: FinancialTransaction[] = [];
+    for (const item of items) {
+      if (item.type !== "income") continue;
+      if (item.status === "pending" || item.status === "overdue") nowOpen.add(item.id);
+      else if (item.status === "paid" && previous?.has(item.id)) newlyPaid.push(item);
+    }
+    openIds.current = nowOpen;
+    if (!newlyPaid.length) return;
+    queryClient.invalidateQueries({ queryKey: ["financeiro", "dashboard"] });
+    // Baixa feita agora pela própria equipe já tem o aviso dela.
+    const recentAction = queryClient
+      .getMutationCache()
+      .getAll()
+      .some((mutation) => Date.now() - mutation.state.submittedAt < 15_000);
+    if (recentAction) return;
+    const first = newlyPaid[0];
+    toast.success(
+      newlyPaid.length === 1
+        ? `Pagamento recebido${first.patient_name ? `: ${first.patient_name}` : ""}.`
+        : `${newlyPaid.length} pagamentos recebidos.`,
+    );
+  }, [items, queryClient]);
 }
 
 export function useFinanceiroPage() {
@@ -101,7 +139,8 @@ export function useFinanceiroPage() {
     due_date_lte: overdueMode ? yesterday : undefined,
     ordering: overdueMode ? "due_date" : undefined,
     page_size: 100,
-  });
+  }, { watchOpenIncome: tab === "income" });
+  usePaidNotice(transactions.data);
   const subscriptions = useMonthlySubscriptions(subscriptionStatus);
   const unbilled = useUnbilledAppointments();
   const markPaid = useMarkAsPaid();

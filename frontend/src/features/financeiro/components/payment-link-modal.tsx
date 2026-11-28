@@ -1,16 +1,26 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { Check, Copy, Mail, MessageCircle, RefreshCw } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Check, CheckCircle2, Copy, Mail, MessageCircle, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
+import { useQueryClient } from "@tanstack/react-query";
 
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
 import type { FinancialTransaction } from "@/types";
 
-import { useIssuePaymentLink, useSyncOnlinePayment, type PaymentLinkResult } from "../hooks/use-online-payments";
+import { QUERY_KEYS } from "@/constants";
+
+import {
+  checkOnlinePayment,
+  useIssuePaymentLink,
+  useSyncOnlinePayment,
+  type PaymentLinkResult,
+} from "../hooks/use-online-payments";
 
 const money = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
+const AUTO_CHECK_EVERY_MS = 6_000;
+const AUTO_CHECK_LIMIT_MS = 15 * 60_000;
 
 function whatsappHref(phone: string, link: string, amount: string) {
   const digits = phone.replace(/\D/g, "");
@@ -29,14 +39,51 @@ function PaymentLink({ transaction, onClose }: { transaction: FinancialTransacti
   const issue = useIssuePaymentLink();
   const sync = useSyncOnlinePayment();
   const [result, setResult] = useState<PaymentLinkResult | null>(null);
+  const [failed, setFailed] = useState(false);
   const [copied, setCopied] = useState(false);
   const started = useRef(false);
+  const { mutateAsync: issueLink } = issue;
+
+  // Usa a promessa, e não o callback do mutate: no StrictMode o efeito monta duas vezes e o observer
+  // da mutação perde a resposta, deixando o modal carregando para sempre.
+  const generate = useCallback(() => {
+    setFailed(false);
+    issueLink(transaction.id).then(setResult, () => setFailed(true));
+  }, [issueLink, transaction.id]);
 
   useEffect(() => {
     if (started.current) return;
     started.current = true;
-    issue.mutate(transaction.id, { onSuccess: setResult });
-  }, [issue, transaction.id]);
+    generate();
+  }, [generate]);
+
+  // Com o link na tela, confere sozinho a cada poucos segundos (por até 15 min):
+  // quando o paciente paga, a lista atualiza e o modal fecha.
+  const queryClient = useQueryClient();
+  const [paid, setPaid] = useState(false);
+  useEffect(() => {
+    if (!result || paid) return;
+    const startedAt = Date.now();
+    let busy = false;
+    const timer = window.setInterval(async () => {
+      if (Date.now() - startedAt > AUTO_CHECK_LIMIT_MS) return window.clearInterval(timer);
+      if (busy || document.visibilityState !== "visible") return;
+      busy = true;
+      try {
+        if ((await checkOnlinePayment(transaction.id)) === "paid") {
+          window.clearInterval(timer);
+          setPaid(true);
+          queryClient.invalidateQueries({ queryKey: QUERY_KEYS.transactions });
+          queryClient.invalidateQueries({ queryKey: ["financeiro"] });
+        }
+      } catch {
+        // Falha temporária: tenta de novo na próxima volta.
+      } finally {
+        busy = false;
+      }
+    }, AUTO_CHECK_EVERY_MS);
+    return () => window.clearInterval(timer);
+  }, [result, paid, transaction.id, queryClient]);
 
   async function copy() {
     if (!result) return;
@@ -70,17 +117,27 @@ function PaymentLink({ transaction, onClose }: { transaction: FinancialTransacti
       description={`${transaction.patient_name ?? "Paciente"} · ${money.format(Number(transaction.amount))}`}
       className="max-w-md"
     >
-      {issue.isPending || (!result && !issue.isError) ? (
+      {paid ? (
+        <div className="grid gap-4">
+          <div role="status" className="rounded-xl bg-success-soft px-3.5 py-3 text-sm text-success">
+            <p className="inline-flex items-center gap-2 font-medium">
+              <CheckCircle2 className="h-4 w-4" aria-hidden="true" /> Pagamento recebido
+            </p>
+            <p className="mt-1 text-[13px] opacity-90">O Mercado Pago aprovou e a cobrança já está como paga.</p>
+          </div>
+          <Button onClick={onClose}>Fechar</Button>
+        </div>
+      ) : !result && !failed ? (
         <div className="grid gap-2" aria-busy="true" aria-label="Gerando o link">
           <div className="h-11 animate-pulse rounded-xl bg-muted" />
           <div className="h-9 w-2/3 animate-pulse rounded-xl bg-muted" />
         </div>
-      ) : issue.isError || !result ? (
+      ) : !result ? (
         <div className="grid gap-3">
           <p role="alert" className="rounded-xl bg-danger-soft px-3.5 py-2.5 text-sm text-danger">
             Não foi possível gerar o link. Confira se o Mercado Pago está conectado e se a cobrança tem valor em aberto.
           </p>
-          <Button variant="outline" onClick={() => issue.mutate(transaction.id, { onSuccess: setResult })}>
+          <Button variant="outline" onClick={generate}>
             Tentar de novo
           </Button>
         </div>
@@ -117,7 +174,7 @@ function PaymentLink({ transaction, onClose }: { transaction: FinancialTransacti
             </button>
           </div>
           <div className="flex items-center justify-between gap-3 border-t border-border pt-3">
-            <p className="text-xs text-muted-foreground">O paciente disse que já pagou?</p>
+            <p className="text-xs text-muted-foreground" aria-live="polite">Aguardando o pagamento. Esta tela atualiza sozinha.</p>
             <Button size="sm" variant="ghost" onClick={check} isLoading={sync.isPending} leftIcon={<RefreshCw className="h-3.5 w-3.5" />}>
               Conferir pagamento
             </Button>
