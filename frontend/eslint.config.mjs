@@ -17,9 +17,9 @@ const eslintConfig = defineConfig([
     ".next/**",
     "out/**",
     "build/**",
-    "next-env.d.ts",
-    // Worker minificado copiado de node_modules por scripts/sync-livekit-worker.mjs.
     "public/livekit-client.e2ee.worker.js",
+    "next-env.d.ts",
+    "public/**",
   ]),
 ]);
 

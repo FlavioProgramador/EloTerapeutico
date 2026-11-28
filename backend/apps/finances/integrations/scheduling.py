@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from apps.organizations.models import OrganizationMembership
 from apps.scheduling.models import Appointment, PatientPackage
 
 
@@ -23,7 +24,7 @@ def eligible_appointments_for_charge(
     return queryset.select_for_update() if for_update else queryset
 
 
-def unbilled_appointments_for(*, actor, organization=None, only_own: bool = False):
+def unbilled_appointments_for(*, actor, organization=None, membership=None):
     if not actor or actor.is_anonymous:
         return Appointment.objects.none()
     # Mesmos status aceitos por ``eligible_appointments_for_charge``: sessões
@@ -38,7 +39,17 @@ def unbilled_appointments_for(*, actor, organization=None, only_own: bool = Fals
     )
     if organization is not None:
         queryset = queryset.filter(organization=organization)
-        return queryset.filter(therapist=actor) if only_own else queryset
+        if membership is None:
+            membership = OrganizationMembership.objects.filter(
+                user=actor,
+                organization=organization,
+                status=OrganizationMembership.Status.ACTIVE,
+            ).first()
+        if membership is None:
+            return Appointment.objects.none()
+        if membership.role == OrganizationMembership.Role.THERAPIST:
+            return queryset.filter(therapist=actor)
+        return queryset
     return queryset.filter(therapist=actor) if actor.is_therapist else queryset.none()
 
 

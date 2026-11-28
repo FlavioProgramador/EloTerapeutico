@@ -4,21 +4,20 @@ from rest_framework.decorators import action
 from rest_framework.response import Response
 
 from apps.finances.integrations.scheduling import unbilled_appointments_for
-from apps.organizations.models import OrganizationMembership
 from apps.organizations.services.tenant_context import ensure_request_organization
 
 
 class UnbilledAppointmentActionsMixin:
     @action(detail=False, methods=["get"], url_path="unbilled-appointments")
     def unbilled_appointments(self, request):
-        organization, membership = ensure_request_organization(request=request, required=True)
-        # Terapeutas veem só as próprias sessões; proprietário, administrador e
-        # financeiro veem as da organização inteira.
-        only_own = membership is None or membership.role == OrganizationMembership.Role.THERAPIST
+        organization, membership = ensure_request_organization(
+            request=request,
+            required=True,
+        )
         appointments = unbilled_appointments_for(
             actor=request.user,
             organization=organization,
-            only_own=only_own,
+            membership=membership,
         )
         return Response(
             [
