@@ -107,7 +107,7 @@ Assinatura via Asaas: a conta recém-criada aparecia como "assinatura cancelada"
 
 ### 12. Imagem de produção publicada sem smoke test (média, corrigido)
 
-`docker-images.yml` agora constrói a imagem do backend, roda `backend/scripts/smoke_production_image.sh` (`manage.py check --deploy` com `config.settings.production`, geração de um PDF real e um log JSON) e só então publica. Teria pegado os achados 1 e 2.
+`docker-images.yml` agora constrói a imagem do backend, roda `scripts/smoke_production_image.sh` (`manage.py check --deploy` com `config.settings.production`, geração de um PDF real e um log JSON) e só então publica. Teria pegado os achados 1 e 2.
 
 ### 10. Higiene e baixa severidade (pendentes)
 

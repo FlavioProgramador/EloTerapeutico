@@ -11,6 +11,8 @@ const SIDEBAR_TOKENS = ["50 15% 92%"];
 test("login usa a moldura de acesso e a identidade laranja", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.emulateMedia({ colorScheme: "light" });
+  // O Elo abre no escuro por padrão (defaultTheme="dark"); aqui o usuário escolheu o claro.
+  await page.addInitScript(() => window.localStorage.setItem("theme", "light"));
   await page.goto("/login");
 
   await expect(page.getByRole("heading", { level: 1 })).toContainText("de volta");

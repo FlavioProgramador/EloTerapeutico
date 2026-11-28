@@ -54,6 +54,12 @@ def _sdk(access_token: str):
     return mercadopago.SDK(access_token, request_options=RequestOptions(connection_timeout=15.0, max_retries=2))
 
 
+def gateway_account_for(organization) -> PaymentGatewayAccount | None:
+    """Conta da organização, ativa ou não (a tela mostra o estado)."""
+
+    return PaymentGatewayAccount.objects.filter(organization=organization).first()
+
+
 def active_account(organization) -> PaymentGatewayAccount | None:
     account = PaymentGatewayAccount.objects.filter(organization=organization).first()
     if account is None or not account.is_active or not account.access_token:

@@ -81,7 +81,7 @@ jobs:
 
       - name: Smoke test backend image with production settings
         if: matrix.name == 'backend'
-        run: bash backend/scripts/smoke_production_image.sh elo-backend:smoke
+        run: bash scripts/smoke_production_image.sh elo-backend:smoke
 
       - name: Build image for security scan
         uses: docker/build-push-action@v6

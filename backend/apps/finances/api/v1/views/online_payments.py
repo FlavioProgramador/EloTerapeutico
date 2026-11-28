@@ -19,6 +19,7 @@ from apps.finances.models import PaymentGatewayAccount
 from apps.finances.services.online_payments import (
     connect_mercado_pago,
     disconnect,
+    gateway_account_for,
     handle_webhook,
     issue_payment_link,
     sync_transaction,
@@ -65,7 +66,7 @@ class PaymentGatewayView(APIView):
 
     def get(self, request):
         organization = self._context(request, "finances.view")
-        return Response(self._payload(PaymentGatewayAccount.objects.filter(organization=organization).first()))
+        return Response(self._payload(gateway_account_for(organization)))
 
     def put(self, request):
         organization = self._context(request, "organization.manage_settings")
@@ -93,7 +94,7 @@ class PaymentGatewayView(APIView):
     def delete(self, request):
         organization = self._context(request, "organization.manage_settings")
         disconnect(organization=organization)
-        account = PaymentGatewayAccount.objects.filter(organization=organization).first()
+        account = gateway_account_for(organization)
         if account is not None:
             record_audit_event(
                 actor=request.user,

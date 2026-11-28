@@ -34,8 +34,8 @@ RUN apk add --no-cache --virtual .build-deps \
 # no docker-compose de desenvolvimento.
 ARG APP_UID=1000
 ARG APP_GID=1000
-RUN groupadd --gid "${APP_GID}" app \
-    && useradd --uid "${APP_UID}" --gid app --home-dir /app --shell /usr/sbin/nologin app
+RUN addgroup -S -g "${APP_GID}" app \
+    && adduser -S -D -u "${APP_UID}" -G app -h /app -s /sbin/nologin app
 
 WORKDIR /app
 
