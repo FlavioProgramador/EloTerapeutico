@@ -200,6 +200,77 @@ def notify_overdue_charges(*, today=None) -> int:
     return created
 
 
+_REVERSAL_TEXT = {
+    "refunded": ("Pagamento estornado", "O Mercado Pago estornou um pagamento online de {amount}. {outcome}"),
+    "charged_back": (
+        "Contestação perdida",
+        "O pagador contestou um pagamento online de {amount} e o Mercado Pago devolveu o valor. {outcome}",
+    ),
+    "partially_refunded": (
+        "Estorno parcial",
+        "O Mercado Pago devolveu {amount} de um pagamento online. A cobrança continua paga: revise o valor.",
+    ),
+    "disputed": (
+        "Pagamento em contestação",
+        "O pagador abriu uma contestação de um pagamento online de {amount}. Acompanhe no Mercado Pago.",
+    ),
+}
+
+
+def _financial_team(organization, therapist) -> list:
+    """Terapeuta da cobrança e quem cuida do financeiro da organização (sem repetir)."""
+
+    from apps.organizations.models import OrganizationMembership
+
+    roles = [
+        OrganizationMembership.Role.OWNER,
+        OrganizationMembership.Role.ADMIN,
+        OrganizationMembership.Role.FINANCE,
+    ]
+    people = {}
+    if therapist is not None:
+        people[therapist.pk] = therapist
+    memberships = OrganizationMembership.objects.filter(
+        organization=organization,
+        role__in=roles,
+        status=OrganizationMembership.Status.ACTIVE,
+    ).select_related("user")
+    for membership in memberships:
+        people.setdefault(membership.user_id, membership.user)
+    return list(people.values())
+
+
+def notify_online_payment_reversed(*, online_payment, kind: str, amount, reverted: bool) -> int:
+    """Avisa a equipe de estorno, contestação ou estorno parcial feito no Mercado Pago."""
+
+    title, template = _REVERSAL_TEXT[kind]
+    outcome = (
+        "A cobrança foi marcada como estornada."
+        if reverted
+        else "A cobrança não foi alterada: confira e ajuste no Financeiro."
+    )
+    message = template.format(amount=_money(amount), outcome=outcome)
+    charge = online_payment.financial_transaction
+    created = 0
+    for person in _financial_team(online_payment.organization, charge.therapist):
+        notification = _notify(
+            organization=online_payment.organization,
+            owner=charge.therapist or person,
+            recipient=person,
+            title=title,
+            message=message,
+            event_type=f"financial.online_payment_{kind}",
+            category=InAppNotification.Category.FINANCIAL,
+            priority=InAppNotification.Priority.HIGH,
+            internal_url=FINANCIAL_URL,
+            action_label="Abrir financeiro",
+            deduplication_key=f"financial.online_payment_{kind}:{online_payment.pk}:{amount}:{person.pk}",
+        )
+        if notification is not None:
+            created += 1
+    return created
+
+
 # Documentos --------------------------------------------------------------
 
 

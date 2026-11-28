@@ -294,3 +294,118 @@ def test_preference_sends_notification_url_when_backend_is_public(clinic, owner,
     assert fake.preferences[0]["notification_url"] == (
         f"https://api.elo.example.test/api/v1/public/payments/mercadopago/{key}/?source_news=webhooks"
     )
+
+
+# --- Estornos e contestações -------------------------------------------------
+
+
+def _paid_online(clinic, owner, charge):
+    """Cobrança quitada inteira por um pagamento online aprovado."""
+
+    fake = FakeSDK()
+    _connect(clinic, owner, fake)
+    token = _issue_link(clinic, charge)
+    with mock.patch("apps.finances.services.online_payments._sdk", return_value=fake):
+        APIClient().post(f"{PUBLIC}{token}/pay/")
+        attempt = OnlinePayment.objects.get(financial_transaction=charge)
+        fake.payments.append(_approved(str(attempt.external_reference)))
+        APIClient().post(f"{PUBLIC}{token}/payment-status/")
+    charge.refresh_from_db()
+    assert charge.payment_status == FinancialTransaction.PaymentStatus.PAID
+    return fake, attempt
+
+
+def _reconcile(fake, django_capture_on_commit_callbacks):
+    from apps.finances.services.online_payments import reconcile_reversals
+
+    with mock.patch("apps.finances.services.online_payments._sdk", return_value=fake):
+        with django_capture_on_commit_callbacks(execute=True):
+            return reconcile_reversals()
+
+
+def _notices(event_type):
+    from apps.communications.models import InAppNotification
+
+    return InAppNotification.objects.filter(notification_type=event_type)
+
+
+@pytest.mark.parametrize(
+    ("provider_status", "attempt_status", "event"),
+    [
+        ("refunded", OnlinePayment.Status.REFUNDED, "financial.online_payment_refunded"),
+        ("charged_back", OnlinePayment.Status.CHARGED_BACK, "financial.online_payment_charged_back"),
+    ],
+)
+def test_full_refund_or_chargeback_reverts_charge_and_warns_team(
+    clinic, owner, charge, django_capture_on_commit_callbacks, provider_status, attempt_status, event
+):
+    fake, attempt = _paid_online(clinic, owner, charge)
+    fake.payments[0].update(status=provider_status, transaction_amount_refunded=150.0)
+
+    assert _reconcile(fake, django_capture_on_commit_callbacks) == 1
+
+    charge.refresh_from_db()
+    attempt.refresh_from_db()
+    assert charge.payment_status == FinancialTransaction.PaymentStatus.REFUNDED
+    assert attempt.status == attempt_status
+    assert attempt.refunded_amount == Decimal("150.00")
+    notices = _notices(event)
+    # Terapeuta da cobrança e a dona da organização, sem nome do paciente.
+    assert {n.recipient_id for n in notices} == {clinic["therapist"].pk, owner.pk}
+    assert all(clinic["patient"].full_name not in n.message for n in notices)
+    assert "marcada como estornada" in notices.first().message
+
+    # Conferir de novo não estorna duas vezes nem repete o aviso.
+    _reconcile(fake, django_capture_on_commit_callbacks)
+    assert _notices(event).count() == 2
+
+
+def test_partial_refund_keeps_charge_paid_and_asks_for_review(clinic, owner, charge, django_capture_on_commit_callbacks):
+    fake, attempt = _paid_online(clinic, owner, charge)
+    fake.payments[0].update(status_detail="partially_refunded", transaction_amount_refunded=50.0)
+
+    _reconcile(fake, django_capture_on_commit_callbacks)
+
+    charge.refresh_from_db()
+    attempt.refresh_from_db()
+    assert charge.payment_status == FinancialTransaction.PaymentStatus.PAID
+    assert attempt.status == OnlinePayment.Status.APPROVED
+    assert attempt.refunded_amount == Decimal("50.00")
+    notice = _notices("financial.online_payment_partially_refunded").first()
+    assert notice is not None and "R$ 50,00" in notice.message
+
+
+def test_dispute_warns_team_without_touching_charge(clinic, owner, charge, django_capture_on_commit_callbacks):
+    fake, attempt = _paid_online(clinic, owner, charge)
+    fake.payments[0].update(status="in_mediation")
+
+    _reconcile(fake, django_capture_on_commit_callbacks)
+
+    charge.refresh_from_db()
+    attempt.refresh_from_db()
+    assert charge.payment_status == FinancialTransaction.PaymentStatus.PAID
+    assert attempt.status == OnlinePayment.Status.DISPUTED
+    assert _notices("financial.online_payment_disputed").exists()
+
+    # Contestação resolvida a favor da clínica: volta a aprovado, sem nova baixa.
+    fake.payments[0].update(status="approved")
+    _reconcile(fake, django_capture_on_commit_callbacks)
+    charge.refresh_from_db()
+    attempt.refresh_from_db()
+    assert attempt.status == OnlinePayment.Status.APPROVED
+    assert charge.paid_amount == Decimal("150.00")
+
+
+def test_refund_of_charge_with_other_payments_only_warns(clinic, owner, charge, django_capture_on_commit_callbacks):
+    """Se a cobrança não foi quitada só por este pagamento, ninguém mexe nela sozinho."""
+
+    fake, attempt = _paid_online(clinic, owner, charge)
+    OnlinePayment.objects.filter(pk=attempt.pk).update(amount=Decimal("100.00"))
+    fake.payments[0].update(status="refunded", transaction_amount_refunded=100.0)
+
+    _reconcile(fake, django_capture_on_commit_callbacks)
+
+    charge.refresh_from_db()
+    assert charge.payment_status == FinancialTransaction.PaymentStatus.PAID
+    notice = _notices("financial.online_payment_refunded").first()
+    assert "não foi alterada" in notice.message

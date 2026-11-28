@@ -7,7 +7,7 @@ from django.db import OperationalError, close_old_connections
 from apps.communications.services import process_due_communications
 from apps.communications.services.scheduled_operations import schedule_operational_automations
 from apps.communications.services.system_notifications import run_scheduled_system_notifications
-from apps.finances.services.online_payments import reconcile_open_payments
+from apps.finances.services.online_payments import reconcile_open_payments, reconcile_reversals
 
 from .schedule_communication_automations import format_counters
 
@@ -38,6 +38,8 @@ class Command(BaseCommand):
         # Os pagamentos seguem o agendador: sem --automations-every, ficam a cargo do Celery beat.
         payments_every = 60 if automations_every else 0
         last_payments_run = None
+        reversals_every = 6 * 60 * 60 if automations_every else 0
+        last_reversals_run = None
         while True:
             now = time.monotonic()
             if automations_every and (
@@ -63,6 +65,16 @@ class Command(BaseCommand):
                 if checked:
                     self.stdout.write(f"Pagamentos online conferidos: {checked} cobrança(s).")
                 last_payments_run = now
+            if reversals_every and (last_reversals_run is None or now - last_reversals_run >= reversals_every):
+                # Estornos e contestações feitos no Mercado Pago depois da baixa.
+                try:
+                    reviewed = reconcile_reversals()
+                except OperationalError:
+                    close_old_connections()
+                    reviewed = 0
+                if reviewed:
+                    self.stdout.write(f"Estornos conferidos: {reviewed} pagamento(s).")
+                last_reversals_run = now
             try:
                 result = process_due_communications(batch_size=options["batch_size"])
             except OperationalError as exc:

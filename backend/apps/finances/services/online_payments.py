@@ -36,11 +36,11 @@ _STATUS_MAP = {
     "authorized": OnlinePayment.Status.PENDING,
     "pending": OnlinePayment.Status.PENDING,
     "in_process": OnlinePayment.Status.PENDING,
-    "in_mediation": OnlinePayment.Status.PENDING,
+    "in_mediation": OnlinePayment.Status.DISPUTED,
     "rejected": OnlinePayment.Status.REJECTED,
     "cancelled": OnlinePayment.Status.CANCELLED,
     "refunded": OnlinePayment.Status.REFUNDED,
-    "charged_back": OnlinePayment.Status.REFUNDED,
+    "charged_back": OnlinePayment.Status.CHARGED_BACK,
 }
 
 
@@ -359,6 +359,7 @@ def apply_provider_payment(account: PaymentGatewayAccount, payment: dict) -> Onl
             return None
         provider_status = str(payment.get("status") or "")
         new_status = _STATUS_MAP.get(provider_status, OnlinePayment.Status.PENDING)
+        previous_status = online.status
         # Um pagamento recusado depois de outro aprovado não desfaz a baixa.
         if not (online.status == OnlinePayment.Status.APPROVED and new_status == OnlinePayment.Status.REJECTED):
             online.status = new_status
@@ -387,8 +388,59 @@ def apply_provider_payment(account: PaymentGatewayAccount, payment: dict) -> Onl
                 )
             online.applied_at = timezone.now()
             fields.append("applied_at")
+        elif online.applied_at is not None:
+            fields += _apply_reversal(online, payment, previous_status)
         online.save(update_fields=fields)
         return online
+
+
+_REVERSED = {OnlinePayment.Status.REFUNDED, OnlinePayment.Status.CHARGED_BACK}
+
+
+def _money_or_zero(value) -> Decimal:
+    try:
+        return Decimal(str(value or 0))
+    except (InvalidOperation, TypeError):
+        return Decimal("0")
+
+
+def _apply_reversal(online: OnlinePayment, payment: dict, previous_status: str) -> list[str]:
+    """Estorno, contestação ou estorno parcial de um pagamento que já deu baixa.
+
+    Só reverte a cobrança sozinho quando ela foi quitada inteira por este pagamento;
+    em qualquer outro caso avisa a equipe e deixa a decisão no Financeiro.
+    Roda dentro da transação de ``apply_provider_payment`` (linha já travada).
+    """
+
+    from apps.communications.services.system_notifications import notify_online_payment_reversed
+    from apps.finances.services.refunds import refund_transaction
+
+    fields: list[str] = []
+    refunded = _money_or_zero(payment.get("transaction_amount_refunded"))
+    if refunded != online.refunded_amount:
+        online.refunded_amount = refunded
+        fields.append("refunded_amount")
+
+    kind = ""
+    amount = online.amount
+    reverted = False
+    if online.status in _REVERSED and previous_status not in _REVERSED:
+        kind = "refunded" if online.status == OnlinePayment.Status.REFUNDED else "charged_back"
+        current = FinancialTransaction.objects.select_for_update().get(pk=online.financial_transaction_id)
+        if current.can_refund() and current.paid_amount <= online.amount:
+            refund_transaction(financial_transaction=current)
+            reverted = True
+    elif online.status == OnlinePayment.Status.DISPUTED and previous_status != OnlinePayment.Status.DISPUTED:
+        kind = "disputed"
+    elif online.status == OnlinePayment.Status.APPROVED and "refunded_amount" in fields and refunded > 0:
+        kind, amount = "partially_refunded", refunded
+
+    if kind:
+        logger.info("mercadopago_payment_reversal", extra={"kind": kind, "reverted": reverted})
+        transaction.on_commit(
+            lambda: notify_online_payment_reversed(online_payment=online, kind=kind, amount=amount, reverted=reverted)
+        )
+    return fields
 
 
 def _uuid_or_none(value: str):
@@ -450,6 +502,42 @@ def reconcile_open_payments(*, max_age_hours: int = 48, limit: int = 50) -> int:
             sync_transaction(current)
         except Exception as exc:  # uma cobrança com problema não para as outras
             logger.info("mercadopago_reconcile_failed", extra={"reason": exc.__class__.__name__})
+            continue
+        checked += 1
+    return checked
+
+
+def reconcile_reversals(*, max_age_days: int = 90, limit: int = 100) -> int:
+    """Relê pagamentos que já deram baixa para achar estornos e contestações sem webhook.
+
+    Confere primeiro os que estão há mais tempo sem atualização (``updated_at``), então
+    rodadas seguidas percorrem todos os pagamentos da janela.
+    """
+
+    since = timezone.now() - timedelta(days=max_age_days)
+    attempts = (
+        OnlinePayment.objects.filter(
+            applied_at__isnull=False,
+            applied_at__gte=since,
+            status__in=[OnlinePayment.Status.APPROVED, OnlinePayment.Status.DISPUTED],
+        )
+        .exclude(provider_payment_id="")
+        .select_related("organization")
+        .order_by("updated_at")[:limit]
+    )
+    checked = 0
+    sdks: dict = {}
+    for attempt in attempts:
+        account = active_account(attempt.organization)
+        if account is None or not attempt.provider_payment_id.isdigit():
+            continue
+        try:
+            sdk = sdks.setdefault(account.pk, _sdk(account.access_token))
+            result = sdk.payment().get(attempt.provider_payment_id)
+            if result.get("status") == 200 and isinstance(result.get("response"), dict):
+                apply_provider_payment(account, result["response"])
+        except Exception as exc:  # um pagamento com problema não para os outros
+            logger.info("mercadopago_reversal_check_failed", extra={"reason": exc.__class__.__name__})
             continue
         checked += 1
     return checked

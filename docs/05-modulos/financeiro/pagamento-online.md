@@ -50,7 +50,22 @@ A baixa usa `register_payment`. É idempotente (`OnlinePayment.applied_at`) e s�
 2. Crie um usuário comprador de teste e use os cartões de teste do Brasil.
 3. Rode `/mp-review` antes de trocar para as credenciais de produção.
 
+## Estornos e contestações
+
+Depois da baixa, o mesmo caminho (webhook, conferências) acompanha o pagamento no Mercado Pago:
+
+| No Mercado Pago | Tentativa | Cobrança | Aviso no sino |
+|---|---|---|---|
+| `refunded` (estorno total) | Estornado | Vai para **Estornado**, se este pagamento quitou a cobrança sozinho | "Pagamento estornado" |
+| `charged_back` (contestação perdida) | Contestação perdida | Igual ao estorno total | "Contestação perdida" |
+| `approved` com `transaction_amount_refunded` (estorno parcial) | Aprovado, com `refunded_amount` | Continua paga | "Estorno parcial", para revisar |
+| `in_mediation` (contestação aberta) | Em contestação | Continua paga | "Pagamento em contestação" |
+
+- Quando a cobrança teve outros pagamentos além deste, nada muda sozinho: o aviso pede para conferir no Financeiro.
+- O aviso vai para o terapeuta da cobrança e para dona, administradores e financeiro da organização, sem nome do paciente, uma vez por evento.
+- Sem webhook, `apps.finances.tasks.reconcile_online_payment_reversals` relê a cada 6 h (`ONLINE_PAYMENTS_REVERSALS_INTERVAL_SECONDS`) os pagamentos baixados nos últimos 90 dias. Em desenvolvimento, o `process_communications --automations-every` faz o mesmo.
+
 ## Limites conhecidos
 
-- Estorno ou chargeback no Mercado Pago só atualiza o status da tentativa. A cobrança continua paga até alguém estornar no Financeiro.
+- Um estorno total de cobrança paga em partes (online e manual) não é revertido sozinho: precisa de ajuste manual.
 - Uma organização tem uma única conta Mercado Pago. O valor de todos os terapeutas cai nela.

@@ -136,6 +136,11 @@ CELERY_BEAT_SCHEDULE = {
         "schedule": env.int("ONLINE_PAYMENTS_RECONCILE_INTERVAL_SECONDS", default=60),  # noqa: F405
         "options": {"queue": "default"},
     },
+    "finances-reconcile-online-payment-reversals": {
+        "task": "apps.finances.tasks.reconcile_online_payment_reversals",
+        "schedule": env.int("ONLINE_PAYMENTS_REVERSALS_INTERVAL_SECONDS", default=6 * 60 * 60),  # noqa: F405
+        "options": {"queue": "default"},
+    },
     "telemedicine-expire-stale-rooms": {
         "task": "apps.scheduling.tasks.expire_stale_telemedicine_rooms",
         "schedule": env.int("TELEMEDICINE_MAINTENANCE_INTERVAL_SECONDS", default=300),  # noqa: F405

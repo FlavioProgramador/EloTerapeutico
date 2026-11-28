@@ -64,6 +64,8 @@ class OnlinePayment(models.Model):
         REJECTED = "rejected", "Recusado"
         CANCELLED = "cancelled", "Cancelado"
         REFUNDED = "refunded", "Estornado"
+        DISPUTED = "disputed", "Em contestação"
+        CHARGED_BACK = "charged_back", "Contestação perdida"
 
     organization = models.ForeignKey(
         "organizations.Organization",
@@ -91,6 +93,8 @@ class OnlinePayment(models.Model):
     amount = models.DecimalField(max_digits=12, decimal_places=2)
     # Quando o valor entrou na cobrança (baixa). Garante que a baixa ocorre uma vez só.
     applied_at = models.DateTimeField(null=True, blank=True)
+    # Quanto o Mercado Pago já devolveu ao pagador (estornos parciais ou total).
+    refunded_amount = models.DecimalField(max_digits=12, decimal_places=2, default=0)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
