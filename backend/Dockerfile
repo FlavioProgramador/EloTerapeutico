@@ -48,7 +48,10 @@ COPY requirements*.txt ./
 RUN python -m pip install --upgrade pip "setuptools>=78.1.1" \
     && python -m pip install -r ${REQUIREMENTS_FILE} \
     && apk del .build-deps \
-    && rm -rf /usr/local/lib/python3.12/ensurepip/_bundled
+    && rm -rf /usr/local/lib/python3.12/ensurepip/_bundled \
+    # Produção não instala nada em runtime: sem o pip, sai junto o setuptools
+    # antigo que ele carrega embutido (alerta da varredura). Dev mantém o pip.
+    && if [ "${REQUIREMENTS_FILE}" = "requirements-prod.txt" ]; then python -m pip uninstall -y pip; fi
 
 COPY --chown=app:app . .
 
