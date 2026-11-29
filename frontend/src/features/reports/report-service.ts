@@ -9,6 +9,7 @@ const endpoints: Record<ReportTab, string> = {
   patients: "reports/patients/",
   financial: "reports/financial/",
   "online-scheduling": "reports/online-scheduling/",
+  indicators: "reports/indicators/",
 };
 
 export const reportsService = {

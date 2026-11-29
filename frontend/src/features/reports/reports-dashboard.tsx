@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { motion, useReducedMotion } from "framer-motion";
-import { AlertTriangle, CalendarDays, ChevronDown, DollarSign, Download, FileText, Loader2, RefreshCw, TrendingUp, Users } from "lucide-react";
+import { AlertTriangle, CalendarDays, ChevronDown, DollarSign, Download, FileText, Gauge, Loader2, RefreshCw, TrendingUp, Users } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -14,6 +14,7 @@ import { SegmentedTabs } from "@/components/ui/segmented-tabs";
 
 import { AppointmentsReportView } from "./components/appointments-report";
 import { FinancialReportView } from "./components/financial-report";
+import { IndicatorsReport } from "./components/indicators-report";
 import { OnlineSchedulingReportView } from "./components/online-scheduling-report";
 import { PatientsReportView } from "./components/patients-report";
 import { reportsService, type ReportParams } from "./report-service";
@@ -30,6 +31,7 @@ const tabs: Array<{
   label: string;
   icon: typeof CalendarDays;
 }> = [
+  { key: "indicators", label: "Indicadores", icon: Gauge },
   { key: "appointments", label: "Atendimentos", icon: CalendarDays },
   { key: "patients", label: "Pacientes", icon: Users },
   { key: "financial", label: "Financeiro", icon: DollarSign },
@@ -78,7 +80,8 @@ function ReportSkeleton() {
 }
 
 export function ReportsDashboard() {
-  const [activeTab, setActiveTab] = useState<ReportTab>("appointments");
+  const [activeTab, setActiveTab] = useState<ReportTab>("indicators");
+  const isIndicators = activeTab === "indicators";
   const [period, setPeriod] = useState("this_month");
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
@@ -98,7 +101,8 @@ export function ReportsDashboard() {
   const report = useQuery({
     queryKey: ["reports", activeTab, params],
     queryFn: () => reportsService.byTab(activeTab, params),
-    enabled: period !== "custom" || Boolean(startDate && endDate),
+    // A aba Indicadores busca os próprios dados (por mês), sem o filtro de período.
+    enabled: !isIndicators && (period !== "custom" || Boolean(startDate && endDate)),
     // Ao trocar o filtro de risco, mantém os gráficos na tela em vez de piscar o esqueleto.
     placeholderData: (previous, previousQuery) =>
       previousQuery?.queryKey[1] === activeTab ? previous : undefined,
@@ -129,6 +133,7 @@ export function ReportsDashboard() {
         title="Relatórios"
         description="Como o consultório está indo: atendimentos, pacientes, dinheiro e agendamento online."
         actions={
+          isIndicators ? undefined : (
           <>
             <label className="relative inline-flex">
               <span className="sr-only">Período</span>
@@ -180,6 +185,7 @@ export function ReportsDashboard() {
               Exportar PDF
             </Button>
           </>
+          )
         }
       />
       <SegmentedTabs
@@ -188,8 +194,9 @@ export function ReportsDashboard() {
         onChange={setActiveTab}
         items={tabs.map((tab) => ({ id: tab.key, label: tab.label, icon: tab.icon }))}
       />
-      {report.isLoading && <ReportSkeleton />}
-      {report.isError && (
+      {isIndicators && <IndicatorsReport />}
+      {!isIndicators && report.isLoading && <ReportSkeleton />}
+      {!isIndicators && report.isError && (
         <Card>
           <EmptyStatePanel
             icon={<AlertTriangle />}
@@ -203,7 +210,7 @@ export function ReportsDashboard() {
           />
         </Card>
       )}
-      {!report.isLoading && !report.isError && report.data && (
+      {!isIndicators && !report.isLoading && !report.isError && report.data && (
         <motion.div
           key={activeTab}
           initial={reduce ? false : { opacity: 0, y: 8 }}

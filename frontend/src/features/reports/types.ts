@@ -2,7 +2,8 @@ export type ReportTab =
   | "appointments"
   | "patients"
   | "financial"
-  | "online-scheduling";
+  | "online-scheduling"
+  | "indicators";
 
 export interface PeriodPayload {
   start_date: string;

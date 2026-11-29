@@ -10,6 +10,7 @@ from apps.reports.permissions import CanViewReports
 from apps.reports.services import (
     appointments_report,
     financial_report,
+    indicators_report,
     online_scheduling_report,
     overview_report,
     patients_report,
@@ -61,6 +62,13 @@ class FinancialReportView(BaseReportView):
 class OnlineSchedulingReportView(BaseReportView):
     def get(self, request):
         return self.build_response(request, online_scheduling_report)
+
+
+class IndicatorsReportView(BaseReportView):
+    """Painel de indicadores: mês escolhido x anterior, por profissional e tendência."""
+
+    def get(self, request):
+        return self.build_response(request, indicators_report)
 
 
 class OverviewReportView(APIView):

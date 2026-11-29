@@ -26,6 +26,7 @@ Respostas usam JSON, mas tipos e obrigatoriedade são definidos pelos campos.
 - `patients/`;
 - `financial/`;
 - `online-scheduling/`;
+- `indicators/` (`?month=AAAA-MM`);
 - `export/`.
 
 Filtros e formatos dependem da view. Toda consulta precisa respeitar o usuário autenticado e a confidencialidade dos domínios fonte.
