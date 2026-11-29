@@ -3,6 +3,7 @@ from .channel import CommunicationChannelConfig
 from .communication import Communication
 from .entitlement import CommunicationPlanEntitlement
 from .notification import InAppNotification, InboundMessage, NotificationDelivery, NotificationPreference
+from .portal import PatientPortalAccess
 from .preference import CommunicationPreference
 from .recipient import CommunicationAttempt, CommunicationRecipient
 from .template import CommunicationTemplate
@@ -22,5 +23,6 @@ __all__ = [
     "NotificationDelivery",
     "CommunicationChannelConfig",
     "PublicCommunicationActionToken",
+    "PatientPortalAccess",
     "CommunicationPlanEntitlement",
 ]

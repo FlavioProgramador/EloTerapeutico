@@ -1,8 +1,20 @@
 from django.urls import path
 
 from apps.communications.views import PublicCommunicationActionView
+from apps.communications.views.patient_portal import (
+    PatientPortalActionView,
+    PatientPortalExchangeView,
+    PatientPortalLogoutView,
+    PatientPortalOverviewView,
+    PatientPortalRequestLinkView,
+)
 
 urlpatterns = [
+    path("portal/request-link/", PatientPortalRequestLinkView.as_view(), name="patient-portal-request-link"),
+    path("portal/exchange/", PatientPortalExchangeView.as_view(), name="patient-portal-exchange"),
+    path("portal/me/", PatientPortalOverviewView.as_view(), name="patient-portal-overview"),
+    path("portal/action/", PatientPortalActionView.as_view(), name="patient-portal-action"),
+    path("portal/logout/", PatientPortalLogoutView.as_view(), name="patient-portal-logout"),
     path(
         "actions/<str:token>/",
         PublicCommunicationActionView.as_view(),

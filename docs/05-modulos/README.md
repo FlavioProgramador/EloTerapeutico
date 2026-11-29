@@ -41,9 +41,9 @@ Cada página reúne finalidade, situação, entidades, regras, API, interface, p
 | Landing page | ✅ interface pública implementada | `frontend/src/features/landing/` |
 | Onboarding | 🟡 fluxo persistido por organização | [Organizações](organizacoes/README.md) |
 | Checkout | 🟠 depende de Asaas | [Billing](billing/README.md) |
-| Agendamento público | 🟡 fluxos pontuais; reserva pública completa ainda pendente | [Agenda](agenda/README.md) |
-| Portal do paciente | 🔴 não existe domínio autenticado completo e separado | [Matriz de módulos](../17-referencia/matriz-de-modulos.md) |
-| Inteligência artificial | 📌 planejada, sem provedor ou fluxo funcional | [Matriz de integrações](../17-referencia/matriz-de-integracoes.md) |
+| Agendamento público | 🟡 página `/agendar/<clínica>` com aprovação ou confirmação automática | [Agendamento online](agenda/agendamento-online.md) |
+| Portal do paciente | 🟡 link mágico por e-mail; sessões, cobranças, formulários e documentos enviados | [Portal do paciente](portal-do-paciente/README.md) |
+| Inteligência artificial | 🟡 Lia: rascunhos e consultas revisados pelo terapeuta | [Lia](assistente-lia.md) |
 
 ## Observações
 
