@@ -8,7 +8,6 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 RUN apk upgrade --no-cache \
     && apk add --no-cache --virtual .build-deps \
         build-base \
-        python3-dev \
         libpq-dev \
         cairo-dev \
         gdk-pixbuf-dev \
@@ -48,7 +47,8 @@ COPY requirements*.txt ./
 
 RUN python -m pip install --upgrade pip "setuptools>=78.1.1" \
     && python -m pip install -r ${REQUIREMENTS_FILE} \
-    && apk del .build-deps
+    && apk del .build-deps \
+    && rm -rf /usr/local/lib/python3.12/ensurepip/_bundled
 
 COPY --chown=app:app . .
 
