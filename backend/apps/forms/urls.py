@@ -13,6 +13,7 @@ from apps.forms.views import (
     FormTemplateDetailView,
     FormTemplateListView,
 )
+from apps.forms.views.scales import ApplyScaleView, PatientScaleHistoryView, ScaleDefinitionsView
 
 urlpatterns = [
     path("", FormListCreateView.as_view(), name="forms-list"),
@@ -25,6 +26,9 @@ urlpatterns = [
         FormSubmissionListCreateView.as_view(),
         name="forms-submissions",
     ),
+    path("scales/", ScaleDefinitionsView.as_view(), name="form-scales"),
+    path("scales/apply/", ApplyScaleView.as_view(), name="form-scale-apply"),
+    path("scales/history/", PatientScaleHistoryView.as_view(), name="form-scale-history"),
     path("templates/", FormTemplateListView.as_view(), name="form-templates"),
     path("templates/<int:pk>/", FormTemplateDetailView.as_view(), name="form-template-detail"),
     path(

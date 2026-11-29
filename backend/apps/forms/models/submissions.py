@@ -66,6 +66,10 @@ class FormSubmission(models.Model):
         related_name="form_submissions_sent",
     )
     submitted_at = models.DateTimeField(null=True, blank=True)
+    # Pontuação de escala padronizada (soma das respostas; não é diagnóstico).
+    score = models.PositiveSmallIntegerField(null=True, blank=True)
+    score_band = models.CharField(max_length=40, blank=True, default="")
+    score_flags = models.JSONField(default=list, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 

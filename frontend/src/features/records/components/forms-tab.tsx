@@ -1,71 +1,18 @@
 "use client";
 
 import React, { useState } from "react";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { FileSpreadsheet, Eye, Plus, Calendar, User, Search, AlertCircle, X, Check } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
+import { FileSpreadsheet, Eye, Calendar, User, Search, AlertCircle, X, Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import {
-  Table,
-  TableHeader,
-  TableBody,
-  TableRow,
-  TableHead,
-  TableCell,
-} from "@/components/ui/table";
-import { SkeletonTable } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/ui/empty-state";
 import { recordWorkspaceService } from "../services/record-workspace.service";
-import { toast } from "sonner";
-
-// Definições de formulários clínicos simulados
-const AVAILABLE_FORMS = [
-  {
-    id: "bai",
-    name: "Inventário de Ansiedade Beck (BAI)",
-    category: "Avaliação Psicométrica",
-    questions: [
-      { id: "q1", label: "Dormência ou formigamento" },
-      { id: "q2", label: "Sensação de calor" },
-      { id: "q3", label: "Tremores nas pernas" },
-      { id: "q4", label: "Incapaz de relaxar" },
-      { id: "q5", label: "Medo de que aconteça o pior" },
-    ],
-    options: [
-      { value: "0", label: "Não incomodou" },
-      { value: "1", label: "Levemente" },
-      { value: "2", label: "Moderadamente" },
-      { value: "3", label: "Gravemente" },
-    ],
-  },
-  {
-    id: "bdi",
-    name: "Inventário de Depressão Beck (BDI)",
-    category: "Avaliação Psicométrica",
-    questions: [
-      { id: "q1", label: "Tristeza ou desânimo" },
-      { id: "q2", label: "Preocupação com o futuro" },
-      { id: "q3", label: "Sentimento de fracasso" },
-      { id: "q4", label: "Falta de satisfação nas coisas" },
-      { id: "q5", label: "Sentimentos de culpa" },
-    ],
-    options: [
-      { value: "0", label: "Ausente" },
-      { value: "1", label: "Leve" },
-      { value: "2", label: "Moderado" },
-      { value: "3", label: "Grave" },
-    ],
-  },
-];
+import { ScalesPanel } from "./scales-panel";
 
 export function FormsTab({ patientId }: { patientId: number }) {
-  const queryClient = useQueryClient();
   const [searchTerm, setSearchTerm] = useState("");
-  const [fillModalOpen, setFillModalOpen] = useState(false);
   const [viewModalOpen, setViewModalOpen] = useState(false);
-  const [selectedForm, setSelectedForm] = useState<typeof AVAILABLE_FORMS[0] | null>(null);
   const [selectedResponse, setSelectedResponse] = useState<any | null>(null);
-  const [answers, setAnswers] = useState<Record<string, string>>({});
 
   // Query das respostas de formulário no backend
   const { data: responses = [], isLoading, isError, refetch } = useQuery({
@@ -73,58 +20,6 @@ export function FormsTab({ patientId }: { patientId: number }) {
     queryFn: () => recordWorkspaceService.listForms(patientId, searchTerm),
     enabled: Number.isFinite(patientId) && patientId > 0,
   });
-
-  // Mutação para enviar nova resposta
-  const submitMutation = useMutation({
-    mutationFn: (payload: any) => recordWorkspaceService.submitForm(patientId, payload),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["records", patientId, "forms"] });
-      toast.success("Formulário preenchido e salvo com sucesso!");
-      setFillModalOpen(false);
-      setAnswers({});
-      setSelectedForm(null);
-    },
-    onError: (err: any) => {
-      toast.error(`Falha ao salvar formulário: ${err.response?.data?.detail || err.message}`);
-    },
-  });
-
-  const handleOpenFill = (formId: string) => {
-    const form = AVAILABLE_FORMS.find((f) => f.id === formId);
-    if (form) {
-      setSelectedForm(form);
-      const initialAnswers: Record<string, string> = {};
-      form.questions.forEach((q) => {
-        initialAnswers[q.id] = "0"; // Valor padrão
-      });
-      setAnswers(initialAnswers);
-      setFillModalOpen(true);
-    }
-  };
-
-  const handleSaveAnswers = () => {
-    if (!selectedForm) return;
-
-    // Calcula a quantidade de respostas
-    const answersCount = Object.keys(answers).length;
-
-    const payload = {
-      form_name: selectedForm.name,
-      category: selectedForm.category,
-      sent_at: new Date().toISOString(),
-      completed_at: new Date().toISOString(),
-      completed_by: "Paciente (Preenchimento assistido)",
-      status: "completed",
-      answers_count: answersCount,
-      form_snapshot: {
-        questions: selectedForm.questions,
-        options: selectedForm.options,
-      },
-      answers: answers,
-    };
-
-    submitMutation.mutate(payload);
-  };
 
   const handleOpenView = (resp: any) => {
     setSelectedResponse(resp);
@@ -156,6 +51,8 @@ export function FormsTab({ patientId }: { patientId: number }) {
 
   return (
     <div className="space-y-4">
+      <ScalesPanel patientId={patientId} />
+
       {/* Barra de Filtros e Busca */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="relative flex-1 max-w-sm">
@@ -169,21 +66,6 @@ export function FormsTab({ patientId }: { patientId: number }) {
           />
         </div>
 
-        {/* Escolha rápida de Formulário */}
-        <div className="flex gap-2">
-          {AVAILABLE_FORMS.map((form) => (
-            <Button
-              key={form.id}
-              size="sm"
-              variant="outline"
-              onClick={() => handleOpenFill(form.id)}
-              leftIcon={<Plus className="h-3 w-3" />}
-              className="text-xs text-muted-foreground hover:text-foreground"
-            >
-              {form.id.toUpperCase()}
-            </Button>
-          ))}
-        </div>
       </div>
 
       {/* Histórico de Respostas */}
@@ -249,67 +131,6 @@ export function FormsTab({ patientId }: { patientId: number }) {
           </div>
         )}
       </div>
-
-      {/* Modal para Responder Formulário */}
-      {fillModalOpen && selectedForm && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
-          <Card className="w-full max-w-lg overflow-hidden shadow-xl animate-in fade-in zoom-in duration-200">
-            <div className="flex items-center justify-between border-b border-border bg-emerald-500/5 px-6 py-4">
-              <div>
-                <h3 className="text-sm font-bold text-foreground">{selectedForm.name}</h3>
-                <p className="text-xs text-muted-foreground">{selectedForm.category}</p>
-              </div>
-              <button
-                onClick={() => setFillModalOpen(false)}
-                className="rounded-full p-1 text-muted-foreground hover:bg-accent hover:text-foreground"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-
-            <div className="max-h-[60vh] overflow-y-auto p-6 space-y-6">
-              {selectedForm.questions.map((q) => (
-                <div key={q.id} className="space-y-3">
-                  <label className="text-xs font-semibold text-foreground">{q.label}</label>
-                  <div className="grid grid-cols-4 gap-2">
-                    {selectedForm.options.map((opt) => {
-                      const active = answers[q.id] === opt.value;
-                      return (
-                        <button
-                          key={opt.value}
-                          type="button"
-                          onClick={() => setAnswers((prev) => ({ ...prev, [q.id]: opt.value }))}
-                          className={`rounded-lg border px-3 py-2 text-xs font-medium transition-all ${
-                            active
-                              ? "border-emerald-500 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
-                              : "border-border hover:bg-accent text-muted-foreground"
-                          }`}
-                        >
-                          {opt.label}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              ))}
-            </div>
-
-            <div className="flex justify-end gap-2 border-t border-border px-6 py-4 bg-muted/40">
-              <Button size="sm" variant="ghost" onClick={() => setFillModalOpen(false)}>
-                Cancelar
-              </Button>
-              <Button
-                size="sm"
-                onClick={handleSaveAnswers}
-                isLoading={submitMutation.isPending}
-                className="bg-emerald-600 hover:bg-emerald-500 text-white"
-              >
-                Salvar Formulário
-              </Button>
-            </div>
-          </Card>
-        </div>
-      )}
 
       {/* Modal para Visualizar Respostas do Formulário */}
       {viewModalOpen && selectedResponse && (

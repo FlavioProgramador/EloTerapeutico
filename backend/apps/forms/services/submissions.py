@@ -123,4 +123,7 @@ def submit_form_submission(*, actor, submission: FormSubmission) -> FormSubmissi
     if submission.status != FormSubmission.Status.DRAFT:
         raise FinalizedSubmissionError("Este formulário já foi finalizado.")
     submission.submit(actor)
+    from apps.forms.services.scales import apply_score
+
+    apply_score(submission)
     return submission

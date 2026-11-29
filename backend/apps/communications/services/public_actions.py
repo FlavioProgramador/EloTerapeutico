@@ -239,6 +239,9 @@ def submit_public_form(
     submission.save(
         update_fields=["status", "submitted_at", "submitted_by", "updated_at"]
     )
+    from apps.forms.services.scales import apply_score
+
+    apply_score(submission)
     token.used_at = now
     token.save(update_fields=["used_at"])
     from .notifications import create_notification
