@@ -26,6 +26,7 @@ RUN apk add --no-cache --virtual .build-deps \
         harfbuzz \
         fribidi \
         fontconfig \
+        font-dejavu \
         libffi \
         openssl
 

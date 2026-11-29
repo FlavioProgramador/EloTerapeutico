@@ -49,7 +49,7 @@ class MFAError(Exception):
         "not_enabled": "A verificação em duas etapas não está ativa.",
         "setup_missing": "Comece a configuração de novo.",
         "invalid_code": "Código inválido ou expirado.",
-        "invalid_password": "Senha incorreta.",
+        "invalid_password": "Senha incorreta.",  # nosec B105
         "invalid_challenge": "A verificação expirou. Entre de novo.",
         "account_unavailable": "Não foi possível entrar com esta conta.",
     }

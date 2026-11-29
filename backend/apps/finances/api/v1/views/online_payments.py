@@ -54,7 +54,7 @@ class PaymentGatewayView(APIView):
     def _payload(self, account: PaymentGatewayAccount | None):
         if account is None:
             return {"provider": "mercadopago", "connected": False, "account_label": "", "webhook_url": "",
-                    "has_webhook_secret": False, "connected_at": None}
+                    "has_webhook_secret": False, "connected_at": None}  # nosec B105
         return {
             "provider": account.provider,
             "connected": bool(account.is_active and account.access_token),

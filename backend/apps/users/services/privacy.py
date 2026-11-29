@@ -27,7 +27,7 @@ logger = logging.getLogger(__name__)
 
 class PrivacyError(Exception):
     MESSAGES = {
-        "invalid_password": "Senha incorreta.",
+        "invalid_password": "Senha incorreta.",  # nosec B105
         "already_pending": "Já existe um pedido de exclusão em análise.",
         "nothing_pending": "Não há pedido de exclusão em análise.",
         "last_login_method": (

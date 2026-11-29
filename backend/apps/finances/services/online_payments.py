@@ -81,10 +81,10 @@ def connect_mercado_pago(*, organization, actor, access_token: str, webhook_secr
     account = PaymentGatewayAccount.objects.filter(organization=organization).first()
     if not token:
         if account is None or not account.access_token:
-            raise ValidationError({"access_token": "Informe o Access Token da sua conta Mercado Pago."})
+            raise ValidationError({"access_token": "Informe o Access Token da sua conta Mercado Pago."})  # nosec B105
         token = account.access_token
     if not token.startswith(("APP_USR-", "TEST-")):
-        raise ValidationError({"access_token": "Use o Access Token (começa com APP_USR-), não a Public Key."})
+        raise ValidationError({"access_token": "Use o Access Token (começa com APP_USR-), não a Public Key."})  # nosec B105
 
     try:
         result = _sdk(token).user().get()
@@ -92,7 +92,7 @@ def connect_mercado_pago(*, organization, actor, access_token: str, webhook_secr
         logger.info("mercadopago_connect_failed", extra={"reason": exc.__class__.__name__})
         raise ValidationError("Não foi possível falar com o Mercado Pago agora. Tente de novo em instantes.") from exc
     if result.get("status") != 200 or not isinstance(result.get("response"), dict):
-        raise ValidationError({"access_token": "O Mercado Pago recusou este Access Token. Confira se copiou o token inteiro."})
+        raise ValidationError({"access_token": "O Mercado Pago recusou este Access Token. Confira se copiou o token inteiro."})  # nosec B105
 
     profile = result["response"]
     label = str(profile.get("nickname") or profile.get("email") or profile.get("id") or "")[:160]
@@ -114,7 +114,7 @@ def connect_mercado_pago(*, organization, actor, access_token: str, webhook_secr
 
 def disconnect(*, organization) -> None:
     PaymentGatewayAccount.objects.filter(organization=organization).update(
-        access_token="",
+        access_token="",  # nosec B106
         webhook_secret="",
         is_active=False,
         updated_at=timezone.now(),
@@ -248,7 +248,7 @@ def payment_page_payload(financial_transaction: FinancialTransaction) -> dict[st
 
 def _public_https(url: str) -> bool:
     parsed = urlparse(url)
-    return parsed.scheme == "https" and (parsed.hostname or "") not in {"localhost", "127.0.0.1", "0.0.0.0"}
+    return parsed.scheme == "https" and (parsed.hostname or "") not in {"localhost", "127.0.0.1", "0.0.0.0"}  # nosec B104
 
 
 def start_checkout(*, financial_transaction: FinancialTransaction, raw_token: str) -> str:

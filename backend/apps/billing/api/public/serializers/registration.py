@@ -59,7 +59,7 @@ class PlanRegistrationSerializer(serializers.Serializer):
             # O e-mail é o confirmado pelo provedor, não o digitado.
             attrs["email"] = identity["email"]
         elif not attrs.get("password") or not attrs.get("password_confirm"):
-            raise serializers.ValidationError({"password": "Informe e confirme a senha."})
+            raise serializers.ValidationError({"password": "Informe e confirme a senha."})  # nosec B105
 
         if not attrs.get("terms_accepted"):
             raise serializers.ValidationError(
@@ -137,14 +137,14 @@ def _pending_invitation_for(raw_token: str, email: str):
         invitation = get_invitation_by_hash(token_hash=hash_invitation_token(raw_token))
     except OrganizationInvitation.DoesNotExist as exc:
         raise serializers.ValidationError(
-            {"invitation_token": "Convite não encontrado. Peça um novo link a quem convidou."}
+            {"invitation_token": "Convite não encontrado. Peça um novo link a quem convidou."}  # nosec B105
         ) from exc
     if (
         invitation.status != OrganizationInvitation.Status.PENDING
         or invitation.expires_at <= timezone.now()
     ):
         raise serializers.ValidationError(
-            {"invitation_token": "Este convite não está mais válido. Peça um novo link a quem convidou."}
+            {"invitation_token": "Este convite não está mais válido. Peça um novo link a quem convidou."}  # nosec B105
         )
     if invitation.email.casefold() != (email or "").strip().casefold():
         raise serializers.ValidationError(
