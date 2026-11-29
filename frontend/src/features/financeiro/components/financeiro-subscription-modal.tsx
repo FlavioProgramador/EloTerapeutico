@@ -49,7 +49,7 @@ export function FinanceiroSubscriptionModal({
       monthly_amount: "",
       due_day: 5,
       preferred_payment_method: "uninformed",
-      reminder_days_before: 0,
+      reminder_days_before: 5,
       notes: "",
     },
   });
@@ -66,7 +66,7 @@ export function FinanceiroSubscriptionModal({
         monthly_amount: "",
         due_day: 5,
         first_due_date: "",
-        reminder_days_before: 0,
+        reminder_days_before: 5,
         preferred_payment_method: "uninformed",
         payment_link: "",
         notes: "",
@@ -178,10 +178,11 @@ export function FinanceiroSubscriptionModal({
               {...form.register("first_due_date")}
             />
             <Input
-              label="Lembrete (dias antes)"
+              label="Cobrar quantos dias antes"
+              hint="A cobrança do mês é criada e o link de pagamento vai por e-mail com essa antecedência."
               type="number"
               min={0}
-              max={30}
+              max={28}
               {...form.register("reminder_days_before", {
                 valueAsNumber: true,
               })}
@@ -189,7 +190,8 @@ export function FinanceiroSubscriptionModal({
           </div>
           <div className="mt-4">
             <Input
-              label="Link de pagamento (opcional)"
+              label="Link fixo de pagamento (opcional)"
+              hint="Só se você não usa o pagamento online do Mercado Pago, que já gera um link por cobrança."
               placeholder="https://..."
               error={form.formState.errors.payment_link?.message}
               {...form.register("payment_link")}

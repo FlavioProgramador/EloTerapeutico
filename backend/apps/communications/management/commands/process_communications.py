@@ -8,6 +8,7 @@ from apps.communications.services import process_due_communications
 from apps.communications.services.scheduled_operations import schedule_operational_automations
 from apps.communications.services.system_notifications import run_scheduled_system_notifications
 from apps.finances.services.online_payments import reconcile_open_payments, reconcile_reversals
+from apps.finances.services.recurring_billing import bill_due_subscriptions
 
 from .schedule_communication_automations import format_counters
 
@@ -49,6 +50,10 @@ class Command(BaseCommand):
                 counters = schedule_operational_automations()
                 self.stdout.write(self.style.SUCCESS(format_counters(counters)))
                 # Avisos do sino (cobranças vencidas, fim do teste); não duplica.
+                # Mensalidades: cobrança do mês e link de pagamento (idempotente).
+                billed = bill_due_subscriptions()
+                if billed:
+                    self.stdout.write(f"Mensalidades cobradas: {billed}.")
                 notices = run_scheduled_system_notifications()
                 self.stdout.write(
                     f"Avisos do sistema: {notices['overdue_charges']} cobrança(s) vencida(s), "

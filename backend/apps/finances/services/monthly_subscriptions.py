@@ -50,13 +50,13 @@ def _resolve_therapist(*, actor, patient, current=None):
     return therapist
 
 
-def create_first_subscription_charge(*, subscription):
-    if not subscription.first_due_date:
-        return None
-    charge, _ = FinancialTransaction.objects.get_or_create(
+def subscription_charge(*, subscription, due_date):
+    """Cobrança da mensalidade para um vencimento. Idempotente: uma por mensalidade e vencimento."""
+
+    return FinancialTransaction.objects.get_or_create(
         organization=subscription.organization,
         subscription=subscription,
-        due_date=subscription.first_due_date,
+        due_date=due_date,
         defaults={
             "therapist": subscription.therapist,
             "patient": subscription.patient,
@@ -69,6 +69,12 @@ def create_first_subscription_charge(*, subscription):
             "description": f"Mensalidade - {subscription.patient.full_name}",
         },
     )
+
+
+def create_first_subscription_charge(*, subscription):
+    if not subscription.first_due_date:
+        return None
+    charge, _ = subscription_charge(subscription=subscription, due_date=subscription.first_due_date)
     return charge
 
 

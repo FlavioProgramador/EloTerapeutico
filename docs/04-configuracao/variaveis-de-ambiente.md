@@ -229,6 +229,7 @@ URL de retorno a cadastrar no provedor: `{FRONTEND_URL}/api/auth/oauth/<google|m
 | `BACKEND_PUBLIC_URL` | Para webhook | vazio | Não | Endereço público HTTPS do backend, usado na URL do webhook e na `notification_url` |
 | `ONLINE_PAYMENTS_RECONCILE_INTERVAL_SECONDS` | Não | `60` | Não | Conferência dos pagamentos em aberto |
 | `ONLINE_PAYMENTS_REVERSALS_INTERVAL_SECONDS` | Não | `21600` | Não | Conferência de estornos e contestações |
+| `RECURRING_BILLING_INTERVAL_SECONDS` | Não | `21600` | Não | Rotina que cria as cobranças das mensalidades e manda o link |
 
 O Access Token de cada organização fica no banco, criptografado, e não em variável de ambiente. Veja [Pagamento online](../05-modulos/financeiro/pagamento-online.md).
 

@@ -108,6 +108,11 @@ export function FinanceiroSubscriptionsPanel({
                   <dd className="font-semibold">
                     {formatDate(subscription.next_billing_date)}
                   </dd>
+                  {subscription.status === "active" && subscription.next_billing_date ? (
+                    <dd className="text-xs text-muted-foreground">
+                      Sai sozinha {subscription.reminder_days_before ?? 5} dia(s) antes, com link por e-mail
+                    </dd>
+                  ) : null}
                 </div>
                 <div>
                   <dt className="text-muted-foreground">Duração</dt>
