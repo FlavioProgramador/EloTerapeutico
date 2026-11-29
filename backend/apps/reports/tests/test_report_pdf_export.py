@@ -37,14 +37,20 @@ REPORT_TITLES = {
 
 
 def pdf_text(content: bytes) -> str:
-    """Texto dos fluxos de página (o fpdf2 comprime com Flate e escreve Latin-1)."""
+    """Texto dos fluxos de página (o fpdf2 comprime com Flate e escreve Latin-1).
+
+    O fluxo é lido inteiro até ``endstream``: cortar o ``\\r`` final na regex
+    quebrava o zlib quando o último byte comprimido era justamente ``\\r``.
+    ``decompressobj`` ignora o fim de linha que sobra depois dos dados.
+    """
 
     chunks = []
-    for match in re.finditer(rb"stream\r?\n(.*?)\r?\nendstream", content, re.S):
+    for match in re.finditer(rb"stream\r?\n(.*?)endstream", content, re.S):
+        raw = match.group(1)
         try:
-            chunks.append(zlib.decompress(match.group(1)))
+            chunks.append(zlib.decompressobj().decompress(raw))
         except zlib.error:
-            chunks.append(match.group(1))
+            chunks.append(raw)
     return b"\n".join(chunks).decode("latin-1")
 
 

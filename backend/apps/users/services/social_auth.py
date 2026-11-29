@@ -99,7 +99,7 @@ def _providers() -> dict[str, ProviderConfig]:
             client_id=getattr(settings, "GOOGLE_OAUTH_CLIENT_ID", ""),
             client_secret=getattr(settings, "GOOGLE_OAUTH_CLIENT_SECRET", ""),
             authorize_url="https://accounts.google.com/o/oauth2/v2/auth",
-            token_url="https://oauth2.googleapis.com/token",  # nosec B105
+            token_url="https://oauth2.googleapis.com/token",  # nosec B105,B106
             jwks_url="https://www.googleapis.com/oauth2/v3/certs",
             scopes=("openid", "email", "profile"),
         ),
