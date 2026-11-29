@@ -33,6 +33,10 @@ class ScheduleBlock(models.Model):
     reason = models.CharField(max_length=20, choices=Reason.choices, default=Reason.OTHER)
     notes = models.CharField(max_length=255, blank=True)
     is_active = models.BooleanField(default=True)
+    # Preenchido nos bloqueios trazidos da agenda pessoal (iCal); a sincronização substitui só esses.
+    calendar_sync = models.ForeignKey(
+        "agenda.CalendarSync", null=True, blank=True, on_delete=models.CASCADE, related_name="busy_blocks"
+    )
     recurrence_rule = models.CharField(max_length=20, blank=True)
     parent_block = models.ForeignKey(
         "self",

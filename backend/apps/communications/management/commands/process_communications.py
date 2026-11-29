@@ -9,6 +9,7 @@ from apps.communications.services.scheduled_operations import schedule_operation
 from apps.communications.services.system_notifications import run_scheduled_system_notifications
 from apps.finances.services.online_payments import reconcile_open_payments, reconcile_reversals
 from apps.finances.services.recurring_billing import bill_due_subscriptions
+from apps.scheduling.services.calendar_sync import import_all as import_all_calendars
 
 from .schedule_communication_automations import format_counters
 
@@ -41,6 +42,8 @@ class Command(BaseCommand):
         last_payments_run = None
         reversals_every = 6 * 60 * 60 if automations_every else 0
         last_reversals_run = None
+        calendars_every = 30 * 60 if automations_every else 0
+        last_calendars_run = None
         while True:
             now = time.monotonic()
             if automations_every and (
@@ -80,6 +83,16 @@ class Command(BaseCommand):
                 if reviewed:
                     self.stdout.write(f"Estornos conferidos: {reviewed} pagamento(s).")
                 last_reversals_run = now
+            if calendars_every and (last_calendars_run is None or now - last_calendars_run >= calendars_every):
+                # Horários ocupados das agendas pessoais conectadas (links iCal).
+                try:
+                    imported = import_all_calendars()
+                except OperationalError:
+                    close_old_connections()
+                    imported = 0
+                if imported:
+                    self.stdout.write(f"Agendas externas atualizadas: {imported}.")
+                last_calendars_run = now
             try:
                 result = process_due_communications(batch_size=options["batch_size"])
             except OperationalError as exc:

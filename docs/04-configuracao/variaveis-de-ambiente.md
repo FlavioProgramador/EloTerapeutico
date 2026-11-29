@@ -144,6 +144,7 @@ Variáveis `NEXT_PUBLIC_*` entram no bundle. Nunca use esse prefixo para tokens,
 | `LIVEKIT_API_SECRET` | Quando ativa | vazio | Sim | Segredo LiveKit |
 | `TELEMEDICINE_REQUIRE_E2EE` | Não | `True` | Não | Exigir E2EE |
 | `TELEMEDICINE_LATE_ENTRY_MINUTES` | Não | `15` | Não | Prazo para o paciente entrar depois do horário; depois disso a sala marca falta |
+| `CALENDAR_IMPORT_INTERVAL_SECONDS` | Não | `1800` | Não | Atualização dos horários ocupados das agendas pessoais (links iCal) |
 | `TELEMEDICINE_JOIN_BEFORE_MINUTES` | Não | `15` | Não | Entrada antes do horário |
 | `TELEMEDICINE_JOIN_AFTER_MINUTES` | Não | `30` | Não | Entrada após o horário |
 | `TELEMEDICINE_PROVIDER_TOKEN_TTL_SECONDS` | Não | `300` | Não | TTL do token do provider |

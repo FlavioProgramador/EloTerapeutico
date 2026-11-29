@@ -1,4 +1,5 @@
 from .appointments import Appointment
+from .calendar_sync import CalendarSync
 from .online_booking import OnlineBookingProfile, OnlineBookingRequest, OnlineBookingWindow
 from .packages import PatientPackage
 from .preferences import AgendaPreferences
@@ -19,6 +20,7 @@ __all__ = [
     "Appointment",
     "AppointmentRecurrence",
     "AppointmentReminder",
+    "CalendarSync",
     "OnlineBookingProfile",
     "OnlineBookingRequest",
     "OnlineBookingWindow",

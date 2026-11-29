@@ -5,6 +5,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
   CalendarDays,
   CalendarPlus,
+  CalendarSync,
   Hourglass,
   LockKeyhole,
   Package,
@@ -20,6 +21,7 @@ import { useAgendaSettings } from "../hooks/use-agenda";
 import { AgendaCalendarPanel, type AgendaView } from "./agenda-calendar-panel";
 import { AgendaPreferencesModal } from "./agenda-preferences-modal";
 import { AppointmentModal } from "./appointment-modal";
+import { CalendarSyncPanel } from "./calendar-sync-panel";
 import { OnlineBookingPanel } from "./online-booking-panel";
 import { PackagesPanel } from "./packages-panel";
 import { RecurrencesPanel } from "./recurrences-panel";
@@ -28,7 +30,7 @@ import { TelemedicinePanel } from "./telemedicine-panel";
 import { WaitlistPanel } from "./waitlist-panel";
 import { toDateInput } from "../lib/calendar.mjs";
 
-export type AgendaTab = "agenda" | "waitlist" | "booking" | "recurrences" | "packages" | "telemedicine";
+export type AgendaTab = "agenda" | "waitlist" | "booking" | "calendars" | "recurrences" | "packages" | "telemedicine";
 
 const tabs = [
   {
@@ -48,6 +50,12 @@ const tabs = [
     label: "Agendamento online",
     href: "/dashboard/agenda/agendamento-online",
     icon: CalendarPlus,
+  },
+  {
+    id: "calendars" as const,
+    label: "Calendários",
+    href: "/dashboard/agenda/calendarios",
+    icon: CalendarSync,
   },
   {
     id: "recurrences" as const,
@@ -83,6 +91,7 @@ export function AgendaWorkspace({
     if (pathname.endsWith("/atendimento-online")) return "telemedicine";
     if (pathname.endsWith("/lista-de-espera")) return "waitlist";
     if (pathname.endsWith("/agendamento-online")) return "booking";
+    if (pathname.endsWith("/calendarios")) return "calendars";
     return initialTab;
   }, [initialTab, pathname]);
 
@@ -188,6 +197,7 @@ export function AgendaWorkspace({
       {tab === "telemedicine" && <TelemedicinePanel />}
       {tab === "waitlist" && <WaitlistPanel />}
       {tab === "booking" && <OnlineBookingPanel />}
+      {tab === "calendars" && <CalendarSyncPanel />}
 
       <AppointmentModal
         open={appointmentOpen}

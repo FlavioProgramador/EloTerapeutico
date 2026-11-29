@@ -51,13 +51,19 @@ class Slot:
 # --- Perfil ---------------------------------------------------------------------
 
 
-def profile_timezone(profile: OnlineBookingProfile) -> ZoneInfo:
-    practice = getattr(profile.therapist, "practice_settings", None)
+def profile_timezone_for(therapist) -> ZoneInfo:
+    """Fuso do consultório do terapeuta (configurações), ou o do sistema."""
+
+    practice = getattr(therapist, "practice_settings", None)
     name = getattr(practice, "timezone", "") or settings.TIME_ZONE
     try:
         return ZoneInfo(name)
     except Exception:  # fuso inválido salvo nas configurações
         return ZoneInfo(settings.TIME_ZONE)
+
+
+def profile_timezone(profile: OnlineBookingProfile) -> ZoneInfo:
+    return profile_timezone_for(profile.therapist)
 
 
 def can_offer_booking(*, organization, user) -> bool:
