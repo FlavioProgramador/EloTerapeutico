@@ -1,4 +1,4 @@
-import { CheckCircle2, Plus, ReceiptText, XCircle } from "lucide-react";
+import { CheckCircle2, FileSpreadsheet, Plus, ReceiptText, XCircle } from "lucide-react";
 
 import { Badge, getTransactionStatusVariant } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -28,6 +28,8 @@ interface Props {
   onDelete?: (id: number) => void;
   onRefund?: (id: number) => void;
   onPaymentLink?: (id: number) => void;
+  onReceipt?: (id: number) => void;
+  onCarneLeao?: () => void;
   onGenerateCharges?: () => void;
   onNewCharge?: () => void;
   actionPending?: boolean;
@@ -45,6 +47,8 @@ export function FinanceiroTransactionsPanel({
   onDelete,
   onRefund,
   onPaymentLink,
+  onReceipt,
+  onCarneLeao,
   onGenerateCharges,
   onNewCharge,
   actionPending,
@@ -71,6 +75,16 @@ export function FinanceiroTransactionsPanel({
               leftIcon={<ReceiptText className="h-4 w-4" />}
             >
               Gerar cobranças do mês
+            </Button>
+          )}
+          {isIncome && onCarneLeao && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={onCarneLeao}
+              leftIcon={<FileSpreadsheet className="h-4 w-4" />}
+            >
+              Carnê-Leão
             </Button>
           )}
           {isIncome && onNewCharge && (
@@ -189,6 +203,7 @@ export function FinanceiroTransactionsPanel({
                         onDelete={onDelete}
                         onRefund={onRefund}
                         onPaymentLink={onPaymentLink}
+                        onReceipt={onReceipt}
                       />
                     </div>
                   </td>

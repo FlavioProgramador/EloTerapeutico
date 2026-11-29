@@ -17,10 +17,14 @@ import { FinanceiroTransactionsPanel } from "./components/financeiro-transaction
 import { useFinanceiroPage } from "./hooks/use-financeiro-page";
 import { OnlinePaymentsCard } from "./components/online-payments-card";
 import { PaymentLinkModal } from "./components/payment-link-modal";
+import { CarneLeaoModal } from "./components/carne-leao-modal";
+import { useDownloadReceipt } from "./hooks/use-receipts";
 
 export function FinanceiroDashboard() {
   const page = useFinanceiroPage();
   const [linkFor, setLinkFor] = useState<FinancialTransaction | null>(null);
+  const [carneLeaoOpen, setCarneLeaoOpen] = useState(false);
+  const receipt = useDownloadReceipt();
   const newLaunch = () =>
     page.setModal(
       page.tab === "subscriptions" ? "subscription" : "transaction",
@@ -137,6 +141,8 @@ export function FinanceiroDashboard() {
             const tx = page.visibleTransactions.find((t) => t.id === id);
             if (tx) setLinkFor(tx);
           }}
+          onReceipt={(id) => receipt.mutate(id)}
+          onCarneLeao={page.tab === "income" ? () => setCarneLeaoOpen(true) : undefined}
           onEdit={(id) => {
             const tx = page.visibleTransactions.find((t) => t.id === id);
             if (!tx) return;
@@ -159,6 +165,7 @@ export function FinanceiroDashboard() {
         </div>
       )}
       <PaymentLinkModal transaction={linkFor} onClose={() => setLinkFor(null)} />
+      <CarneLeaoModal open={carneLeaoOpen} onClose={() => setCarneLeaoOpen(false)} />
 
       <FinanceiroTransactionModal
         open={page.modal === "transaction"}

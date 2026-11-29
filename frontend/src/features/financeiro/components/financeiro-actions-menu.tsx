@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  FileText,
   MoreHorizontal,
   Trash2,
   Undo,
@@ -29,6 +30,7 @@ interface Props {
   onRefund?: (id: number) => void;
   /** Só aparece em receitas em aberto com paciente. */
   onPaymentLink?: (id: number) => void;
+  onReceipt?: (id: number) => void;
 }
 
 export function FinanceiroActionsMenu({
@@ -39,6 +41,7 @@ export function FinanceiroActionsMenu({
   onDelete,
   onRefund,
   onPaymentLink,
+  onReceipt,
 }: Props) {
   const triggerRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -180,6 +183,20 @@ export function FinanceiroActionsMenu({
                 onClick={() => run(() => onPaymentLink(transaction.id))}
               >
                 <Link2 className="h-4 w-4" /> Link de pagamento
+              </button>
+            )}
+
+          {transaction.status === "paid" &&
+            transaction.type === "income" &&
+            transaction.patient &&
+            onReceipt && (
+              <button
+                type="button"
+                role="menuitem"
+                className={itemClass}
+                onClick={() => run(() => onReceipt(transaction.id))}
+              >
+                <FileText className="h-4 w-4" /> Recibo (PDF)
               </button>
             )}
 

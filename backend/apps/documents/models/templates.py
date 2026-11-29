@@ -27,6 +27,7 @@ class DocumentTemplate(models.Model):
         REFERRAL = "referral", "Encaminhamento"
         CERTIFICATE = "certificate", "Atestado"
         CONSENT = "consent", "Termo de consentimento"
+        RECEIPT = "receipt", "Recibo"
         OTHER = "other", "Outro"
 
     public_id = models.UUIDField(default=uuid4, unique=True, editable=False, db_index=True)
