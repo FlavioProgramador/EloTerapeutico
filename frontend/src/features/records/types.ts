@@ -1,6 +1,7 @@
 import type { Patient } from "@/types";
 
 export type RecordTab =
+  | "plan"
   | "evolutions"
   | "appointments"
   | "documents"

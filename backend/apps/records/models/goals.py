@@ -100,3 +100,50 @@ class TreatmentGoal(ClinicalTenantModel):
         self.status = self.Status.ARCHIVED
         self.archived_at = timezone.now()
         self.save(update_fields=["status", "archived_at", "updated_at"])
+
+
+class GoalProgressUpdate(ClinicalTenantModel):
+    """Acompanhamento de uma meta: progresso e nota de uma sessão ou reavaliação.
+
+    Guarda o histórico que dá a linha do tempo do plano; ``TreatmentGoal.progress``
+    fica sempre com o valor do registro mais recente.
+    """
+
+    organization = models.ForeignKey(
+        "organizations.Organization",
+        on_delete=models.PROTECT,
+        related_name="records_goalprogress_items",
+        db_index=True,
+    )
+    patient = models.ForeignKey("patients.Patient", on_delete=models.PROTECT, related_name="goal_progress_updates")
+    goal = models.ForeignKey(TreatmentGoal, on_delete=models.CASCADE, related_name="progress_updates")
+    evolution = models.ForeignKey(
+        "records.Evolution",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="goal_progress_updates",
+    )
+    progress = models.PositiveSmallIntegerField(validators=[MinValueValidator(0), MaxValueValidator(100)])
+    note = EncryptedTextField(blank=True, default="")
+    recorded_on = models.DateField(default=timezone.localdate)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="goal_progress_updates_created",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["recorded_on", "created_at"]
+        indexes = [models.Index(fields=["goal", "recorded_on"], name="goal_progress_goal_idx")]
+
+    def clean(self):
+        super().clean()
+        if self.goal_id and (self.goal.patient_id != self.patient_id or self.goal.organization_id != self.organization_id):
+            raise ValidationError({"goal": "A meta pertence a outro paciente."})
+        evolution = self.evolution if self.evolution_id else None
+        if evolution is not None and (
+            evolution.patient_id != self.patient_id or evolution.organization_id != self.organization_id
+        ):
+            raise ValidationError({"evolution": "A evolução pertence a outro paciente."})

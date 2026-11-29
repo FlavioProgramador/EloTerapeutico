@@ -1,6 +1,6 @@
 "use client";
 
-import { Calendar, FileDown, FileSpreadsheet, FolderOpen, History } from "lucide-react";
+import { Calendar, FileDown, FileSpreadsheet, FolderOpen, History, Target } from "lucide-react";
 
 import { SegmentedTabs } from "@/components/ui/segmented-tabs";
 import type { RecordTab } from "../types";
@@ -13,6 +13,7 @@ interface RecordTabsNavProps {
 const tabs: Array<{ id: RecordTab; label: string; icon: typeof History }> = [
   { id: "appointments", label: "Consultas", icon: Calendar },
   { id: "evolutions", label: "Evoluções", icon: History },
+  { id: "plan", label: "Plano terapêutico", icon: Target },
   { id: "documents", label: "Arquivos", icon: FolderOpen },
   { id: "forms", label: "Formulários", icon: FileSpreadsheet },
   { id: "exports", label: "Exportações", icon: FileDown },

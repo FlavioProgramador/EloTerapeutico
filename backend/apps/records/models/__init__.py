@@ -8,7 +8,7 @@ from .evolution import Evolution
 from .evolution_clinical_data import EvolutionClinicalData
 from .exports import ClinicalExport
 from .forms import ClinicalFormResponse
-from .goals import TreatmentGoal
+from .goals import GoalProgressUpdate, TreatmentGoal
 from .paths import (
     clinical_document_path,
     clinical_document_quarantine_path,
@@ -28,6 +28,7 @@ __all__ = [
     "EvolutionClinicalData",
     "EvolutionVersion",
     "TreatmentGoal",
+    "GoalProgressUpdate",
     "clinical_document_path",
     "clinical_document_quarantine_path",
     "clinical_export_path",

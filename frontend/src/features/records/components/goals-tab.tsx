@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, useId } from "react";
+import { useMemo, useState, useId, type ReactNode } from "react";
 import {
   Archive,
   ArrowDown,
@@ -37,6 +37,10 @@ interface GoalsTabProps {
   onCreate: (payload: Partial<TreatmentGoal>) => Promise<void>;
   onUpdate: (id: number, payload: Partial<TreatmentGoal>) => Promise<void>;
   onArchive: (id: number) => Promise<void>;
+  /** Abre o registro de acompanhamento (sessão a sessão) de uma meta. */
+  onRecordProgress?: (goal: TreatmentGoal) => void;
+  /** Ações extras ao lado de "Nova meta" (ex.: resumo do plano). */
+  headerActions?: ReactNode;
 }
 
 const emptyGoal: Partial<TreatmentGoal> = {
@@ -82,6 +86,8 @@ export function GoalsTab({
   onCreate,
   onUpdate,
   onArchive,
+  onRecordProgress,
+  headerActions,
 }: GoalsTabProps) {
   const confirm = useConfirm();
   const [modalOpen, setModalOpen] = useState(false);
@@ -224,14 +230,17 @@ export function GoalsTab({
                 Objetivos, estratégias, prioridade e progresso do acompanhamento.
               </p>
             </div>
-            <Button
-              size="sm"
-              onClick={openCreate}
-              leftIcon={<Plus className="h-4 w-4" />}
-              className="bg-emerald-500 text-emerald-950 hover:bg-emerald-400"
-            >
-              Nova meta
-            </Button>
+            <div className="flex flex-wrap gap-2">
+              {headerActions}
+              <Button
+                size="sm"
+                onClick={openCreate}
+                leftIcon={<Plus className="h-4 w-4" />}
+                className="bg-emerald-500 text-emerald-950 hover:bg-emerald-400"
+              >
+                Nova meta
+              </Button>
+            </div>
           </header>
 
           {visibleGoals.length === 0 ? (
@@ -328,6 +337,15 @@ export function GoalsTab({
                   </div>
 
                   <div className="mt-3 flex flex-wrap gap-2 pl-12">
+                    {onRecordProgress && goal.status !== "completed" && goal.status !== "archived" && (
+                      <Button
+                        size="sm"
+                        onClick={() => onRecordProgress(goal)}
+                        leftIcon={<Target className="h-3.5 w-3.5" />}
+                      >
+                        Registrar acompanhamento
+                      </Button>
+                    )}
                     {goal.status !== "completed" && (
                       <Button
                         size="sm"
