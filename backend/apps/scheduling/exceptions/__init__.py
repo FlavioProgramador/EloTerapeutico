@@ -1,6 +1,6 @@
 """Exceções de domínio de scheduling."""
 
-from apps.core.exceptions.public import PublicError
+from apps.core.public_errors import PublicError
 
 
 class SchedulingDomainError(PublicError):

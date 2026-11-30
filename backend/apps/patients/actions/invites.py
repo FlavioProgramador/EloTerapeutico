@@ -10,7 +10,7 @@ from rest_framework.response import Response
 from apps.audit.models import AuditLog
 from apps.audit.services import log_access
 from apps.communications.services import CommunicationBlocked
-from apps.core.exceptions.public import public_message
+from apps.core.public_errors import public_message
 
 from ..models import Patient
 from ..services.registration import (

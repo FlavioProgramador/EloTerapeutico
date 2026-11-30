@@ -11,7 +11,7 @@ from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from apps.core.exceptions.public import public_message
+from apps.core.public_errors import public_message
 from apps.core.ratelimit import client_ip_key
 from apps.organizations.models import (
     Organization,

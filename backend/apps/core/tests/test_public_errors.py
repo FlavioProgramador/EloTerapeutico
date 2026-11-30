@@ -2,7 +2,7 @@
 
 from django.core.exceptions import PermissionDenied, ValidationError
 
-from apps.core.exceptions.public import (
+from apps.core.public_errors import (
     DEFAULT_PUBLIC_MESSAGE,
     PublicError,
     PublicPermissionDenied,

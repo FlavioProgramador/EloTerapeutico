@@ -2,7 +2,7 @@
 
 from rest_framework.exceptions import APIException
 
-from apps.core.exceptions.public import PublicError
+from apps.core.public_errors import PublicError
 
 
 class OrganizationContextRequiredError(APIException):

@@ -7,7 +7,7 @@ from rest_framework.response import Response
 
 from apps.audit.models import AuditLog
 from apps.audit.services import log_access
-from apps.core.exceptions.public import public_message
+from apps.core.public_errors import public_message
 from apps.scheduling.api.filters import RecurrenceFilter
 from apps.scheduling.api.serializers import (
     AppointmentDetailSerializer,

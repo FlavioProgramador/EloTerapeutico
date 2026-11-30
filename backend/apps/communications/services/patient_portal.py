@@ -20,7 +20,7 @@ from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 from django.utils import timezone
 
-from apps.core.exceptions.public import PublicPermissionDenied
+from apps.core.public_errors import PublicPermissionDenied
 
 from ..models import PatientPortalAccess, PublicCommunicationActionToken
 from ..models.portal import hash_token

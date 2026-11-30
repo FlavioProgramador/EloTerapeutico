@@ -145,14 +145,14 @@ def validate_link(source: Path, raw_target: str) -> str | None:
     return None
 
 
-def validate_secrets(path: Path, text: str) -> list[str]:
+def find_unsafe_examples(path: Path, text: str) -> list[str]:
     errors: list[str] = []
     for token_pattern in TOKEN_PATTERNS:
         if token_pattern.search(text):
             errors.append(f"{path.relative_to(ROOT)}: padrão de token potencialmente real")
 
     for match in SECRET_ASSIGNMENT.finditer(text):
-        _name, value = match.groups()
+        name, value = match.groups()
         normalized = value.strip().lower()
         if not normalized:
             continue
@@ -160,8 +160,9 @@ def validate_secrets(path: Path, text: str) -> list[str]:
             continue
         if len(value) >= 20:
             line = text.count("\n", 0, match.start()) + 1
-            # Só arquivo e linha: nem o nome nem o valor suspeito vão para a saída do CI.
-            errors.append(f"{path.relative_to(ROOT)}:{line}: valor parece segredo real; use placeholder")
+            errors.append(
+                f"{path.relative_to(ROOT)}:{line}: valor de {name} parece segredo real; use placeholder"
+            )
     return errors
 
 
@@ -443,12 +444,12 @@ def main() -> int:
                 line = text.count("\n", 0, match.start()) + 1
                 errors.append(f"{relative}:{line}: {problem}")
 
-        errors.extend(validate_secrets(path, text))
+        errors.extend(find_unsafe_examples(path, text))
 
     env_paths = [ROOT / ".env.example", ROOT / "backend/.env.example", ROOT / "frontend/.env.example"]
     for env_path in env_paths:
         if env_path.exists():
-            errors.extend(validate_secrets(env_path, env_path.read_text(encoding="utf-8")))
+            errors.extend(find_unsafe_examples(env_path, env_path.read_text(encoding="utf-8")))
 
     services = parse_compose_services()
     if not services:

@@ -7,7 +7,7 @@ from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import IntegrityError, transaction
 from django.utils import timezone
 
-from apps.core.exceptions.public import PublicPermissionDenied
+from apps.core.public_errors import PublicPermissionDenied
 from apps.organizations.models import OrganizationMembership
 from apps.organizations.permissions import has_capability
 

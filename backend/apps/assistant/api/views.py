@@ -31,7 +31,7 @@ from apps.assistant.services.providers import (
     AssistantUnavailable,
     provider_config,
 )
-from apps.core.exceptions.public import public_message
+from apps.core.public_errors import public_message
 from apps.organizations.services.tenant_context import ensure_request_organization
 
 

@@ -5,7 +5,7 @@ from django.core.exceptions import PermissionDenied
 from django.utils import timezone
 
 from apps.billing.services.entitlements import get_entitlement, has_admin_bypass
-from apps.core.exceptions.public import PublicPermissionDenied
+from apps.core.public_errors import PublicPermissionDenied
 
 from ..models import Communication, CommunicationAutomation, CommunicationPlanEntitlement, CommunicationTemplate
 from .privacy import CommunicationLimitExceeded

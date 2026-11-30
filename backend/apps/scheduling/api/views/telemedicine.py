@@ -13,7 +13,7 @@ from rest_framework.views import APIView
 from apps.audit.models import AuditLog
 from apps.audit.services import log_access
 from apps.communications.services import CommunicationBlocked
-from apps.core.exceptions.public import public_message
+from apps.core.public_errors import public_message
 from apps.core.ratelimit import client_ip_key
 from apps.organizations.services.tenant_context import ensure_request_organization
 from apps.scheduling.api.v1.serializers import (

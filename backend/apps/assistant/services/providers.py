@@ -21,7 +21,7 @@ from dataclasses import dataclass, field
 import httpx
 from django.conf import settings
 
-from apps.core.exceptions.public import PublicError
+from apps.core.public_errors import PublicError
 
 logger = logging.getLogger(__name__)
 
