@@ -25,6 +25,7 @@ from .views import (
     WaitlistEntryViewSet,
 )
 from .views.calendar_sync import CalendarSyncView
+from .views.catalogs import BookingSuggestionView, HealthInsuranceViewSet, ServiceTypeViewSet
 
 router = DefaultRouter()
 router.register(r"appointments", AppointmentViewSet, basename="appointment")
@@ -39,12 +40,15 @@ router.register(r"patient-packages", PatientPackageViewSet, basename="patient-pa
 router.register(r"package-sessions", PackageSessionViewSet, basename="package-session")
 router.register(r"telemedicine", TelemedicineRoomViewSet, basename="telemedicine")
 router.register(r"reminders", AppointmentReminderViewSet, basename="appointment-reminder")
+router.register(r"service-types", ServiceTypeViewSet, basename="service-type")
+router.register(r"insurances", HealthInsuranceViewSet, basename="insurance")
 router.register(r"waitlist", WaitlistEntryViewSet, basename="waitlist")
 router.register(r"online-booking/requests", OnlineBookingRequestViewSet, basename="online-booking-request")
 
 urlpatterns = [
     path("agenda-settings/", AgendaSettingsView.as_view(), name="agenda-settings"),
     path("online-booking/profile/", OnlineBookingProfileView.as_view(), name="online-booking-profile"),
+    path("booking-suggestion/", BookingSuggestionView.as_view(), name="booking-suggestion"),
     path("calendar-sync/", CalendarSyncView.as_view(), name="calendar-sync"),
     path(
         "telemedicine/operational-metrics/",

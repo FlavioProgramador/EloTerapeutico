@@ -15,6 +15,7 @@ from .summary import PackageSessionSerializer
 
 def _validation_detail(exc: DjangoValidationError):
     return getattr(exc, "message_dict", None) or getattr(exc, "messages", [str(exc)])
+from apps.scheduling.selectors.resources import rooms_for
 
 
 class PatientPackageSerializer(serializers.ModelSerializer):
@@ -96,7 +97,7 @@ class PatientPackageSerializer(serializers.ModelSerializer):
         if membership and membership.role == OrganizationMembership.Role.THERAPIST:
             patients = patients.filter(therapist=request.user)
             therapists = therapists.filter(pk=request.user.pk)
-            rooms = rooms.filter(therapist=request.user)
+            rooms = rooms_for(request.user, rooms)
         self.fields["patient"].queryset = patients
         self.fields["therapist"].queryset = therapists
         self.fields["room"].queryset = rooms

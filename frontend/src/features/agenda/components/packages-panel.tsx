@@ -463,7 +463,7 @@ function CreatePackageModal({
                   className={fieldClass}
                 >
                   <option value="">Sem sala</option>
-                  {rooms.map((room) => (
+                  {rooms.filter((room) => room.is_active && !room.is_virtual).map((room) => (
                     <option key={room.id} value={room.id}>
                       {room.name}
                     </option>

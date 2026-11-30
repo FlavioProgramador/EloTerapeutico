@@ -1,5 +1,7 @@
 """QuerySets de recursos auxiliares de scheduling."""
 
+from django.db.models import Q
+
 from apps.scheduling.models import (
     AppointmentRecurrence,
     AppointmentReminder,
@@ -17,6 +19,13 @@ def schedule_blocks_queryset():
 
 def rooms_queryset():
     return Room.objects.select_related("therapist")
+
+
+def rooms_for(therapist, queryset=None):
+    """Salas que o profissional pode usar: as dele e as da clínica."""
+
+    queryset = rooms_queryset() if queryset is None else queryset
+    return queryset.filter(Q(therapist=therapist) | Q(therapist__isnull=True))
 
 
 def patient_packages_queryset():

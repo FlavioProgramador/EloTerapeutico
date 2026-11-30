@@ -11,7 +11,9 @@ from apps.organizations.models import OrganizationMembership
 from apps.organizations.selectors.clinic import get_clinic_profile, holidays_on
 from apps.patients.models import Patient
 from apps.scheduling.models import Appointment, AppointmentRecurrence, PatientPackage, Room
+from apps.scheduling.selectors.resources import rooms_for
 from apps.scheduling.services import create_appointment, update_appointment
+from apps.scheduling.services.catalogs import default_service_type
 from apps.scheduling.services.recurrences import recurrence_dates
 from apps.users.models import PracticeSettings, WorkingHours
 
@@ -62,7 +64,7 @@ class TenantRelationQuerysetMixin:
 
         if membership and membership.role == OrganizationMembership.Role.THERAPIST:
             patients = patients.filter(therapist=request.user)
-            rooms = rooms.filter(therapist=request.user)
+            rooms = rooms_for(request.user, rooms)
             packages = packages.filter(therapist=request.user)
             therapists = therapists.filter(pk=request.user.pk)
 
@@ -169,6 +171,18 @@ class AppointmentValidationMixin(TenantRelationQuerysetMixin):
         extra = f" e mais {len(found) - 5}" if len(found) > 5 else ""
         return f"Cai em feriado: {names}{extra}."
 
+    @staticmethod
+    def _resolve_service_type(attrs, organization):
+        """O cadastro define o código; só o código cai no cadastro padrão dele."""
+
+        service_type = attrs.get("service_type")
+        if service_type is not None:
+            if service_type.organization_id != organization.pk:
+                raise serializers.ValidationError({"service_type": "Tipo de atendimento inválido."})
+            attrs["appointment_type"] = service_type.kind
+        elif "appointment_type" in attrs:
+            attrs["service_type"] = default_service_type(organization, attrs["appointment_type"])
+
     def _validate_business_rules(self, attrs):
         request = self.context["request"]
         organization = getattr(request, "organization", None)
@@ -219,9 +233,12 @@ class AppointmentValidationMixin(TenantRelationQuerysetMixin):
             raise serializers.ValidationError(
                 {"start_time": f"O agendamento exige {practice.minimum_booking_notice_hours}h de antecedência."}
             )
-        if modality == Appointment.Modality.ONLINE and room:
+        self._resolve_service_type(attrs, organization)
+        if modality == Appointment.Modality.ONLINE and room and not room.is_virtual:
             raise serializers.ValidationError({"room": "Consultas online não utilizam sala física."})
-        if room and room.therapist_id != therapist.id:
+        if modality == Appointment.Modality.IN_PERSON and room and room.is_virtual:
+            raise serializers.ValidationError({"room": "Sala virtual é só para sessões online."})
+        if room and room.therapist_id not in (None, therapist.id):
             raise serializers.ValidationError({"room": "A sala não pertence ao profissional selecionado."})
 
         confirmed = attrs.pop("confirm_alerts", False)
@@ -295,6 +312,7 @@ class AppointmentCreateSerializer(AppointmentValidationMixin, serializers.ModelS
             "end_time",
             "modality",
             "appointment_type",
+            "service_type",
             "room",
             "session_value",
             "notes",
@@ -371,6 +389,7 @@ class AppointmentUpdateSerializer(AppointmentValidationMixin, serializers.ModelS
             "end_time",
             "modality",
             "appointment_type",
+            "service_type",
             "room",
             "session_value",
             "notes",

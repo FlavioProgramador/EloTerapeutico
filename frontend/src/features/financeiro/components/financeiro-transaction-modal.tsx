@@ -28,6 +28,7 @@ import {
   transactionSchema,
   type TransactionFormData,
 } from "../schemas/transaction.schemas";
+import { useCatalog } from "@/features/settings/catalogs";
 import { PatientCombobox } from "@/features/patients/components/patient-combobox";
 import { todayISO } from "@/lib/utils";
 
@@ -74,6 +75,11 @@ export function FinanceiroTransactionModal({
   const dueDate = useWatch({ control: form.control, name: "due_date" });
   const description = useWatch({ control: form.control, name: "description" });
   const paymentMethodId = useId();
+  const categoryId = useId();
+  const supplierId = useId();
+  const keep = (item: { id: number; is_active: boolean }, current?: number | null) => item.is_active || item.id === current;
+  const categories = (useCatalog("categories", open).data ?? []).filter((item) => keep(item, transaction?.expense_category));
+  const suppliers = (useCatalog("suppliers", open).data ?? []).filter((item) => keep(item, transaction?.supplier));
   const amountValue = parseMoney(amountText ?? "");
   const canSubmit = Boolean(amountValue && amountValue > 0 && description?.trim() && dueDate);
   const categoryOptions = (
@@ -84,10 +90,7 @@ export function FinanceiroTransactionModal({
           { value: "material", label: "Material" },
           { value: "other", label: "Outros" },
         ]
-      : [
-          { value: "material", label: "Material" },
-          { value: "other", label: "Outros" },
-        ]
+      : []
   ) as Array<{ value: TransactionFormData["category"]; label: string }>;
 
   useEffect(() => {
@@ -95,6 +98,8 @@ export function FinanceiroTransactionModal({
       form.reset({
         type: transaction.type,
         category: transaction.category,
+        expense_category: transaction.expense_category ? String(transaction.expense_category) : "",
+        supplier: transaction.supplier ? String(transaction.supplier) : "",
         amount: toInputMoney(transaction.amount),
         status: transaction.status,
         due_date: transaction.due_date,
@@ -110,6 +115,8 @@ export function FinanceiroTransactionModal({
       form.reset({
         type: mode,
         category: mode === "income" ? "session" : "other",
+        expense_category: "",
+        supplier: "",
         amount: "",
         status: "pending",
         due_date: today,
@@ -129,6 +136,8 @@ export function FinanceiroTransactionModal({
     run(
       {
         ...data,
+        expense_category: data.type === "expense" && data.expense_category ? Number(data.expense_category) : null,
+        supplier: data.type === "expense" && data.supplier ? Number(data.supplier) : null,
         amount: Number(toApiMoney(data.amount)),
         patient: data.patient ? Number(data.patient) : undefined,
         appointment: data.appointment ? Number(data.appointment) : undefined,
@@ -157,7 +166,7 @@ export function FinanceiroTransactionModal({
             value={formType}
             onChange={(next) => {
               form.setValue("type", next, { shouldDirty: true });
-              if (next === "expense" && (category === "session" || category === "subscription")) {
+              if (next === "expense") {
                 form.setValue("category", "other");
               }
               if (next === "expense") form.setValue("patient", "");
@@ -179,6 +188,44 @@ export function FinanceiroTransactionModal({
               },
             ]}
           />
+          {formType === "expense" ? (
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="grid content-start gap-1.5">
+                <label htmlFor={categoryId} className="text-sm font-medium text-foreground">Categoria</label>
+                <select id={categoryId} className={fieldSelectClass} {...form.register("expense_category")}>
+                  <option value="">Sem categoria</option>
+                  {categories.map((item) => (
+                    <option key={item.id} value={item.id}>
+                      {item.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="grid content-start gap-1.5">
+                <label htmlFor={supplierId} className="text-sm font-medium text-foreground">Fornecedor</label>
+                <select
+                  id={supplierId}
+                  className={fieldSelectClass}
+                  {...form.register("supplier", {
+                    onChange: (event) => {
+                      // A categoria habitual do fornecedor entra se nenhuma foi escolhida.
+                      const picked = suppliers.find((item) => String(item.id) === event.target.value);
+                      if (picked?.category && !form.getValues("expense_category")) {
+                        form.setValue("expense_category", String(picked.category));
+                      }
+                    },
+                  })}
+                >
+                  <option value="">Sem fornecedor</option>
+                  {suppliers.map((item) => (
+                    <option key={item.id} value={item.id}>
+                      {item.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+          ) : (
           <div className="grid content-start gap-1.5">
             <span className="text-sm font-medium text-foreground">Categoria</span>
             <ChipGroup
@@ -188,6 +235,7 @@ export function FinanceiroTransactionModal({
               options={categoryOptions}
             />
           </div>
+          )}
         </FormSection>
 
         <FormSection step={2} title="Valor e vencimento">

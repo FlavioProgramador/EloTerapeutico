@@ -19,9 +19,11 @@ export const transactionSchema = z.object({
   }),
   type: z.enum(["income", "expense"], "Tipo é obrigatório."),
   category: z.enum(
-    ["session", "subscription", "material", "refund", "other"],
+    ["session", "subscription", "material", "rent", "utilities", "taxes", "software", "marketing", "services", "refund", "other"],
     "Categoria é obrigatória.",
   ),
+  expense_category: z.string().optional(),
+  supplier: z.string().optional(),
   status: z.enum(["pending", "paid", "overdue", "cancelled"]),
   due_date: z
     .string()

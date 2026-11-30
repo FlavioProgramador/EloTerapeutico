@@ -17,3 +17,9 @@ Base canônica: `/api/v1/finances/`.
 - `/generate-monthly-charges/`.
 
 O nome visual continua “Financeiro”, mas consumidores HTTP devem usar `finances`.
+
+## Cadastros
+
+- `expense-categories/` e `suppliers/`: CRUD.
+- `suppliers/{id}/bank/`: GET/PATCH dos dados bancários, só para quem gere o financeiro.
+

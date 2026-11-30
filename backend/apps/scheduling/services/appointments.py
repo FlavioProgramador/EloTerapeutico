@@ -23,6 +23,7 @@ from apps.scheduling.models import (
     PatientPackage,
     TelemedicineRoom,
 )
+from apps.scheduling.services.catalogs import default_service_type
 from apps.scheduling.services.packages import (
     release_package_session,
     sync_package_session_status,
@@ -103,6 +104,10 @@ def create_appointment(*, actor, validated_data: dict) -> Appointment:
         raise ValidationError({"organization": "Organização ativa obrigatória."})
 
     allowed = validated_data.pop("allowed_conflicts", frozenset())
+    if not validated_data.get("service_type"):
+        validated_data["service_type"] = default_service_type(
+            organization, validated_data.get("appointment_type", Appointment.AppointmentType.PSYCHOTHERAPY)
+        )
     participants = validated_data.pop("participants", [])
     remind = validated_data.pop("send_whatsapp_reminder", False)
     frequency = validated_data.pop("recurrence_frequency", None)
@@ -172,6 +177,7 @@ def create_appointment(*, actor, validated_data: dict) -> Appointment:
                 "appointment_type",
                 Appointment.AppointmentType.PSYCHOTHERAPY,
             ),
+            service_type=validated_data["service_type"],
             room=validated_data.get("room"),
             session_value=validated_data["session_value"],
             notes=validated_data.get("notes", ""),

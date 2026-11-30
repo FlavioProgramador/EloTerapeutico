@@ -46,6 +46,11 @@ interface FinancialTransactionApi {
   patient_name?: string | null;
   transaction_type: TransactionType;
   category: FinancialTransaction["category"];
+  category_display?: string;
+  expense_category?: number | null;
+  supplier?: number | null;
+  supplier_name?: string;
+  payment_link?: string;
   amount: string;
   payment_method?: FinancialPaymentMethod;
   payment_status: ApiTransactionStatus;
@@ -63,6 +68,9 @@ interface TransactionApiPayload {
   appointment?: number;
   transaction_type: TransactionType;
   category: FinancialTransaction["category"];
+  expense_category?: number | null;
+  supplier?: number | null;
+  payment_link?: string;
   amount: string | number;
   payment_method?: FinancialPaymentMethod;
   payment_status?: ApiTransactionStatus;
@@ -90,6 +98,11 @@ function toAppTransaction(data: FinancialTransactionApi): FinancialTransaction {
     amount: data.amount,
     type: data.transaction_type,
     category: data.category,
+    category_display: data.category_display,
+    expense_category: data.expense_category,
+    supplier: data.supplier,
+    supplier_name: data.supplier_name,
+    payment_link: data.payment_link,
     status:
       data.payment_status === "pending" && data.is_overdue
         ? "overdue"
@@ -117,6 +130,9 @@ function toApiPayload(data: CreateTransactionPayload): TransactionApiPayload {
     appointment: data.appointment,
     transaction_type: data.type,
     category: data.category,
+    expense_category: data.expense_category,
+    supplier: data.supplier,
+    payment_link: data.payment_link,
     amount: data.amount,
     payment_method: data.payment_method,
     payment_status: paymentStatus,
@@ -136,6 +152,9 @@ function toApiPatchPayload(
     appointment: data.appointment,
     transaction_type: data.type,
     category: data.category,
+    expense_category: data.expense_category,
+    supplier: data.supplier,
+    payment_link: data.payment_link,
     amount: data.amount,
     payment_method: data.payment_method,
     payment_status: paymentStatus,

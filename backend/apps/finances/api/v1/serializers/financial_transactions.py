@@ -5,7 +5,7 @@ from urllib.parse import urlparse
 
 from rest_framework import serializers
 
-from apps.finances.models import FinancialTransaction
+from apps.finances.models import ExpenseCategory, FinancialTransaction, Supplier
 from apps.finances.selectors import (
     selectable_appointments_for_finance,
     selectable_patients_for_finance,
@@ -28,10 +28,8 @@ class TransactionListSerializer(serializers.ModelSerializer):
         source="get_transaction_type_display",
         read_only=True,
     )
-    category_display = serializers.CharField(
-        source="get_category_display",
-        read_only=True,
-    )
+    category_display = serializers.SerializerMethodField()
+    supplier_name = serializers.CharField(source="supplier.name", read_only=True, default="")
     payment_method_display = serializers.CharField(
         source="get_payment_method_display",
         read_only=True,
@@ -52,10 +50,16 @@ class TransactionListSerializer(serializers.ModelSerializer):
         read_only=True,
     )
 
+    def get_category_display(self, obj) -> str:
+        return obj.expense_category.name if obj.expense_category_id else str(obj.get_category_display())
+
     class Meta:
         model = FinancialTransaction
         fields = (
             "id",
+            "expense_category",
+            "supplier",
+            "supplier_name",
             "patient",
             "appointment",
             "patient_name",
@@ -117,6 +121,8 @@ class TransactionCreateUpdateSerializer(serializers.ModelSerializer):
             "due_date",
             "paid_at",
             "description",
+            "expense_category",
+            "supplier",
             "beneficiary",
             "payment_link",
             "receipt_url",
@@ -133,6 +139,8 @@ class TransactionCreateUpdateSerializer(serializers.ModelSerializer):
         self.fields["patient"].queryset = selectable_patients_for_finance(
             organization=organization
         )
+        self.fields["expense_category"].queryset = ExpenseCategory.objects.filter(organization=organization)
+        self.fields["supplier"].queryset = Supplier.objects.filter(organization=organization)
         self.fields["appointment"].queryset = selectable_appointments_for_finance(
             organization=organization
         )
@@ -153,7 +161,26 @@ class TransactionCreateUpdateSerializer(serializers.ModelSerializer):
     def validate_receipt_url(self, value: str) -> str:
         return self._validate_https(value)
 
+    def _apply_catalogs(self, attrs):
+        """Categoria e fornecedor são de despesa; o código e o beneficiário vêm deles."""
+
+        kind = attrs.get("transaction_type", getattr(self.instance, "transaction_type", None))
+        if kind != FinancialTransaction.TransactionType.EXPENSE:
+            if attrs.get("expense_category") or attrs.get("supplier"):
+                raise serializers.ValidationError("Categoria e fornecedor são só para despesas.")
+            if self.instance is not None and "transaction_type" in attrs:
+                attrs.update(expense_category=None, supplier=None)
+            return
+        if attrs.get("expense_category"):
+            attrs["category"] = attrs["expense_category"].kind
+        elif "category" in attrs and "expense_category" not in attrs and self.instance is not None:
+            if attrs["category"] != self.instance.category:
+                attrs["expense_category"] = None
+        if attrs.get("supplier"):
+            attrs["beneficiary"] = attrs["supplier"].name
+
     def validate(self, attrs):
+        self._apply_catalogs(attrs)
         if attrs.get("is_recurring") and not attrs.get(
             "recurrence_frequency",
             getattr(self.instance, "recurrence_frequency", None),

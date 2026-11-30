@@ -43,6 +43,7 @@ def selectable_appointments_for_finance(*, organization):
 
 def transactions_accessible_to(user, *, organization=None, membership=None):
     queryset = FinancialTransaction.objects.select_related(
+        "expense_category", "supplier",
         "organization",
         "patient",
         "appointment",
@@ -133,6 +134,7 @@ def transaction_for_appointment(*, appointment):
 
 def transactions_for_admin(*, user, organization=None, membership=None):
     queryset = FinancialTransaction.objects.select_related(
+        "expense_category", "supplier",
         "organization",
         "therapist",
         "patient",

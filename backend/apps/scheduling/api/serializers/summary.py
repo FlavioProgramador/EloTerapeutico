@@ -3,6 +3,7 @@ from django.contrib.auth import get_user_model
 from rest_framework import serializers
 
 from apps.organizations.models import OrganizationMembership
+from apps.organizations.permissions import has_capability
 from apps.patients.models import Patient
 from apps.scheduling.models import AppointmentReminder, PackageSession, Room, TelemedicineRoom
 
@@ -25,7 +26,7 @@ class TherapistSummarySerializer(serializers.ModelSerializer):
 
 
 class RoomSerializer(serializers.ModelSerializer):
-    therapist_name = serializers.CharField(source="therapist.full_name", read_only=True)
+    therapist_name = serializers.CharField(source="therapist.full_name", read_only=True, default="")
 
     class Meta:
         model = Room
@@ -36,6 +37,8 @@ class RoomSerializer(serializers.ModelSerializer):
             "name",
             "location",
             "capacity",
+            "color",
+            "is_virtual",
             "is_active",
             "created_at",
             "updated_at",
@@ -64,12 +67,25 @@ class RoomSerializer(serializers.ModelSerializer):
             queryset = queryset.filter(pk=request.user.pk)
         self.fields["therapist"].queryset = queryset
 
+    def validate_name(self, value):
+        value = " ".join(value.split())
+        rooms = Room.objects.filter(organization=self.context["request"].organization, name__iexact=value)
+        if self.instance is not None:
+            rooms = rooms.exclude(pk=self.instance.pk)
+        if rooms.exists():
+            raise serializers.ValidationError("Já existe uma sala com esse nome.")
+        return value
+
     def validate_therapist(self, value):
         request = self.context["request"]
         organization = getattr(request, "organization", None)
         membership = getattr(request, "organization_membership", None)
         if organization is None:
             raise serializers.ValidationError("Selecione uma organização.")
+        if value is None:
+            if not has_capability(membership, "organization.manage_settings"):
+                raise serializers.ValidationError("Só quem gere a clínica cria salas da equipe.")
+            return value
         if membership and membership.role == OrganizationMembership.Role.THERAPIST and value != request.user:
             raise serializers.ValidationError("Você só pode gerenciar suas próprias salas.")
         if not OrganizationMembership.objects.filter(
@@ -85,6 +101,8 @@ class RoomSerializer(serializers.ModelSerializer):
         membership = getattr(request, "organization_membership", None)
         if membership and membership.role == OrganizationMembership.Role.THERAPIST:
             validated_data["therapist"] = request.user
+        elif "therapist" not in validated_data and not has_capability(membership, "organization.manage_settings"):
+            raise serializers.ValidationError({"therapist": "Escolha o responsável pela sala."})
         validated_data["organization"] = request.organization
         return super().create(validated_data)
 

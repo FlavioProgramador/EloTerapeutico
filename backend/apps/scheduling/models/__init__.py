@@ -1,5 +1,6 @@
 from .appointments import Appointment
 from .calendar_sync import CalendarSync
+from .catalogs import HealthInsurance, InsurancePrice, ServiceType
 from .online_booking import OnlineBookingProfile, OnlineBookingRequest, OnlineBookingWindow
 from .packages import PatientPackage
 from .preferences import AgendaPreferences
@@ -16,6 +17,9 @@ from .support import PackageSession, ScheduleBlock
 from .waitlist import WaitlistEntry, WaitlistOffer
 
 __all__ = [
+    "HealthInsurance",
+    "InsurancePrice",
+    "ServiceType",
     "AgendaPreferences",
     "Appointment",
     "AppointmentRecurrence",

@@ -260,6 +260,19 @@ export type TransactionStatus =
   | "cancelled"
   | "refunded";
 
+export type TransactionCategory =
+  | "session"
+  | "subscription"
+  | "material"
+  | "rent"
+  | "utilities"
+  | "taxes"
+  | "software"
+  | "marketing"
+  | "services"
+  | "refund"
+  | "other";
+
 export interface FinancialTransaction {
   id: number;
   patient?: number;
@@ -268,7 +281,10 @@ export interface FinancialTransaction {
   description: string;
   amount: string;
   type: TransactionType;
-  category: "session" | "subscription" | "material" | "refund" | "other";
+  category: TransactionCategory;
+  expense_category?: number | null;
+  supplier?: number | null;
+  supplier_name?: string;
   category_display?: string;
   status: TransactionStatus;
   due_date: string;
@@ -287,7 +303,9 @@ export interface CreateTransactionPayload {
   description: string;
   amount: string | number;
   type: TransactionType;
-  category: "session" | "subscription" | "material" | "refund" | "other";
+  category: TransactionCategory;
+  expense_category?: number | null;
+  supplier?: number | null;
   status?: TransactionStatus;
   due_date: string;
   payment_date?: string;

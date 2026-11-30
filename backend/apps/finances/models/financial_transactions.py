@@ -141,6 +141,12 @@ class FinancialTransaction(models.Model):
     due_date = models.DateField(null=True, blank=True, verbose_name=_("Vencimento"))
     paid_at = models.DateTimeField(null=True, blank=True, verbose_name=_("Pago em"))
     description = models.TextField(blank=True, verbose_name=_("Descrição"))
+    expense_category = models.ForeignKey(
+        "financeiro.ExpenseCategory", null=True, blank=True, on_delete=models.PROTECT, related_name="transactions"
+    )
+    supplier = models.ForeignKey(
+        "financeiro.Supplier", null=True, blank=True, on_delete=models.PROTECT, related_name="transactions"
+    )
     beneficiary = models.CharField(max_length=180, blank=True, verbose_name=_("Beneficiário"))
     payment_link = models.URLField(blank=True, verbose_name=_("Link de pagamento"))
     receipt_url = models.URLField(blank=True, verbose_name=_("URL do recibo"))

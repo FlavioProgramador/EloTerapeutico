@@ -45,6 +45,7 @@ export interface AgendaAppointment {
   appointment_type: AppointmentType;
   type_display: string;
   room: number | null;
+  room_color?: string;
   room_name: string | null;
   session_value: string;
   is_recurring: boolean;
@@ -84,6 +85,7 @@ export interface AppointmentFilters {
 export interface CreateAppointmentPayload {
   /** Confirma conflito ou feriado avisado pelo servidor. */
   confirm_alerts?: boolean;
+  service_type?: number;
   patient: number;
   participants?: number[];
   therapist?: number;
@@ -114,10 +116,13 @@ export interface TimeSlot {
 
 export interface AgendaRoom {
   id: number;
-  therapist: number;
+  /** Nulo: sala da clínica. */
+  therapist: number | null;
   therapist_name: string;
   name: string;
   location: string;
+  color: string;
+  is_virtual: boolean;
   capacity: number;
   is_active: boolean;
 }
