@@ -20,6 +20,8 @@ interface Props {
   onRestore: (patient: PatientListItem) => void;
   onRemove: (patient: PatientListItem) => void;
   onRegistrationLink: (patient: PatientListItem) => void;
+  onSendForm: (patient: PatientListItem) => void;
+  onExport: (patient: PatientListItem) => void;
   onPageChange: (page: number) => void;
   onPageSizeChange: (size: number) => void;
 }
@@ -63,6 +65,8 @@ export function PatientTable({
   onRestore,
   onRemove,
   onRegistrationLink,
+  onSendForm,
+  onExport,
   onPageChange,
   onPageSizeChange,
 }: Props) {
@@ -90,6 +94,8 @@ export function PatientTable({
     onRestore: () => onRestore(patient),
     onRemove: () => onRemove(patient),
     onRegistrationLink: () => onRegistrationLink(patient),
+    onSendForm: () => onSendForm(patient),
+    onExport: () => onExport(patient),
   });
 
   return (

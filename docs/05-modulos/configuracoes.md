@@ -128,6 +128,24 @@ Conflito de profissional, paciente ou sala, e feriado com alerta, respondem 400 
 
 Testes: `apps/organizations/tests/test_catalogs.py`.
 
+## Configure sua clínica
+
+O cartão da Visão geral mostra seis passos, calculados em `organizations.selectors.setup` a partir dos dados da organização. Só quem tem `organization.manage_settings` vê.
+
+| Passo | Concluído quando |
+| --- | --- |
+| Pacientes | há 5 pacientes |
+| Agenda | há uma série, ou 3 sessões não canceladas |
+| Clínica | logo, telefone e endereço (rua e cidade) preenchidos |
+| Dados bancários | há PIX ou conta |
+| Documentos | há um modelo próprio, não arquivado |
+| Nota fiscal | CPF ou CNPJ, regime e inscrição municipal preenchidos, ou "Não emito nota" |
+
+- A resposta traz só o progresso; nunca os dados bancários ou fiscais.
+- Dispensar vale para toda a gestão. Os passos voltam em Configurações, Outras configurações.
+
+Testes: `apps/organizations/tests/test_patient_forms_setup.py`.
+
 ## Limitações
 
 - clínica, equipe e convites ficam em [organizações](organizacoes/README.md) (`/dashboard/configuracoes/equipe`);

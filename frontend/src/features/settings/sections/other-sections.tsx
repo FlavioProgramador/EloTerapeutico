@@ -5,8 +5,15 @@ import Link from "next/link";
 import { useTheme } from "next-themes";
 import { ArrowUpRight, Bell, CalendarClock, CreditCard, MessageSquare, Monitor, Moon, Plug, Sun } from "lucide-react";
 
+import { toast } from "sonner";
+
+import { Button } from "@/components/ui/button";
 import { ChoiceCards } from "@/components/ui/form-kit";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useOrganization } from "@/contexts/organization";
+import { useClinicSetup, useUpdateClinicSetup } from "@/features/dashboard/clinic-setup";
+import { roleCan } from "@/features/organizations/capabilities";
+import { getPublicErrorMessage } from "@/lib/errors/public-error";
 
 import { PrivacyPanel } from "../components/privacy-panels";
 import { SettingsCard } from "../components/settings-ui";
@@ -120,6 +127,7 @@ export function ShortcutsSection() {
       ]
     : SHORTCUTS;
   return (
+    <div className="space-y-5">
     <SettingsCard title="Outras configurações" description="Estas preferências ficam nas próprias telas, perto de onde são usadas.">
       <ul className="grid gap-3 sm:grid-cols-2">
         {items.map((item) => {
@@ -145,6 +153,39 @@ export function ShortcutsSection() {
           );
         })}
       </ul>
+    </SettingsCard>
+    <SetupReminder />
+    </div>
+  );
+}
+
+/** "Configure sua clínica" dispensado: dá para trazer de volta. */
+function SetupReminder() {
+  const { activeMembership } = useOrganization();
+  const canManage = Boolean(activeMembership && roleCan(activeMembership.role, "organization.manage_settings"));
+  const setup = useClinicSetup(canManage);
+  const update = useUpdateClinicSetup();
+  if (!setup.data?.dismissed) return null;
+  return (
+    <SettingsCard
+      title="Configure sua clínica"
+      description={`Os passos iniciais foram dispensados com ${setup.data.done} de ${setup.data.total} concluídos.`}
+    >
+      <Button
+        variant="outline"
+        isLoading={update.isPending}
+        onClick={() =>
+          update.mutate(
+            { dismissed: false },
+            {
+              onSuccess: () => toast.success("Os passos voltaram para a Visão geral."),
+              onError: (error) => toast.error(getPublicErrorMessage(error, "Não foi possível salvar.")),
+            },
+          )
+        }
+      >
+        Mostrar os passos de novo
+      </Button>
     </SettingsCard>
   );
 }

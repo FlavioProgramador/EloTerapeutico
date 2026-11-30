@@ -214,8 +214,8 @@ def _notify_attention(submission, scale: Scale) -> None:
         event_type="forms.scale_attention",
         category=InAppNotification.Category.FORMS,
         priority=InAppNotification.Priority.HIGH,
-        internal_url=f"/dashboard/patients/{submission.patient_id}" if submission.patient_id else "",
-        action_label="Abrir paciente",
+        internal_url=f"/dashboard/records/{submission.patient_id}?tab=forms" if submission.patient_id else "",
+        action_label="Ver respostas",
         deduplication_key=f"forms.scale_attention:{submission.pk}",
     )
 

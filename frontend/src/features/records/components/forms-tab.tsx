@@ -6,10 +6,13 @@ import { FileSpreadsheet, Eye, Calendar, User, Search, AlertCircle, X, Check } f
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
+import { PatientFormSubmissions } from "@/features/forms/components/patient-form-submissions";
+import { usePatient } from "@/features/patients/hooks/use-patients";
 import { recordWorkspaceService } from "../services/record-workspace.service";
 import { ScalesPanel } from "./scales-panel";
 
 export function FormsTab({ patientId }: { patientId: number }) {
+  const patient = usePatient(patientId).data;
   const [searchTerm, setSearchTerm] = useState("");
   const [viewModalOpen, setViewModalOpen] = useState(false);
   const [selectedResponse, setSelectedResponse] = useState<any | null>(null);
@@ -26,7 +29,7 @@ export function FormsTab({ patientId }: { patientId: number }) {
     setViewModalOpen(true);
   };
 
-  if (isLoading) {
+  if (isLoading && !searchTerm) {
     return (
       <div className="flex flex-col gap-4">
         {[1, 2, 3].map((i) => (
@@ -51,7 +54,22 @@ export function FormsTab({ patientId }: { patientId: number }) {
 
   return (
     <div className="space-y-4">
+      {patient && (
+        <PatientFormSubmissions
+          patient={{
+            id: patient.id,
+            name: patient.social_name || patient.full_name,
+            phone: patient.phone,
+            whatsapp: patient.whatsapp,
+            email: patient.email,
+          }}
+        />
+      )}
       <ScalesPanel patientId={patientId} />
+
+      {/* Respostas antigas, importadas do prontuário: só aparecem se existirem. */}
+      {(responses.length > 0 || searchTerm) && (
+        <>
 
       {/* Barra de Filtros e Busca */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -131,6 +149,9 @@ export function FormsTab({ patientId }: { patientId: number }) {
           </div>
         )}
       </div>
+
+        </>
+      )}
 
       {/* Modal para Visualizar Respostas do Formulário */}
       {viewModalOpen && selectedResponse && (

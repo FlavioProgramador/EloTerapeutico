@@ -133,6 +133,7 @@ class OrganizationPatientPermission(IsAuthenticated):
             "restore",
             "registration_link",
             "registration_link_email",
+            "export_data",
             "registration_submission_review",
         }:
             return has_capability(membership, "patients.update")

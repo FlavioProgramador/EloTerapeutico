@@ -18,6 +18,7 @@ from rest_framework.views import APIView
 from apps.organizations.models import ClinicHoliday, OrganizationMembership, ProfessionalProfile
 from apps.organizations.permissions import has_capability, require_capability
 from apps.organizations.selectors.clinic import get_clinic_profile
+from apps.organizations.selectors.setup import clinic_setup
 from apps.organizations.services.clinic import (
     add_national_holidays,
     delete_holiday,
@@ -26,6 +27,7 @@ from apps.organizations.services.clinic import (
     update_clinic,
     update_clinic_bank,
     update_clinic_professional,
+    update_clinic_setup,
 )
 from apps.users.models import PracticeSettings
 
@@ -34,6 +36,7 @@ from .clinic_serializers import (
     ClinicHolidaySerializer,
     ClinicProfessionalSerializer,
     ClinicSerializer,
+    ClinicSetupSerializer,
 )
 from .views import _get_context
 
@@ -234,3 +237,29 @@ class ClinicNationalHolidaysView(APIView):
             actor=request.user, organization=organization, year=timezone.localdate().year, request=request
         )
         return Response({"created": created})
+
+
+@extend_schema(tags=["organizations"], request=ClinicSetupSerializer)
+class ClinicSetupView(APIView):
+    """Passos de "Configure sua clínica", só para quem gere a organização."""
+
+    def _organization(self, request, organization_id):
+        organization, membership = _get_context(request, organization_id)
+        require_capability(membership, "organization.manage_settings")
+        return organization
+
+    def get(self, request, organization_id):
+        return Response(clinic_setup(self._organization(request, organization_id)))
+
+    def patch(self, request, organization_id):
+        organization = self._organization(request, organization_id)
+        serializer = ClinicSetupSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        update_clinic_setup(
+            actor=request.user,
+            organization=organization,
+            dismissed=serializer.validated_data.get("dismissed"),
+            does_not_issue_invoices=serializer.validated_data.get("does_not_issue_invoices"),
+            request=request,
+        )
+        return Response(clinic_setup(organization))

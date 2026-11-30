@@ -99,6 +99,7 @@ def public_action_context(raw_token: str) -> dict[str, object] | None:
         submission = token.form_submission
         if submission.status != submission.Status.DRAFT:
             return None
+        payload["clinic_name"] = submission.organization.name
         payload["form"] = {
             "name": submission.form.name,
             "description": submission.form.description,
@@ -253,13 +254,17 @@ def submit_public_form(
         title="Formulário respondido",
         message=(
             "Um formulário foi respondido. "
-            "Abra o módulo de Formulários para revisar."
+            "Abra o prontuário do paciente para ler."
         ),
         event_type="forms.submitted",
         category="forms",
         priority="normal",
-        internal_url=f"/dashboard/formularios?submission={submission.pk}",
-        action_label="Revisar formulário",
+        internal_url=(
+            f"/dashboard/records/{submission.patient_id}?tab=forms"
+            if submission.patient_id
+            else "/dashboard/formularios"
+        ),
+        action_label="Ver respostas",
         deduplication_key=f"form-submitted:{submission.pk}",
     )
     cancel_pending_for_source(
@@ -272,7 +277,7 @@ def submit_public_form(
     return {
         "status": "success",
         "action": "form-submit",
-        "clinic_name": token.owner.clinic_name or "Elo Terapêutico",
+        "clinic_name": submission.organization.name,
     }
 
 

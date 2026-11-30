@@ -2,6 +2,7 @@ from django.urls import include, path
 from rest_framework.routers import DefaultRouter
 
 from apps.organizations.services.tenant_context import ensure_request_organization
+from apps.patients.actions.data_export import PatientDataExportActions
 from apps.patients.api.serializers.form_serializers import PatientFormSerializer
 from apps.patients.api.serializers.legacy_serializers import PatientDetailSerializer
 from apps.patients.api.serializers.list_serializers import PatientReferenceListSerializer
@@ -20,6 +21,7 @@ from apps.patients.selectors.patients import patients_accessible_to
 class PatientDashboardViewSet(
     PatientDashboardActions,
     PatientExportActions,
+    PatientDataExportActions,
     PatientViewSet,
 ):
     def get_queryset(self):
@@ -28,7 +30,7 @@ class PatientDashboardViewSet(
             required=True,
         )
         requested_statuses = set(self.request.query_params.getlist("status"))
-        include_deleted = self.action == "restore" or bool(
+        include_deleted = self.action in {"restore", "export_data"} or bool(
             requested_statuses.intersection({"archived", "inactive"})
         )
         queryset = patients_accessible_to(

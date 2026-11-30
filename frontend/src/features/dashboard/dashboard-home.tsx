@@ -13,7 +13,7 @@ import { cn } from "@/lib/utils";
 
 import { ActivityFeed } from "./components/activity-feed";
 import { AttentionList, type AttentionItem } from "./components/attention-list";
-import { FirstSteps } from "./components/first-steps";
+import { ClinicSetupCard } from "./components/clinic-setup-card";
 import { KpiCard } from "./components/kpi-card";
 import { MonthProgress } from "./components/month-progress";
 import { PaymentDonut } from "./components/payment-donut";
@@ -36,16 +36,7 @@ import type { DashboardOverview, OverviewDays } from "./overview/types";
 import { useDashboardOverview } from "./overview/use-overview";
 
 
-const SETUP_DISMISSED_KEY = "dashboard-setup-dismissed";
 const RECORDS_ROLES = new Set(["owner", "admin", "therapist"]);
-
-function readDismissed(): boolean {
-  try {
-    return localStorage.getItem(SETUP_DISMISSED_KEY) === "true";
-  } catch {
-    return false;
-  }
-}
 
 function Story({ overview, formatMoney }: { overview: DashboardOverview; formatMoney: (value: number) => string }) {
   const span = PERIOD_OPTIONS.find((option) => option.days === overview.period.days)?.spoken ?? "No período";
@@ -126,7 +117,6 @@ function ClinicHome() {
   const [days, setDays] = useState<OverviewDays>(30);
   const [picked, setPicked] = useState<MetricId | null>(null);
   const [showValues, setShowValues] = useState(false);
-  const [dismissed, setDismissed] = useState(() => typeof window !== "undefined" && readDismissed());
   const now = useMemo(() => new Date(), []);
 
   const overview = useDashboardOverview(days);
@@ -138,15 +128,6 @@ function ClinicHome() {
     [showValues],
   );
   const formatCount = useCallback((value: number) => Math.round(value).toLocaleString("pt-BR"), []);
-
-  const hideSetup = () => {
-    try {
-      localStorage.setItem(SETUP_DISMISSED_KEY, "true");
-    } catch {
-      // Sem armazenamento local: o aviso só some nesta visita.
-    }
-    setDismissed(true);
-  };
 
   const data = overview.data;
   const metrics = data ? availableMetrics(data) : [];
@@ -304,7 +285,7 @@ function ClinicHome() {
       <motion.div {...rise(0)}>{header}</motion.div>
 
       {/* A configuração inicial é de quem administra o consultório, não da equipe. */}
-      {!dismissed && roleCan(activeMembership?.role, "organization.manage_settings") && <FirstSteps onDismiss={hideSetup} />}
+      {activeMembership && roleCan(activeMembership.role, "organization.manage_settings") && <ClinicSetupCard />}
 
       {metric && (
         <section aria-label="Indicadores do período" className="grid grid-cols-2 gap-3 sm:gap-3.5 xl:grid-cols-4">

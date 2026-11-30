@@ -4,9 +4,11 @@ import { useState } from "react";
 import { useSearchParams } from "next/navigation";
 
 import { useAuth } from "@/contexts/auth";
+import { SendFormModal } from "@/features/forms/components/send-form-modal";
 import { usePatientReferenceData } from "../hooks/use-patient-reference-data";
 import { usePatientReferenceFilters } from "../hooks/use-patient-reference-filters";
 import type { RegistrationLinkPatient } from "../types/registration.types";
+import { ExportDataModal } from "./export-data-modal";
 import { NewPatientModal } from "./new-patient-modal";
 import { countPatientFilters } from "./patient-list-config";
 import type { PatientListItem } from "./patient-list-item";
@@ -53,14 +55,16 @@ export function PatientBrowserReference() {
 
   const [registrationPatient, setRegistrationPatient] =
     useState<RegistrationLinkPatient | null>(null);
-  const createRegistrationLink = (patient: PatientListItem) =>
-    setRegistrationPatient({
-      id: patient.id,
-      name: patient.display_name || patient.full_name,
-      phone: patient.phone,
-      whatsapp: patient.whatsapp,
-      email: patient.email,
-    });
+  const [formPatient, setFormPatient] = useState<RegistrationLinkPatient | null>(null);
+  const [exportPatient, setExportPatient] = useState<PatientListItem | null>(null);
+  const contact = (patient: PatientListItem): RegistrationLinkPatient => ({
+    id: patient.id,
+    name: patient.display_name || patient.full_name,
+    phone: patient.phone,
+    whatsapp: patient.whatsapp,
+    email: patient.email,
+  });
+  const createRegistrationLink = (patient: PatientListItem) => setRegistrationPatient(contact(patient));
 
   return (
     <div className="space-y-5">
@@ -149,6 +153,8 @@ export function PatientBrowserReference() {
           }}
           onRemove={data.archivePatient}
           onRegistrationLink={createRegistrationLink}
+          onSendForm={(patient) => setFormPatient(contact(patient))}
+          onExport={setExportPatient}
           onPageChange={state.setPage}
           onPageSizeChange={(size) => {
             state.setPageSize(size);
@@ -160,6 +166,19 @@ export function PatientBrowserReference() {
       <RegistrationLinkModal
         patient={registrationPatient}
         onClose={() => setRegistrationPatient(null)}
+      />
+
+      <SendFormModal patient={formPatient} onClose={() => setFormPatient(null)} />
+
+      <ExportDataModal
+        patient={
+          exportPatient && {
+            id: exportPatient.id,
+            name: exportPatient.display_name || exportPatient.full_name,
+          }
+        }
+        canAccessRecords={Boolean(exportPatient && canAccessRecords(exportPatient))}
+        onClose={() => setExportPatient(null)}
       />
 
       <NewPatientModal
