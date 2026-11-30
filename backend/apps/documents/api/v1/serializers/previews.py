@@ -19,10 +19,10 @@ class TemplatePreviewRequestSerializer(serializers.Serializer):
     def build_context(self, template: DocumentTemplate) -> dict[str, str]:
         request = self.context["request"]
         patient_id = self.validated_data.get("patient_id")
-        if not patient_id:
-            return sample_document_context()
         from apps.organizations.services.tenant_context import ensure_request_organization
         organization, _ = ensure_request_organization(request=request, required=False)
+        if not patient_id:
+            return sample_document_context(organization)
         patient = get_accessible_patient(
             owner=request.user,
             patient_id=patient_id,

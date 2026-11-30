@@ -211,7 +211,7 @@ def issue_receipt(*, financial_transaction: FinancialTransaction):
                 template_name_snapshot="Recibo de pagamento",
                 template_content_snapshot="",
                 include_professional_identification_snapshot=True,
-                include_clinic_identification_snapshot=False,
+                include_clinic_identification_snapshot=True,
                 requires_signature_snapshot=True,
                 rendered_content=_receipt_html(financial_transaction=financial_transaction, number=number),
                 context_snapshot="{}",

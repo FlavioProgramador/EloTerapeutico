@@ -7,6 +7,7 @@ from .views import (
     GeneratedDocumentViewSet,
     PlaceholderListView,
 )
+from .views.branding import DocumentBrandingLogoView, DocumentBrandingPreviewView, DocumentBrandingView
 
 router = DefaultRouter()
 router.register("templates", DocumentTemplateViewSet, basename="document-template")
@@ -15,5 +16,8 @@ router.register("generated", GeneratedDocumentViewSet, basename="generated-docum
 
 urlpatterns = [
     path("placeholders/", PlaceholderListView.as_view(), name="document-placeholders"),
+    path("branding/", DocumentBrandingView.as_view(), name="document-branding"),
+    path("branding/logo/", DocumentBrandingLogoView.as_view(), name="document-branding-logo"),
+    path("branding/preview/", DocumentBrandingPreviewView.as_view(), name="document-branding-preview"),
     path("", include(router.urls)),
 ]

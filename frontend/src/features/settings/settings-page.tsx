@@ -7,6 +7,7 @@ import {
   CalendarClock,
   CalendarOff,
   DoorOpen,
+  FileText,
   Percent,
   HeartHandshake,
   Stethoscope,
@@ -37,6 +38,7 @@ import {
   ServiceTypesSection,
   SuppliersSection,
 } from "./sections/catalog-sections";
+import { DocumentsSection } from "./sections/documents-section";
 import { HolidaysSection } from "./sections/holidays-section";
 import { AppearanceSection, PrivacySection, ShortcutsSection } from "./sections/other-sections";
 import { PayoutSection } from "./sections/payout-section";
@@ -55,6 +57,7 @@ export type SettingsSectionId =
   | "categorias"
   | "fornecedores"
   | "repasse"
+  | "documentos"
   | "atendimento"
   | "equipe"
   | "seguranca"
@@ -89,6 +92,7 @@ const GROUPS: Array<{ title: string; sections: SectionDef[] }> = [
       { id: "agenda", label: "Agenda", description: "Intervalo, início e fim da grade, fuso e conflitos.", icon: CalendarClock, keywords: "horário intervalo fuso conflito sobreposição", render: () => <AgendaSection /> },
       { id: "feriados", label: "Feriados", description: "Dias em que a clínica fecha ou pede atenção ao agendar.", icon: CalendarOff, keywords: "folga recesso nacional", render: () => <HolidaysSection /> },
       { id: "atendimento", label: "Atendimento e cobrança", description: "Valor padrão, modalidade e políticas de falta e cancelamento.", icon: HandCoins, render: () => <AttendanceSection /> },
+      { id: "documentos", label: "Documentos", description: "Logo, cores, cabeçalho e rodapé dos PDFs.", icon: FileText, keywords: "identidade visual logo papel timbrado cabeçalho rodapé cor fonte recibo", render: () => <DocumentsSection /> },
       { id: "equipe", label: "Equipe", description: "Convites, papéis e acesso de cada pessoa.", icon: Users, render: () => <TeamSection /> },
     ],
   },
