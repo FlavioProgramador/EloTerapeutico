@@ -1,7 +1,9 @@
 """Exceções de domínio de scheduling."""
 
+from apps.core.exceptions.public import PublicError
 
-class SchedulingDomainError(Exception):
+
+class SchedulingDomainError(PublicError):
     """Erro controlado do domínio de agendamentos."""
 
 

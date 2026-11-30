@@ -15,6 +15,8 @@ from apps.organizations.exceptions import (
     InvitationExpiredError,
     InvitationInvalidError,
     InvitationRevokedError,
+    OrganizationPermissionError,
+    OrganizationRuleError,
 )
 from apps.organizations.integrations.communications import enqueue_invitation_email
 from apps.organizations.models import OrganizationInvitation, OrganizationMembership
@@ -39,12 +41,12 @@ def create_invitation(
             status=OrganizationMembership.Status.ACTIVE,
         )
         if actor_membership.role != OrganizationMembership.Role.OWNER:
-            raise PermissionError("Somente um proprietário pode convidar outro proprietário.")
+            raise OrganizationPermissionError("Somente um proprietário pode convidar outro proprietário.")
     if OrganizationMembership.objects.filter(
         organization=organization,
         user__email__iexact=normalized_email,
     ).exclude(status=OrganizationMembership.Status.REVOKED).exists():
-        raise ValueError("Este usuário já pertence à organização.")
+        raise OrganizationRuleError("Este usuário já pertence à organização.")
 
     raw_token = secrets.token_urlsafe(48)
     invitation = OrganizationInvitation.objects.create(

@@ -5,7 +5,7 @@ from __future__ import annotations
 from django.db import transaction
 from django.utils import timezone
 
-from apps.organizations.exceptions import LastOwnerRemovalError
+from apps.organizations.exceptions import LastOwnerRemovalError, OrganizationPermissionError, OrganizationRuleError
 from apps.organizations.models import OrganizationMembership, ProfessionalProfile
 
 from .audit import audit_organization_action
@@ -94,11 +94,11 @@ def transfer_ownership(
     *, actor, current_membership: OrganizationMembership, target: OrganizationMembership, request=None
 ) -> OrganizationMembership:
     if current_membership.user_id == target.user_id:
-        raise ValueError("Selecione outro membro para receber a propriedade.")
+        raise OrganizationRuleError("Selecione outro membro para receber a propriedade.")
     if current_membership.role != OrganizationMembership.Role.OWNER:
-        raise PermissionError("Somente um proprietário pode transferir a propriedade.")
+        raise OrganizationPermissionError("Somente um proprietário pode transferir a propriedade.")
     if target.organization_id != current_membership.organization_id or not target.is_active:
-        raise ValueError("O membro de destino não está ativo nesta organização.")
+        raise OrganizationRuleError("O membro de destino não está ativo nesta organização.")
 
     current = OrganizationMembership.objects.select_for_update().get(
         pk=current_membership.pk

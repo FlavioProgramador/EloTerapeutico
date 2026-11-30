@@ -20,6 +20,8 @@ from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 from django.utils import timezone
 
+from apps.core.exceptions.public import PublicPermissionDenied
+
 from ..models import PatientPortalAccess, PublicCommunicationActionToken
 from ..models.portal import hash_token
 
@@ -101,10 +103,10 @@ def exchange_link(raw: str) -> tuple[PatientPortalAccess, str]:
 
     link = PatientPortalAccess.active(raw, kind=PatientPortalAccess.Kind.LINK)
     if link is None or link.used_at is not None:
-        raise PermissionDenied("Este link de acesso expirou ou já foi usado. Peça um novo.")
+        raise PublicPermissionDenied("Este link de acesso expirou ou já foi usado. Peça um novo.")
     link = PatientPortalAccess.objects.select_for_update().get(pk=link.pk)
     if link.used_at is not None:
-        raise PermissionDenied("Este link de acesso expirou ou já foi usado. Peça um novo.")
+        raise PublicPermissionDenied("Este link de acesso expirou ou já foi usado. Peça um novo.")
     link.used_at = timezone.now()
     link.save(update_fields=["used_at"])
     return PatientPortalAccess.issue(patient=link.patient, kind=PatientPortalAccess.Kind.SESSION, ttl=SESSION_TTL)
@@ -113,7 +115,7 @@ def exchange_link(raw: str) -> tuple[PatientPortalAccess, str]:
 def session_for(raw: str) -> PatientPortalAccess:
     session = PatientPortalAccess.active(raw, kind=PatientPortalAccess.Kind.SESSION)
     if session is None:
-        raise PermissionDenied("Sua sessão terminou. Entre de novo pelo link no e-mail.")
+        raise PublicPermissionDenied("Sua sessão terminou. Entre de novo pelo link no e-mail.")
     now = timezone.now()
     if session.last_seen_at is None or now - session.last_seen_at > timedelta(minutes=5):
         PatientPortalAccess.objects.filter(pk=session.pk).update(last_seen_at=now)

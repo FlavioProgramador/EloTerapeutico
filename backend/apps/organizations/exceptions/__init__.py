@@ -2,6 +2,8 @@
 
 from rest_framework.exceptions import APIException
 
+from apps.core.exceptions.public import PublicError
+
 
 class OrganizationContextRequiredError(APIException):
     status_code = 400
@@ -87,3 +89,11 @@ __all__ = [
     "OrganizationContextRequiredError",
     "OrganizationSuspendedError",
 ]
+
+
+class OrganizationRuleError(PublicError, ValueError):
+    """Regra de organização violada; a mensagem é mostrada ao usuário."""
+
+
+class OrganizationPermissionError(PublicError, PermissionError):
+    """Ação de organização não permitida ao papel atual; mensagem pública."""

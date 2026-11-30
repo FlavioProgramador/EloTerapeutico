@@ -10,6 +10,7 @@ from rest_framework.response import Response
 from apps.audit.models import AuditLog
 from apps.audit.services import log_access
 from apps.communications.services import CommunicationBlocked
+from apps.core.exceptions.public import public_message
 
 from ..models import Patient
 from ..services.registration import (
@@ -29,10 +30,7 @@ NO_STORE = {"Cache-Control": "no-store, private, max-age=0"}
 
 
 def _error_message(exc: Exception) -> str:
-    messages = getattr(exc, "messages", None)
-    if messages:
-        return " ".join(str(message) for message in messages)
-    return str(exc) or "Não foi possível concluir a ação."
+    return public_message(exc)
 
 
 class PatientInviteActions:
@@ -145,7 +143,7 @@ class PatientInviteActions:
             try:
                 apply_submission(patient=patient, submission=submission, actor=request.user)
             except RegistrationApplyConflict as exc:
-                return Response({"detail": str(exc)}, status=status.HTTP_409_CONFLICT)
+                return Response({"detail": public_message(exc)}, status=status.HTTP_409_CONFLICT)
             except ValidationError as exc:
                 detail = getattr(exc, "message_dict", None) or {"detail": _error_message(exc)}
                 return Response(detail, status=status.HTTP_400_BAD_REQUEST)

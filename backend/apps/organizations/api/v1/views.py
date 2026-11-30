@@ -11,6 +11,7 @@ from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.core.exceptions.public import public_message
 from apps.core.ratelimit import client_ip_key
 from apps.organizations.models import (
     Organization,
@@ -277,9 +278,9 @@ class OrganizationInvitationsView(APIView):
                 **serializer.validated_data,
             )
         except PermissionError as exc:
-            raise PermissionDenied(str(exc)) from exc
+            raise PermissionDenied(public_message(exc)) from exc
         except ValueError as exc:
-            raise ValidationError({"email": str(exc)}) from exc
+            raise ValidationError({"email": public_message(exc)}) from exc
         return Response(
             InvitationSerializer(invitation).data,
             status=status.HTTP_201_CREATED,

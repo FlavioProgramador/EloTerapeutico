@@ -31,6 +31,7 @@ from apps.assistant.services.providers import (
     AssistantUnavailable,
     provider_config,
 )
+from apps.core.exceptions.public import public_message
 from apps.organizations.services.tenant_context import ensure_request_organization
 
 
@@ -107,15 +108,15 @@ class AssistantChatView(APIView):
                     )
                 result = reply(task_key=task, messages=messages)
         except AssistantInputError as exc:
-            return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+            return Response({"detail": public_message(exc)}, status=status.HTTP_400_BAD_REQUEST)
         except AssistantUnavailable as exc:
             return Response(
-                {"detail": str(exc), "code": "ASSISTANT_NOT_CONFIGURED"},
+                {"detail": public_message(exc), "code": "ASSISTANT_NOT_CONFIGURED"},
                 status=status.HTTP_503_SERVICE_UNAVAILABLE,
             )
         except AssistantProviderError as exc:
             return Response(
-                {"detail": str(exc)},
+                {"detail": public_message(exc)},
                 status=(
                     status.HTTP_429_TOO_MANY_REQUESTS
                     if exc.rate_limited
@@ -223,7 +224,7 @@ class AssistantStreamView(APIView):
                 sources=sources if isinstance(sources, list) else [],
             )
         except AssistantInputError as exc:
-            return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+            return Response({"detail": public_message(exc)}, status=status.HTTP_400_BAD_REQUEST)
 
         streaming = bool(getattr(settings, "ASSISTANT_STREAMING", True))
 
@@ -233,9 +234,9 @@ class AssistantStreamView(APIView):
                 for event in run_turn(turn, streaming=streaming):
                     yield _sse(event)
             except AssistantUnavailable as exc:
-                yield _sse({"type": "error", "detail": str(exc), "status": 503})
+                yield _sse({"type": "error", "detail": public_message(exc), "status": 503})
             except AssistantProviderError as exc:
-                yield _sse({"type": "error", "detail": str(exc), "status": 429 if exc.rate_limited else 502})
+                yield _sse({"type": "error", "detail": public_message(exc), "status": 429 if exc.rate_limited else 502})
 
         response = StreamingHttpResponse(events(), content_type="text/event-stream; charset=utf-8")
         response["Cache-Control"] = "no-cache"
@@ -272,7 +273,7 @@ class AssistantActionView(APIView):
                 result=request.data.get("result") if isinstance(request.data.get("result"), dict) else None,
             )
         except AssistantInputError as exc:
-            return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+            return Response({"detail": public_message(exc)}, status=status.HTTP_400_BAD_REQUEST)
         if result is None:
             return Response({"detail": "Proposta não encontrada."}, status=status.HTTP_404_NOT_FOUND)
         return Response(result)

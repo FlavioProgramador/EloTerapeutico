@@ -21,6 +21,8 @@ from dataclasses import dataclass, field
 import httpx
 from django.conf import settings
 
+from apps.core.exceptions.public import PublicError
+
 logger = logging.getLogger(__name__)
 
 
@@ -49,11 +51,11 @@ PRESETS: dict[str, ProviderPreset] = {
 }
 
 
-class AssistantUnavailable(RuntimeError):
+class AssistantUnavailable(PublicError, RuntimeError):
     """A Lia não está configurada neste ambiente."""
 
 
-class AssistantProviderError(RuntimeError):
+class AssistantProviderError(PublicError, RuntimeError):
     """O provedor recusou ou não respondeu a tempo."""
 
     def __init__(self, message: str, *, rate_limited: bool = False):

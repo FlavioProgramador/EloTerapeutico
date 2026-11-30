@@ -7,6 +7,7 @@ from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import IntegrityError, transaction
 from django.utils import timezone
 
+from apps.core.exceptions.public import PublicPermissionDenied
 from apps.organizations.models import OrganizationMembership
 from apps.organizations.permissions import has_capability
 
@@ -57,7 +58,7 @@ def _resolve_organization(
         status=OrganizationMembership.Status.ACTIVE,
     ).first()
     if not has_capability(membership, "communications.manage"):
-        raise PermissionDenied("Você não pode enviar comunicações nesta organização.")
+        raise PublicPermissionDenied("Você não pode enviar comunicações nesta organização.")
     return resolved
 
 
@@ -146,11 +147,11 @@ def create_communication(
         plan_entitlement = get_plan_communication_entitlement(owner)
         if plan_entitlement is not None:
             if channel == Communication.Channel.EMAIL and not plan_entitlement.email_enabled:
-                raise PermissionDenied("Seu plano atual não inclui comunicações por e-mail.")
+                raise PublicPermissionDenied("Seu plano atual não inclui comunicações por e-mail.")
             if channel == Communication.Channel.WHATSAPP and not plan_entitlement.whatsapp_enabled:
-                raise PermissionDenied("Seu plano atual não inclui WhatsApp Business.")
+                raise PublicPermissionDenied("Seu plano atual não inclui WhatsApp Business.")
             if channel == Communication.Channel.SMS and not plan_entitlement.sms_enabled:
-                raise PermissionDenied("Seu plano atual não inclui SMS.")
+                raise PublicPermissionDenied("Seu plano atual não inclui SMS.")
         ensure_default_channels(owner, organization=organization)
         config = CommunicationChannelConfig.objects.filter(
             organization=organization,

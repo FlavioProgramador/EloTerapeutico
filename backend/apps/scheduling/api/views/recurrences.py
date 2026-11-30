@@ -7,6 +7,7 @@ from rest_framework.response import Response
 
 from apps.audit.models import AuditLog
 from apps.audit.services import log_access
+from apps.core.exceptions.public import public_message
 from apps.scheduling.api.filters import RecurrenceFilter
 from apps.scheduling.api.serializers import (
     AppointmentDetailSerializer,
@@ -112,9 +113,9 @@ class AppointmentRecurrenceViewSet(ScopedAgendaMixin, viewsets.ModelViewSet):
                 changes=changes,
             )
         except InvalidRecurrenceScopeError as exc:
-            return Response({"scope": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+            return Response({"scope": public_message(exc)}, status=status.HTTP_400_BAD_REQUEST)
         except RecurrenceConflictError as exc:
-            return Response({"detail": str(exc)}, status=status.HTTP_409_CONFLICT)
+            return Response({"detail": public_message(exc)}, status=status.HTTP_409_CONFLICT)
 
         log_access(
             request,

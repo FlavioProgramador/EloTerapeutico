@@ -22,6 +22,8 @@ from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
 from django.utils import timezone
 
+from apps.core.exceptions.public import PublicError
+
 from ..models import Patient, PatientRegistrationInvite, PatientRegistrationSubmission
 
 logger = logging.getLogger(__name__)
@@ -394,7 +396,7 @@ def submission_review(patient: Patient, submission: PatientRegistrationSubmissio
     }
 
 
-class RegistrationApplyConflict(Exception):
+class RegistrationApplyConflict(PublicError):
     pass
 
 

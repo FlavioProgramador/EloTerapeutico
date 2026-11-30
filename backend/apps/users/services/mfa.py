@@ -26,6 +26,7 @@ from django.conf import settings
 from django.core.signing import BadSignature, dumps, loads
 from django.db import transaction
 from django.utils import timezone
+from django.utils.crypto import salted_hmac
 
 from apps.audit.models import AuditLog
 from apps.audit.services import record_audit_event
@@ -39,6 +40,7 @@ DIGITS = 6
 WINDOW = 1
 RECOVERY_CODES = 10
 CHALLENGE_SALT = "users.mfa.login"
+MFA_CHALLENGE_HMAC_SALT = "users.mfa.login.password-fingerprint"
 CHALLENGE_MAX_AGE_SECONDS = 300
 MAX_FAILED_ATTEMPTS = 5
 
@@ -250,8 +252,10 @@ def regenerate_recovery_codes(user: User, *, code: str, request=None) -> list[st
 
 
 def _password_fingerprint(user: User) -> str:
-    # Muda quando a senha muda, sem expor nada do hash no desafio assinado.
-    return hmac.new(settings.SECRET_KEY.encode(), user.password.encode(), hashlib.sha256).hexdigest()[:16]
+    # Muda quando a senha muda, sem expor nada do hash no desafio assinado. Mesmo
+    # mecanismo do Django para invalidar sessões: HMAC do hash já armazenado
+    # (nunca da senha em texto), com sal próprio para este uso.
+    return salted_hmac(MFA_CHALLENGE_HMAC_SALT, user.password, algorithm="sha256").hexdigest()[:16]
 
 
 def issue_challenge(user: User) -> str:

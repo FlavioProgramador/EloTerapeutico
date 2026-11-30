@@ -152,7 +152,7 @@ def validate_secrets(path: Path, text: str) -> list[str]:
             errors.append(f"{path.relative_to(ROOT)}: padrão de token potencialmente real")
 
     for match in SECRET_ASSIGNMENT.finditer(text):
-        name, value = match.groups()
+        _name, value = match.groups()
         normalized = value.strip().lower()
         if not normalized:
             continue
@@ -160,9 +160,8 @@ def validate_secrets(path: Path, text: str) -> list[str]:
             continue
         if len(value) >= 20:
             line = text.count("\n", 0, match.start()) + 1
-            errors.append(
-                f"{path.relative_to(ROOT)}:{line}: valor de {name} parece segredo real; use placeholder"
-            )
+            # Só arquivo e linha: nem o nome nem o valor suspeito vão para a saída do CI.
+            errors.append(f"{path.relative_to(ROOT)}:{line}: valor parece segredo real; use placeholder")
     return errors
 
 

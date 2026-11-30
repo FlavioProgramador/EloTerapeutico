@@ -9,6 +9,7 @@ from rest_framework.response import Response
 from apps.audit.integrations import AuditLogMixin
 from apps.audit.models import AuditLog
 from apps.audit.services import log_access
+from apps.core.exceptions.public import public_message
 from apps.scheduling.api.v1.filters import AppointmentFilter
 from apps.scheduling.api.v1.serializers import (
     AppointmentCreateSerializer,
@@ -33,7 +34,7 @@ from .base import ScopedAgendaMixin
 
 
 def _validation_detail(exc: DjangoValidationError):
-    return getattr(exc, "message_dict", None) or getattr(exc, "messages", [str(exc)])
+    return getattr(exc, "message_dict", None) or getattr(exc, "messages", [public_message(exc)])
 
 
 class AppointmentViewSet(AuditLogMixin, ScopedAgendaMixin, viewsets.ModelViewSet):
@@ -74,7 +75,7 @@ class AppointmentViewSet(AuditLogMixin, ScopedAgendaMixin, viewsets.ModelViewSet
                 appointment=appointment,
             )
         except CompletedAppointmentDeletionError as exc:
-            return Response({"detail": str(exc)}, status=status.HTTP_409_CONFLICT)
+            return Response({"detail": public_message(exc)}, status=status.HTTP_409_CONFLICT)
         log_access(
             request,
             AuditLog.Action.DELETE,

@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from django.conf import settings
 
 from apps.billing.services.features import can_use_feature
+from apps.core.exceptions.public import PublicError
 
 from .providers import chat_completion, provider_config
 
@@ -133,7 +134,7 @@ def redact(text: str) -> tuple[str, int]:
     return text, total
 
 
-class AssistantInputError(ValueError):
+class AssistantInputError(PublicError, ValueError):
     pass
 
 

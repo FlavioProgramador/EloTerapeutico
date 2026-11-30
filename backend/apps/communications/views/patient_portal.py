@@ -15,6 +15,7 @@ from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.core.exceptions.public import public_message
 from apps.core.ratelimit import client_ip_key
 
 from ..services.patient_portal import action_link, end_session, exchange_link, overview, request_access, session_for
@@ -70,7 +71,7 @@ class PatientPortalExchangeView(_PortalView):
         try:
             session, raw = exchange_link(serializer.validated_data["token"])
         except DjangoPermissionDenied as exc:
-            return _denied(str(exc))
+            return _denied(public_message(exc, "Seu acesso expirou. Peça um novo link."))
         return _no_store(Response({"session": raw, "expires_at": session.expires_at}))
 
 
@@ -80,7 +81,7 @@ class PatientPortalOverviewView(_PortalView):
         try:
             session = session_for(request.headers.get(SESSION_HEADER, ""))
         except DjangoPermissionDenied as exc:
-            return _denied(str(exc))
+            return _denied(public_message(exc, "Seu acesso expirou. Peça um novo link."))
         return _no_store(Response(overview(session)))
 
 
@@ -90,7 +91,7 @@ class PatientPortalActionView(_PortalView):
         try:
             session = session_for(request.headers.get(SESSION_HEADER, ""))
         except DjangoPermissionDenied as exc:
-            return _denied(str(exc))
+            return _denied(public_message(exc, "Seu acesso expirou. Peça um novo link."))
         serializer = _ActionSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         try:

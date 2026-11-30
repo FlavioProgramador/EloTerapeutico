@@ -13,6 +13,7 @@ from rest_framework.views import APIView
 from apps.audit.models import AuditLog
 from apps.audit.services import log_access
 from apps.communications.services import CommunicationBlocked
+from apps.core.exceptions.public import public_message
 from apps.core.ratelimit import client_ip_key
 from apps.organizations.services.tenant_context import ensure_request_organization
 from apps.scheduling.api.v1.serializers import (
@@ -99,7 +100,7 @@ def _telemedicine_error_response(exc: Exception) -> Response:
         code = status.HTTP_409_CONFLICT
     else:
         code = status.HTTP_410_GONE
-    return _no_store(Response({"detail": str(exc)}, status=code))
+    return _no_store(Response({"detail": public_message(exc)}, status=code))
 
 
 class TelemedicineRoomViewSet(ScopedAgendaMixin, viewsets.ReadOnlyModelViewSet):
@@ -189,7 +190,7 @@ class TelemedicineRoomViewSet(ScopedAgendaMixin, viewsets.ReadOnlyModelViewSet):
         except TelemedicineUnavailableError as exc:
             return _telemedicine_error_response(exc)
         except (CommunicationBlocked, PermissionDenied, ValidationError) as exc:
-            detail = getattr(exc, "message", None) or str(exc)
+            detail = public_message(exc)
             return Response(
                 {"detail": detail},
                 status=status.HTTP_409_CONFLICT,

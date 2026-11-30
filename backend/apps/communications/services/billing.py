@@ -5,6 +5,7 @@ from django.core.exceptions import PermissionDenied
 from django.utils import timezone
 
 from apps.billing.services.entitlements import get_entitlement, has_admin_bypass
+from apps.core.exceptions.public import PublicPermissionDenied
 
 from ..models import Communication, CommunicationAutomation, CommunicationPlanEntitlement, CommunicationTemplate
 from .privacy import CommunicationLimitExceeded
@@ -34,16 +35,16 @@ def _monthly_limit(owner) -> int | None:
 
 def enforce_communication_access(owner) -> None:
     if not getattr(settings, "COMMUNICATIONS_ENABLED", True):
-        raise PermissionDenied("O módulo de Comunicações está desativado.")
+        raise PublicPermissionDenied("O módulo de Comunicações está desativado.")
     if has_admin_bypass(owner):
         return
     entitlement = get_plan_communication_entitlement(owner)
     if entitlement is None:
         if not getattr(settings, "BILLING_REQUIRE_SUBSCRIPTION", True):
             return
-        raise PermissionDenied("Seu plano atual não inclui o módulo de Comunicações.")
+        raise PublicPermissionDenied("Seu plano atual não inclui o módulo de Comunicações.")
     if not entitlement.communications_enabled:
-        raise PermissionDenied("Seu plano atual não inclui o módulo de Comunicações.")
+        raise PublicPermissionDenied("Seu plano atual não inclui o módulo de Comunicações.")
 
 
 def enforce_communication_limit(owner, *, channel: str | None = None) -> None:
@@ -77,7 +78,7 @@ def enforce_template_creation(owner) -> None:
         return
     entitlement = get_plan_communication_entitlement(owner)
     if entitlement is None or not entitlement.custom_templates_enabled:
-        raise PermissionDenied("Seu plano atual não inclui templates personalizados.")
+        raise PublicPermissionDenied("Seu plano atual não inclui templates personalizados.")
     limit = entitlement.max_custom_templates
     if limit is not None and CommunicationTemplate.objects.filter(owner=owner, is_archived=False).count() >= limit:
         raise CommunicationLimitExceeded("Você atingiu o limite de templates personalizados do seu plano atual.")
@@ -89,7 +90,7 @@ def enforce_automation_creation(owner) -> None:
         return
     entitlement = get_plan_communication_entitlement(owner)
     if entitlement is None or not entitlement.automations_enabled:
-        raise PermissionDenied("Seu plano atual não inclui automações de comunicação.")
+        raise PublicPermissionDenied("Seu plano atual não inclui automações de comunicação.")
     limit = entitlement.max_automations
     if limit is not None and CommunicationAutomation.objects.filter(owner=owner).count() >= limit:
         raise CommunicationLimitExceeded("Você atingiu o limite de automações do seu plano atual.")
