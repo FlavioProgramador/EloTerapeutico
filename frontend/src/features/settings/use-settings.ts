@@ -1,12 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { settingsService } from "./settings.service";
-import type { PaymentDetails, PracticeSettings, SettingsProfile, WorkingHour } from "./types";
+import type { PracticeSettings, SettingsProfile, WorkingHour } from "./types";
 
 export const settingsKeys = {
   profile: ["settings", "profile"] as const,
   practice: ["settings", "practice"] as const,
-  payment: ["settings", "payment"] as const,
   organization: (organizationId: string | undefined) => ["settings", "organization", organizationId] as const,
   workingHours: ["settings", "working-hours"] as const,
   sessions: ["settings", "sessions"] as const,
@@ -20,17 +19,6 @@ export function useSettingsProfile() {
 
 export function usePracticeSettings() {
   return useQuery({ queryKey: settingsKeys.practice, queryFn: settingsService.practice });
-}
-
-export function usePaymentDetails(enabled: boolean) {
-  return useQuery({
-    queryKey: settingsKeys.payment,
-    queryFn: settingsService.payment,
-    enabled,
-    // Dados bancários: não ficam guardados no cache depois que a tela fecha.
-    gcTime: 0,
-    staleTime: 0,
-  });
 }
 
 export function useOrganizationAttendance(organizationId: string | undefined, enabled: boolean) {
@@ -88,33 +76,6 @@ export function useUpdatePracticeSettings() {
       // O nome do consultório também aparece no seletor de organização.
       void client.invalidateQueries({ queryKey: ["organization-context"] });
     },
-  });
-}
-
-export function useLogoMutations() {
-  const client = useQueryClient();
-  const upload = useMutation({
-    mutationFn: settingsService.uploadLogo,
-    onSuccess: (data: PracticeSettings) =>
-      client.setQueryData<PracticeSettings>(settingsKeys.practice, (current) =>
-        current ? { ...current, has_logo: data.has_logo, logo_version: data.logo_version } : data,
-      ),
-  });
-  const remove = useMutation({
-    mutationFn: settingsService.removeLogo,
-    onSuccess: () =>
-      client.setQueryData<PracticeSettings>(settingsKeys.practice, (current) =>
-        current ? { ...current, has_logo: false, logo_version: "" } : current,
-      ),
-  });
-  return { upload, remove };
-}
-
-export function useUpdatePaymentDetails() {
-  const client = useQueryClient();
-  return useMutation({
-    mutationFn: settingsService.updatePayment,
-    onSuccess: (data: PaymentDetails) => client.setQueryData(settingsKeys.payment, data),
   });
 }
 

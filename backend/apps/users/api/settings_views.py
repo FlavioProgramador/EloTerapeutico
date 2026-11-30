@@ -17,7 +17,9 @@ from rest_framework.views import APIView
 
 from apps.audit.models import AuditLog
 from apps.audit.services import log_access
+from apps.organizations.models import ClinicProfile
 
+from ..models import PracticeSettings
 from ..services.sessions import SESSION_CLAIM, revoke_other_user_sessions
 from ..services.settings import (
     MAX_AVATAR_BYTES,
@@ -44,7 +46,14 @@ logger = logging.getLogger(__name__)
 
 
 def _delete_stored_file(storage, name: str) -> None:
-    """Remove o arquivo antigo; uma falha aqui não desfaz a troca já salva."""
+    """Remove o arquivo antigo; uma falha aqui não desfaz a troca já salva.
+
+    A logo da clínica nasceu como cópia da logo do consultório e pode apontar para
+    o mesmo arquivo: só apaga quando ninguém mais o usa.
+    """
+
+    if PracticeSettings.objects.filter(logo=name).exists() or ClinicProfile.objects.filter(logo=name).exists():
+        return
 
     try:
         storage.delete(name)

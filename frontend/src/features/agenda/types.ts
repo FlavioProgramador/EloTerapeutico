@@ -82,6 +82,8 @@ export interface AppointmentFilters {
 }
 
 export interface CreateAppointmentPayload {
+  /** Confirma conflito ou feriado avisado pelo servidor. */
+  confirm_alerts?: boolean;
   patient: number;
   participants?: number[];
   therapist?: number;
@@ -268,10 +270,17 @@ export interface AgendaSettings {
   reminders_enabled: boolean;
   reminder_minutes: number;
   preferences: AgendaPreferences;
+  /** Regras da clínica (Configurações → Agenda). */
+  clinic: {
+    grid_minutes: number;
+    day_start_hour: number;
+    day_end_hour: number;
+    alert_conflicts: boolean;
+  } | null;
 }
 
 export type AgendaSettingsUpdate = Partial<
-  Omit<AgendaSettings, "preferences" | "working_hours_configured">
+  Omit<AgendaSettings, "preferences" | "working_hours_configured" | "clinic">
 > & { preferences?: Partial<AgendaPreferences> };
 
 export interface AppointmentReminder {

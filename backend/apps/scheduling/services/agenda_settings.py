@@ -12,6 +12,7 @@ from datetime import time
 
 from django.db import transaction
 
+from apps.organizations.selectors.clinic import get_clinic_profile
 from apps.scheduling.models import AgendaPreferences
 from apps.users.models import PracticeSettings, WorkingHours
 
@@ -35,10 +36,16 @@ def default_working_hours() -> list[dict]:
     ]
 
 
-def working_window(therapist, weekday: int) -> tuple[time, time] | None:
-    """Janela de atendimento do dia, com o padrão quando nada foi configurado."""
+def working_window(therapist, weekday: int, *, organization=None) -> tuple[time, time] | None:
+    """Janela do dia: a do profissional, senão o funcionamento da clínica, senão o padrão."""
 
     rows = list(WorkingHours.objects.filter(therapist=therapist))
+    hours = get_clinic_profile(organization).opening_hours if organization and not rows else []
+    if hours:
+        for item in hours:
+            if item["weekday"] == weekday:
+                return time.fromisoformat(item["start"]), time.fromisoformat(item["end"])
+        return None
     if not rows:
         if weekday in DEFAULT_WORKING_DAYS:
             return DEFAULT_START, DEFAULT_END
@@ -65,6 +72,19 @@ def _working_hours_payload(user) -> tuple[list[dict], bool]:
             }
         )
     return payload, True
+
+
+def clinic_agenda(organization) -> dict:
+    """Regras da agenda que valem para toda a clínica (editadas em Configurações)."""
+
+    profile = get_clinic_profile(organization)
+    end = profile.day_end
+    return {
+        "grid_minutes": profile.grid_minutes,
+        "day_start_hour": profile.day_start.hour,
+        "day_end_hour": min(end.hour + (1 if end.minute else 0), 24),
+        "alert_conflicts": profile.alert_conflicts,
+    }
 
 
 def get_agenda_settings(user) -> dict:

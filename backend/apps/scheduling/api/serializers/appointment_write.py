@@ -8,9 +8,11 @@ from django.utils import timezone
 from rest_framework import serializers
 
 from apps.organizations.models import OrganizationMembership
+from apps.organizations.selectors.clinic import get_clinic_profile, holidays_on
 from apps.patients.models import Patient
 from apps.scheduling.models import Appointment, AppointmentRecurrence, PatientPackage, Room
 from apps.scheduling.services import create_appointment, update_appointment
+from apps.scheduling.services.recurrences import recurrence_dates
 from apps.users.models import PracticeSettings, WorkingHours
 
 User = get_user_model()
@@ -76,6 +78,9 @@ class TenantRelationQuerysetMixin:
             self.fields["therapist"].queryset = therapists
 
 
+CONFIRMABLE_CONFLICTS = frozenset({"therapist", "patient", "room"})
+
+
 class AppointmentValidationMixin(TenantRelationQuerysetMixin):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -97,9 +102,7 @@ class AppointmentValidationMixin(TenantRelationQuerysetMixin):
         return therapist
 
     @staticmethod
-    def _raise_conflict_error(conflicts):
-        if not any(conflicts.values()):
-            return
+    def _conflict_message(conflicts) -> str:
         labels = {
             "therapist": "profissional",
             "patient": "paciente",
@@ -107,11 +110,22 @@ class AppointmentValidationMixin(TenantRelationQuerysetMixin):
             "block": "bloqueio de agenda",
         }
         active = [labels[key] for key, value in conflicts.items() if value]
-        raise serializers.ValidationError({"start_time": f"Conflito de horário com: {', '.join(active)}."})
+        return f"Conflito de horário com: {', '.join(active)}." if active else ""
 
-    def _check_conflicts(self, *, therapist, patient, participants, start, end, room, exclude_id=None):
-        if not start or not end:
-            return
+    def _check_alerts(
+        self, *, organization, attrs, confirmed, therapist, patient, participants, start, end, room
+    ) -> frozenset[str]:
+        """Avisa conflitos e feriados juntos; devolve os conflitos liberados.
+
+        Bloqueio de agenda nunca é liberado. O serviço confere de novo, com o cadeado.
+        """
+
+        allowed: frozenset[str] = frozenset()
+        practice = PracticeSettings.objects.filter(user=therapist).first()
+        if practice and practice.allow_overbooking:
+            allowed = frozenset({"therapist"})
+        if confirmed or not get_clinic_profile(organization).alert_conflicts:
+            allowed = CONFIRMABLE_CONFLICTS
         conflicts = Appointment.conflict_details(
             therapist=therapist,
             patient=patient,
@@ -119,12 +133,41 @@ class AppointmentValidationMixin(TenantRelationQuerysetMixin):
             end_time=end,
             room=room,
             participants=participants,
-            exclude_id=exclude_id,
+            exclude_id=getattr(self.instance, "pk", None),
         )
-        practice = PracticeSettings.objects.filter(user=therapist).first()
-        if practice and practice.allow_overbooking:
-            conflicts["therapist"] = False
-        self._raise_conflict_error(conflicts)
+        pending = {key: value and key not in allowed for key, value in conflicts.items()}
+        # Editar só as notas de uma sessão em feriado não volta a perguntar.
+        moved = self.instance is None or start != self.instance.start_time
+        holiday = "" if confirmed or not moved else self._holiday_message(organization, attrs, start)
+        messages = [text for text in (self._conflict_message(pending), holiday) if text]
+        if messages:
+            detail = {"start_time": " ".join(messages)}
+            if not pending["block"]:
+                # A tela mostra o aviso e reenvia com ``confirm_alerts`` se a pessoa confirmar.
+                detail["confirmation"] = "required"
+            raise serializers.ValidationError(detail)
+        return allowed
+
+    @staticmethod
+    def _holiday_message(organization, attrs, start) -> str:
+        days = [timezone.localtime(start).date()]
+        if attrs.get("is_recurring") and attrs.get("recurrence_frequency"):
+            rule = AppointmentRecurrence(
+                frequency=attrs["recurrence_frequency"],
+                interval=attrs.get("recurrence_interval", 1),
+                weekdays=attrs.get("recurrence_weekdays") or [],
+                starts_on=days[0],
+                ends_on=attrs.get("recurrence_ends_on"),
+                max_occurrences=attrs.get("recurrence_max_occurrences")
+                or (365 if attrs.get("recurrence_ends_on") else 12),
+            )
+            days = [*days, *recurrence_dates(rule)]
+        found = [(day, row) for day, row in holidays_on(organization, days) if row.alert_on_booking]
+        if not found:
+            return ""
+        names = ", ".join(f"{day:%d/%m/%Y} ({row.name})" for day, row in found[:5])
+        extra = f" e mais {len(found) - 5}" if len(found) > 5 else ""
+        return f"Cai em feriado: {names}{extra}."
 
     def _validate_business_rules(self, attrs):
         request = self.context["request"]
@@ -181,15 +224,18 @@ class AppointmentValidationMixin(TenantRelationQuerysetMixin):
         if room and room.therapist_id != therapist.id:
             raise serializers.ValidationError({"room": "A sala não pertence ao profissional selecionado."})
 
+        confirmed = attrs.pop("confirm_alerts", False)
         if start and end:
-            self._check_conflicts(
+            attrs["allowed_conflicts"] = self._check_alerts(
+                organization=organization,
+                attrs=attrs,
+                confirmed=confirmed,
                 therapist=therapist,
                 patient=patient,
                 participants=participants,
                 start=start,
                 end=end,
                 room=room,
-                exclude_id=getattr(self.instance, "pk", None),
             )
             self._validate_working_hours(therapist, start, end)
         return attrs
@@ -211,6 +257,7 @@ class AppointmentCreateSerializer(AppointmentValidationMixin, serializers.ModelS
     participants = serializers.PrimaryKeyRelatedField(queryset=Patient.objects.none(), many=True, required=False)
     therapist = serializers.PrimaryKeyRelatedField(queryset=User.objects.none(), required=False)
     room = serializers.PrimaryKeyRelatedField(queryset=Room.objects.none(), required=False, allow_null=True)
+    confirm_alerts = serializers.BooleanField(write_only=True, required=False, default=False)
     package = serializers.PrimaryKeyRelatedField(
         queryset=PatientPackage.objects.none(), required=False, allow_null=True
     )
@@ -251,6 +298,7 @@ class AppointmentCreateSerializer(AppointmentValidationMixin, serializers.ModelS
             "room",
             "session_value",
             "notes",
+            "confirm_alerts",
             "package",
             "is_recurring",
             "send_whatsapp_reminder",
@@ -311,6 +359,7 @@ class AppointmentUpdateSerializer(AppointmentValidationMixin, serializers.ModelS
     participants = serializers.PrimaryKeyRelatedField(queryset=Patient.objects.none(), many=True, required=False)
     therapist = serializers.PrimaryKeyRelatedField(queryset=User.objects.none(), required=False)
     room = serializers.PrimaryKeyRelatedField(queryset=Room.objects.none(), required=False, allow_null=True)
+    confirm_alerts = serializers.BooleanField(write_only=True, required=False, default=False)
 
     class Meta:
         model = Appointment
@@ -325,6 +374,7 @@ class AppointmentUpdateSerializer(AppointmentValidationMixin, serializers.ModelS
             "room",
             "session_value",
             "notes",
+            "confirm_alerts",
         ]
 
     def validate(self, attrs):

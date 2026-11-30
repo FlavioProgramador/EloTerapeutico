@@ -9,6 +9,7 @@ from apps.audit.services import log_access
 from apps.scheduling.api.v1.permissions import SchedulingAccessPermission
 from apps.scheduling.models import AgendaPreferences
 from apps.scheduling.services import get_agenda_settings, update_agenda_settings
+from apps.scheduling.services.agenda_settings import clinic_agenda
 
 
 class WorkingDaySerializer(serializers.Serializer):
@@ -64,9 +65,10 @@ class AgendaSettingsSerializer(serializers.Serializer):
         return attrs
 
 
-def _serialize(data: dict) -> dict:
+def _serialize(data: dict, request) -> dict:
     return {
         **data,
+        "clinic": clinic_agenda(request.organization) if getattr(request, "organization", None) else None,
         "working_hours": [
             {**item, "start_time": item["start_time"].strftime("%H:%M"), "end_time": item["end_time"].strftime("%H:%M")}
             for item in data["working_hours"]
@@ -80,7 +82,7 @@ class AgendaSettingsView(APIView):
     permission_classes = [SchedulingAccessPermission]
 
     def get(self, request):
-        return Response(_serialize(get_agenda_settings(request.user)))
+        return Response(_serialize(get_agenda_settings(request.user), request))
 
     def patch(self, request):
         current = get_agenda_settings(request.user)
@@ -92,6 +94,6 @@ class AgendaSettingsView(APIView):
             AuditLog.Action.UPDATE,
             obj_repr=f"Configuração da agenda do usuário #{request.user.pk}",
         )
-        return Response(_serialize(data))
+        return Response(_serialize(data, request))
 
     put = patch

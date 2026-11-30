@@ -8,6 +8,7 @@ from decimal import Decimal
 from django.contrib.auth.password_validation import validate_password
 from django.contrib.auth.tokens import default_token_generator
 from django.core.exceptions import ValidationError as DjangoValidationError
+from django.db.models import Model
 from django.utils.encoding import force_str
 from django.utils.http import urlsafe_base64_decode
 from rest_framework import serializers
@@ -463,7 +464,7 @@ class PaymentDetailsSerializer(serializers.ModelSerializer):
     account_holder_document = serializers.CharField(max_length=20, required=False, allow_blank=True)
 
     class Meta:
-        model = PracticeSettings
+        model: type[Model] = PracticeSettings
         fields = [
             "pix_key_type",
             "pix_key",

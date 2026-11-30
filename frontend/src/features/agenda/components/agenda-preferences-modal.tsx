@@ -12,8 +12,6 @@ import { useAgendaSettings, useUpdateAgendaSettings } from "../hooks/use-agenda"
 import { BACKEND_WEEKDAYS } from "../lib/agenda-rules";
 import type { AgendaPreferences, AgendaSettings, AgendaView, WorkingDay } from "../types";
 
-const HOURS = Array.from({ length: 25 }, (_, hour) => hour);
-const hourLabel = (hour: number) => `${String(hour).padStart(2, "0")}h`;
 
 interface Draft {
   working_hours: WorkingDay[];
@@ -269,38 +267,9 @@ function PreferencesForm({ settings, onClose }: { settings: AgendaSettings; onCl
                 ]}
               />
             </div>
-            <div className="grid gap-1.5">
-              <FieldLabel>Horas visíveis no dia e na semana</FieldLabel>
-              <div className="flex items-center gap-2">
-                <select
-                  aria-label="Primeira hora visível"
-                  value={draft.preferences.day_start_hour}
-                  onChange={(event) => setPreference("day_start_hour", Number(event.target.value))}
-                  className={cn(fieldControlClass, "w-28")}
-                >
-                  {HOURS.slice(0, 24).map((hour) => (
-                    <option key={hour} value={hour}>
-                      {hourLabel(hour)}
-                    </option>
-                  ))}
-                </select>
-                <span className="text-sm text-muted-foreground">até</span>
-                <select
-                  aria-label="Última hora visível"
-                  value={draft.preferences.day_end_hour}
-                  onChange={(event) => setPreference("day_end_hour", Number(event.target.value))}
-                  aria-invalid={Boolean(show("hours"))}
-                  className={cn(fieldControlClass, "w-28")}
-                >
-                  {HOURS.slice(1).map((hour) => (
-                    <option key={hour} value={hour}>
-                      {hourLabel(hour)}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              {show("hours") ? <FieldHint tone="error">{show("hours")}</FieldHint> : null}
-            </div>
+            <p className="text-xs text-muted-foreground">
+              O início, o fim e o intervalo da grade são da clínica e ficam em Configurações → Agenda.
+            </p>
             <SwitchRow
               checked={draft.preferences.show_cancelled}
               onChange={(value) => setPreference("show_cancelled", value)}

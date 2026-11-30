@@ -4,16 +4,21 @@ from datetime import datetime, timedelta
 
 from django.utils import timezone
 
+from apps.organizations.selectors.clinic import closed_days
 from apps.patients.models import Patient
 from apps.scheduling.models import Appointment, Room
 from apps.users.models import PracticeSettings
 
 
-def available_slots(*, therapist, target_date, duration: int, patient_id=None, room_id=None) -> list[dict[str, str]]:
+def available_slots(
+    *, therapist, target_date, duration: int, patient_id=None, room_id=None, organization=None
+) -> list[dict[str, str]]:
     # Import tardio: o serviço de configuração importa modelos que dependem deste pacote.
     from apps.scheduling.services.agenda_settings import working_window
 
-    window = working_window(therapist, target_date.weekday())
+    if organization is not None and closed_days(organization, [target_date]):
+        return []
+    window = working_window(therapist, target_date.weekday(), organization=organization)
     if not window:
         return []
 

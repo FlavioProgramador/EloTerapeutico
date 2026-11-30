@@ -129,7 +129,7 @@ export function useAppointmentForm({
     if (form.recurring && recurrenceError) return;
     const payload = buildAppointmentPayload(form);
     if (!payload) return;
-    createMutation.mutate(payload, { onSuccess });
+    createMutation.mutate(payload, { onSuccess: (created) => created && onSuccess() });
   }
 
   const selectedSlot = (slotsQuery.data ?? []).find((slot) => {
