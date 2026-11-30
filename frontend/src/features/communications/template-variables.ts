@@ -28,6 +28,7 @@ export const TEMPLATE_VARIABLE_GROUPS: TemplateVariableGroup[] = [
     variables: [
       { name: "patient_name", label: "Nome do paciente", sample: "Ana Exemplo" },
       { name: "guardian_name", label: "Responsável", sample: "Marcos Exemplo" },
+      { name: "payer_name", label: "Quem paga", sample: "Marcos Exemplo" },
     ],
   },
   {

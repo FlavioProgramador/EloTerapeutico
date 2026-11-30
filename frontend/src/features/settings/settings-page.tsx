@@ -7,6 +7,8 @@ import {
   CalendarClock,
   CalendarOff,
   DoorOpen,
+  Globe,
+  MessageCircle,
   FileText,
   Percent,
   HeartHandshake,
@@ -29,6 +31,7 @@ import { cn } from "@/lib/utils";
 
 import { UnsavedChangesProvider, useUnsavedChanges } from "./components/unsaved-changes";
 import { AgendaSection } from "./sections/agenda-section";
+import { BookingSection } from "./sections/booking-section";
 import { AttendanceSection } from "./sections/attendance-section";
 import { ClinicSection } from "./sections/clinic-section";
 import {
@@ -44,6 +47,7 @@ import { AppearanceSection, PrivacySection, ShortcutsSection } from "./sections/
 import { PayoutSection } from "./sections/payout-section";
 import { ProfileSection } from "./sections/profile-section";
 import { SecuritySection } from "./sections/security-section";
+import { WhatsAppSection } from "./sections/whatsapp-section";
 import { TeamSection } from "./sections/team-section";
 
 export type SettingsSectionId =
@@ -58,6 +62,8 @@ export type SettingsSectionId =
   | "fornecedores"
   | "repasse"
   | "documentos"
+  | "whatsapp"
+  | "agendamento"
   | "atendimento"
   | "equipe"
   | "seguranca"
@@ -110,6 +116,13 @@ const GROUPS: Array<{ title: string; sections: SectionDef[] }> = [
       { id: "categorias", label: "Categorias de despesa", description: "Como as despesas são agrupadas.", icon: Tags, keywords: "água luz aluguel imposto", render: () => <ExpenseCategoriesSection /> },
       { id: "fornecedores", label: "Fornecedores", description: "Quem a clínica paga, com dados bancários.", icon: Truck, keywords: "pix banco pagar", render: () => <SuppliersSection /> },
       { id: "repasse", label: "Repasse", description: "Quanto cada profissional recebe por sessão.", icon: Percent, keywords: "comissão porcentagem percentual profissional fechamento", render: () => <PayoutSection /> },
+    ],
+  },
+  {
+    title: "Comunicação",
+    sections: [
+      { id: "whatsapp", label: "WhatsApp", description: "Lembretes, aniversário, cobrança e avisos.", icon: MessageCircle, keywords: "mensagem lembrete aniversário cobrança cancelamento meta api", render: () => <WhatsAppSection /> },
+      { id: "agendamento", label: "Agendamento online", description: "Página pública, regras, marca e política.", icon: Globe, keywords: "link público slug endereço cpf código banner cor política", render: () => <BookingSection /> },
     ],
   },
   {

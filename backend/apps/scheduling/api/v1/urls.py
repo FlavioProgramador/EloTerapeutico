@@ -3,6 +3,12 @@
 from django.urls import include, path
 from rest_framework.routers import DefaultRouter
 
+from apps.scheduling.api.views.booking_page import (
+    BookingPageImageView,
+    BookingPageProfessionalView,
+    BookingPageView,
+)
+
 from .views import (
     AgendaSettingsView,
     AppointmentRecurrenceViewSet,
@@ -48,6 +54,9 @@ router.register(r"online-booking/requests", OnlineBookingRequestViewSet, basenam
 urlpatterns = [
     path("agenda-settings/", AgendaSettingsView.as_view(), name="agenda-settings"),
     path("online-booking/profile/", OnlineBookingProfileView.as_view(), name="online-booking-profile"),
+    path("booking-page/", BookingPageView.as_view(), name="booking-page"),
+    path("booking-page/professionals/", BookingPageProfessionalView.as_view(), name="booking-page-professionals"),
+    path("booking-page/images/<slug:kind>/", BookingPageImageView.as_view(), name="booking-page-image"),
     path("booking-suggestion/", BookingSuggestionView.as_view(), name="booking-suggestion"),
     path("calendar-sync/", CalendarSyncView.as_view(), name="calendar-sync"),
     path(

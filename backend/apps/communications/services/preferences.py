@@ -38,6 +38,20 @@ def get_or_create_preference(
     return preference
 
 
+def _is_clinic_phone(organization, destination: str) -> bool:
+    """Telefone que a gestão cadastrou para receber avisos da própria clínica."""
+
+    from ..models import WhatsAppSettings
+
+    return bool(
+        organization is not None
+        and destination
+        and WhatsAppSettings.objects.filter(
+            organization=organization, clinic_alert=True, clinic_phone=destination
+        ).exists()
+    )
+
+
 def _resolve_recipient(
     owner,
     patient,
@@ -70,7 +84,9 @@ def _resolve_recipient(
         }:
             owner_phone = normalize_phone(owner.phone)
             destination = normalize_phone(controlled_destination)
-            if not owner_phone or destination != owner_phone:
+            if not _is_clinic_phone(organization, destination) and (
+                not owner_phone or destination != owner_phone
+            ):
                 raise ValidationError(
                     "O teste deste canal só pode ser enviado ao próprio usuário."
                 )
@@ -164,6 +180,16 @@ def _resolve_recipient(
             if use_guardian
             else (patient.whatsapp or patient.phone)
         )
+        if category == Communication.Category.PAYMENT_DUE and recipient_type is None:
+            # Cobrança: responsável financeiro, responsável legal ou o próprio paciente, nesta ordem.
+            payers = (
+                (patient.financial_responsible_phone, patient.financial_responsible_name),
+                (patient.guardian_phone, patient.guardian_name),
+            )
+            raw, name = next(
+                ((phone, payer) for phone, payer in payers if phone and payer),
+                (raw, name),
+            )
         destination = normalize_phone(raw)
         masked = mask_phone(destination)
     else:

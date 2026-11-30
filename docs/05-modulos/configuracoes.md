@@ -128,6 +128,30 @@ Conflito de profissional, paciente ou sala, e feriado com alerta, respondem 400 
 
 Testes: `apps/organizations/tests/test_catalogs.py`.
 
+## WhatsApp
+
+Configurações, WhatsApp: interruptores sobre as automações de Comunicações (`communications.services.whatsapp`). Nada vem ligado.
+
+- Cada mensagem é uma `CommunicationAutomation` com modelo da organização (`whatsapp-*`). As automações por e-mail não mudam.
+- Modo manual: o Elo prepara a mensagem em Comunicações e a pessoa envia. Modo API: exige canal conectado e plano com WhatsApp.
+- A Meta só aceita mensagem iniciada pela clínica com modelo aprovado. O nome do modelo fica em `WhatsAppSettings.meta_templates`; sem ele, sai texto livre, entregue só a quem escreveu nas últimas 24 horas.
+- Desligar ou mudar texto, antecedência ou modo retira da fila o que ainda não saiu. O que já saiu não se repete.
+- Aniversário: das 9h às 20h no fuso da clínica, uma vez por ano. Cobrança: responsável financeiro, responsável legal ou paciente, nesta ordem, com antecedência por clínica.
+- Aviso de cancelamento: só ao cancelar uma sessão, se a pessoa marcar. Não leva o motivo. Aviso de ausência à clínica: só no modo API, sem nome nem recado do paciente.
+- A fila de lembretes por sessão da agenda (`AppointmentReminder`) continua existindo e é independente.
+
+## Agendamento online da clínica
+
+Configurações, Agendamento online (`scheduling.ClinicBookingPage`). Sem registro, a página funciona como antes.
+
+- Endereço próprio opcional; o original continua valendo e tem precedência. Organização nova não recebe slug já usado por uma página.
+- Regras da clínica só apertam as do profissional (antecedência e alcance). A aprovação pode ser de cada profissional, sempre manual ou automática. Esconder um profissional não muda a agenda dele.
+- CPF: opcional, validado e criptografado no pedido; guardado só se a clínica exigir. Política: aceite obrigatório e datado.
+- Código por WhatsApp: 6 números, 10 minutos, 5 tentativas, uso único, com limites por telefone, clínica e IP. O banco guarda só resumos do telefone e do código. Exigido e sem canal, a página não aceita pedidos.
+- Logo, banner e cores públicos só enquanto a página está ligada.
+
+Testes: `apps/communications/tests/test_whatsapp_settings.py` e `apps/scheduling/tests/test_booking_page.py`.
+
 ## Documentos
 
 Configurações, Documentos: logo, cores, cabeçalho, fonte e rodapé dos PDFs, com a folha desenhada na hora e um PDF de exemplo pelo gerador real.

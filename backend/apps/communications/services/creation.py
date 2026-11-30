@@ -258,6 +258,7 @@ def create_communication(
         recipient_type,
         controlled_destination=controlled_destination,
         category=category,
+        organization=organization,
     )
     CommunicationRecipient.objects.create(
         communication=communication,

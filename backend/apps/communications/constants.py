@@ -3,6 +3,7 @@ from __future__ import annotations
 ALLOWED_TEMPLATE_VARIABLES = frozenset(
     {
         "patient_name",
+        "payer_name",
         "guardian_name",
         "therapist_name",
         "clinic_name",

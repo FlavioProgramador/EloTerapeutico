@@ -13,6 +13,7 @@ from apps.communications.views import (
     NotificationPreferenceView,
     PatientCommunicationPreferenceView,
 )
+from apps.communications.views.whatsapp import WhatsAppSettingsView
 
 router = DefaultRouter()
 router.register("templates", CommunicationTemplateViewSet, basename="communication-template")
@@ -23,6 +24,7 @@ router.register("", CommunicationViewSet, basename="communication")
 
 urlpatterns = [
     path("webhooks/<str:provider>/", CommunicationWebhookView.as_view(), name="communications-webhook"),
+    path("whatsapp/", WhatsAppSettingsView.as_view(), name="communications-whatsapp"),
     path("dashboard/", CommunicationDashboardView.as_view(), name="communications-dashboard"),
     path("preferences/", CommunicationPreferenceListView.as_view(), name="communications-preferences"),
     path(

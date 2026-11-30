@@ -8,7 +8,7 @@ from django.core.exceptions import PermissionDenied, ValidationError
 
 PHONE_DIGITS_RE = re.compile(r"\D+")
 SAFE_VARIABLE_KEYS = {
-    "patient_name", "guardian_name", "therapist_name", "clinic_name",
+    "patient_name", "payer_name", "guardian_name", "therapist_name", "clinic_name",
     "appointment_date", "appointment_time", "appointment_duration",
     "appointment_location", "appointment_modality", "meeting_link",
     "confirmation_link", "cancellation_link", "reschedule_link",

@@ -467,14 +467,18 @@ export function useCancelAppointmentScope() {
       id,
       reason,
       scope,
+      notify,
     }: {
       id: number;
       reason: string;
       scope: RecurrenceScope;
+      /** Avisar o paciente por WhatsApp; só vale para uma sessão. */
+      notify?: boolean;
     }) =>
       agendaService.appointments.cancel(id, {
         cancellation_reason: reason,
         scope,
+        ...(notify ? { notify_patient: true } : {}),
       }),
     onSuccess: async (data, variables) => {
       await invalidate();
@@ -483,6 +487,10 @@ export function useCancelAppointmentScope() {
         variables.scope === "occurrence" || count === 1
           ? "Sessão cancelada."
           : `${count} sessões canceladas.`,
+        // Pedido e não criado: sem telefone, sem permissão do paciente ou limite do plano.
+        variables.notify
+          ? { description: data.patient_notified ? "O aviso ao paciente está em Comunicações." : "O aviso ao paciente não pôde ser criado." }
+          : undefined,
       );
     },
     onError: (error) =>

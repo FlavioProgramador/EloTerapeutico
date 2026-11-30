@@ -1,4 +1,5 @@
 from .appointments import Appointment
+from .booking_page import BookingVerification, ClinicBookingPage
 from .calendar_sync import CalendarSync
 from .catalogs import HealthInsurance, InsurancePrice, ServiceType
 from .online_booking import OnlineBookingProfile, OnlineBookingRequest, OnlineBookingWindow
@@ -24,7 +25,9 @@ __all__ = [
     "Appointment",
     "AppointmentRecurrence",
     "AppointmentReminder",
+    "BookingVerification",
     "CalendarSync",
+    "ClinicBookingPage",
     "OnlineBookingProfile",
     "OnlineBookingRequest",
     "OnlineBookingWindow",
