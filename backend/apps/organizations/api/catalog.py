@@ -53,8 +53,12 @@ class CatalogViewSet(viewsets.ModelViewSet):
     def can_manage(self, membership) -> bool:
         return has_capability(membership, "organization.manage_settings")
 
+    def catalog_queryset(self, organization):
+        return super().get_queryset().filter(organization=organization)
+
     def get_queryset(self):
-        queryset = super().get_queryset().filter(organization=self.request.organization)
+        # Na geração do OpenAPI não há organização na requisição.
+        queryset = self.catalog_queryset(getattr(self.request, "organization", None))
         if self.request.query_params.get("active") == "1":
             queryset = queryset.filter(is_active=True)
         return queryset

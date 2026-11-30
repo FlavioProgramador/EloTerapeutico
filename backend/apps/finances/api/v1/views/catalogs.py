@@ -11,13 +11,16 @@ from apps.finances.api.v1.serializers.catalogs import (
     SupplierBankSerializer,
     SupplierSerializer,
 )
-from apps.finances.models import ExpenseCategory, Supplier
+from apps.finances.selectors.catalogs import expense_categories, suppliers
+from apps.finances.services.catalogs import update_supplier_bank
 from apps.organizations.api.catalog import CatalogViewSet
 from apps.organizations.api.v1.clinic_views import can_manage_bank
 
 
 class ExpenseCategoryViewSet(CatalogViewSet):
-    queryset = ExpenseCategory.objects.all()
+    def catalog_queryset(self, organization):
+        return expense_categories(organization)
+
     serializer_class = ExpenseCategorySerializer
     view_capabilities = ("finances.view",)
 
@@ -28,7 +31,9 @@ class ExpenseCategoryViewSet(CatalogViewSet):
 class SupplierViewSet(CatalogViewSet):
     """A lista nunca traz dados bancários; eles têm rota própria, só para quem gere."""
 
-    queryset = Supplier.objects.select_related("category")
+    def catalog_queryset(self, organization):
+        return suppliers(organization)
+
     serializer_class = SupplierSerializer
     view_capabilities = ("finances.view",)
 
@@ -43,6 +48,6 @@ class SupplierViewSet(CatalogViewSet):
         if request.method == "PATCH":
             serializer = SupplierBankSerializer(supplier, data=request.data, partial=True)
             serializer.is_valid(raise_exception=True)
-            supplier = serializer.save()
+            supplier = update_supplier_bank(supplier=supplier, data=dict(serializer.validated_data))
             self._audit(supplier, "bank_updated")
         return Response(SupplierBankSerializer(supplier).data, headers={"Cache-Control": "no-store"})

@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
-from apps.finances.models import ExpenseCategory
+from typing import Any
+
+from apps.finances.models import ExpenseCategory, Supplier
 
 DEFAULT_EXPENSE_CATEGORIES = (
     ("Água", "Conta de água e esgoto", "#3B82F6", "utilities"),
@@ -30,3 +32,10 @@ def seed_finance_catalogs(organization) -> None:
             for name, description, color, kind in DEFAULT_EXPENSE_CATEGORIES
         ]
     )
+
+
+def update_supplier_bank(*, supplier: Supplier, data: dict[str, Any]) -> Supplier:
+    for field, value in data.items():
+        setattr(supplier, field, value)
+    supplier.save(update_fields=[*data, "updated_at"])
+    return supplier

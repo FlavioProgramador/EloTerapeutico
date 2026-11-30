@@ -5,11 +5,12 @@ from urllib.parse import urlparse
 
 from rest_framework import serializers
 
-from apps.finances.models import ExpenseCategory, FinancialTransaction, Supplier
+from apps.finances.models import FinancialTransaction
 from apps.finances.selectors import (
     selectable_appointments_for_finance,
     selectable_patients_for_finance,
 )
+from apps.finances.selectors.catalogs import expense_categories, suppliers
 
 
 class PatientNestedSerializer(serializers.Serializer):
@@ -139,8 +140,8 @@ class TransactionCreateUpdateSerializer(serializers.ModelSerializer):
         self.fields["patient"].queryset = selectable_patients_for_finance(
             organization=organization
         )
-        self.fields["expense_category"].queryset = ExpenseCategory.objects.filter(organization=organization)
-        self.fields["supplier"].queryset = Supplier.objects.filter(organization=organization)
+        self.fields["expense_category"].queryset = expense_categories(organization)
+        self.fields["supplier"].queryset = suppliers(organization)
         self.fields["appointment"].queryset = selectable_appointments_for_finance(
             organization=organization
         )
