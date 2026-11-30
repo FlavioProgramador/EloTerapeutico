@@ -1,5 +1,11 @@
+import { Suspense } from "react";
+
 import { FinanceiroDashboard } from "@/features/financeiro/financeiro-dashboard";
 
 export default function FinanceiroPage() {
-  return <FinanceiroDashboard />;
+  return (
+    <Suspense>
+      <FinanceiroDashboard />
+    </Suspense>
+  );
 }

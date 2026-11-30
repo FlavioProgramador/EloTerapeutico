@@ -141,6 +141,11 @@ CELERY_BEAT_SCHEDULE = {
         "schedule": env.int("RECURRING_BILLING_INTERVAL_SECONDS", default=6 * 60 * 60),  # noqa: F405
         "options": {"queue": "default"},
     },
+    "finances-generate-payout-drafts": {
+        "task": "apps.finances.tasks.generate_payout_drafts",
+        "schedule": crontab(minute=20),
+        "options": {"queue": "default"},
+    },
     "finances-reconcile-online-payment-reversals": {
         "task": "apps.finances.tasks.reconcile_online_payment_reversals",
         "schedule": env.int("ONLINE_PAYMENTS_REVERSALS_INTERVAL_SECONDS", default=6 * 60 * 60),  # noqa: F405

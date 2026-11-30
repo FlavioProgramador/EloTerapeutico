@@ -6,6 +6,7 @@ const tabs: Array<{ id: FinanceiroTab; label: string }> = [
   { id: "income", label: "A receber" },
   { id: "expense", label: "A pagar" },
   { id: "subscriptions", label: "Mensalidades" },
+  { id: "payouts", label: "Repasses" },
 ];
 
 interface Props {
@@ -16,7 +17,7 @@ interface Props {
 
 export function FinanceiroTabs({ value, onChange, counts }: Props) {
   return (
-    <nav className="flex gap-1 border-b border-border" aria-label="Seções financeiras">
+    <nav className="flex max-w-full gap-1 border-b border-border max-sm:overflow-x-auto max-sm:overflow-y-hidden max-sm:[scrollbar-width:none]" aria-label="Seções financeiras">
       {tabs.map((item) => {
         const count = counts?.[item.id];
         return (
@@ -26,7 +27,7 @@ export function FinanceiroTabs({ value, onChange, counts }: Props) {
             aria-current={value === item.id ? "page" : undefined}
             onClick={() => onChange(item.id)}
             className={cn(
-              "-mb-px flex items-center gap-1.5 border-b-2 px-3 py-2.5 text-[13.5px] transition",
+              "-mb-px flex shrink-0 items-center gap-1.5 border-b-2 px-3 py-2.5 text-[13.5px] transition",
               value === item.id
                 ? "border-primary font-medium text-foreground"
                 : "border-transparent text-muted-foreground hover:text-foreground",

@@ -6,6 +6,16 @@ from rest_framework.routers import DefaultRouter, SimpleRouter
 from apps.finances.api.v1.views import CarneLeaoFileView, CarneLeaoPreviewView, FinancialTransactionViewSet
 from apps.finances.api.v1.views.catalogs import ExpenseCategoryViewSet, SupplierViewSet
 from apps.finances.api.v1.views.online_payments import PaymentGatewayView
+from apps.finances.api.v1.views.payouts import (
+    PayoutClosingView,
+    PayoutConfirmView,
+    PayoutGenerateView,
+    PayoutMonthView,
+    PayoutReopenView,
+    PayoutRuleDetailView,
+    PayoutRulesView,
+    PayoutSettingsView,
+)
 
 router = DefaultRouter()
 catalogs = SimpleRouter()
@@ -19,6 +29,14 @@ urlpatterns = [
     path("payment-gateway/", PaymentGatewayView.as_view(), name="payment-gateway"),
     path("carne-leao/", CarneLeaoPreviewView.as_view(), name="carne-leao-preview"),
     path("carne-leao/file/", CarneLeaoFileView.as_view(), name="carne-leao-file"),
+    path("payouts/", PayoutMonthView.as_view(), name="payouts"),
+    path("payouts/generate/", PayoutGenerateView.as_view(), name="payouts-generate"),
+    path("payouts/<int:pk>/", PayoutClosingView.as_view(), name="payout-closing"),
+    path("payouts/<int:pk>/confirm/", PayoutConfirmView.as_view(), name="payout-confirm"),
+    path("payouts/<int:pk>/reopen/", PayoutReopenView.as_view(), name="payout-reopen"),
+    path("payout-rules/", PayoutRulesView.as_view(), name="payout-rules"),
+    path("payout-rules/settings/", PayoutSettingsView.as_view(), name="payout-settings"),
+    path("payout-rules/<int:pk>/", PayoutRuleDetailView.as_view(), name="payout-rule"),
     path("", include(catalogs.urls)),
     path("", include(router.urls)),
 ]
