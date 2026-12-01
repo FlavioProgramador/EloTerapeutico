@@ -7,6 +7,7 @@ from rest_framework.exceptions import PermissionDenied
 
 from apps.forms.exceptions import FinalizedSubmissionError, InvalidFormAnswerError
 from apps.forms.models import FormAnswer, FormSubmission, TherapeuticForm
+from apps.forms.services.answers import FormAnswerError, clean_answer, is_empty
 from apps.organizations.models import OrganizationMembership
 from apps.organizations.permissions import has_capability, is_limited
 
@@ -42,13 +43,13 @@ def replace_submission_answers(
         field = fields.get(answer["field"])
         if not field:
             raise InvalidFormAnswerError("Campo inválido para este formulário.")
-        answers.append(
-            FormAnswer(
-                submission=submission,
-                field=field,
-                value=answer.get("value"),
-            )
-        )
+        value = answer.get("value")
+        if not is_empty(value):
+            try:
+                value = clean_answer(field, value)
+            except FormAnswerError as exc:
+                raise InvalidFormAnswerError(f"{field.label}: {exc.messages[0]}") from exc
+        answers.append(FormAnswer(submission=submission, field=field, value=value))
     submission.answers.all().delete()
     FormAnswer.objects.bulk_create(answers)
 

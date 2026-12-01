@@ -222,7 +222,7 @@ function SendFormContent({ patient, onClose }: { patient: SendFormPatient; onClo
   );
 }
 
-function IssuedLink({
+export function IssuedLink({
   patient,
   issued,
   emailing,

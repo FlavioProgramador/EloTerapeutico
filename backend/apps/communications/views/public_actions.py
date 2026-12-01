@@ -10,6 +10,8 @@ from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.forms.services.answers import FormAnswerError
+
 from ..models import PublicCommunicationActionToken
 from ..services import handle_public_action, public_action_context, submit_public_form
 from ..services.public_actions import handle_payment_action, handle_waitlist_action
@@ -60,7 +62,14 @@ class PublicCommunicationActionView(APIView):
                 answers = request.data.get("answers")
                 if not isinstance(answers, dict):
                     raise DjangoValidationError("Respostas inválidas.")
-                payload = submit_public_form(token, answers)
+                try:
+                    payload = submit_public_form(token, answers)
+                except FormAnswerError as exc:
+                    # Diz qual pergunta corrigir; a mensagem não repete a resposta.
+                    return Response(
+                        {"status": "invalid", "message": exc.messages[0], "field": exc.field_id},
+                        status=status.HTTP_400_BAD_REQUEST,
+                    )
             elif action in {"accept-offer", "decline-offer"}:
                 payload = handle_waitlist_action(token, action)
             elif action in {"pay", "payment-status"}:

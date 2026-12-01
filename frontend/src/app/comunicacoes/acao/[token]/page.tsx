@@ -15,7 +15,7 @@ import {
   type PublicOffer,
 } from "@/features/communications/public/waitlist-offer";
 import { OnlinePayment, type PublicPayment } from "@/features/communications/public/online-payment";
-import { PublicForm } from "@/features/communications/public/public-form";
+import { PublicForm, type SubmitProblem } from "@/features/communications/public/public-form";
 import type { PublicField } from "@/features/communications/public/public-form-rules";
 
 const API_URL =
@@ -32,6 +32,7 @@ type State = {
     | "waitlist_offer"
     | "payment";
   clinic_name?: string;
+  expires_at?: string;
   message?: string;
   form?: { name: string; description?: string; fields: PublicField[] };
   document?: { name: string };
@@ -61,6 +62,7 @@ export default function PublicCommunicationActionPage() {
                 status: "valid",
                 purpose: data.purpose,
                 clinic_name: data.clinic_name,
+                expires_at: data.expires_at,
                 form: data.form,
                 document: data.document,
                 appointment: data.appointment,
@@ -128,7 +130,7 @@ export default function PublicCommunicationActionPage() {
     }
   }
   /** Falha de envio volta como mensagem: as respostas continuam na tela. */
-  async function submitForm(answers: Record<string, unknown>): Promise<string | null> {
+  async function submitForm(answers: Record<string, unknown>): Promise<SubmitProblem | null> {
     try {
       const response = await fetch(
         `${API_URL}public/communications/actions/${encodeURIComponent(token)}/form-submit`,
@@ -139,13 +141,31 @@ export default function PublicCommunicationActionPage() {
         },
       );
       const data = await response.json();
+      if (response.status === 400 && typeof data.field === "number") {
+        return { message: String(data.message), field: data.field };
+      }
       if (!response.ok || data.status !== "success") throw new Error();
-      setState({ status: "success", clinic_name: data.clinic_name, message: "Formulário enviado com segurança." });
+      setState({
+        status: "success",
+        purpose: "form_access",
+        clinic_name: data.clinic_name,
+        message: "Suas respostas foram enviadas com segurança. Pode fechar esta página.",
+      });
       return null;
     } catch {
-      return "Não foi possível enviar. Verifique sua conexão e tente de novo. Se continuar, peça um novo link à clínica.";
+      return {
+        message: "Não foi possível enviar. Suas respostas continuam aqui: verifique a conexão e tente de novo. Se continuar, peça um novo link à clínica.",
+      };
     }
   }
+
+  /** A clínica editou o formulário com a página aberta: traz as perguntas de agora. */
+  async function reloadForm() {
+    const response = await fetch(`${API_URL}public/communications/actions/${encodeURIComponent(token)}`, { cache: "no-store" });
+    const data = await response.json();
+    if (response.ok && data.form) setState((current) => ({ ...current, form: data.form }));
+  }
+
   const Icon = appointment || state.offer
     ? CalendarCheck
     : state.purpose === "form_access" || state.purpose === "document_access"
@@ -153,6 +173,20 @@ export default function PublicCommunicationActionPage() {
       : state.payment
         ? CreditCard
         : ShieldCheck;
+  if (state.status === "valid" && state.purpose === "form_access" && state.form) {
+    return (
+      <main>
+        <PublicForm
+          form={state.form}
+          clinicName={state.clinic_name}
+          token={token}
+          expiresAt={state.expires_at}
+          onSubmit={submitForm}
+          onOutdated={reloadForm}
+        />
+      </main>
+    );
+  }
   return (
     <main className="grid min-h-screen place-items-center bg-background p-4">
       <section className="w-full max-w-2xl rounded-2xl border border-border bg-card p-7 shadow-xl sm:p-10">
@@ -194,11 +228,6 @@ export default function PublicCommunicationActionPage() {
           </>
         )}
         {state.status === "valid" &&
-          state.purpose === "form_access" &&
-          state.form && (
-            <PublicForm form={state.form} onSubmit={submitForm} />
-          )}
-        {state.status === "valid" &&
           state.purpose === "document_access" &&
           state.document && (
             <div className="mt-5 text-center">
@@ -220,7 +249,9 @@ export default function PublicCommunicationActionPage() {
           )}
         {state.status === "success" && (
           <div className="text-center">
-            <h1 className="mt-4 text-2xl font-bold">Ação registrada</h1>
+            <h1 className="mt-4 text-2xl font-bold">
+              {state.purpose === "form_access" ? "Tudo certo, obrigado!" : "Ação registrada"}
+            </h1>
             <p className="mt-3 text-sm text-muted-foreground">
               {state.message}
             </p>

@@ -2,7 +2,7 @@ from rest_framework import status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from apps.forms.selectors import filtered_forms_for_user
+from apps.forms.selectors import filtered_forms_for_user, submission_counts
 from apps.forms.serializers import TherapeuticFormSerializer
 from apps.forms.services import (
     archive_form,
@@ -10,6 +10,7 @@ from apps.forms.services import (
     duplicate_form,
     restore_form,
 )
+from apps.organizations.permissions import has_capability
 
 from .base import FormsPagination, UserFormMixin
 
@@ -29,8 +30,17 @@ class FormListCreateView(UserFormMixin, APIView):
             TherapeuticFormSerializer(
                 page,
                 many=True,
-                context={"request": request},
+                context={"request": request, "submission_counts": self._counts(request, page)},
             ).data
+        )
+
+    def _counts(self, request, page):
+        if not has_capability(request.organization_membership, "forms.view_answers"):
+            return None
+        return submission_counts(
+            user=request.user,
+            organization=self.get_organization(),
+            form_ids=[form.pk for form in page],
         )
 
     def post(self, request):

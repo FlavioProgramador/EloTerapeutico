@@ -1,6 +1,6 @@
 from rest_framework import serializers
 
-from apps.forms.models import TherapeuticForm
+from apps.forms.models import FieldType, TherapeuticForm
 from apps.forms.services import create_form, update_form
 
 from .fields import FormFieldSerializer, validate_field_payload
@@ -8,7 +8,9 @@ from .fields import FormFieldSerializer, validate_field_payload
 
 class TherapeuticFormSerializer(serializers.ModelSerializer):
     fields = FormFieldSerializer(many=True)
-    fields_count = serializers.IntegerField(source="fields.count", read_only=True)
+    fields_count = serializers.SerializerMethodField()
+    waiting_count = serializers.SerializerMethodField()
+    answered_count = serializers.SerializerMethodField()
     status_display = serializers.CharField(source="get_status_display", read_only=True)
     category_display = serializers.CharField(source="get_category_display", read_only=True)
     created_by_name = serializers.CharField(
@@ -32,6 +34,8 @@ class TherapeuticFormSerializer(serializers.ModelSerializer):
             "status_display",
             "source_template",
             "fields_count",
+            "waiting_count",
+            "answered_count",
             "fields",
             "created_by_name",
             "updated_by_name",
@@ -51,6 +55,26 @@ class TherapeuticFormSerializer(serializers.ModelSerializer):
             "created_at",
             "updated_at",
         )
+
+    def get_fields_count(self, obj) -> int:
+        return sum(field.type != FieldType.HEADING for field in obj.current_fields)
+
+    def get_waiting_count(self, obj) -> int | None:
+        """Enviados sem resposta. Nulo para quem não pode ver respostas."""
+
+        return self._count(obj, "waiting")
+
+    def get_answered_count(self, obj) -> int | None:
+        return self._count(obj, "answered")
+
+    def _count(self, obj, name: str) -> int | None:
+        counts = self.context.get("submission_counts")
+        return None if counts is None else counts.get(obj.pk, {}).get(name, 0)
+
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        data["fields"] = FormFieldSerializer(instance.current_fields, many=True).data
+        return data
 
     def _organization(self):
         request = self.context.get("request")
