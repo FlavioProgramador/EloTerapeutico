@@ -4,6 +4,7 @@ from datetime import timedelta
 from io import StringIO
 
 from django.db import transaction
+from django.db.models import Q
 from django.utils import timezone
 from rest_framework import status
 from rest_framework.decorators import action
@@ -17,6 +18,7 @@ from apps.patients.api.serializers.legacy_serializers import PatientDetailSerial
 from apps.patients.services.cpf import cpf_in_use
 
 from ..models import Patient
+from ..services.access_control import can_access_clinical_record
 from .forms import PatientFormActions
 from .invites import PatientInviteActions
 
@@ -29,6 +31,15 @@ def _csv_cell(row, key, default=""):
 
 
 class PatientDashboardActions(PatientInviteActions, PatientFormActions):
+    def _patient_data(self, patient, serializer):
+        """Cargo administrativo recebe só o cadastro mínimo, em qualquer rota."""
+
+        if self._is_administrative_member():
+            from apps.patients.api.views.patient_viewset import AdministrativePatientSerializer
+
+            serializer = AdministrativePatientSerializer
+        return serializer(patient, context={"request": self.request}).data
+
     @action(detail=False, methods=["get"], url_path="dashboard-metrics")
     def dashboard_metrics(self, request):
         queryset = self.get_queryset()
@@ -172,6 +183,8 @@ class PatientDashboardActions(PatientInviteActions, PatientFormActions):
     @action(detail=True, methods=["get"], url_path="form")
     def form(self, request, pk=None):
         patient = self.get_object()
+        if self._is_administrative_member():
+            return Response(self._patient_data(patient, PatientDetailSerializer))
         detail_data = PatientDetailSerializer(
             patient,
             context={"request": request},
@@ -185,12 +198,17 @@ class PatientDashboardActions(PatientInviteActions, PatientFormActions):
     @action(detail=True, methods=["get"], url_path="dashboard")
     def dashboard(self, request, pk=None):
         patient = self.get_object()
-        can_access_records = request.user.is_therapist or request.user.is_admin_role
+        # Quem decide é o cargo na clínica; o papel do usuário vale para qualquer uma.
+        membership = getattr(request, "organization_membership", None)
+        can_access_records = can_access_clinical_record(request.user, patient, membership=membership)
 
         latest_evolution = None
         documents = []
         if can_access_records:
-            latest_evolution = patient.evolutions.order_by(
+            evolutions = patient.evolutions.all()
+            if not request.user.has_perm("records.view_confidential_evolution"):
+                evolutions = evolutions.filter(Q(is_confidential=False) | Q(created_by=request.user))
+            latest_evolution = evolutions.order_by(
                 "-session_date",
                 "-created_at",
             ).first()
@@ -215,10 +233,7 @@ class PatientDashboardActions(PatientInviteActions, PatientFormActions):
         )
         return Response(
             {
-                "patient": PatientDashboardSerializer(
-                    patient,
-                    context={"request": request},
-                ).data,
+                "patient": self._patient_data(patient, PatientDashboardSerializer),
                 "can_access_records": can_access_records,
                 "next_session": None
                 if not next_appointment

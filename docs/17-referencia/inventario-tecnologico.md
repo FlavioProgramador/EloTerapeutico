@@ -89,7 +89,7 @@ Elas suportam compilação de dependências, PostgreSQL e renderização do Weas
 | TanStack Query | 5.101.2 | Estado remoto, cache e invalidação |
 | Axios | 1.18.1 | Cliente HTTP do BFF |
 | React Hook Form | 7.80.0 | Estado e validação de formulários |
-| Zod | 4.4.3 | Schemas e validação de dados |
+| Zod | `^4.6.6` | Schemas e validação de dados |
 
 ## Componentes e experiência frontend
 
