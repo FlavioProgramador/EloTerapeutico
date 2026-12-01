@@ -287,7 +287,7 @@ def _scale_form(*, organization, actor, scale: Scale):
         .first()
     )
     if form is not None and score_answers(
-        scale, {field.internal_id: scale.options[0] for field in form.fields.all() if field.internal_id}
+        scale, {field.internal_id: scale.options[0] for field in form.current_fields if field.internal_id}
     ):
         return form
     form = TherapeuticForm.objects.create(
@@ -327,7 +327,7 @@ def apply_scale(*, actor, organization, patient, scale_key: str, answers: dict[s
             patient=patient,
             status=FormSubmission.Status.DRAFT,
         )
-        for field in form.fields.all():
+        for field in form.current_fields:
             if field.internal_id in answers:
                 FormAnswer.objects.create(submission=submission, field=field, value=answers[field.internal_id])
         submission.submit(actor)

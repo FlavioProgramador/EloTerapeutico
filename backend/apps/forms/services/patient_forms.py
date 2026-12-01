@@ -70,7 +70,7 @@ def form_from_template(*, actor, organization, template: FormTemplate) -> Therap
 def send_form(*, actor, patient, form: TherapeuticForm) -> tuple[FormSubmission, bool]:
     """Devolve o envio e se ele é novo. Um envio pendente do mesmo formulário é reaproveitado."""
 
-    if not form.fields.filter(is_visible=True).exclude(type="heading").exists():
+    if not form.fields.filter(is_visible=True, removed_at__isnull=True).exclude(type="heading").exists():
         raise ValidationError("Este formulário ainda não tem perguntas.")
     # Trava o paciente: dois cliques seguidos não criam dois envios.
     type(patient).all_objects.select_for_update().filter(pk=patient.pk).exists()
@@ -196,5 +196,5 @@ def submission_answers(submission: FormSubmission) -> list[dict[str, Any]]:
     return [
         {"id": field.pk, "type": field.type, "label": field.label, "value": values.get(field.pk)}
         for field in submission.form.fields.order_by("order", "id")
-        if field.is_visible or field.pk in values
+        if field.pk in values or (field.is_visible and field.removed_at is None)
     ]

@@ -3,9 +3,10 @@
 from __future__ import annotations
 
 from django.db import transaction
+from django.utils import timezone
 from rest_framework.exceptions import PermissionDenied
 
-from apps.forms.models import FormField, TherapeuticForm
+from apps.forms.models import FormAnswer, FormField, TherapeuticForm
 from apps.organizations.models import OrganizationMembership
 from apps.organizations.permissions import has_capability, is_limited
 
@@ -42,25 +43,57 @@ def _ensure_form_access(*, actor, form, organization=None):
     return membership
 
 
-def replace_form_fields(*, form: TherapeuticForm, fields: list[dict]) -> None:
-    form.fields.all().delete()
-    FormField.objects.bulk_create(
-        [
-            FormField(
-                form=form,
-                type=field["type"],
-                label=field["label"],
-                placeholder=field.get("placeholder", ""),
-                help_text=field.get("help_text", ""),
-                required=field.get("required", False),
-                order=field.get("order") or index,
-                is_visible=field.get("is_visible", True),
-                internal_id=field.get("internal_id", ""),
-                config=field.get("config") or {},
-            )
-            for index, field in enumerate(fields, start=1)
-        ]
+def _field_values(field: dict, index: int) -> dict:
+    return {
+        "type": field["type"],
+        "label": field["label"],
+        "placeholder": field.get("placeholder", ""),
+        "help_text": field.get("help_text", ""),
+        "required": field.get("required", False),
+        "order": field.get("order") or index,
+        "is_visible": field.get("is_visible", True),
+        "internal_id": field.get("internal_id", ""),
+        "config": field.get("config") or {},
+    }
+
+
+# Mudar isto muda o que foi perguntado: a resposta antiga deixaria de fazer sentido.
+QUESTION_ATTRIBUTES = ("type", "label")
+QUESTION_CONFIG = ("options", "min", "max", "step", "min_label", "max_label", "allow_other")
+
+
+def _same_question(field: FormField, values: dict) -> bool:
+    return all(getattr(field, name) == values[name] for name in QUESTION_ATTRIBUTES) and all(
+        (field.config or {}).get(name) == values["config"].get(name) for name in QUESTION_CONFIG
     )
+
+
+def replace_form_fields(*, form: TherapeuticForm, fields: list[dict]) -> None:
+    """Deixa o formulário com estas perguntas, sem perder respostas.
+
+    Pergunta reconhecida pelo ``id`` é mantida, e o link que o paciente já abriu
+    continua valendo. Se ela tem resposta e a pergunta em si mudou, ou se saiu do
+    formulário, a antiga é retirada (``removed_at``) e as respostas ficam com ela.
+    """
+
+    current = {field.pk: field for field in form.fields.filter(removed_at__isnull=True)}
+    answered = set(FormAnswer.objects.filter(field__form=form).values_list("field_id", flat=True))
+    kept: set[int] = set()
+    for index, item in enumerate(fields, start=1):
+        values = _field_values(item, index)
+        field = current.get(item.get("id") or 0)
+        if field is None or field.pk in kept or (field.pk in answered and not _same_question(field, values)):
+            FormField.objects.create(form=form, **values)
+            continue
+        kept.add(field.pk)
+        for name, value in values.items():
+            setattr(field, name, value)
+        field.save()
+    gone = set(current) - kept
+    form.fields.filter(pk__in=gone & answered).update(removed_at=timezone.now())
+    form.fields.filter(pk__in=gone - answered).delete()
+    # O prefetch feito antes da edição mostraria as perguntas antigas.
+    getattr(form, "_prefetched_objects_cache", {}).pop("fields", None)
 
 
 @transaction.atomic
@@ -141,7 +174,7 @@ def duplicate_form(
                 "internal_id": field.internal_id,
                 "config": field.config,
             }
-            for field in source.fields.all()
+            for field in source.current_fields
         ],
     )
     return copy

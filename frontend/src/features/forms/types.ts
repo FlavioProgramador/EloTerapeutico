@@ -57,6 +57,9 @@ export interface TherapeuticForm {
   status_display: string;
   source_template?: number | null;
   fields_count: number;
+  /** Enviados sem resposta; nulo para quem não vê respostas. */
+  waiting_count: number | null;
+  answered_count: number | null;
   fields: FormField[];
   created_by_name: string;
   updated_by_name: string;

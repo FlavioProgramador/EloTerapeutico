@@ -12,6 +12,11 @@ export interface PublicField {
     step?: number;
     min_label?: string;
     max_label?: string;
+    max_length?: number;
+    unit?: string;
+    allow_other?: boolean;
+    allow_future?: boolean;
+    allow_past?: boolean;
   };
 }
 

@@ -86,6 +86,12 @@ class TherapeuticForm(models.Model):
                 {"source_template": "O template pertence a outra organização."}
             )
 
+    @property
+    def current_fields(self) -> list["FormField"]:
+        """Perguntas em uso, na ordem; aproveita o prefetch de ``fields``."""
+
+        return [field for field in self.fields.all() if field.removed_at is None]
+
     def archive(self, user) -> None:
         self.status = self.Status.ARCHIVED
         self.archived_at = timezone.now()
@@ -117,6 +123,8 @@ class FormField(models.Model):
     is_visible = models.BooleanField(default=True)
     internal_id = models.SlugField(max_length=80, blank=True)
     config = models.JSONField(default=dict, blank=True)
+    # Pergunta retirada que já tem resposta: some do formulário, mas a resposta continua legível.
+    removed_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
