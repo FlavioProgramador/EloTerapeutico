@@ -8,14 +8,9 @@ from django.db.models import Q
 
 from apps.finances.models import FinancialTransaction
 from apps.organizations.models import OrganizationMembership
+from apps.organizations.permissions import ALL, OWN, scope_for, scope_q
 from apps.patients.models import Patient
 from apps.scheduling.models import Appointment
-
-FULL_FINANCE_ROLES = {
-    OrganizationMembership.Role.OWNER,
-    OrganizationMembership.Role.ADMIN,
-    OrganizationMembership.Role.FINANCE,
-}
 
 
 def selectable_patients_for_finance(*, organization):
@@ -68,15 +63,16 @@ def transactions_accessible_to(user, *, organization=None, membership=None):
         if membership is None:
             return queryset.none()
         queryset = queryset.filter(organization=organization)
-        if membership.role == OrganizationMembership.Role.THERAPIST:
+        scope = scope_for(membership, "finances")
+        if scope == OWN:
             return queryset.filter(therapist=user)
-        return queryset if membership.role in FULL_FINANCE_ROLES else queryset.none()
+        return queryset if scope == ALL else queryset.none()
 
     full_scope_orgs = memberships.filter(
-        role__in=FULL_FINANCE_ROLES,
+        scope_q("finances", ALL),
     ).values_list("organization_id", flat=True)
     therapist_orgs = memberships.filter(
-        role=OrganizationMembership.Role.THERAPIST,
+        scope_q("finances", OWN),
     ).values_list("organization_id", flat=True)
     return queryset.filter(
         Q(organization_id__in=full_scope_orgs)

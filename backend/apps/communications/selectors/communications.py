@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from apps.communications.models import Communication
 from apps.organizations.models import OrganizationMembership
+from apps.organizations.permissions import is_limited
 
 
 def communications_for_user(user, *, organization=None):
@@ -35,6 +36,6 @@ def communications_for_user(user, *, organization=None):
     if membership is None:
         return queryset.none()
     queryset = queryset.filter(organization=organization)
-    if membership.role == OrganizationMembership.Role.THERAPIST:
+    if is_limited(membership, "communications"):
         return queryset.filter(owner=user)
     return queryset

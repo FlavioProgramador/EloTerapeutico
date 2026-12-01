@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { useConfirm } from "@/components/ui/confirm-dialog";
 import { useOrganization } from "@/contexts/organization";
+import { can } from "@/features/organizations/capabilities";
 import { membershipRoleLabels, type MembershipRole, type OrganizationMembership } from "@/features/organizations/types";
 import { getPublicErrorMessage } from "@/lib/errors/public-error";
 import { fieldControlClass, fieldSelectClass } from "@/lib/form-styles";
@@ -42,7 +43,7 @@ const dateFormat = new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "2-
 export function TeamSection() {
   const { activeOrganization, activeMembership } = useOrganization();
   const organizationId = activeOrganization?.id;
-  const canManage = activeMembership?.role === "owner" || activeMembership?.role === "admin";
+  const canManage = Boolean(activeMembership && can(activeMembership, "organization.manage_members"));
   const isOwner = activeMembership?.role === "owner";
   const client = useQueryClient();
   const confirm = useConfirm();

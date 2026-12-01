@@ -8,6 +8,7 @@ from django.utils import timezone
 from rest_framework import serializers
 
 from apps.organizations.models import OrganizationMembership
+from apps.organizations.permissions import is_limited, is_management, is_owner, practicing_q
 from apps.organizations.selectors.clinic import get_clinic_profile, holidays_on
 from apps.patients.models import Patient
 from apps.scheduling.models import Appointment, AppointmentRecurrence, PatientPackage, Room
@@ -52,17 +53,13 @@ class TenantRelationQuerysetMixin:
         rooms = Room.objects.filter(organization=organization, is_active=True)
         packages = PatientPackage.objects.filter(organization=organization)
         therapist_ids = OrganizationMembership.objects.filter(
+            practicing_q(),
             organization=organization,
             status=OrganizationMembership.Status.ACTIVE,
-            role__in=[
-                OrganizationMembership.Role.OWNER,
-                OrganizationMembership.Role.ADMIN,
-                OrganizationMembership.Role.THERAPIST,
-            ],
         ).values_list("user_id", flat=True)
         therapists = User.objects.filter(pk__in=therapist_ids, is_active=True)
 
-        if membership and membership.role == OrganizationMembership.Role.THERAPIST:
+        if membership and is_limited(membership, "scheduling"):
             patients = patients.filter(therapist=request.user)
             rooms = rooms_for(request.user, rooms)
             packages = packages.filter(therapist=request.user)
@@ -93,7 +90,7 @@ class AppointmentValidationMixin(TenantRelationQuerysetMixin):
         membership = getattr(request, "organization_membership", None)
         patient = attrs.get("patient", getattr(self.instance, "patient", None))
         therapist = attrs.get("therapist", getattr(self.instance, "therapist", None))
-        if membership and membership.role == OrganizationMembership.Role.THERAPIST:
+        if membership and is_limited(membership, "scheduling"):
             therapist = request.user
             attrs["therapist"] = therapist
         elif not therapist and patient:
@@ -220,14 +217,14 @@ class AppointmentValidationMixin(TenantRelationQuerysetMixin):
             raise serializers.ValidationError({"package": "O pacote pertence a outra organização."})
         if start and end and start >= end:
             raise serializers.ValidationError({"end_time": "O término deve ser posterior ao início."})
-        if start and start < timezone.now() and membership.role != OrganizationMembership.Role.OWNER:
+        if start and start < timezone.now() and not is_owner(membership):
             raise serializers.ValidationError({"start_time": "Não é possível agendar no passado."})
         practice = PracticeSettings.objects.filter(user=therapist).first()
         if (
             start
             and practice
             and practice.minimum_booking_notice_hours
-            and membership.role not in {OrganizationMembership.Role.OWNER, OrganizationMembership.Role.ADMIN}
+            and not is_management(membership)
             and start < timezone.now() + timedelta(hours=practice.minimum_booking_notice_hours)
         ):
             raise serializers.ValidationError(

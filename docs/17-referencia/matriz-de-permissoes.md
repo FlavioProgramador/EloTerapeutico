@@ -9,16 +9,16 @@ A autorização utiliza capacidades da membership ativa. O papel global legado d
 | Gerenciar membros | ✓ | ✓ |  |  |  |  |
 | Gerenciar convites | ✓ | ✓ |  |  |  |  |
 | Transferir propriedade | ✓ |  |  |  |  |  |
-| Gerenciar billing | ✓ |  |  |  |  |  |
+| Gerenciar billing | ✓ | ✓ |  |  |  |  |
 | Visualizar pacientes | ✓ | ✓ | vinculados | administrativo | administrativo | leitura mínima |
 | Criar/alterar pacientes | ✓ | ✓ | vinculados | administrativo |  |  |
-| Visualizar agenda | ✓ | ✓ | própria | ✓ | leitura | leitura |
+| Visualizar agenda | ✓ | ✓ | própria | ✓ |  | leitura |
 | Gerenciar agenda | ✓ | ✓ | própria | ✓ |  |  |
 | Visualizar prontuário | regras clínicas | regras clínicas | vinculados |  |  |  |
 | Criar evolução | regras clínicas | regras clínicas | vinculados |  |  |  |
 | Exportar prontuário | autorizado | autorizado | autorizado |  |  |  |
-| Visualizar financeiro | ✓ | ✓ | limitado |  | ✓ | leitura |
-| Gerenciar financeiro | ✓ | ✓ |  |  | ✓ |  |
+| Visualizar financeiro | ✓ | ✓ | limitado |  | ✓ |  |
+| Gerenciar financeiro | ✓ | ✓ | limitado |  | ✓ |  |
 | Gerenciar comunicações | ✓ | ✓ | vinculadas | operacional |  |  |
 | Exportar relatórios | ✓ | ✓ | permitidos |  | financeiros |  |
 
@@ -47,6 +47,7 @@ patients.view
 patients.create
 patients.update
 patients.archive
+patients.export
 scheduling.view
 scheduling.manage
 records.view
@@ -64,6 +65,20 @@ communications.view
 communications.manage
 reports.view
 reports.export
+assistant.use
 ```
 
 Novas capacidades devem ser adicionadas à matriz centralizada e cobertas por testes. Não espalhar comparações diretas de papel em views ou serializers.
+
+## Onde fica a regra
+
+Tudo em `backend/apps/organizations/permissions/`:
+
+- `has_capability(membership, permissão)`: a pessoa pode?
+- `scope_for(membership, área)` e `is_limited(membership, área)`: sobre a clínica toda, só o próprio, ou nada? Alcance sozinho não autoriza.
+- `practices`, `is_owner`, `is_management`, `is_professional`: características fixas do cargo, não permissões.
+- `capability_q`, `scope_q`, `practicing_q`, `front_desk_q`, `owner_q`: as mesmas perguntas em consultas ao banco.
+
+`test_role_single_source.py` falha se outro arquivo comparar o cargo. O papel antigo da conta (`User.role`) ainda aparece em alguns módulos, listados e contados no mesmo teste.
+
+A interface não tem matriz própria: `organizations/context/` e `organizations/{id}/activate/` entregam `capabilities` no vínculo ativo.

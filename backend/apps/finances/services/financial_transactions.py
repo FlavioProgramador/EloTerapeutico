@@ -12,13 +12,7 @@ from apps.finances.exceptions import (
 )
 from apps.finances.models import FinancialTransaction, FiscalDocument
 from apps.organizations.models import OrganizationMembership
-
-FINANCE_ROLES = {
-    OrganizationMembership.Role.OWNER,
-    OrganizationMembership.Role.ADMIN,
-    OrganizationMembership.Role.FINANCE,
-    OrganizationMembership.Role.THERAPIST,
-}
+from apps.organizations.permissions import ALL, OWN, is_limited, scope_q
 
 
 def _resolve_therapist(*, actor, patient=None, current=None):
@@ -48,9 +42,9 @@ def _resolve_organization(*, actor, organization=None, patient=None, appointment
         resolved = patient.organization
     else:
         memberships = OrganizationMembership.objects.filter(
+            scope_q("finances", ALL, OWN),
             user=actor,
             status=OrganizationMembership.Status.ACTIVE,
-            role__in=FINANCE_ROLES,
         ).select_related("organization")
         resolved_membership = memberships.filter(is_default=True).first()
         if resolved_membership is None:
@@ -61,15 +55,15 @@ def _resolve_organization(*, actor, organization=None, patient=None, appointment
         resolved = resolved_membership.organization
 
     membership = OrganizationMembership.objects.filter(
+        scope_q("finances", ALL, OWN),
         organization=resolved,
         user=actor,
         status=OrganizationMembership.Status.ACTIVE,
-        role__in=FINANCE_ROLES,
     ).first()
     if membership is None:
         raise FinancialOwnershipError("Você não possui acesso financeiro nesta organização.")
     if (
-        membership.role == OrganizationMembership.Role.THERAPIST
+        is_limited(membership, "finances")
         and current is not None
         and current.therapist_id != actor.pk
     ):

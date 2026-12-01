@@ -3,6 +3,7 @@ from __future__ import annotations
 from django.core.exceptions import ValidationError
 
 from apps.organizations.models import OrganizationMembership
+from apps.organizations.permissions import is_limited
 
 from ..models import Communication, CommunicationPreference, CommunicationRecipient
 from ..providers import InvalidRecipient
@@ -114,7 +115,7 @@ def _resolve_recipient(
     if membership is None:
         raise ValidationError("Usuário não pertence à organização do paciente.")
     if (
-        membership.role == OrganizationMembership.Role.THERAPIST
+        is_limited(membership, "communications")
         and patient.therapist_id != owner.pk
     ):
         raise ValidationError("Paciente inválido para este profissional.")

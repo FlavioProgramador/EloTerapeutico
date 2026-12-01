@@ -257,16 +257,13 @@ class Patient(PatientComputedPropertiesMixin, PatientLifecycleMixin, models.Mode
         if not self.organization_id or not self.therapist_id:
             return
         from apps.organizations.models import OrganizationMembership
+        from apps.organizations.permissions import practicing_q
 
         membership_exists = OrganizationMembership.objects.filter(
+            practicing_q(),
             organization_id=self.organization_id,
             user_id=self.therapist_id,
             status=OrganizationMembership.Status.ACTIVE,
-            role__in=[
-                OrganizationMembership.Role.OWNER,
-                OrganizationMembership.Role.ADMIN,
-                OrganizationMembership.Role.THERAPIST,
-            ],
         ).exists()
         if not membership_exists:
             raise ValidationError({"therapist": "O profissional não pertence à organização do paciente."})

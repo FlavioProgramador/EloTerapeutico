@@ -5,6 +5,7 @@ from datetime import date
 from django.db.models import QuerySet
 
 from apps.organizations.models import OrganizationMembership
+from apps.organizations.permissions import is_limited
 from apps.scheduling.models import Appointment
 
 
@@ -40,7 +41,7 @@ def appointments_for_period(
     )
     if membership is None:
         return queryset.none()
-    if membership.role == OrganizationMembership.Role.THERAPIST:
+    if is_limited(membership, "reports"):
         queryset = queryset.filter(therapist=user)
     return (
         queryset.select_related("patient", "therapist", "room")

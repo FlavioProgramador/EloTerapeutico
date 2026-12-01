@@ -3,21 +3,7 @@
 from django.db.models import Q
 
 from apps.organizations.models import OrganizationMembership
-
-FULL_TENANT_PATIENT_ROLES = {
-    OrganizationMembership.Role.OWNER,
-    OrganizationMembership.Role.ADMIN,
-    OrganizationMembership.Role.RECEPTIONIST,
-    OrganizationMembership.Role.FINANCE,
-    OrganizationMembership.Role.VIEWER,
-}
-
-# Quem atende: só estes podem ser donos de um cadastro.
-PRACTICING_ROLES = {
-    OrganizationMembership.Role.OWNER,
-    OrganizationMembership.Role.ADMIN,
-    OrganizationMembership.Role.THERAPIST,
-}
+from apps.organizations.permissions import ALL, OWN, capability_q, has_capability, scope_for, scope_q
 
 
 def _resolve_membership(user, *, organization_id, membership=None):
@@ -50,9 +36,10 @@ def patient_access_q(user, *, membership=None) -> Q:
             or membership.status != OrganizationMembership.Status.ACTIVE
         ):
             return Q(pk__in=[])
-        if membership.role in FULL_TENANT_PATIENT_ROLES:
+        scope = scope_for(membership, "patients")
+        if scope == ALL:
             return Q(organization_id=membership.organization_id)
-        if membership.role == OrganizationMembership.Role.THERAPIST:
+        if scope == OWN:
             return Q(organization_id=membership.organization_id) & (
                 Q(therapist=user)
                 | Q(
@@ -67,10 +54,10 @@ def patient_access_q(user, *, membership=None) -> Q:
         status=OrganizationMembership.Status.ACTIVE,
     )
     full_scope_orgs = active_memberships.filter(
-        role__in=FULL_TENANT_PATIENT_ROLES,
+        scope_q("patients", ALL),
     ).values_list("organization_id", flat=True)
     therapist_orgs = active_memberships.filter(
-        role=OrganizationMembership.Role.THERAPIST,
+        scope_q("patients", OWN),
     ).values_list("organization_id", flat=True)
 
     return Q(organization_id__in=full_scope_orgs) | (
@@ -105,16 +92,10 @@ def can_access_patient(
         return False
     if membership.status != OrganizationMembership.Status.ACTIVE:
         return False
-    if membership.role in {
-        OrganizationMembership.Role.OWNER,
-        OrganizationMembership.Role.ADMIN,
-        OrganizationMembership.Role.FINANCE,
-        OrganizationMembership.Role.VIEWER,
-    }:
+    scope = scope_for(membership, "patients" if allow_secretary else "patients.care")
+    if scope == ALL:
         return True
-    if membership.role == OrganizationMembership.Role.RECEPTIONIST:
-        return allow_secretary
-    if membership.role == OrganizationMembership.Role.THERAPIST:
+    if scope == OWN:
         if patient.therapist_id == user.id:
             return True
         return patient.professional_links.filter(
@@ -127,15 +108,12 @@ def can_access_patient(
 def clinical_record_access_q(user, *, capability: str = "records.view") -> Q:
     """Como ``patient_access_q``, limitado a tenants onde o papel tem a capability clínica."""
 
-    from apps.organizations.permissions.capabilities import ROLE_CAPABILITIES
-
     if not user or not getattr(user, "is_authenticated", False):
         return Q(pk__in=[])
-    clinical_roles = [role for role, caps in ROLE_CAPABILITIES.items() if capability in caps]
     clinical_orgs = OrganizationMembership.objects.filter(
+        capability_q(capability),
         user=user,
         status=OrganizationMembership.Status.ACTIVE,
-        role__in=clinical_roles,
     ).values_list("organization_id", flat=True)
     return patient_access_q(user) & Q(organization_id__in=clinical_orgs)
 
@@ -152,8 +130,6 @@ def can_access_clinical_record(
     Papéis administrativos (financeiro, recepção, somente leitura) enxergam o
     cadastro do paciente, mas não anamnese, evoluções, metas ou anexos clínicos.
     """
-
-    from apps.organizations.permissions import has_capability
 
     membership = _resolve_membership(
         user,
@@ -185,12 +161,5 @@ def can_manage_patient(user, patient, *, membership=None) -> bool:
         allow_secretary=True,
     ):
         return False
-    if membership.role in {
-        OrganizationMembership.Role.OWNER,
-        OrganizationMembership.Role.ADMIN,
-    }:
-        return True
-    return (
-        membership.role == OrganizationMembership.Role.THERAPIST
-        and patient.therapist_id == user.id
-    )
+    scope = scope_for(membership, "patients.manage")
+    return scope == ALL or (scope == OWN and patient.therapist_id == user.id)

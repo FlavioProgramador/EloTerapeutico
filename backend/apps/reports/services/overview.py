@@ -19,8 +19,7 @@ from django.utils import timezone
 from apps.finances.models import FinancialTransaction
 from apps.finances.selectors import transactions_accessible_to
 from apps.forms.models import FormSubmission
-from apps.organizations.models import OrganizationMembership
-from apps.organizations.permissions import has_capability
+from apps.organizations.permissions import has_capability, is_limited, is_professional
 from apps.scheduling.models import Appointment
 
 ALLOWED_DAYS = (7, 30, 90, 365)
@@ -62,14 +61,14 @@ def _local_date(value: datetime) -> date:
 
 def _scoped_appointments(*, user, organization, membership):
     queryset = Appointment.objects.filter(organization=organization)
-    if membership.role == OrganizationMembership.Role.THERAPIST:
+    if is_limited(membership, "scheduling"):
         queryset = queryset.filter(therapist=user)
     return queryset
 
 
 def _scoped_submissions(*, user, organization, membership):
     queryset = FormSubmission.objects.filter(organization=organization)
-    if membership.role == OrganizationMembership.Role.THERAPIST:
+    if is_limited(membership, "forms"):
         queryset = queryset.filter(Q(professional=user) | Q(owner=user))
     return queryset
 
@@ -393,7 +392,7 @@ def overview_report(user, params, *, organization, membership) -> dict[str, Any]
             can_forms=can_forms,
         ),
         "plan": _plan_section(user=user)
-        if membership.role in (OrganizationMembership.Role.OWNER, OrganizationMembership.Role.THERAPIST)
+        if is_professional(membership)
         else None,
     }
 

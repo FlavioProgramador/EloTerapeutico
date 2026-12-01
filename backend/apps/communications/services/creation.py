@@ -9,7 +9,7 @@ from django.utils import timezone
 
 from apps.core.public_errors import PublicPermissionDenied
 from apps.organizations.models import OrganizationMembership
-from apps.organizations.permissions import has_capability
+from apps.organizations.permissions import has_capability, is_limited
 
 from ..models import Communication, CommunicationChannelConfig, CommunicationRecipient
 from ..validators import plain_text_to_safe_html
@@ -133,7 +133,7 @@ def create_communication(
             user=owner,
             status=OrganizationMembership.Status.ACTIVE,
         ).first()
-        if membership is None or membership.role == OrganizationMembership.Role.THERAPIST:
+        if is_limited(membership, "communications"):
             raise ValidationError("Paciente inválido para este usuário.")
     if template is not None:
         if template.is_system_template:

@@ -8,7 +8,7 @@ import { ArrowRight, LifeBuoy, Lightbulb, Mail, MessageCircle, Sparkles } from "
 import { LogoMark } from "@/components/brand/logo-mark";
 import { useAuth } from "@/contexts/auth";
 import { useOrganization } from "@/contexts/organization";
-import { roleCan } from "@/features/organizations/capabilities";
+import { can } from "@/features/organizations/capabilities";
 import { SectionSkeleton } from "@/features/settings/components/settings-ui";
 import { cn } from "@/lib/utils";
 
@@ -101,7 +101,7 @@ export function SupportPage() {
 /** Quando nada resolveu: a Lia responde na hora, a equipe responde depois. */
 function Contact() {
   const help = useHelp();
-  const canUseLia = roleCan(useOrganization().activeMembership?.role, "assistant.use");
+  const canUseLia = can(useOrganization().activeMembership, "assistant.use");
   const whatsapp = whatsAppLink(help.data?.contact.whatsapp ?? "");
   const email = help.data?.contact.email;
   const link =

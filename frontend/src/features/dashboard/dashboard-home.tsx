@@ -7,7 +7,7 @@ import { AlertTriangle, Eye, EyeOff, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/contexts/auth";
 import { useOrganization } from "@/contexts/organization";
-import { roleCan } from "@/features/organizations/capabilities";
+import { can } from "@/features/organizations/capabilities";
 import { useTodayAppointments } from "@/features/agenda/hooks/use-agenda";
 import { cn } from "@/lib/utils";
 
@@ -34,9 +34,6 @@ import { FrontDeskHome } from "./front-desk-home";
 import { greeting, longDate, percent, sentenceCase, shortTime } from "./overview/format";
 import type { DashboardOverview, OverviewDays } from "./overview/types";
 import { useDashboardOverview } from "./overview/use-overview";
-
-
-const RECORDS_ROLES = new Set(["owner", "admin", "therapist"]);
 
 function Story({ overview, formatMoney }: { overview: DashboardOverview; formatMoney: (value: number) => string }) {
   const span = PERIOD_OPTIONS.find((option) => option.days === overview.period.days)?.spoken ?? "No período";
@@ -133,7 +130,6 @@ function ClinicHome() {
   const metrics = data ? availableMetrics(data) : [];
   const metric: MetricId | null = picked && metrics.includes(picked) ? picked : (metrics[0] ?? null);
   const firstName = user?.full_name?.split(" ")[0];
-  const role = activeMembership?.role ?? "therapist";
 
   const header = (
     <header className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end">
@@ -285,7 +281,7 @@ function ClinicHome() {
       <motion.div {...rise(0)}>{header}</motion.div>
 
       {/* A configuração inicial é de quem administra o consultório, não da equipe. */}
-      {activeMembership && roleCan(activeMembership.role, "organization.manage_settings") && <ClinicSetupCard />}
+      {activeMembership && can(activeMembership, "organization.manage_settings") && <ClinicSetupCard />}
 
       {metric && (
         <section aria-label="Indicadores do período" className="grid grid-cols-2 gap-3 sm:gap-3.5 xl:grid-cols-4">
@@ -339,7 +335,7 @@ function ClinicHome() {
         )}
         {canSchedule && (
           <motion.div className="flex min-w-0 [&>*]:flex-1" {...rise(0.2)}>
-            <TodayPanel items={today.data ?? []} canOpenRecords={RECORDS_ROLES.has(role)} />
+            <TodayPanel items={today.data ?? []} canOpenRecords={can(activeMembership, "records.view")} />
           </motion.div>
         )}
       </div>

@@ -10,7 +10,7 @@ import { useOrganization } from "@/contexts/organization";
 import { NotificationBell } from "@/features/communications/notification-bell";
 import { OrganizationSwitcher } from "@/features/organizations/components/organization-switcher";
 import { LiaLogo } from "@/components/brand/lia-logo";
-import { roleCan } from "@/features/organizations/capabilities";
+import { can } from "@/features/organizations/capabilities";
 import { cn } from "@/lib/utils";
 
 interface HeaderProps {
@@ -65,10 +65,8 @@ export function Header({ className, onOpenMenu, menuOpen = false }: HeaderProps)
 
   const isDark = resolvedTheme === "dark";
   // Atalho visual apenas; o backend continua validando scheduling.manage.
-  const canSchedule =
-    !activeMembership ||
-    ["owner", "admin", "therapist", "receptionist"].includes(activeMembership.role);
-  const canUseLia = roleCan(activeMembership?.role, "assistant.use");
+  const canSchedule = can(activeMembership, "scheduling.manage");
+  const canUseLia = can(activeMembership, "assistant.use");
   const onLia = pathname.startsWith("/dashboard/lia");
 
   const submitSearch = (event: React.FormEvent) => {

@@ -23,6 +23,7 @@ from django.db.models import Q
 from django.utils import timezone
 
 from apps.organizations.models import Organization, OrganizationMembership
+from apps.organizations.permissions import is_limited, practicing_q
 from apps.organizations.selectors.clinic import closed_days
 from apps.patients.models import Patient
 from apps.patients.services.cpf import cpf_in_use
@@ -38,11 +39,6 @@ from apps.scheduling.services.booking_page import consume_code, page_for
 
 logger = logging.getLogger(__name__)
 
-THERAPIST_ROLES = (
-    OrganizationMembership.Role.OWNER,
-    OrganizationMembership.Role.ADMIN,
-    OrganizationMembership.Role.THERAPIST,
-)
 MAX_DAYS_PER_QUERY = 14
 
 
@@ -77,10 +73,10 @@ def profile_timezone(profile: OnlineBookingProfile) -> ZoneInfo:
 
 def can_offer_booking(*, organization, user) -> bool:
     return OrganizationMembership.objects.filter(
+        practicing_q(),
         organization=organization,
         user=user,
         status=OrganizationMembership.Status.ACTIVE,
-        role__in=THERAPIST_ROLES,
     ).exists()
 
 
@@ -108,7 +104,7 @@ def public_profiles(organization: Organization):
     """Terapeutas com agendamento aberto e vínculo ativo (quem saiu da equipe some da página)."""
 
     active_therapists = OrganizationMembership.objects.filter(
-        organization=organization, status=OrganizationMembership.Status.ACTIVE, role__in=THERAPIST_ROLES
+        practicing_q(), organization=organization, status=OrganizationMembership.Status.ACTIVE
     ).values("user_id")
     if not page_for(organization).is_enabled:
         return OnlineBookingProfile.objects.none()
@@ -309,7 +305,7 @@ def requests_visible_to(*, organization, membership, user):
     queryset = OnlineBookingRequest.objects.filter(organization=organization).select_related(
         "therapist", "patient", "appointment"
     )
-    if membership.role == OrganizationMembership.Role.THERAPIST:
+    if is_limited(membership, "scheduling"):
         queryset = queryset.filter(therapist=user)
     return queryset
 

@@ -10,15 +10,10 @@ from django.db.models import Count
 
 from apps.finances.models import PayoutClosing, PayoutRule, PayoutSettings
 from apps.organizations.models import OrganizationMembership
+from apps.organizations.permissions import is_limited, practicing_q
 from apps.patients.models import Patient
 from apps.scheduling.models import Appointment, HealthInsurance, ServiceType
 from apps.users.models import User
-
-PRACTICING_ROLES = [
-    OrganizationMembership.Role.OWNER,
-    OrganizationMembership.Role.ADMIN,
-    OrganizationMembership.Role.THERAPIST,
-]
 
 
 def organization_tz(organization) -> ZoneInfo:
@@ -53,7 +48,7 @@ def unclosed_sessions(*, organization, month: date, therapist=None):
 def is_own_only(membership) -> bool:
     """O terapeuta da equipe só enxerga o próprio repasse."""
 
-    return membership.role == OrganizationMembership.Role.THERAPIST
+    return is_limited(membership, "payouts")
 
 
 def closings_for(*, organization, membership):
@@ -89,7 +84,7 @@ def payout_settings(organization) -> PayoutSettings:
 def professionals(organization):
     return User.objects.filter(
         pk__in=OrganizationMembership.objects.filter(
-            organization=organization, status=OrganizationMembership.Status.ACTIVE, role__in=PRACTICING_ROLES
+            practicing_q(), organization=organization, status=OrganizationMembership.Status.ACTIVE
         ).values("user_id")
     ).order_by("full_name")
 

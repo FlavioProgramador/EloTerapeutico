@@ -7,6 +7,7 @@ from datetime import timedelta
 import pytest
 from django.core.cache import cache
 from django.utils import timezone
+from rest_framework.request import ForcedAuthentication
 
 from apps.communications.tests.test_system_notifications import (
     add_member,
@@ -15,8 +16,10 @@ from apps.communications.tests.test_system_notifications import (
     make_patient,
     make_user,
 )
+from apps.organizations.authentication import TenantSubscriptionJWTAuthentication
 from apps.organizations.models import OrganizationMembership
 from apps.organizations.permissions.capabilities import CAPABILITIES, ROLE_CAPABILITIES
+from apps.organizations.services.tenant_context import resolve_request_organization
 from apps.scheduling.models import Appointment
 from apps.users.models import User
 
@@ -74,6 +77,18 @@ WRITE = {
 def _no_limits(settings):
     cache.clear()
     settings.ASSISTANT_REQUIRE_PLAN_FEATURE = False
+
+
+@pytest.fixture(autouse=True)
+def _clinic_context(monkeypatch):
+    """``force_authenticate`` pula a autenticação que define a clínica ativa; aqui ela vale."""
+
+    def authenticate(self, request):
+        required = not request.path.startswith(TenantSubscriptionJWTAuthentication.OPTIONAL_TENANT_PREFIXES)
+        resolve_request_organization(request=request, user=self.force_user, required=required)
+        return self.force_user, self.force_token
+
+    monkeypatch.setattr(ForcedAuthentication, "authenticate", authenticate)
 
 
 @pytest.fixture
@@ -204,3 +219,13 @@ def test_therapist_of_another_patient_cannot_confirm_sessions(clinic):
     )
     client = client_as(clinic, Role.THERAPIST)
     assert client.post(f"/api/v1/scheduling/appointments/{appointment.pk}/confirm/").status_code == 404
+
+
+@pytest.mark.parametrize("role", ALL)
+def test_screen_receives_the_effective_capabilities(clinic, role):
+    client = client_as(clinic, role)
+    expected = sorted(ROLE_CAPABILITIES[role])
+    context = client.get(address(clinic, "organizations/context/")).json()
+    assert context["active_membership"]["capabilities"] == expected
+    activated = client.post(address(clinic, "organizations/{org}/activate/"), {}, format="json").json()
+    assert activated["membership"]["capabilities"] == expected

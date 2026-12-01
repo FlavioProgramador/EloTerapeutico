@@ -21,6 +21,7 @@ from decimal import Decimal
 from django.utils import timezone
 
 from apps.organizations.models import OrganizationMembership
+from apps.organizations.permissions import is_limited
 from apps.organizations.permissions.capabilities import has_capability
 
 SOURCES = {
@@ -88,7 +89,7 @@ def _agenda(user, organization, membership, tokens: PatientTokens) -> str:
     now = timezone.localtime()
     start = now.replace(hour=0, minute=0, second=0, microsecond=0)
     base = Appointment.objects.filter(organization=organization)
-    if membership.role == OrganizationMembership.Role.THERAPIST:
+    if is_limited(membership, "scheduling"):
         base = base.filter(therapist=user)
 
     upcoming = base.filter(start_time__gte=start, start_time__lt=start + timedelta(days=AGENDA_DAYS_AHEAD + 1))

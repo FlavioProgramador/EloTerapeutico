@@ -27,8 +27,8 @@ from apps.finances.models import FiscalDocument, FiscalSettings
 from apps.finances.selectors import fiscal as selectors
 from apps.finances.services import fiscal as service
 from apps.finances.services.carne_leao import OCCUPATIONS, build_month
-from apps.organizations.api.v1.clinic_views import PRACTICING_ROLES, can_manage_bank
-from apps.organizations.permissions import has_capability
+from apps.organizations.api.v1.clinic_views import can_manage_bank
+from apps.organizations.permissions import has_capability, practices
 from apps.organizations.services.tenant_context import ensure_request_organization
 
 
@@ -215,7 +215,7 @@ class InvoiceFileView(FiscalView):
 class _ReceitaSaudeBase(FiscalView):
     def initial(self, request, *args, **kwargs):
         super().initial(request, *args, **kwargs)
-        if request.organization_membership.role not in PRACTICING_ROLES:
+        if not practices(request.organization_membership):
             raise PermissionDenied("O Receita Saúde é de quem atende.")
 
 

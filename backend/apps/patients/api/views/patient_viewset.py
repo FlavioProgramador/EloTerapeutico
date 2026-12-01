@@ -14,7 +14,7 @@ from rest_framework.response import Response
 from apps.audit.models import AuditLog
 from apps.billing.services.features import enforce_patient_limit
 from apps.organizations.models import OrganizationMembership
-from apps.organizations.permissions import has_capability
+from apps.organizations.permissions import has_capability, is_limited, practices, practicing_q
 from apps.organizations.services.tenant_context import ensure_request_organization
 from apps.patients.api.serializers.administrative import AdministrativePatientSerializer
 from apps.patients.api.serializers.legacy_serializers import (
@@ -66,14 +66,10 @@ class TenantPatientCreateUpdateSerializer(PatientCreateUpdateSerializer):
         if organization is None:
             raise serializers.ValidationError("Organização ativa não encontrada.")
         is_professional = OrganizationMembership.objects.filter(
+            practicing_q(),
             organization=organization,
             user=therapist,
             status=OrganizationMembership.Status.ACTIVE,
-            role__in=[
-                OrganizationMembership.Role.OWNER,
-                OrganizationMembership.Role.ADMIN,
-                OrganizationMembership.Role.THERAPIST,
-            ],
         ).exists()
         if not is_professional:
             raise serializers.ValidationError(
@@ -86,7 +82,7 @@ class TenantPatientCreateUpdateSerializer(PatientCreateUpdateSerializer):
         membership = getattr(request, "organization_membership", None)
         if (
             membership is not None
-            and membership.role == OrganizationMembership.Role.THERAPIST
+            and is_limited(membership, "patients")
             and "therapist" not in attrs
             and self.instance is None
         ):
@@ -165,17 +161,9 @@ class PatientViewSet(LegacyPatientViewSet):
             include_deleted=include_deleted,
         ).order_by("full_name")
 
-    ADMINISTRATIVE_ROLES = frozenset(
-        {
-            OrganizationMembership.Role.RECEPTIONIST,
-            OrganizationMembership.Role.FINANCE,
-            OrganizationMembership.Role.VIEWER,
-        }
-    )
-
     def _is_administrative_member(self) -> bool:
         membership = getattr(self.request, "organization_membership", None)
-        return bool(membership and membership.role in self.ADMINISTRATIVE_ROLES)
+        return bool(membership and not practices(membership))
 
     def get_serializer_class(self):
         if self.action in {"create", "update", "partial_update"}:
@@ -195,7 +183,7 @@ class PatientViewSet(LegacyPatientViewSet):
             )
 
         therapist = serializer.validated_data.get("therapist")
-        if membership.role == OrganizationMembership.Role.THERAPIST:
+        if is_limited(membership, "patients"):
             therapist = self.request.user
         if therapist is None:
             raise DRFValidationError(

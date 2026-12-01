@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
 import { useOrganization } from "@/contexts/organization";
 import { useWhatsApp } from "@/features/settings/whatsapp";
-import { roleCan } from "@/features/organizations/capabilities";
+import { can } from "@/features/organizations/capabilities";
 import { cn } from "@/lib/utils";
 import {
   useAppointment,
@@ -130,7 +130,7 @@ function DetailContent({ appointment, onClose }: { appointment: AgendaAppointmen
   const future = new Date(appointment.start_time).getTime() > openedAt;
   const canFill =
     future &&
-    roleCan(activeMembership?.role, "scheduling.view") &&
+    can(activeMembership, "scheduling.view") &&
     (appointment.status === "cancelled" ||
       current.patient_response === "cancel_requested" ||
       current.patient_response === "reschedule_requested");
@@ -303,7 +303,7 @@ function DetailContent({ appointment, onClose }: { appointment: AgendaAppointmen
 
         <div className="flex flex-wrap justify-end gap-2 border-t border-border pt-4">
           {/* Recepção e financeiro não acessam prontuário (o backend também bloqueia). */}
-          {roleCan(activeMembership?.role, "records.view") && (
+          {can(activeMembership, "records.view") && (
             <Link
               href={`/dashboard/records/${appointment.patient}`}
               className="mr-auto inline-flex h-9 items-center gap-2 rounded-full px-3 text-sm font-medium text-muted-foreground transition hover:bg-muted hover:text-foreground"

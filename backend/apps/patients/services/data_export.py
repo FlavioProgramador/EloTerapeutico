@@ -18,7 +18,7 @@ from typing import Any
 from django.utils import timezone
 
 from apps.organizations.models import OrganizationMembership
-from apps.organizations.permissions import has_capability
+from apps.organizations.permissions import has_capability, is_limited
 
 from ..models import Patient
 from .access_control import can_access_clinical_record
@@ -240,7 +240,7 @@ def collect_patient_data(*, patient: Patient, sections: set[str], actor, members
 
     sections = sections & allowed_sections(actor, patient, membership)
     # O terapeuta da equipe só vê as próprias sessões e cobranças.
-    own = {"therapist": actor} if membership.role == OrganizationMembership.Role.THERAPIST else {}
+    own = {"therapist": actor} if is_limited(membership, "patients") else {}
     blocks: Blocks = []
     if "profile" in sections:
         blocks += _profile(patient)

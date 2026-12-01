@@ -3,6 +3,7 @@
 from django.db.models import QuerySet
 
 from apps.organizations.models import OrganizationMembership
+from apps.organizations.permissions import is_limited
 from apps.patients.models import Patient
 
 
@@ -18,7 +19,7 @@ def patients_for_user(*, user, organization) -> QuerySet[Patient]:
     ).select_related("therapist")
     if membership is None:
         return queryset.none()
-    if membership.role == OrganizationMembership.Role.THERAPIST:
+    if is_limited(membership, "reports"):
         return queryset.filter(therapist=user)
     return queryset
 

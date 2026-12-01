@@ -8,6 +8,8 @@ from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.utils import timezone
 
+from apps.organizations.permissions import front_desk_q
+
 from ..models import PublicCommunicationActionToken
 from .automations import cancel_pending_for_source
 
@@ -417,13 +419,9 @@ def _notify_team(*, appointment, response: str, token) -> None:
     if appointment.therapist_id:
         recipients[appointment.therapist_id] = appointment.therapist
     desk = OrganizationMembership.objects.select_related("user").filter(
+        front_desk_q(),
         organization=appointment.organization,
         status=OrganizationMembership.Status.ACTIVE,
-        role__in=[
-            OrganizationMembership.Role.OWNER,
-            OrganizationMembership.Role.ADMIN,
-            OrganizationMembership.Role.RECEPTIONIST,
-        ],
     )
     for membership in desk:
         recipients.setdefault(membership.user_id, membership.user)

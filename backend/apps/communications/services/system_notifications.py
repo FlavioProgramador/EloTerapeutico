@@ -21,6 +21,8 @@ from typing import Any
 
 from django.utils import timezone
 
+from apps.organizations.permissions import ALL, front_desk_q, scope_q
+
 from ..models import InAppNotification
 from .notifications import create_notification
 
@@ -217,8 +219,8 @@ _REVERSAL_TEXT = {
 }
 
 
-def _team(organization, therapist, roles) -> list:
-    """Terapeuta do caso e os membros ativos com os papéis pedidos (sem repetir)."""
+def _team(organization, therapist, members) -> list:
+    """Terapeuta do caso e os membros ativos do grupo pedido (sem repetir)."""
 
     from apps.organizations.models import OrganizationMembership
 
@@ -226,8 +228,8 @@ def _team(organization, therapist, roles) -> list:
     if therapist is not None:
         people[therapist.pk] = therapist
     memberships = OrganizationMembership.objects.filter(
+        members,
         organization=organization,
-        role__in=roles,
         status=OrganizationMembership.Status.ACTIVE,
     ).select_related("user")
     for membership in memberships:
@@ -236,25 +238,11 @@ def _team(organization, therapist, roles) -> list:
 
 
 def _financial_team(organization, therapist) -> list:
-    from apps.organizations.models import OrganizationMembership
-
-    roles = [
-        OrganizationMembership.Role.OWNER,
-        OrganizationMembership.Role.ADMIN,
-        OrganizationMembership.Role.FINANCE,
-    ]
-    return _team(organization, therapist, roles)
+    return _team(organization, therapist, scope_q("finances", ALL))
 
 
 def _agenda_team(organization, therapist) -> list:
-    from apps.organizations.models import OrganizationMembership
-
-    roles = [
-        OrganizationMembership.Role.OWNER,
-        OrganizationMembership.Role.ADMIN,
-        OrganizationMembership.Role.RECEPTIONIST,
-    ]
-    return _team(organization, therapist, roles)
+    return _team(organization, therapist, front_desk_q())
 
 def notify_online_payment_reversed(*, online_payment, kind: str, amount, reverted: bool) -> int:
     """Avisa a equipe de estorno, contestação ou estorno parcial feito no Mercado Pago."""

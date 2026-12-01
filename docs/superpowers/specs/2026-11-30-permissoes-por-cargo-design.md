@@ -1,6 +1,6 @@
 # Permissões por cargo
 
-Pedido: gerenciar o que cada cargo pode fazer, com permissões mais claras, e definir o acesso às configurações por cargo. Situação: aprovado; etapa 1 feita.
+Pedido: gerenciar o que cada cargo pode fazer, com permissões mais claras, e definir o acesso às configurações por cargo. Situação: aprovado; etapas 1 e 2 feitas.
 
 ## Como é hoje
 
@@ -64,7 +64,7 @@ Configurações, Equipe, Permissões: um cargo por vez, com resumo em frases ("V
 ## Etapas
 
 1. **Fechar as falhas** da tabela, com teste dos seis cargos por rota. Sem tela nova.
-2. **Permissão única:** migrar as consultas diretas ao cargo, sem mudar comportamento.
+2. **Permissão única:** migrar as consultas diretas ao cargo, sem mudar comportamento. O papel antigo da conta (`user.role`) ficou de fora: trocá-lo muda acesso e precisa de decisão própria. A lista está em `test_role_single_source.py`.
 3. **Configurações por seção**, ainda com padrão fixo.
 4. **Edição pelo proprietário:** modelo, API, tela e auditoria.
 5. **Lia:** permissão própria e escolha, por cargo, das fontes que ela consulta.

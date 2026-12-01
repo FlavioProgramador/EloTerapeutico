@@ -7,6 +7,7 @@ import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { useOrganization } from "@/contexts/organization";
+import { isOwner } from "@/features/organizations/capabilities";
 import { BillingShell } from "@/features/billing/billing-shell";
 import { api } from "@/lib/api";
 import { getPublicErrorMessage } from "@/lib/errors/public-error";
@@ -28,9 +29,9 @@ const longDate = (iso: string) =>
 
 export function ClosureSection() {
   const { activeMembership, activeOrganization } = useOrganization();
-  const isOwner = activeMembership?.role === "owner";
-  const closure = useClosure(isOwner);
-  if (!isOwner) return <ReadOnlyNotice>Só o proprietário da clínica pode encerrar a conta.</ReadOnlyNotice>;
+  const owner = isOwner(activeMembership);
+  const closure = useClosure(owner);
+  if (!owner) return <ReadOnlyNotice>Só o proprietário da clínica pode encerrar a conta.</ReadOnlyNotice>;
   if (closure.isLoading) return <SectionSkeleton />;
   if (closure.isError || !closure.data) {
     return (

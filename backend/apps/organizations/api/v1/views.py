@@ -18,7 +18,7 @@ from apps.organizations.models import (
     OrganizationInvitation,
     OrganizationMembership,
 )
-from apps.organizations.permissions import require_capability
+from apps.organizations.permissions import is_owner, require_capability
 from apps.organizations.selectors import (
     get_active_membership,
     get_invitation,
@@ -46,6 +46,7 @@ from apps.organizations.services.invitations import preview_invitation
 from apps.organizations.services.member_creation import add_existing_member
 
 from .serializers import (
+    ActiveMembershipSerializer,
     InvitationAcceptSerializer,
     InvitationCreateSerializer,
     InvitationSerializer,
@@ -82,8 +83,8 @@ def _guard_member_change(actor_membership, membership) -> None:
     if membership.pk == actor_membership.pk:
         raise ValidationError("Você não pode alterar o próprio papel ou se remover da equipe.")
     if (
-        membership.role == OrganizationMembership.Role.OWNER
-        and actor_membership.role != OrganizationMembership.Role.OWNER
+        is_owner(membership)
+        and not is_owner(actor_membership)
     ):
         raise PermissionDenied("Somente um proprietário pode alterar outro proprietário.")
 
@@ -125,7 +126,7 @@ class OrganizationContextView(APIView):
                 ).data
                 if getattr(request, "organization", None)
                 else None,
-                "active_membership": MembershipSerializer(membership).data
+                "active_membership": ActiveMembershipSerializer(membership).data
                 if membership
                 else None,
                 "organizations": OrganizationSerializer(organizations, many=True).data,
@@ -167,7 +168,7 @@ class OrganizationActivateView(APIView):
         return Response(
             {
                 "organization": OrganizationSerializer(organization).data,
-                "membership": MembershipSerializer(active_membership).data,
+                "membership": ActiveMembershipSerializer(active_membership).data,
             }
         )
 
@@ -187,7 +188,7 @@ class OrganizationMembersView(APIView):
         serializer = MembershipCreateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         role = serializer.validated_data["role"]
-        if role == "owner" and membership.role != "owner":
+        if role == "owner" and not is_owner(membership):
             raise ValidationError("Somente um proprietário pode adicionar outro proprietário.")
         try:
             created = add_existing_member(
@@ -224,7 +225,7 @@ class OrganizationMemberDetailView(APIView):
         _guard_member_change(actor_membership, membership)
         serializer = MembershipUpdateSerializer(data=request.data, partial=True)
         serializer.is_valid(raise_exception=True)
-        if serializer.validated_data.get("role") == "owner" and actor_membership.role != "owner":
+        if serializer.validated_data.get("role") == "owner" and not is_owner(actor_membership):
             raise ValidationError("Somente um proprietário pode promover outro proprietário.")
         updated = update_membership(
             actor=request.user,

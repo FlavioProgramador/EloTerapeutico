@@ -9,7 +9,7 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
 from apps.audit.models import AuditLog
-from apps.organizations.models import OrganizationMembership
+from apps.organizations.permissions import is_limited
 from apps.organizations.services.tenant_context import ensure_request_organization
 
 from ..models import CommunicationTemplate
@@ -69,7 +69,7 @@ class CommunicationTemplateViewSet(viewsets.ModelViewSet):
         _, membership = self._context()
         if template.is_system_template:
             raise ValidationError("Template do sistema não pode ser alterado.")
-        if membership.role == OrganizationMembership.Role.THERAPIST and (
+        if is_limited(membership, "communications") and (
             template.owner_id != self.request.user.pk
         ):
             raise ValidationError("Template pertence a outro profissional.")
@@ -142,7 +142,7 @@ class CommunicationTemplateViewSet(viewsets.ModelViewSet):
         ).first()
         if template is None:
             raise ValidationError("Template não encontrado.")
-        if membership.role == OrganizationMembership.Role.THERAPIST and (
+        if is_limited(membership, "communications") and (
             template.owner_id != request.user.pk
         ):
             raise ValidationError("Template pertence a outro profissional.")

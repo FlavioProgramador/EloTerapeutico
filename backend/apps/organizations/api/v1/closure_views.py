@@ -13,7 +13,7 @@ from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from apps.organizations.models import OrganizationMembership
+from apps.organizations.permissions import is_owner
 from apps.organizations.services.closure import GRACE_DAYS, give_up_closure, pending_closure, request_closure
 
 from .views import _get_context
@@ -38,7 +38,7 @@ def _raise(exc: DjangoValidationError) -> ValidationError:
 class OrganizationClosureView(APIView):
     def _organization(self, request, organization_id) -> Any:
         organization, membership = _get_context(request, organization_id)
-        if membership.role != OrganizationMembership.Role.OWNER:
+        if not is_owner(membership):
             raise PermissionDenied("Só o proprietário pode encerrar a conta.")
         return organization
 

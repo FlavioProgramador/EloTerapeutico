@@ -10,6 +10,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from apps.organizations.models import OrganizationMembership
+from apps.organizations.permissions import practicing_q
 from apps.scheduling.exceptions import CompletedAppointmentDeletionError
 from apps.scheduling.integrations.finance import (
     apply_attendance_policy_transaction,
@@ -85,14 +86,10 @@ def _validate_tenant_relations(*, organization, therapist, patient, participants
     if package and package.organization_id != organization.pk:
         raise ValidationError({"package": "O pacote pertence a outra organização."})
     if not OrganizationMembership.objects.filter(
+        practicing_q(),
         organization=organization,
         user=therapist,
         status=OrganizationMembership.Status.ACTIVE,
-        role__in=[
-            OrganizationMembership.Role.OWNER,
-            OrganizationMembership.Role.ADMIN,
-            OrganizationMembership.Role.THERAPIST,
-        ],
     ).exists():
         raise ValidationError({"therapist": "O profissional não pertence à organização."})
 

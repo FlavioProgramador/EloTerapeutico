@@ -37,6 +37,8 @@ export interface OrganizationMembership {
   status: "invited" | "active" | "suspended" | "revoked";
   is_default: boolean;
   joined_at: string | null;
+  /** Só no vínculo da clínica ativa: o que a pessoa pode fazer nela. */
+  capabilities?: string[];
 }
 
 export interface OrganizationContextPayload {

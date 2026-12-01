@@ -7,6 +7,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from apps.billing.models import Subscription
+from apps.organizations.permissions import owner_q
 
 
 @dataclass(frozen=True, slots=True)
@@ -126,15 +127,15 @@ def _team_entitlement(user, *, now) -> EntitlementDecision | None:
             status=OrganizationMembership.Status.ACTIVE,
             organization__status=Organization.Status.ACTIVE,
         )
-        .exclude(role=OrganizationMembership.Role.OWNER)
+        .exclude(owner_q())
         .order_by("-is_default", "created_at")
     )
     for membership in memberships:
         owner = (
             OrganizationMembership.objects.select_related("user")
             .filter(
+                owner_q(),
                 organization=membership.organization,
-                role=OrganizationMembership.Role.OWNER,
                 status=OrganizationMembership.Status.ACTIVE,
             )
             .order_by("created_at")

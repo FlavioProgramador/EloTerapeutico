@@ -7,6 +7,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from apps.organizations.models import OrganizationMembership, ProfessionalProfile
+from apps.organizations.permissions import practices
 
 from .audit import audit_organization_action
 
@@ -27,11 +28,7 @@ def add_existing_member(
             "joined_at": timezone.now(),
         },
     )
-    if role in {
-        OrganizationMembership.Role.OWNER,
-        OrganizationMembership.Role.ADMIN,
-        OrganizationMembership.Role.THERAPIST,
-    }:
+    if practices(membership):
         ProfessionalProfile.objects.get_or_create(
             membership=membership,
             defaults={"display_name": user.full_name},

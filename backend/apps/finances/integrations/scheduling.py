@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from apps.organizations.models import OrganizationMembership
+from apps.organizations.permissions import is_limited
 from apps.scheduling.models import Appointment, PatientPackage
 
 
@@ -47,7 +48,7 @@ def unbilled_appointments_for(*, actor, organization=None, membership=None):
             ).first()
         if membership is None:
             return Appointment.objects.none()
-        if membership.role == OrganizationMembership.Role.THERAPIST:
+        if is_limited(membership, "finances"):
             return queryset.filter(therapist=actor)
         return queryset
     return queryset.filter(therapist=actor) if actor.is_therapist else queryset.none()
