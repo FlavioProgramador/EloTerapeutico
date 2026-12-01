@@ -29,5 +29,6 @@ def format_counters(counters: dict[str, int]) -> str:
         f"formulários={counters['forms']}, "
         f"documentos={counters['documents']}, "
         f"pacotes={counters['packages']}, "
+        f"aniversários={counters['birthdays']}, "
         f"sessões={counters['appointments']}"
     )

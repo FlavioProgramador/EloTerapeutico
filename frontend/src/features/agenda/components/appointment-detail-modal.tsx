@@ -7,6 +7,7 @@ import { Bell, BellOff, FileText, Hourglass, Repeat2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
 import { useOrganization } from "@/contexts/organization";
+import { useWhatsApp } from "@/features/settings/whatsapp";
 import { roleCan } from "@/features/organizations/capabilities";
 import { cn } from "@/lib/utils";
 import {
@@ -65,7 +66,16 @@ function ScopePicker({
   );
 }
 
-function ReminderLine({ reminders, loading }: { reminders?: AppointmentReminder[]; loading: boolean }) {
+function ReminderLine({
+  reminders,
+  loading,
+  automatic,
+}: {
+  reminders?: AppointmentReminder[];
+  loading: boolean;
+  /** O lembrete de Configurações, WhatsApp, está ligado para a clínica. */
+  automatic: boolean;
+}) {
   if (loading) {
     return <p className="h-5 w-48 animate-pulse rounded bg-secondary" aria-label="Carregando lembrete" />;
   }
@@ -75,7 +85,7 @@ function ReminderLine({ reminders, loading }: { reminders?: AppointmentReminder[
     return (
       <p className="flex items-center gap-2 text-sm text-muted-foreground">
         <BellOff aria-hidden="true" className="size-4" />
-        Sem lembrete por WhatsApp para esta sessão.
+        {automatic ? "Lembrete por WhatsApp pela configuração da clínica." : "Sem lembrete por WhatsApp para esta sessão."}
       </p>
     );
   }
@@ -133,6 +143,13 @@ function DetailContent({ appointment, onClose }: { appointment: AgendaAppointmen
   const [duration, setDuration] = useState(String(appointment.duration_minutes || 50));
   const recurrenceId = appointment.recurrence;
   const open = appointment.status === "scheduled" || appointment.status === "confirmed";
+  const cancelling: RecurrenceScope = recurrenceId ? cancelScopeValue : "occurrence";
+  const whatsapp = useWhatsApp();
+  const automaticReminder =
+    open && future && Boolean(whatsapp.data?.messages.some((item) => item.enabled && item.key.startsWith("reminder")));
+  const canNotify =
+    cancelling === "occurrence" && Boolean(whatsapp.data?.messages.find((item) => item.key === "cancel")?.enabled);
+  const [notify, setNotify] = useState(true);
 
   function run(action: "confirm" | "complete" | "mark-no-show") {
     setPendingAction(action);
@@ -144,7 +161,7 @@ function DetailContent({ appointment, onClose }: { appointment: AgendaAppointmen
 
   function confirmCancel() {
     cancelScope.mutate(
-      { id: appointment.id, reason: reason.trim(), scope: recurrenceId ? cancelScopeValue : "occurrence" },
+      { id: appointment.id, reason: reason.trim(), scope: cancelling, notify: canNotify && notify },
       { onSuccess: onClose },
     );
   }
@@ -211,7 +228,7 @@ function DetailContent({ appointment, onClose }: { appointment: AgendaAppointmen
             </Button>
           </div>
         )}
-        <ReminderLine reminders={detail.data?.reminders} loading={detail.isLoading} />
+        <ReminderLine reminders={detail.data?.reminders} loading={detail.isLoading} automatic={automaticReminder} />
         {detail.data?.notes ? (
           <div className="rounded-lg bg-secondary/30 p-3 text-sm">
             <strong className="mb-1 block text-xs">Observações</strong>
@@ -231,6 +248,12 @@ function DetailContent({ appointment, onClose }: { appointment: AgendaAppointmen
                 className={fieldClass}
               />
             </Field>
+            {canNotify ? (
+              <label className="flex items-center gap-2 text-sm">
+                <input type="checkbox" className="size-4 accent-primary" checked={notify} onChange={(event) => setNotify(event.target.checked)} />
+                Avisar o paciente por WhatsApp (o motivo não vai na mensagem)
+              </label>
+            ) : null}
             <div className="flex justify-end gap-2">
               <Button size="sm" variant="outline" onClick={() => setMode("view")} disabled={cancelScope.isPending}>
                 Voltar

@@ -350,6 +350,16 @@ def has_pending_automation_runs(
     return any(pk not in executed for pk in keys)
 
 
+DEFAULT_PAYMENT_LEAD_DAYS = 3
+
+
+def _payment_lead_reached(automation, event_type: str, financial_transaction) -> bool:
+    if event_type != "financial.payment_due_soon" or financial_transaction.due_date is None:
+        return True
+    lead = automation.delay_value if automation.send_before_event else DEFAULT_PAYMENT_LEAD_DAYS
+    return (financial_transaction.due_date - timezone.localdate()).days <= lead
+
+
 def emit_domain_event(
     *,
     owner,
@@ -381,6 +391,11 @@ def emit_domain_event(
         event_type,
         organization=organization,
     ):
+        if financial_transaction is not None and not _payment_lead_reached(
+            automation, event_type, financial_transaction
+        ):
+            # Ainda cedo para esta automação: sem registro de execução, a próxima rodada tenta de novo.
+            continue
         idem = automation_idempotency_key(
             organization=organization,
             automation=automation,
@@ -447,7 +462,7 @@ def emit_domain_event(
                     run.status = CommunicationAutomationRun.Status.SKIPPED
                     run.skip_reason = "schedule_in_past"
                     continue
-            elif automation.delay_value:
+            elif automation.delay_value and not automation.send_before_event:
                 scheduled_at = timezone.now() + delay
             adjusted_at = _respect_delivery_window(
                 scheduled_at,

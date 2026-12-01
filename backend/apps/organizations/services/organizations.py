@@ -21,7 +21,13 @@ from .audit import audit_organization_action
 def _unique_slug(name: str) -> str:
     base = slugify(name)[:140] or "organizacao"
     candidate = base
-    while Organization.objects.filter(slug=candidate).exists():
+    from apps.scheduling.models import ClinicBookingPage
+
+    # Endereços próprios das páginas de agendamento também contam: ninguém toma o link de outra clínica.
+    while (
+        Organization.objects.filter(slug=candidate).exists()
+        or ClinicBookingPage.objects.filter(slug=candidate).exists()
+    ):
         candidate = f"{base}-{uuid.uuid4().hex[:8]}"
     return candidate
 

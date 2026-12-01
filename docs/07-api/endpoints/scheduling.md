@@ -48,4 +48,8 @@ Actions de confirmação, conclusão, cancelamento, remarcação, recorrência e
 - `service-types/`, `insurances/` e `rooms/`: CRUD; `DELETE` responde `{"deactivated": true}` quando o registro está em uso.
 - `booking-suggestion/?patient=&service_type=&therapist=`: duração e valor sugeridos.
 
+- `booking-page/` (GET, PATCH), `booking-page/professionals/` (POST) e `booking-page/images/{logo|banner}/`: página pública da clínica.
+- Público: `/api/v1/public/booking/{slug}/code/` envia o código; `/images/{logo|banner}/` serve a marca.
+- `appointments/{id}/cancel/` aceita `notify_patient` e responde `patient_notified`.
+
 [Voltar à API](../README.md)

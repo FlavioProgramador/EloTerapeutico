@@ -13,6 +13,8 @@ from django.core.exceptions import ValidationError
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 
+from apps.core.fields import EncryptedTextField
+
 from .appointments import Appointment
 
 
@@ -32,6 +34,8 @@ class OnlineBookingProfile(models.Model):
     # Identificador público do terapeuta na página (não expõe o id interno).
     public_id = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
     is_enabled = models.BooleanField(default=False)
+    # A gestão pode tirar o profissional da página sem mexer na agenda dele.
+    is_listed = models.BooleanField(default=True)
     confirmation_mode = models.CharField(
         max_length=10, choices=ConfirmationMode.choices, default=ConfirmationMode.MANUAL
     )
@@ -118,6 +122,9 @@ class OnlineBookingRequest(models.Model):
     email = models.EmailField()
     phone = models.CharField(max_length=20)
     message = models.CharField(max_length=300, blank=True)
+    cpf = EncryptedTextField(blank=True, default="")
+    phone_verified = models.BooleanField(default=False)
+    policy_accepted_at = models.DateTimeField(null=True, blank=True)
     # Preenchido quando o e-mail ou telefone bate com um paciente da organização.
     patient = models.ForeignKey(
         "patients.Patient", on_delete=models.SET_NULL, null=True, blank=True, related_name="online_booking_requests"

@@ -123,7 +123,8 @@ function RequestsSection() {
                   </span>
                 </p>
                 <p className="mt-0.5 text-xs text-muted-foreground">
-                  {item.email} · {item.phone} · com {item.therapist_name}
+                  {item.email} · {item.phone}
+                  {item.phone_verified ? " (verificado)" : ""} · com {item.therapist_name}
                 </p>
                 {item.message ? <p className="mt-1 text-xs text-muted-foreground">“{item.message}”</p> : null}
                 {item.decline_reason ? (

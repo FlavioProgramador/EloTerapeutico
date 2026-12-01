@@ -8,6 +8,7 @@ from .preference import CommunicationPreference
 from .recipient import CommunicationAttempt, CommunicationRecipient
 from .template import CommunicationTemplate
 from .token import PublicCommunicationActionToken
+from .whatsapp import WhatsAppSettings
 
 __all__ = [
     "Communication",
@@ -25,4 +26,5 @@ __all__ = [
     "PublicCommunicationActionToken",
     "PatientPortalAccess",
     "CommunicationPlanEntitlement",
+    "WhatsAppSettings",
 ]

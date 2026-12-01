@@ -25,13 +25,16 @@ from django.utils import timezone
 from apps.organizations.models import Organization, OrganizationMembership
 from apps.organizations.selectors.clinic import closed_days
 from apps.patients.models import Patient
+from apps.patients.services.cpf import cpf_in_use
 from apps.scheduling.models import (
     Appointment,
+    ClinicBookingPage,
     OnlineBookingProfile,
     OnlineBookingRequest,
     OnlineBookingWindow,
     ScheduleBlock,
 )
+from apps.scheduling.services.booking_page import consume_code, page_for
 
 logger = logging.getLogger(__name__)
 
@@ -107,15 +110,34 @@ def public_profiles(organization: Organization):
     active_therapists = OrganizationMembership.objects.filter(
         organization=organization, status=OrganizationMembership.Status.ACTIVE, role__in=THERAPIST_ROLES
     ).values("user_id")
+    if not page_for(organization).is_enabled:
+        return OnlineBookingProfile.objects.none()
     return (
         OnlineBookingProfile.objects.filter(
-            organization=organization, is_enabled=True, therapist_id__in=active_therapists
+            organization=organization, is_enabled=True, is_listed=True, therapist_id__in=active_therapists
         )
         .filter(windows__isnull=False)
         .distinct()
         .select_related("therapist", "therapist__practice_settings")
         .order_by("therapist__full_name")
     )
+
+
+def booking_limits(profile: OnlineBookingProfile) -> tuple[int, int]:
+    """Antecedência e alcance: vale o mais restrito entre o profissional e a clínica."""
+
+    page = page_for(profile.organization)
+    return (
+        max(profile.min_notice_hours, page.min_notice_hours or 0),
+        min(profile.max_days_ahead, page.max_days_ahead or profile.max_days_ahead),
+    )
+
+
+def confirms_alone(profile: OnlineBookingProfile) -> bool:
+    page = page_for(profile.organization)
+    if page.confirmation == ClinicBookingPage.Confirmation.PROFESSIONAL:
+        return profile.confirmation_mode == OnlineBookingProfile.ConfirmationMode.AUTOMATIC
+    return page.confirmation == ClinicBookingPage.Confirmation.AUTOMATIC
 
 
 # --- Horários livres --------------------------------------------------------------
@@ -161,11 +183,12 @@ def available_slots(
     tz = profile_timezone(profile)
     days = max(1, min(days, MAX_DAYS_PER_QUERY))
     today = now.astimezone(tz).date()
+    min_notice_hours, max_days_ahead = booking_limits(profile)
     first_day = max(start_date, today)
-    last_day = min(start_date + timedelta(days=days - 1), today + timedelta(days=profile.max_days_ahead))
+    last_day = min(start_date + timedelta(days=days - 1), today + timedelta(days=max_days_ahead))
     if last_day < first_day:
         return []
-    earliest = now + timedelta(hours=profile.min_notice_hours)
+    earliest = now + timedelta(hours=min_notice_hours)
     session = timedelta(minutes=profile.session_minutes)
     step = session + timedelta(minutes=profile.buffer_minutes)
 
@@ -221,9 +244,14 @@ def _digits(value: str) -> str:
     return re.sub(r"\D", "", value or "")
 
 
-def _match_patient(organization, *, email: str, phone: str):
+def _match_patient(organization, *, email: str, phone: str, cpf: str = ""):
     """Paciente da organização com o mesmo e-mail ou telefone (o resultado nunca volta ao público)."""
 
+    if cpf:
+        # O CPF identifica melhor que o telefone, que famílias costumam dividir.
+        found = Patient.objects.filter(organization=organization, cpf=cpf).first()
+        if found is not None:
+            return found
     query = Q()
     if email:
         query |= Q(email__iexact=email)
@@ -236,7 +264,8 @@ def _match_patient(organization, *, email: str, phone: str):
 
 
 def create_request(
-    *, profile: OnlineBookingProfile, start: datetime, modality: str, full_name: str, email: str, phone: str, message: str
+    *, profile: OnlineBookingProfile, start: datetime, modality: str, full_name: str, email: str, phone: str, message: str,
+    cpf: str = "", verification: int | None = None, policy_accepted: bool = False,
 ) -> OnlineBookingRequest:
     from apps.users.models import User
 
@@ -258,9 +287,14 @@ def create_request(
             email=email.strip().lower(),
             phone=_digits(phone),
             message=message.strip(),
-            patient=_match_patient(profile.organization, email=email.strip(), phone=phone),
+            cpf=cpf,
+            phone_verified=verification is not None,
+            policy_accepted_at=timezone.now() if policy_accepted else None,
+            patient=_match_patient(profile.organization, email=email.strip(), phone=phone, cpf=cpf),
         )
-        automatic = profile.confirmation_mode == OnlineBookingProfile.ConfirmationMode.AUTOMATIC
+        if verification is not None:
+            consume_code(verification)
+        automatic = confirms_alone(profile)
         if automatic:
             booking = confirm_request(booking=booking, actor=None)
     if not automatic:
@@ -289,6 +323,7 @@ def _ensure_patient(booking: OnlineBookingRequest) -> Patient:
         full_name=booking.full_name,
         email=booking.email,
         phone=booking.phone,
+        cpf=booking.cpf if booking.cpf and not cpf_in_use(booking.cpf, organization=booking.organization) else None,
         referral_source="Agendamento online",
     )
     booking.patient = patient

@@ -10,19 +10,29 @@ from django.utils.decorators import method_decorator
 from django_ratelimit.decorators import ratelimit
 from rest_framework import mixins, serializers, status, viewsets
 from rest_framework.decorators import action
-from rest_framework.exceptions import ValidationError
+from rest_framework.exceptions import NotFound, ValidationError
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.communications.services.whatsapp import otp_ready
 from apps.core.ratelimit import client_ip_key
+from apps.core.validators import validate_cpf
 from apps.organizations.models import Organization
 from apps.scheduling.api.v1.permissions import SchedulingAccessPermission
 from apps.scheduling.models import Appointment, OnlineBookingProfile, OnlineBookingRequest
+from apps.scheduling.services.booking_page import (
+    check_code,
+    organization_by_slug,
+    page_for,
+    public_image,
+    public_path,
+)
 from apps.scheduling.services.online_booking import (
     available_slots,
     can_offer_booking,
     confirm_request,
+    confirms_alone,
     create_request,
     decline_request,
     profile_timezone,
@@ -95,7 +105,7 @@ class OnlineBookingProfileView(APIView):
             "windows": [],
         }
         data["can_offer"] = can_offer_booking(organization=organization, user=request.user)
-        data["public_path"] = f"/agendar/{organization.slug}"
+        data["public_path"] = public_path(organization)
         return data
 
     def get(self, request):
@@ -143,6 +153,7 @@ class OnlineBookingRequestSerializer(serializers.ModelSerializer):
             "email",
             "phone",
             "message",
+            "phone_verified",
             "patient",
             "is_known_patient",
             "status",
@@ -225,7 +236,10 @@ def _no_store(response: Response) -> Response:
 
 
 def _organization(slug: str) -> Organization:
-    return get_object_or_404(Organization, slug=slug, status=Organization.Status.ACTIVE)
+    organization = organization_by_slug(slug)
+    if organization is None:
+        raise NotFound()
+    return organization
 
 
 def _profile(organization: Organization, public_id) -> OnlineBookingProfile:
@@ -249,11 +263,30 @@ class PublicBookingContextView(APIView):
                 "session_minutes": profile.session_minutes,
                 "modalities": profile.modalities,
                 "intro": profile.intro,
-                "requires_approval": profile.confirmation_mode == OnlineBookingProfile.ConfirmationMode.MANUAL,
+                "requires_approval": not confirms_alone(profile),
             }
             for profile in public_profiles(organization)
         ]
-        return _no_store(Response({"clinic_name": organization.name, "therapists": therapists}))
+        page = page_for(organization)
+        return _no_store(
+            Response(
+                {
+                    "clinic_name": organization.name,
+                    "therapists": therapists,
+                    "primary_color": page.primary_color,
+                    "secondary_color": page.secondary_color,
+                    "welcome": page.welcome,
+                    "description": page.description,
+                    "policy": page.policy,
+                    "has_logo": bool(public_image(organization, "logo")),
+                    "has_banner": bool(page.banner),
+                    "require_cpf": page.require_cpf,
+                    "require_verification": page.require_verification,
+                    # Exigida e sem canal: a página avisa em vez de aceitar pedido sem verificação.
+                    "verification_available": not page.require_verification or otp_ready(organization),
+                }
+            )
+        )
 
 
 @method_decorator(ratelimit(key=client_ip_key, rate="60/m", block=True, method="GET"), name="get")
@@ -280,6 +313,9 @@ class PublicBookingRequestSerializer(serializers.Serializer):
     phone = serializers.CharField(min_length=10, max_length=20)
     message = serializers.CharField(max_length=300, required=False, allow_blank=True)
     consent = serializers.BooleanField()
+    cpf = serializers.CharField(max_length=14, required=False, allow_blank=True)
+    code = serializers.CharField(max_length=6, required=False, allow_blank=True)
+    policy_accepted = serializers.BooleanField(required=False, default=False)
     # Armadilha para robôs: pessoas não veem este campo.
     website = serializers.CharField(required=False, allow_blank=True)
 
@@ -295,6 +331,17 @@ class PublicBookingRequestSerializer(serializers.Serializer):
             raise ValidationError("Informe um telefone com DDD.")
         return value
 
+    def validate_cpf(self, value):
+        digits = "".join(ch for ch in value if ch.isdigit())
+        if digits:
+            try:
+                validate_cpf(digits)
+            except DjangoValidationError as exc:
+                raise ValidationError("CPF inválido.") from exc
+        elif value.strip():
+            raise ValidationError("CPF inválido.")
+        return digits
+
     def validate_consent(self, value):
         if not value:
             raise ValidationError("É preciso concordar com o uso dos dados para o agendamento.")
@@ -308,14 +355,23 @@ class PublicBookingRequestView(APIView):
     authentication_classes: list = []
 
     def post(self, request, slug, public_id):
-        profile = _profile(_organization(slug), public_id)
+        organization = _organization(slug)
+        profile = _profile(organization, public_id)
+        page = page_for(organization)
         serializer = PublicBookingRequestSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         data = serializer.validated_data
         if data.get("website"):
             # Robô: responde como se tivesse dado certo, sem criar nada.
             return _no_store(Response({"status": "pending"}, status=status.HTTP_201_CREATED))
+        if page.require_cpf and not data.get("cpf"):
+            raise ValidationError({"cpf": "Informe o CPF."})
+        if page.policy and not data["policy_accepted"]:
+            raise ValidationError({"policy_accepted": "É preciso aceitar a política de cancelamento."})
         try:
+            verification = (
+                check_code(organization, data["phone"], data.get("code", "")) if page.require_verification else None
+            )
             booking = create_request(
                 profile=profile,
                 start=data["start"],
@@ -324,6 +380,10 @@ class PublicBookingRequestView(APIView):
                 email=data["email"],
                 phone=data["phone"],
                 message=data.get("message", ""),
+                # Só guarda o CPF quando a clínica pede.
+                cpf=data.get("cpf", "") if page.require_cpf else "",
+                verification=verification,
+                policy_accepted=bool(page.policy),
             )
         except DjangoValidationError as exc:
             raise _django_errors(exc) from exc

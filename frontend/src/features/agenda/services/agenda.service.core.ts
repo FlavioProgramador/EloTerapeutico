@@ -79,10 +79,10 @@ export const agendaService = {
       ).data,
     cancel: async (
       id: number,
-      payload: { cancellation_reason: string; scope: RecurrenceScope },
+      payload: { cancellation_reason: string; scope: RecurrenceScope; notify_patient?: boolean },
     ) =>
       (
-        await api.post<AgendaAppointment & { cancelled_count?: number }>(
+        await api.post<AgendaAppointment & { cancelled_count?: number; patient_notified?: boolean }>(
           `scheduling/appointments/${id}/cancel/`,
           payload,
         )

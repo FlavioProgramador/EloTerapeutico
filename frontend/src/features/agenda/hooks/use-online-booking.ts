@@ -45,6 +45,7 @@ export interface OnlineBookingRequest {
   email: string;
   phone: string;
   message: string;
+  phone_verified: boolean;
   patient: number | null;
   is_known_patient: boolean;
   status: "pending" | "confirmed" | "declined";

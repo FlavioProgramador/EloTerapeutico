@@ -102,6 +102,36 @@ class WhatsAppCloudProvider(CommunicationProvider):
             )
 
     def _send_text(self, destination: str, body: str) -> ProviderResult:
+        return self._post(
+            destination,
+            {"type": "text", "text": {"preview_url": False, "body": body[:4096]}},
+        )
+
+    def _send_template(self, destination: str, name: str, components: list[dict]) -> ProviderResult:
+        """Modelo aprovado: a única forma de iniciar conversa fora da janela de 24 horas."""
+
+        return self._post(
+            destination,
+            {
+                "type": "template",
+                "template": {"name": name, "language": {"code": "pt_BR"}, "components": components},
+            },
+        )
+
+    def send_code(self, destination: str, *, template: str, code: str) -> ProviderResult:
+        """Modelo de autenticação da Meta: o código vai no texto e no botão de copiar."""
+
+        parameter = [{"type": "text", "text": code}]
+        return self._send_template(
+            destination,
+            template,
+            [
+                {"type": "body", "parameters": parameter},
+                {"type": "button", "sub_type": "url", "index": "0", "parameters": parameter},
+            ],
+        )
+
+    def _post(self, destination: str, content: dict) -> ProviderResult:
         digits = "".join(char for char in destination if char.isdigit())
         if len(digits) < 10:
             raise InvalidRecipient("Telefone inválido para WhatsApp.")
@@ -113,8 +143,7 @@ class WhatsAppCloudProvider(CommunicationProvider):
                     "messaging_product": "whatsapp",
                     "recipient_type": "individual",
                     "to": digits,
-                    "type": "text",
-                    "text": {"preview_url": False, "body": body[:4096]},
+                    **content,
                 },
                 timeout=20,
             )
@@ -145,6 +174,14 @@ class WhatsAppCloudProvider(CommunicationProvider):
 
     def send(self, communication, recipient) -> ProviderResult:
         self.validate_configuration(communication.owner)
+        from apps.communications.services.whatsapp import meta_message
+
+        approved = meta_message(communication)
+        if approved is not None:
+            name, values = approved
+            parameters = [{"type": "text", "text": value} for value in values]
+            components = [{"type": "body", "parameters": parameters}] if parameters else []
+            return self._send_template(recipient.destination or "", name, components)
         return self._send_text(recipient.destination or "", communication.body or "")
 
     def send_test(self, owner, destination: str | None = None) -> ProviderResult:

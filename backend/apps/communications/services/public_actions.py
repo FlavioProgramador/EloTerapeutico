@@ -369,6 +369,10 @@ def handle_public_action(raw_token: str, action: str, note: str = ""):
             transaction.on_commit(
                 lambda: _notify_team(appointment=appointment, response=response, token=token)
             )
+            if response == Appointment.PatientResponse.CANCEL_REQUESTED:
+                from .whatsapp import alert_clinic_of_absence
+
+                transaction.on_commit(lambda: alert_clinic_of_absence(appointment))
     return {
         "status": "success",
         "action": action,

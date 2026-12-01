@@ -15,8 +15,11 @@ Roda periodicamente (Celery beat, ``schedule_communication_automations`` ou
 
 from __future__ import annotations
 
+from calendar import isleap
 from datetime import timedelta
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
+from django.db.models import Max, Q
 from django.utils import timezone
 
 from apps.communications.models import (
@@ -32,10 +35,13 @@ from apps.communications.services.public_actions import (
     issue_document_access_link,
     issue_form_access_link,
 )
+from apps.communications.services.whatsapp import BIRTHDAY_EVENT
 from apps.documents.models import GeneratedDocument
 from apps.finances.models import FinancialTransaction
 from apps.finances.selectors import transactions_requiring_reminder
 from apps.forms.models import FormSubmission
+from apps.organizations.models import Organization
+from apps.patients.models import Patient
 from apps.scheduling.models import Appointment, PatientPackage
 
 APPOINTMENT_REMINDER_EVENT = "appointment.reminder_due"
@@ -55,7 +61,14 @@ def _reminder_round(created_at, now, *, first_after_hours: int, interval_days: i
 
 
 def _schedule_finance(*, today, due_days: int, overdue_max_days: int) -> int:
-    due_limit = today + timedelta(days=max(due_days, 0))
+    # Uma clínica pode pedir mais antecedência; cada automação confere a própria antes de enviar.
+    longest = (
+        CommunicationAutomation.objects.filter(
+            event_type="financial.payment_due_soon", is_active=True, send_before_event=True
+        ).aggregate(longest=Max("delay_value"))["longest"]
+        or 0
+    )
+    due_limit = today + timedelta(days=max(due_days, longest, 0))
     oldest_due = today - timedelta(days=max(overdue_max_days, 1))
     created_total = 0
     transactions = transactions_requiring_reminder(
@@ -275,6 +288,51 @@ def _schedule_appointment_reminders(*, now, horizon_days: int) -> int:
     return created_total
 
 
+BIRTHDAY_HOUR = 9
+
+
+def _organization_zone(organization) -> ZoneInfo:
+    try:
+        return ZoneInfo(organization.timezone)
+    except (ZoneInfoNotFoundError, ValueError):
+        return ZoneInfo("America/Sao_Paulo")
+
+
+def _schedule_birthdays(*, now) -> int:
+    """Parabéns a partir das 9h da clínica, uma vez por ano. 29/02 comemora em 28/02 fora de ano bissexto."""
+
+    organization_ids = CommunicationAutomation.objects.filter(
+        event_type=BIRTHDAY_EVENT, is_active=True
+    ).values("organization_id")
+    created_total = 0
+    for organization in Organization.objects.filter(
+        pk__in=organization_ids, status=Organization.Status.ACTIVE
+    ):
+        local = now.astimezone(_organization_zone(organization))
+        # À noite não se manda: rotina parada o dia todo perde a data, em vez de acordar alguém.
+        if not BIRTHDAY_HOUR <= local.hour < 20:
+            continue
+        today = local.date()
+        birthday = Q(birth_date__month=today.month, birth_date__day=today.day)
+        if (today.month, today.day) == (2, 28) and not isleap(today.year):
+            birthday |= Q(birth_date__month=2, birth_date__day=29)
+        patients = Patient.objects.filter(
+            birthday, organization=organization, status=Patient.Status.ACTIVE, is_active=True
+        ).select_related("therapist", "organization")
+        for patient in patients.iterator(chunk_size=200):
+            created = emit_domain_event(
+                owner=patient.therapist,
+                event_type=BIRTHDAY_EVENT,
+                organization=organization,
+                patient=patient,
+                source_object_type=Patient._meta.label,
+                source_object_id=str(patient.pk),
+                event_version=str(today.year),
+            )
+            created_total += len(created)
+    return created_total
+
+
 def schedule_operational_automations(
     *,
     due_days: int = 3,
@@ -306,6 +364,7 @@ def schedule_operational_automations(
             max_reminders=max_reminders,
         ),
         "packages": _schedule_packages(),
+        "birthdays": _schedule_birthdays(now=now),
         "appointments": _schedule_appointment_reminders(
             now=now,
             horizon_days=appointment_horizon_days,

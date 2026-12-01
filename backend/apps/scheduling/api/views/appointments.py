@@ -9,6 +9,7 @@ from rest_framework.response import Response
 from apps.audit.integrations import AuditLogMixin
 from apps.audit.models import AuditLog
 from apps.audit.services import log_access
+from apps.communications.services.whatsapp import notify_cancellation
 from apps.core.public_errors import public_message
 from apps.scheduling.api.v1.filters import AppointmentFilter
 from apps.scheduling.api.v1.serializers import (
@@ -103,11 +104,15 @@ class AppointmentViewSet(AuditLogMixin, ScopedAgendaMixin, viewsets.ModelViewSet
     def cancel(self, request, pk=None):
         scope = request.data.get("scope") or "occurrence"
         if scope == "occurrence":
-            return self._transition(
+            response = self._transition(
                 request,
                 Appointment.Status.CANCELLED,
                 cancellation_reason=request.data.get("cancellation_reason", ""),
             )
+            # Só no cancelamento de uma sessão, e só se quem cancelou marcou o aviso.
+            if request.data.get("notify_patient") is True and response.status_code < 400:
+                response.data["patient_notified"] = notify_cancellation(self.get_object())
+            return response
         appointment = self.get_object()
         try:
             cancelled = cancel_appointment_scope(
