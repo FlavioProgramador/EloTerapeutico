@@ -11,8 +11,12 @@ from django.utils import timezone
 
 from apps.organizations.exceptions import (
     InvitationAlreadyUsedError,
+    InvitationEmailMismatchError,
     InvitationExpiredError,
     InvitationInvalidError,
+    InvitationRevokedError,
+    OrganizationPermissionError,
+    OrganizationRuleError,
 )
 from apps.organizations.integrations.communications import enqueue_invitation_email
 from apps.organizations.models import OrganizationInvitation, OrganizationMembership
@@ -37,12 +41,12 @@ def create_invitation(
             status=OrganizationMembership.Status.ACTIVE,
         )
         if actor_membership.role != OrganizationMembership.Role.OWNER:
-            raise PermissionError("Somente um proprietário pode convidar outro proprietário.")
+            raise OrganizationPermissionError("Somente um proprietário pode convidar outro proprietário.")
     if OrganizationMembership.objects.filter(
         organization=organization,
         user__email__iexact=normalized_email,
     ).exclude(status=OrganizationMembership.Status.REVOKED).exists():
-        raise ValueError("Este usuário já pertence à organização.")
+        raise OrganizationRuleError("Este usuário já pertence à organização.")
 
     raw_token = secrets.token_urlsafe(48)
     invitation = OrganizationInvitation.objects.create(
@@ -117,6 +121,10 @@ def accept_invitation(*, actor, raw_token: str, request=None) -> OrganizationMem
         raise InvitationInvalidError() from exc
 
     locked = OrganizationInvitation.objects.select_for_update().get(pk=invitation.pk)
+    if locked.status == OrganizationInvitation.Status.REVOKED:
+        raise InvitationRevokedError()
+    if locked.status == OrganizationInvitation.Status.EXPIRED:
+        raise InvitationExpiredError()
     if locked.status != OrganizationInvitation.Status.PENDING:
         raise InvitationAlreadyUsedError()
     if locked.expires_at <= timezone.now():
@@ -124,7 +132,7 @@ def accept_invitation(*, actor, raw_token: str, request=None) -> OrganizationMem
         locked.save(update_fields=["status", "updated_at"])
         raise InvitationExpiredError()
     if actor.email.casefold() != locked.email.casefold():
-        raise InvitationInvalidError()
+        raise InvitationEmailMismatchError()
 
     membership, _ = OrganizationMembership.objects.update_or_create(
         organization=locked.organization,
@@ -161,3 +169,37 @@ def expire_invitations() -> int:
         status=OrganizationInvitation.Status.PENDING,
         expires_at__lte=timezone.now(),
     ).update(status=OrganizationInvitation.Status.EXPIRED)
+
+
+def _mask(email: str) -> str:
+    name, _, domain = email.partition("@")
+    visible = name[:2] if len(name) > 3 else name[:1]
+    return f"{visible}{'•' * min(6, max(3, len(name) - len(visible)))}@{domain}"
+
+
+def preview_invitation(*, raw_token: str, user=None) -> dict:
+    """O que a tela de convite pode mostrar antes do aceite.
+
+    Quem tem o token recebeu o e-mail; mesmo assim o endereço vai mascarado e
+    nada além de equipe, papel, quem convidou e validade é exposto.
+    """
+
+    try:
+        invitation = get_invitation_by_hash(token_hash=hash_invitation_token(raw_token))
+    except OrganizationInvitation.DoesNotExist:
+        return {"status": "invalid"}
+    status = invitation.status
+    if status == OrganizationInvitation.Status.PENDING and invitation.expires_at <= timezone.now():
+        status = OrganizationInvitation.Status.EXPIRED
+    authenticated = bool(user is not None and getattr(user, "is_authenticated", False))
+    return {
+        "status": str(status),
+        "organization_name": invitation.organization.name,
+        "role": invitation.role,
+        "role_label": invitation.get_role_display(),
+        "invited_by": (getattr(invitation.invited_by, "full_name", "") or "").strip(),
+        "email_masked": _mask(invitation.email),
+        "expires_at": invitation.expires_at,
+        "signed_in_as": user.email if authenticated else None,
+        "matches_current_user": authenticated and user.email.casefold() == invitation.email.casefold(),
+    }

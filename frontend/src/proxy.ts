@@ -11,6 +11,7 @@ const publicRoutes = [
   "/register",
   "/cadastro",
   "/forgot-password",
+  "/confirmar-email",
   "/planos",
   "/termos-de-uso",
   "/politica-de-privacidade",
@@ -49,7 +50,7 @@ export function proxy(request: NextRequest) {
     return NextResponse.redirect(loginUrl);
   }
 
-  // Este middleware melhora apenas a navegação. Validade da sessão, role,
+  // Este proxy (antigo middleware) melhora apenas a navegação. Validade da sessão, role,
   // tenant, assinatura e object-level permissions são confirmados pelo backend.
   if (isPublicRoute) return NextResponse.next();
 

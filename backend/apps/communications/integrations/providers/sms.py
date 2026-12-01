@@ -61,14 +61,32 @@ class TwilioSMSProvider(CommunicationProvider):
             )
         self._sender()
 
+    def _e164(self, value: str) -> str:
+        """Formato internacional exigido pela Twilio (+5521...).
+
+        Os telefones ficam gravados só com dígitos (5521...); sem o "+" a
+        Twilio recusa o destinatário e nenhum SMS saía.
+        """
+
+        digits = "".join(char for char in value if char.isdigit())
+        if len(digits) in {10, 11}:
+            country = "".join(
+                char
+                for char in str(self._metadata().get("country_code") or "55")
+                if char.isdigit()
+            )
+            digits = f"{country or '55'}{digits}"
+        return f"+{digits}" if digits else ""
+
     def _send_sms(self, destination: str, body: str) -> ProviderResult:
-        digits = "".join(
-            char for char in destination if char.isdigit() or char == "+"
-        )
-        if len("".join(char for char in digits if char.isdigit())) < 10:
+        to_number = self._e164(destination)
+        if len(to_number) < 11:
             raise InvalidRecipient("Telefone inválido para SMS.")
         account_sid, auth_token = self._auth()
-        data = {"To": digits, "From": self._sender(), "Body": body[:1600]}
+        sender = self._sender()
+        if not sender.startswith("+") and not any(char.isalpha() for char in sender):
+            sender = self._e164(sender)
+        data = {"To": to_number, "From": sender, "Body": body[:1600]}
         callback_url = str(
             self._metadata().get("status_callback_url") or ""
         ).strip()

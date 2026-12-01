@@ -1,15 +1,45 @@
 from __future__ import annotations
 
+import logging
+import math
+
 from django.conf import settings
 from django.core.exceptions import ValidationError
+from django.db import transaction
 from django.utils import timezone
 
 from ..models import PublicCommunicationActionToken
 from .automations import cancel_pending_for_source
 
+logger = logging.getLogger(__name__)
+
+APPOINTMENT_LINK_MIN_TTL_HOURS = 72
+APPOINTMENT_LINK_MAX_TTL_HOURS = 24 * 90
+
+
+def _appointment_link_ttl_hours(appointment) -> int:
+    """Validade dos links até o horário da sessão.
+
+    Os lembretes são renderizados quando a consulta é marcada; com validade
+    fixa de 72 horas, o link do lembrete de véspera de uma sessão marcada com
+    uma semana de antecedência já chegava vencido.
+    """
+
+    start_time = getattr(appointment, "start_time", None)
+    if start_time is None:
+        return APPOINTMENT_LINK_MIN_TTL_HOURS
+    hours_until_start = math.ceil(
+        (start_time - timezone.now()).total_seconds() / 3600
+    )
+    return min(
+        max(hours_until_start, APPOINTMENT_LINK_MIN_TTL_HOURS),
+        APPOINTMENT_LINK_MAX_TTL_HOURS,
+    )
+
 
 def issue_appointment_action_links(owner, patient, appointment) -> dict[str, str]:
     frontend_url = settings.FRONTEND_URL.rstrip("/")
+    ttl_hours = _appointment_link_ttl_hours(appointment)
     result = {}
     purposes = {
         "confirmation_link": PublicCommunicationActionToken.Purpose.CONFIRM_APPOINTMENT,
@@ -22,7 +52,7 @@ def issue_appointment_action_links(owner, patient, appointment) -> dict[str, str
             patient=patient,
             appointment=appointment,
             purpose=purpose,
-            ttl_hours=72,
+            ttl_hours=ttl_hours,
         )
         result[variable] = f"{frontend_url}/comunicacoes/acao/{raw}"
     return result
@@ -95,7 +125,76 @@ def public_action_context(raw_token: str) -> dict[str, object] | None:
         if document.status != document.Status.COMPLETED or not document.pdf_file:
             return None
         payload["document"] = {"name": document.title}
+    elif token.purpose in APPOINTMENT_PURPOSES and token.appointment_id:
+        payload["appointment"] = _appointment_payload(token)
+    elif token.purpose == PublicCommunicationActionToken.Purpose.WAITLIST_OFFER:
+        from apps.scheduling.services.waitlist import offer_for_token, offer_payload
+
+        offer = offer_for_token(token)
+        if offer is None:
+            return None
+        payload["offer"] = offer_payload(offer)
+    elif token.purpose == PublicCommunicationActionToken.Purpose.PAYMENT:
+        from apps.finances.services.online_payments import payment_page_payload, transaction_for_token
+
+        charge = transaction_for_token(token)
+        if charge is None:
+            return None
+        payload["clinic_name"] = charge.organization.name or payload["clinic_name"]
+        payload["payment"] = payment_page_payload(charge)
     return payload
+
+
+def handle_payment_action(raw_token: str, action: str) -> dict[str, object]:
+    """Paciente abre o checkout ("pay") ou volta dele ("payment-status")."""
+
+    from apps.finances.services.online_payments import (
+        payment_page_payload,
+        start_checkout,
+        sync_transaction,
+        transaction_for_token,
+    )
+
+    token = PublicCommunicationActionToken.resolve(raw_token)
+    if token is None or token.purpose != PublicCommunicationActionToken.Purpose.PAYMENT:
+        raise ValidationError("Não foi possível validar esta ação.")
+    charge = transaction_for_token(token)
+    if charge is None:
+        raise ValidationError("Não foi possível validar esta ação.")
+    if action == "pay":
+        return {"status": "success", "checkout_url": start_checkout(financial_transaction=charge, raw_token=raw_token)}
+    if action == "payment-status":
+        sync_transaction(charge)
+        charge.refresh_from_db()
+        return {"status": "success", "payment": payment_page_payload(charge)}
+    raise ValidationError("Não foi possível validar esta ação.")
+
+
+def handle_waitlist_action(raw_token: str, action: str) -> dict[str, object]:
+    """Paciente aceita ou recusa a vaga oferecida pela lista de espera."""
+
+    from apps.scheduling.models import WaitlistOffer
+    from apps.scheduling.services.waitlist import accept_offer, decline_offer, offer_for_token
+
+    token = PublicCommunicationActionToken.resolve(raw_token)
+    if token is None or token.purpose != PublicCommunicationActionToken.Purpose.WAITLIST_OFFER:
+        raise ValidationError("Não foi possível validar esta ação.")
+    offer = offer_for_token(token)
+    if offer is None:
+        raise ValidationError("Não foi possível validar esta ação.")
+    if action == "accept-offer":
+        offer = accept_offer(offer)
+    elif action == "decline-offer":
+        offer = decline_offer(offer)
+    else:
+        raise ValidationError("Não foi possível validar esta ação.")
+    return {
+        "status": "success",
+        "action": action,
+        # "taken": outra pessoa confirmou antes; a página explica com calma.
+        "offer_status": offer.status if offer.status != WaitlistOffer.Status.PENDING else "pending",
+        "clinic_name": token.owner.clinic_name or "Elo Terapêutico",
+    }
 
 
 def submit_public_form(
@@ -140,6 +239,9 @@ def submit_public_form(
     submission.save(
         update_fields=["status", "submitted_at", "submitted_by", "updated_at"]
     )
+    from apps.forms.services.scales import apply_score
+
+    apply_score(submission)
     token.used_at = now
     token.save(update_fields=["used_at"])
     from .notifications import create_notification
@@ -174,59 +276,167 @@ def submit_public_form(
     }
 
 
-def handle_public_action(raw_token: str, action: str):
-    token = PublicCommunicationActionToken.resolve(raw_token)
-    if token is None:
-        raise ValidationError("Não foi possível validar esta ação.")
-    appointment = token.appointment
-    if appointment is None:
-        raise ValidationError("Não foi possível validar esta ação.")
-    expected = {
-        "confirm": PublicCommunicationActionToken.Purpose.CONFIRM_APPOINTMENT,
-        "cancel-request": PublicCommunicationActionToken.Purpose.CANCEL_REQUEST,
-        "reschedule-request": PublicCommunicationActionToken.Purpose.RESCHEDULE_REQUEST,
-    }.get(action)
-    if expected != token.purpose:
-        raise ValidationError("Não foi possível validar esta ação.")
-    now = timezone.now()
-    if action == "confirm":
-        if appointment.status not in {
-            appointment.Status.SCHEDULED,
-            appointment.Status.CONFIRMED,
-        }:
-            raise ValidationError("Esta consulta não pode mais ser confirmada.")
-        appointment.status = appointment.Status.CONFIRMED
-        appointment.save(update_fields=["status", "updated_at"])
-        title = "Consulta confirmada pelo paciente"
-        notification_type = "appointment.confirmed_by_patient"
-    elif action == "cancel-request":
-        title = "Paciente solicitou cancelamento"
-        notification_type = "appointment.cancel_requested"
-    else:
-        title = "Paciente solicitou reagendamento"
-        notification_type = "appointment.reschedule_requested"
-    from .notifications import create_notification
+APPOINTMENT_ACTIONS = {
+    "confirm": PublicCommunicationActionToken.Purpose.CONFIRM_APPOINTMENT,
+    "cancel-request": PublicCommunicationActionToken.Purpose.CANCEL_REQUEST,
+    "reschedule-request": PublicCommunicationActionToken.Purpose.RESCHEDULE_REQUEST,
+}
+APPOINTMENT_PURPOSES = set(APPOINTMENT_ACTIONS.values())
+# O link de confirmação é o link de resposta: dele o paciente confirma, avisa
+# que não vai ou pede para remarcar, e pode mudar de ideia até a sessão.
+RESPONSE_PURPOSE = PublicCommunicationActionToken.Purpose.CONFIRM_APPOINTMENT
+OPEN_STATUSES = {"scheduled", "confirmed"}
+NOTE_MAX_LENGTH = 300
 
-    create_notification(
-        organization=appointment.organization,
-        owner=token.owner,
-        recipient=token.owner,
-        title=title,
-        message=(
-            "Uma ação foi registrada para uma consulta. "
-            "Abra a agenda para revisar."
-        ),
-        event_type=notification_type,
-        category="agenda",
-        priority="high",
-        internal_url=f"/dashboard/agenda?appointment={appointment.pk}",
-        action_label="Abrir agenda",
-        deduplication_key=f"{notification_type}:{appointment.pk}",
-    )
-    token.used_at = now
-    token.save(update_fields=["used_at"])
+
+def _actions_for(token) -> list[str]:
+    if token.purpose == RESPONSE_PURPOSE:
+        return list(APPOINTMENT_ACTIONS)
+    return [action for action, purpose in APPOINTMENT_ACTIONS.items() if purpose == token.purpose]
+
+
+def _appointment_open(appointment) -> bool:
+    return appointment.status in OPEN_STATUSES and appointment.start_time > timezone.now()
+
+
+def _appointment_payload(token) -> dict[str, object]:
+    appointment = token.appointment
+    local_start = timezone.localtime(appointment.start_time)
+    therapist = appointment.therapist
+    patient_name = (getattr(appointment.patient, "display_name", "") or "").strip()
+    return {
+        "start_time": local_start.isoformat(),
+        "end_time": timezone.localtime(appointment.end_time).isoformat(),
+        "modality": appointment.modality,
+        "modality_display": appointment.get_modality_display(),
+        "therapist_name": (getattr(therapist, "full_name", "") or "").strip(),
+        # Só o primeiro nome, para a pessoa reconhecer que o link é dela.
+        "patient_first_name": patient_name.split()[0] if patient_name else "",
+        "status": appointment.status,
+        "response": appointment.patient_response,
+        "response_at": appointment.patient_response_at,
+        "can_respond": _appointment_open(appointment),
+        "actions": _actions_for(token),
+    }
+
+
+def handle_public_action(raw_token: str, action: str, note: str = ""):
+    token = PublicCommunicationActionToken.resolve(raw_token)
+    if token is None or token.appointment_id is None:
+        raise ValidationError("Não foi possível validar esta ação.")
+    if action not in _actions_for(token):
+        raise ValidationError("Não foi possível validar esta ação.")
+    from apps.scheduling.models import Appointment
+
+    with transaction.atomic():
+        appointment = (
+            Appointment.objects.select_for_update()
+            .select_related("organization", "therapist")
+            .get(pk=token.appointment_id)
+        )
+        if not _appointment_open(appointment):
+            raise ValidationError("Esta sessão não pode mais receber respostas.")
+        response = {
+            "confirm": Appointment.PatientResponse.CONFIRMED,
+            "cancel-request": Appointment.PatientResponse.CANCEL_REQUESTED,
+            "reschedule-request": Appointment.PatientResponse.RESCHEDULE_REQUESTED,
+        }[action]
+        changed = appointment.patient_response != response
+        now = timezone.now()
+        appointment.patient_response = response
+        appointment.patient_response_at = now
+        appointment.patient_response_note = (note or "").strip()[:NOTE_MAX_LENGTH]
+        fields = ["patient_response", "patient_response_at", "patient_response_note", "updated_at"]
+        if response == Appointment.PatientResponse.CONFIRMED:
+            appointment.status = Appointment.Status.CONFIRMED
+            fields.append("status")
+        elif appointment.status == Appointment.Status.CONFIRMED:
+            # Quem confirmou e depois avisou que não vai deixa de estar confirmado.
+            appointment.status = Appointment.Status.SCHEDULED
+            fields.append("status")
+        appointment.save(update_fields=fields)
+
+        if token.purpose != RESPONSE_PURPOSE:
+            # Links antigos, de uma ação só, continuam valendo uma vez.
+            token.used_at = now
+            token.save(update_fields=["used_at"])
+        if changed:
+            transaction.on_commit(
+                lambda: _notify_team(appointment=appointment, response=response, token=token)
+            )
     return {
         "status": "success",
         "action": action,
+        "response": response,
         "clinic_name": token.owner.clinic_name or "Elo Terapêutico",
     }
+
+
+def _notify_team(*, appointment, response: str, token) -> None:
+    """Avisa o terapeuta e quem cuida da agenda (dono, admin e recepção).
+
+    A mensagem não traz nome do paciente nem o recado: isso fica na agenda,
+    para quem tem acesso a ela.
+    """
+
+    from apps.organizations.models import OrganizationMembership
+    from apps.scheduling.models import Appointment
+
+    from .notifications import create_notification
+    from .system_notifications import appointment_agenda_url
+
+    titles: dict[str, tuple[str, str, str]] = {
+        Appointment.PatientResponse.CONFIRMED: (
+            "Sessão confirmada pelo paciente",
+            "appointment.confirmed_by_patient",
+            "normal",
+        ),
+        Appointment.PatientResponse.CANCEL_REQUESTED: (
+            "Paciente avisou que não vai",
+            "appointment.cancel_requested",
+            "high",
+        ),
+        Appointment.PatientResponse.RESCHEDULE_REQUESTED: (
+            "Paciente pediu para remarcar",
+            "appointment.reschedule_requested",
+            "high",
+        ),
+    }
+    title, event_type, priority = titles[response]
+    local_start = timezone.localtime(appointment.start_time)
+    recipients = {token.owner_id: token.owner}
+    if appointment.therapist_id:
+        recipients[appointment.therapist_id] = appointment.therapist
+    desk = OrganizationMembership.objects.select_related("user").filter(
+        organization=appointment.organization,
+        status=OrganizationMembership.Status.ACTIVE,
+        role__in=[
+            OrganizationMembership.Role.OWNER,
+            OrganizationMembership.Role.ADMIN,
+            OrganizationMembership.Role.RECEPTIONIST,
+        ],
+    )
+    for membership in desk:
+        recipients.setdefault(membership.user_id, membership.user)
+    answered_at = appointment.patient_response_at.isoformat()
+    for recipient in recipients.values():
+        try:
+            create_notification(
+                organization=appointment.organization,
+                owner=token.owner,
+                recipient=recipient,
+                title=title,
+                message=(
+                    "Resposta registrada pelo link enviado ao paciente para a sessão de "
+                    f"{local_start:%d/%m} às {local_start:%H:%M}."
+                ),
+                event_type=event_type,
+                category="agenda",
+                priority=priority,
+                internal_url=appointment_agenda_url(appointment),
+                action_label="Abrir agenda",
+                metadata={"source": "public_link"},
+                deduplication_key=f"{event_type}:{appointment.pk}:{answered_at}:{recipient.pk}",
+            )
+        except Exception:  # aviso que falha não desfaz a resposta do paciente
+            logger.warning("patient_response_notification_failed", exc_info=True)

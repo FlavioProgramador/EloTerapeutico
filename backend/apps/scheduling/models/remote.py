@@ -29,22 +29,39 @@ class TelemedicineRoom(models.Model):
         CANCELLED = "cancelled", "Cancelada"
         EXPIRED = "expired", "Expirada"
         FAILED = "failed", "Falhou"
+        NO_SHOW = "no_show", "Paciente não compareceu"
 
     TERMINAL_STATUSES = {
         Status.FINISHED,
         Status.CANCELLED,
         Status.EXPIRED,
         Status.FAILED,
+        Status.NO_SHOW,
     }
     ALLOWED_TRANSITIONS = {
-        Status.PENDING: {Status.AVAILABLE, Status.CANCELLED, Status.EXPIRED, Status.FAILED},
-        Status.AVAILABLE: {Status.WAITING, Status.IN_PROGRESS, Status.CANCELLED, Status.EXPIRED, Status.FAILED},
-        Status.WAITING: {Status.IN_PROGRESS, Status.FINISHED, Status.CANCELLED, Status.EXPIRED, Status.FAILED},
+        Status.PENDING: {Status.AVAILABLE, Status.CANCELLED, Status.EXPIRED, Status.FAILED, Status.NO_SHOW},
+        Status.AVAILABLE: {
+            Status.WAITING,
+            Status.IN_PROGRESS,
+            Status.CANCELLED,
+            Status.EXPIRED,
+            Status.FAILED,
+            Status.NO_SHOW,
+        },
+        Status.WAITING: {
+            Status.IN_PROGRESS,
+            Status.FINISHED,
+            Status.CANCELLED,
+            Status.EXPIRED,
+            Status.FAILED,
+            Status.NO_SHOW,
+        },
         Status.IN_PROGRESS: {Status.WAITING, Status.FINISHED, Status.CANCELLED, Status.FAILED},
         Status.FINISHED: set(),
         Status.CANCELLED: set(),
         Status.EXPIRED: set(),
         Status.FAILED: set(),
+        Status.NO_SHOW: set(),
     }
 
     organization = models.ForeignKey(

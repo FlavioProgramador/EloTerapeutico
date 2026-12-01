@@ -21,6 +21,10 @@ export interface TransactionFilters {
   category?: string;
   patient?: string;
   page?: number;
+  page_size?: number;
+  /** AAAA-MM-DD: vencimento até esta data (inclusive). */
+  due_date_lte?: string;
+  ordering?: string;
 }
 
 export interface FinancialSummary {
@@ -156,6 +160,9 @@ export const financeiroService = {
     if (filters?.category) params.set("category", filters.category);
     if (filters?.patient) params.set("patient", filters.patient);
     if (filters?.page) params.set("page", String(filters.page));
+    if (filters?.page_size) params.set("page_size", String(filters.page_size));
+    if (filters?.due_date_lte) params.set("due_date_lte", filters.due_date_lte);
+    if (filters?.ordering) params.set("ordering", filters.ordering);
 
     const response = await api.get<
       FinancialTransactionApi[] | PaginatedResponse<FinancialTransactionApi>

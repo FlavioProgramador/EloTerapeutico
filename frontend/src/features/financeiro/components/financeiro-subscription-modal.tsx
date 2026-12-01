@@ -5,6 +5,8 @@ import { useEffect } from "react";
 import { useForm } from "react-hook-form";
 
 import { Button } from "@/components/ui/button";
+import { CurrencyInput } from "@/components/ui/currency-input";
+import { toApiMoney } from "@/lib/money";
 import { Input, Textarea } from "@/components/ui/input";
 import { Modal } from "@/components/ui/modal";
 import type { Patient } from "@/types";
@@ -13,6 +15,8 @@ import {
   subscriptionSchema,
   type SubscriptionFormData,
 } from "../schemas/subscription.schemas";
+import { PatientCombobox } from "@/features/patients/components/patient-combobox";
+import { fieldControlClass } from "@/lib/form-styles";
 
 interface Props {
   open: boolean;
@@ -45,7 +49,7 @@ export function FinanceiroSubscriptionModal({
       monthly_amount: "",
       due_day: 5,
       preferred_payment_method: "uninformed",
-      reminder_days_before: 0,
+      reminder_days_before: 5,
       notes: "",
     },
   });
@@ -62,7 +66,7 @@ export function FinanceiroSubscriptionModal({
         monthly_amount: "",
         due_day: 5,
         first_due_date: "",
-        reminder_days_before: 0,
+        reminder_days_before: 5,
         preferred_payment_method: "uninformed",
         payment_link: "",
         notes: "",
@@ -73,7 +77,7 @@ export function FinanceiroSubscriptionModal({
     mutation.mutate(
       {
         ...data,
-        monthly_amount: data.monthly_amount.replace(",", "."),
+        monthly_amount: toApiMoney(data.monthly_amount),
         first_due_date: data.first_due_date || undefined,
         payment_link: data.payment_link || undefined,
       },
@@ -90,25 +94,17 @@ export function FinanceiroSubscriptionModal({
       className="max-w-xl"
     >
       <form className="space-y-5" onSubmit={submit}>
-        <label className="block space-y-1.5 text-sm font-semibold">
-          Paciente *
-          <select
-            className="h-11 w-full rounded-lg border border-input bg-card px-3"
-            {...form.register("patient", { valueAsNumber: true })}
-          >
-            <option value="">Selecione um paciente</option>
-            {patients.map((patient) => (
-              <option key={patient.id} value={patient.id}>
-                {patient.full_name}
-              </option>
-            ))}
-          </select>
-          {form.formState.errors.patient && (
-            <span className="text-xs text-danger">
-              {form.formState.errors.patient.message}
-            </span>
-          )}
-        </label>
+        <PatientCombobox
+          label="Paciente"
+          required
+          allowClear={false}
+          patients={patients}
+          value={form.watch("patient")}
+          onChange={(id) =>
+            form.setValue("patient", id ?? Number.NaN, { shouldDirty: true, shouldValidate: true })
+          }
+          error={form.formState.errors.patient ? "Selecione um paciente." : undefined}
+        />
 
         <div className="border-t border-border pt-4">
           <p className="mb-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
@@ -118,7 +114,7 @@ export function FinanceiroSubscriptionModal({
             <label className="space-y-1.5 text-sm font-semibold">
               Frequência
               <select
-                className="h-11 w-full rounded-lg border border-input bg-card px-3"
+                className={fieldControlClass}
                 {...form.register("frequency")}
               >
                 <option value="weekly">Semanal</option>
@@ -129,7 +125,7 @@ export function FinanceiroSubscriptionModal({
             <label className="space-y-1.5 text-sm font-semibold">
               Dia da semana
               <select
-                className="h-11 w-full rounded-lg border border-input bg-card px-3"
+                className={fieldControlClass}
                 {...form.register("weekday", { valueAsNumber: true })}
               >
                 {weekdays.map((day, index) => (
@@ -164,10 +160,8 @@ export function FinanceiroSubscriptionModal({
             Configuração financeira
           </p>
           <div className="grid gap-4 sm:grid-cols-2">
-            <Input
+            <CurrencyInput
               label="Valor da mensalidade"
-              placeholder="0,00"
-              inputMode="decimal"
               error={form.formState.errors.monthly_amount?.message}
               {...form.register("monthly_amount")}
             />
@@ -184,10 +178,11 @@ export function FinanceiroSubscriptionModal({
               {...form.register("first_due_date")}
             />
             <Input
-              label="Lembrete (dias antes)"
+              label="Cobrar quantos dias antes"
+              hint="A cobrança do mês é criada e o link de pagamento vai por e-mail com essa antecedência."
               type="number"
               min={0}
-              max={30}
+              max={28}
               {...form.register("reminder_days_before", {
                 valueAsNumber: true,
               })}
@@ -195,7 +190,8 @@ export function FinanceiroSubscriptionModal({
           </div>
           <div className="mt-4">
             <Input
-              label="Link de pagamento (opcional)"
+              label="Link fixo de pagamento (opcional)"
+              hint="Só se você não usa o pagamento online do Mercado Pago, que já gera um link por cobrança."
               placeholder="https://..."
               error={form.formState.errors.payment_link?.message}
               {...form.register("payment_link")}

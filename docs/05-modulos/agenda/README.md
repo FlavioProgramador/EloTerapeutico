@@ -80,3 +80,12 @@ Há testes completos de scheduling, telemedicina, performance e teste frontend d
 - concorrência deve ser validada em PostgreSQL, não apenas SQLite.
 
 [Voltar aos módulos](../README.md)
+
+## Lista de espera e encaixe
+
+- Aba **Agenda → Lista de espera** (`/dashboard/agenda/lista-de-espera`): a equipe põe o paciente com as preferências (profissional ou qualquer um, dias da semana, turno, modalidade e observação interna). Tirar da lista não apaga o histórico de ofertas.
+- Quando um horário vaga (sessão cancelada, ou o paciente avisou que não vai / pediu para remarcar), o detalhe da sessão mostra **Encaixar da lista**. O sistema lista quem combina, na ordem de chegada, sem pacientes que já têm sessão no horário.
+- **Oferecer vaga** gera um link pessoal (`/comunicacoes/acao/{token}`, propósito `waitlist_offer`), válido até o horário (no máximo 48 h). Se o canal de e-mail estiver ativo, o paciente recebe por e-mail; senão a tela abre o WhatsApp com a mensagem pronta ou copia o link.
+- Dá para oferecer a mesma vaga a mais de uma pessoa: fica com ela quem aceitar primeiro. O aceite cria a sessão já confirmada; as outras ofertas do mesmo horário passam a "preenchida por outra pessoa" e essas pessoas continuam na lista. Recusar também mantém a pessoa na lista.
+- API: `scheduling/waitlist/` (listar, criar, editar, remover), `scheduling/waitlist/matches/?start_time&end_time&therapist&modality` e `scheduling/waitlist/{id}/offer/`. Mesmas permissões da agenda (`scheduling.view` / `scheduling.manage`); o terapeuta vê só os pedidos dele ou dos próprios pacientes.
+- Avisos para terapeuta, dono, admin e recepção saem sem o nome do paciente.

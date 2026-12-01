@@ -19,12 +19,15 @@ class Command(BaseCommand):
             form_reminder_hours=options["form_reminder_hours"],
             document_reminder_hours=options["document_reminder_hours"],
         )
-        self.stdout.write(
-            self.style.SUCCESS(
-                "Automações agendadas: "
-                f"financeiro={counters['finance']}, "
-                f"formulários={counters['forms']}, "
-                f"documentos={counters['documents']}, "
-                f"pacotes={counters['packages']}"
-            )
-        )
+        self.stdout.write(self.style.SUCCESS(format_counters(counters)))
+
+
+def format_counters(counters: dict[str, int]) -> str:
+    return (
+        "Automações agendadas: "
+        f"financeiro={counters['finance']}, "
+        f"formulários={counters['forms']}, "
+        f"documentos={counters['documents']}, "
+        f"pacotes={counters['packages']}, "
+        f"sessões={counters['appointments']}"
+    )

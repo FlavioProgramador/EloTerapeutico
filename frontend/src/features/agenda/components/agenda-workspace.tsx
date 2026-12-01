@@ -1,11 +1,12 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
   CalendarDays,
-  CalendarRange,
+  CalendarPlus,
+  CalendarSync,
+  Hourglass,
   LockKeyhole,
   Package,
   Plus,
@@ -14,23 +15,47 @@ import {
 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
+import { PageHeader } from "@/components/ui/page-header";
+import { SegmentedTabs } from "@/components/ui/segmented-tabs";
+import { useAgendaSettings } from "../hooks/use-agenda";
 import { AgendaCalendarPanel, type AgendaView } from "./agenda-calendar-panel";
+import { AgendaPreferencesModal } from "./agenda-preferences-modal";
 import { AppointmentModal } from "./appointment-modal";
+import { CalendarSyncPanel } from "./calendar-sync-panel";
+import { OnlineBookingPanel } from "./online-booking-panel";
 import { PackagesPanel } from "./packages-panel";
 import { RecurrencesPanel } from "./recurrences-panel";
 import { ScheduleBlockModal } from "./schedule-block-modal";
 import { TelemedicinePanel } from "./telemedicine-panel";
+import { WaitlistPanel } from "./waitlist-panel";
 import { toDateInput } from "../lib/calendar.mjs";
 
-export type AgendaTab = "agenda" | "recurrences" | "packages" | "telemedicine";
+export type AgendaTab = "agenda" | "waitlist" | "booking" | "calendars" | "recurrences" | "packages" | "telemedicine";
 
 const tabs = [
   {
     id: "agenda" as const,
-    label: "Agenda",
+    label: "Calendário",
     href: "/dashboard/agenda",
     icon: CalendarDays,
+  },
+  {
+    id: "waitlist" as const,
+    label: "Lista de espera",
+    href: "/dashboard/agenda/lista-de-espera",
+    icon: Hourglass,
+  },
+  {
+    id: "booking" as const,
+    label: "Agendamento online",
+    href: "/dashboard/agenda/agendamento-online",
+    icon: CalendarPlus,
+  },
+  {
+    id: "calendars" as const,
+    label: "Calendários",
+    href: "/dashboard/agenda/calendarios",
+    icon: CalendarSync,
   },
   {
     id: "recurrences" as const,
@@ -64,6 +89,9 @@ export function AgendaWorkspace({
     if (pathname.endsWith("/recurrences")) return "recurrences";
     if (pathname.endsWith("/packages")) return "packages";
     if (pathname.endsWith("/atendimento-online")) return "telemedicine";
+    if (pathname.endsWith("/lista-de-espera")) return "waitlist";
+    if (pathname.endsWith("/agendamento-online")) return "booking";
+    if (pathname.endsWith("/calendarios")) return "calendars";
     return initialTab;
   }, [initialTab, pathname]);
 
@@ -78,21 +106,30 @@ export function AgendaWorkspace({
       ? viewParam
       : "month",
   );
-  const [appointmentOpen, setAppointmentOpen] = useState(false);
+  // `?nova=1` (botão "Nova sessão" do topo) abre o formulário direto.
+  const [appointmentOpen, setAppointmentOpen] = useState(
+    () => searchParams.get("nova") === "1",
+  );
   const [blockOpen, setBlockOpen] = useState(false);
+  const [preferencesOpen, setPreferencesOpen] = useState(false);
   const [newAppointmentTime, setNewAppointmentTime] = useState("09:00");
 
   useEffect(() => {
-    const saved = window.localStorage.getItem(
-      "elo-agenda-view",
-    ) as AgendaView | null;
-    if (
-      !viewParam &&
-      (saved === "day" || saved === "week" || saved === "month")
-    ) {
-      setView(saved);
-    }
-  }, [viewParam]);
+    if (searchParams.get("nova") !== "1") return;
+    const params = new URLSearchParams(searchParams.toString());
+    params.delete("nova");
+    const query = params.toString();
+    router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
+  }, [pathname, router, searchParams]);
+
+  // Sem ?view= na URL, a agenda abre na visão padrão escolhida nas preferências.
+  const { data: settings } = useAgendaSettings();
+  const preferredView = settings?.preferences.default_view;
+  const [appliedPreferredView, setAppliedPreferredView] = useState(false);
+  if (preferredView && !appliedPreferredView) {
+    setAppliedPreferredView(true);
+    if (!viewParam && preferredView !== view) setView(preferredView);
+  }
 
   function updateQuery(date: Date, nextView: AgendaView) {
     const params = new URLSearchParams(searchParams.toString());
@@ -108,7 +145,6 @@ export function AgendaWorkspace({
 
   function changeView(nextView: AgendaView) {
     setView(nextView);
-    window.localStorage.setItem("elo-agenda-view", nextView);
     updateQuery(selectedDate, nextView);
   }
 
@@ -119,61 +155,32 @@ export function AgendaWorkspace({
   }
 
   return (
-    <div className="space-y-5">
-      <header className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-        <div>
-          <div className="flex items-center gap-2">
-            <h1 className="text-2xl font-bold tracking-tight text-foreground">
-              Agenda
-            </h1>
-            <CalendarRange
-              className="size-5 text-muted-foreground"
-              aria-hidden="true"
-            />
-          </div>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Gerencie consultas e horários
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <Button
-            variant="outline"
-            leftIcon={<LockKeyhole className="size-4" />}
-            onClick={() => setBlockOpen(true)}
-          >
-            Bloquear horário
-          </Button>
-          <Button
-            leftIcon={<Plus className="size-4" />}
-            onClick={() => openAppointment()}
-          >
-            Nova consulta
-          </Button>
-        </div>
-      </header>
+    <div className="mx-auto grid max-w-[1400px] grid-cols-[minmax(0,1fr)] gap-5">
+      <PageHeader
+        title="Agenda"
+        description="Sessões, recorrências, pacotes e atendimentos online em um só lugar."
+        actions={
+          <>
+            <Button
+              variant="outline"
+              leftIcon={<LockKeyhole className="size-4" />}
+              onClick={() => setBlockOpen(true)}
+            >
+              Bloquear horário
+            </Button>
+            <Button leftIcon={<Plus className="size-4" />} onClick={() => openAppointment()}>
+              Nova consulta
+            </Button>
+          </>
+        }
+      />
 
-      <nav
-        className="flex gap-1 overflow-x-auto border-b border-border"
-        aria-label="Seções da agenda"
-      >
-        {tabs.map(({ id, label, href, icon: Icon }) => (
-          <Link
-            key={id}
-            href={href}
-            aria-current={tab === id ? "page" : undefined}
-            className={cn(
-              "relative inline-flex shrink-0 items-center gap-2 px-4 py-3 text-sm font-medium text-muted-foreground transition hover:text-foreground",
-              tab === id && "text-primary",
-            )}
-          >
-            <Icon className="size-4" />
-            {label}
-            {tab === id && (
-              <span className="absolute inset-x-0 bottom-0 h-0.5 rounded-full bg-primary" />
-            )}
-          </Link>
-        ))}
-      </nav>
+      <SegmentedTabs
+        ariaLabel="Seções da agenda"
+        variant="filter"
+        value={tab}
+        items={tabs.map(({ id, label, href, icon }) => ({ id, label, href, icon }))}
+      />
 
       {tab === "agenda" && (
         <AgendaCalendarPanel
@@ -182,17 +189,26 @@ export function AgendaWorkspace({
           onDateChange={changeDate}
           onViewChange={changeView}
           onNewAppointment={openAppointment}
+          onOpenPreferences={() => setPreferencesOpen(true)}
         />
       )}
       {tab === "recurrences" && <RecurrencesPanel />}
       {tab === "packages" && <PackagesPanel />}
       {tab === "telemedicine" && <TelemedicinePanel />}
+      {tab === "waitlist" && <WaitlistPanel />}
+      {tab === "booking" && <OnlineBookingPanel />}
+      {tab === "calendars" && <CalendarSyncPanel />}
 
       <AppointmentModal
         open={appointmentOpen}
         defaultDate={selectedDate}
         defaultTime={newAppointmentTime}
         onClose={() => setAppointmentOpen(false)}
+        onOpenPreferences={() => setPreferencesOpen(true)}
+      />
+      <AgendaPreferencesModal
+        open={preferencesOpen}
+        onClose={() => setPreferencesOpen(false)}
       />
       <ScheduleBlockModal
         open={blockOpen}

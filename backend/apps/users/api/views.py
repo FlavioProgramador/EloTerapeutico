@@ -20,7 +20,10 @@ from rest_framework_simplejwt.exceptions import TokenError
 from rest_framework_simplejwt.tokens import RefreshToken
 from rest_framework_simplejwt.views import TokenRefreshView
 
-from ..models import AuthSession, PracticeSettings, User, WorkingHours
+from apps.core.ratelimit import client_ip_key
+
+from ..models import AuthSession, User, WorkingHours
+from ..services.credentials import request_password_reset
 from ..services.sessions import (
     SESSION_CLAIM,
     active_sessions_for_user,
@@ -35,11 +38,9 @@ from .serializers import (
     LoginSerializer,
     PasswordResetConfirmSerializer,
     PasswordResetRequestSerializer,
-    PracticeSettingsSerializer,
     RegisterSerializer,
     SafeTokenRefreshSerializer,
     UserProfileSerializer,
-    UserProfileUpdateSerializer,
     WorkingHoursSerializer,
 )
 
@@ -68,7 +69,7 @@ def _current_session_id(request):
 
 
 @extend_schema(tags=["auth"])
-@method_decorator(ratelimit(key="ip", rate="10/m", block=True, method="POST"), name="post")
+@method_decorator(ratelimit(key=client_ip_key, rate="10/m", block=True, method="POST"), name="post")
 class RegisterView(generics.CreateAPIView):
     queryset = User.objects.all()
     serializer_class = RegisterSerializer
@@ -90,7 +91,7 @@ class RegisterView(generics.CreateAPIView):
 
 
 @extend_schema(tags=["auth"])
-@method_decorator(ratelimit(key="ip", rate="5/m", block=True, method="POST"), name="post")
+@method_decorator(ratelimit(key=client_ip_key, rate="5/m", block=True, method="POST"), name="post")
 class LoginView(APIView):
     permission_classes = [AllowAny]
     authentication_classes = []
@@ -221,51 +222,6 @@ class ChangePasswordView(APIView):
 
 
 @extend_schema(tags=["users"])
-class MeView(generics.RetrieveUpdateAPIView):
-    permission_classes = [IsAuthenticated]
-
-    def get_object(self):
-        return self.request.user
-
-    def get_serializer_class(self):
-        if self.request.method in ("PUT", "PATCH"):
-            return UserProfileUpdateSerializer
-        return UserProfileSerializer
-
-
-
-
-@extend_schema(tags=["users"], responses=PracticeSettingsSerializer)
-class PracticeSettingsView(generics.RetrieveUpdateAPIView):
-    permission_classes = [IsAuthenticated]
-    serializer_class = PracticeSettingsSerializer
-
-    def get_object(self):
-        settings_obj, _ = PracticeSettings.objects.get_or_create(
-            user=self.request.user,
-            defaults={
-                "trade_name": self.request.user.clinic_name,
-                "phone": self.request.user.phone,
-                "email": self.request.user.email,
-                "address": self.request.user.professional_address,
-                "timezone": self.request.user.timezone,
-            },
-        )
-        return settings_obj
-
-    def perform_update(self, serializer):
-        obj = serializer.save()
-        from apps.audit.models import AuditLog
-        from apps.audit.services import log_access
-
-        log_access(
-            self.request,
-            AuditLog.Action.UPDATE,
-            obj=obj,
-            obj_repr=f"users.PracticeSettings#{obj.pk} action=settings_updated",
-        )
-
-@extend_schema(tags=["users"])
 class WorkingHoursListCreateView(generics.ListCreateAPIView):
     serializer_class = WorkingHoursSerializer
     permission_classes = [IsAuthenticated]
@@ -302,8 +258,23 @@ class HealthCheckView(APIView):
         )
 
 
+def _enqueue_password_reset(email: str) -> None:
+    """Delega busca da conta e envio ao worker; se o broker falhar, envia aqui."""
+
+    from ..tasks import send_password_reset
+
+    try:
+        send_password_reset.apply_async(args=[email])
+    except Exception as exc:
+        logger.warning(
+            "password_reset_enqueue_failed",
+            extra={"exception_type": exc.__class__.__name__},
+        )
+        request_password_reset(email=email)
+
+
 @extend_schema(tags=["auth"])
-@method_decorator(ratelimit(key="ip", rate="3/h", block=True, method="POST"), name="post")
+@method_decorator(ratelimit(key=client_ip_key, rate="3/h", block=True, method="POST"), name="post")
 class PasswordResetRequestView(APIView):
     permission_classes = [AllowAny]
     authentication_classes = []
@@ -313,42 +284,7 @@ class PasswordResetRequestView(APIView):
         serializer = PasswordResetRequestSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         email = serializer.validated_data["email"]
-
-        try:
-            user = User.objects.get(email=email, is_active=True)
-            token = default_token_generator.make_token(user)
-            uidb64 = urlsafe_base64_encode(force_bytes(user.pk))
-            frontend_url = getattr(
-                settings,
-                "FRONTEND_URL",
-                "http://localhost:3000",
-            )
-            reset_url = f"{frontend_url}/forgot-password/reset?token={token}&uid={uidb64}"
-            subject = "Redefinição de senha — Elo Terapêutico"
-            message = (
-                f"Olá, {user.full_name}.\n\n"
-                "Você solicitou a redefinição de senha para "
-                "sua conta no Elo Terapêutico.\n"
-                "Para prosseguir, acesse o link abaixo:\n"
-                f"{reset_url}\n\n"
-                "Este link é válido por tempo limitado.\n"
-                "Caso não tenha solicitado, desconsidere este e-mail.\n"
-            )
-            try:
-                send_mail(
-                    subject,
-                    message,
-                    settings.DEFAULT_FROM_EMAIL,
-                    [email],
-                    fail_silently=False,
-                )
-            except Exception as exc:
-                logger.error(
-                    "password_reset_email_failed",
-                    extra={"exception_type": exc.__class__.__name__},
-                )
-        except User.DoesNotExist:
-            pass
+        _enqueue_password_reset(email)
 
         return Response(
             {"message": "Se o e-mail estiver cadastrado, você receberá um link para redefinir sua senha."},
@@ -386,10 +322,8 @@ __all__ = [
     "LoginView",
     "LogoutAllView",
     "LogoutView",
-    "MeView",
     "PasswordResetConfirmView",
     "PasswordResetRequestView",
-    "PracticeSettingsView",
     "RegisterView",
     "SafeTokenRefreshView",
     "WorkingHoursDetailView",

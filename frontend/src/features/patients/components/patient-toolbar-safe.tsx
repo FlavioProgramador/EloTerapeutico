@@ -40,7 +40,7 @@ export function PatientToolbarSafe(props: Props) {
     <div className="space-y-3">
       <header className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-foreground">
+          <h1 className="text-[clamp(28px,3vw,38px)] font-medium tracking-[-0.035em] text-foreground">
             Pacientes
           </h1>
           <p className="mt-1 text-xs text-muted-foreground">
@@ -85,7 +85,7 @@ export function PatientToolbarSafe(props: Props) {
         </div>
       </header>
 
-      <section className="rounded-xl border border-border bg-card p-3">
+      <section className="rounded-2xl border border-border bg-card shadow-[0_1px_0_rgba(0,0,0,0.03),0_12px_32px_-24px_rgba(0,0,0,0.28)] p-3">
         <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_12rem]">
           <label className="relative">
             <span className="sr-only">Buscar pacientes</span>

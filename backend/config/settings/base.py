@@ -238,6 +238,7 @@ LOCAL_APPS = [
     "apps.forms",
     "apps.billing",
     "apps.communications",
+    "apps.assistant.apps.AssistantConfig",
     "apps.audit.apps.AuditConfig",
 ]
 INSTALLED_APPS = DJANGO_APPS + THIRD_PARTY_APPS + LOCAL_APPS
@@ -301,6 +302,34 @@ CACHES = {
     }
 }
 RATELIMIT_USE_CACHE = "default"
+
+# Segredo compartilhado com o BFF (Next.js) para repassar o IP real do cliente.
+# Vazio desativa o repasse; veja apps/audit/services/request_context.py.
+BFF_PROXY_SECRET = env("BFF_PROXY_SECRET", default="")
+
+# Lia, a assistente de escrita. Usa qualquer API compatível com a da OpenAI;
+# os planos gratuitos do Groq, do Google Gemini e do OpenRouter servem.
+# Sem provedor e chave a Lia aparece como "não ativada". Guia:
+# docs/05-modulos/assistente-lia.md
+ASSISTANT_PROVIDER = env("ASSISTANT_PROVIDER", default="")
+ASSISTANT_API_KEY = env("ASSISTANT_API_KEY", default="")
+ASSISTANT_MODEL = env("ASSISTANT_MODEL", default="")
+ASSISTANT_BASE_URL = env("ASSISTANT_BASE_URL", default="")
+# Só OpenRouter: modelos reserva, separados por vírgula (até 2 são usados).
+ASSISTANT_FALLBACK_MODELS = env("ASSISTANT_FALLBACK_MODELS", default="")
+ASSISTANT_TIMEOUT_SECONDS = env.int("ASSISTANT_TIMEOUT_SECONDS", default=40)
+ASSISTANT_RATE_LIMIT = env("ASSISTANT_RATE_LIMIT", default="30/h")
+# Ferramentas: a Lia consulta dados sob demanda e propõe ações (que o
+# terapeuta confirma). Modelos sem suporte voltam sozinhos ao resumo fixo.
+ASSISTANT_TOOLS_ENABLED = env.bool("ASSISTANT_TOOLS_ENABLED", default=True)
+# Resposta aparecendo enquanto é escrita (Server-Sent Events).
+ASSISTANT_STREAMING = env.bool("ASSISTANT_STREAMING", default=True)
+# Liga a Lia só para planos com o recurso "IA". Desligar libera para todos.
+ASSISTANT_REQUIRE_PLAN_FEATURE = env.bool("ASSISTANT_REQUIRE_PLAN_FEATURE", default=True)
+
+# PDF vazio de substituição quando o WeasyPrint não tem as bibliotecas nativas.
+# Só para desenvolvimento e testes; produção força False (apps/core/pdf_engine.py).
+PDF_ALLOW_DUMMY_FALLBACK = env.bool("PDF_ALLOW_DUMMY_FALLBACK", default=False)
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 AUTH_PASSWORD_VALIDATORS = [
     {"NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator"},
@@ -392,6 +421,26 @@ EMAIL_HOST_PASSWORD = env("EMAIL_HOST_PASSWORD", default="")
 EMAIL_USE_TLS = env.bool("EMAIL_USE_TLS", default=True)
 EMAIL_TIMEOUT = env.int("EMAIL_TIMEOUT", default=15)
 FRONTEND_URL = env("FRONTEND_URL", default="http://localhost:3000")
+# Endereço público do backend (HTTPS) para webhooks de provedores, como o do
+# Mercado Pago. Vazio: o pagamento é conferido quando o paciente volta à página.
+BACKEND_PUBLIC_URL = env("BACKEND_PUBLIC_URL", default="")
+# Schema OpenAPI e Swagger/Redoc. Desenvolvimento e testes ligam; produção força False.
+API_DOCS_ENABLED = env.bool("API_DOCS_ENABLED", default=False)
+
+# Login com Google e Microsoft (OpenID Connect). Um provedor só aparece na tela
+# quando client id e secret estão definidos. O retorno sempre passa pelo BFF:
+# {FRONTEND_URL}/api/auth/oauth/<provedor>/callback
+GOOGLE_OAUTH_CLIENT_ID = env("GOOGLE_OAUTH_CLIENT_ID", default="")
+GOOGLE_OAUTH_CLIENT_SECRET = env("GOOGLE_OAUTH_CLIENT_SECRET", default="")
+MICROSOFT_OAUTH_CLIENT_ID = env("MICROSOFT_OAUTH_CLIENT_ID", default="")
+MICROSOFT_OAUTH_CLIENT_SECRET = env("MICROSOFT_OAUTH_CLIENT_SECRET", default="")
+# "common" aceita contas pessoais e corporativas; use o ID do tenant para restringir.
+MICROSOFT_OAUTH_TENANT = env("MICROSOFT_OAUTH_TENANT", default="common")
+OAUTH_FLOW_MAX_AGE_SECONDS = env.int("OAUTH_FLOW_MAX_AGE_SECONDS", default=600)
+OAUTH_PENDING_MAX_AGE_SECONDS = env.int("OAUTH_PENDING_MAX_AGE_SECONDS", default=900)
+
+# Quem recebe os pedidos de exclusão de conta e outros direitos do titular (LGPD).
+PRIVACY_CONTACT_EMAIL = env("PRIVACY_CONTACT_EMAIL", default="")
 DOCUMENT_CLINIC_NAME = env("DOCUMENT_CLINIC_NAME", default="Elo Terapêutico")
 DOCUMENT_CLINIC_ADDRESS = env("DOCUMENT_CLINIC_ADDRESS", default="")
 DOCUMENT_CLINIC_PHONE = env("DOCUMENT_CLINIC_PHONE", default="")

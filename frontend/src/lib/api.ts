@@ -50,6 +50,28 @@ function normalizeErrorEnvelope(error: AxiosError<ApiErrorEnvelope>): void {
   }
 }
 
+/** Páginas abertas a quem não tem login (landing, links do paciente, etc.). */
+const PUBLIC_PAGE_PREFIXES = [
+  "/planos",
+  "/cadastro-paciente",
+  "/consulta-online",
+  "/comunicacoes/acao",
+  "/convites",
+  "/termos-de-uso",
+  "/politica-de-privacidade",
+  "/login",
+  "/register",
+  "/cadastro",
+  "/forgot-password",
+  "/confirmar-email",
+];
+
+function onPublicPage(): boolean {
+  if (typeof window === "undefined") return false;
+  const path = window.location.pathname;
+  return path === "/" || PUBLIC_PAGE_PREFIXES.some((prefix) => path === prefix || path.startsWith(`${prefix}/`));
+}
+
 function redirectToLoginOnce(): void {
   if (typeof window === "undefined" || redirectingToLogin) return;
   redirectingToLogin = true;
@@ -128,6 +150,12 @@ api.interceptors.response.use(
       return api(originalRequest);
     } catch (refreshError) {
       clearClientAuthState();
+      if (onPublicPage()) {
+        // Sessão vencida numa página pública (ex.: landing buscando planos): a
+        // renovação falha e apaga os cookies; repete uma vez como visitante em
+        // vez de mandar a pessoa para o login.
+        return api(originalRequest);
+      }
       redirectToLoginOnce();
       return Promise.reject(refreshError);
     }

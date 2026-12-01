@@ -12,6 +12,7 @@ import {
 } from "../components/patient-list-config";
 import type { PatientListItem } from "../components/patient-list-item";
 import type { PatientMetrics } from "../types";
+import { useConfirm } from "@/components/ui/confirm-dialog";
 
 interface Options {
   params: URLSearchParams;
@@ -28,6 +29,7 @@ export function usePatientReferenceData({
   birthdaysOnly,
   pageSize,
 }: Options) {
+  const confirm = useConfirm();
   const queryClient = useQueryClient();
   const [exporting, setExporting] = useState(false);
 
@@ -72,6 +74,26 @@ export function usePatientReferenceData({
   const reminder = useMutation({
     mutationFn: ({ id, enabled }: { id: number; enabled: boolean }) =>
       api.patch(`patients/${id}/reminders/`, { enabled }),
+    // Mostra a mudança na hora; volta atrás se o servidor recusar.
+    onMutate: async ({ id, enabled }) => {
+      await queryClient.cancelQueries({ queryKey: ["patients", "reference-list"] });
+      const snapshot = queryClient.getQueriesData({ queryKey: ["patients", "reference-list"] });
+      queryClient.setQueriesData({ queryKey: ["patients", "reference-list"] }, (old: unknown) => {
+        if (!old || typeof old !== "object" || !("results" in old)) return old;
+        const page = old as { results: Array<{ id: number; reminders_enabled?: boolean }> };
+        return {
+          ...page,
+          results: page.results.map((item) =>
+            item.id === id ? { ...item, reminders_enabled: enabled } : item,
+          ),
+        };
+      });
+      return { snapshot };
+    },
+    onError: (_error, _values, context) => {
+      context?.snapshot.forEach(([key, value]) => queryClient.setQueryData(key, value));
+      toast.error("Não foi possível atualizar os lembretes.");
+    },
     onSuccess: async (_, values) => {
       await queryClient.invalidateQueries({
         queryKey: ["patients", "reference-list"],
@@ -80,7 +102,6 @@ export function usePatientReferenceData({
         values.enabled ? "Lembretes ativados." : "Lembretes desativados.",
       );
     },
-    onError: () => toast.error("Não foi possível atualizar os lembretes."),
   });
 
   const deactivate = useMutation({
@@ -140,17 +161,23 @@ export function usePatientReferenceData({
     }
   };
 
-  const deactivatePatient = (patient: PatientListItem) => {
-    const confirmed = window.confirm(
-      `Inativar ${patient.display_name}? O histórico e o prontuário serão preservados.`,
-    );
+  const deactivatePatient = async (patient: PatientListItem) => {
+    const confirmed = await confirm({
+      title: "Inativar este paciente?",
+      description: `${patient.display_name} sai da lista de ativos. O histórico e o prontuário são preservados.`,
+      confirmLabel: "Inativar",
+      tone: "danger",
+    });
     if (confirmed) deactivate.mutate(patient.id);
   };
 
-  const archivePatient = (patient: PatientListItem) => {
-    const confirmed = window.confirm(
-      `Arquivar ${patient.display_name}? O cadastro sairá da listagem ativa, mas o histórico será preservado.`,
-    );
+  const archivePatient = async (patient: PatientListItem) => {
+    const confirmed = await confirm({
+      title: "Arquivar este paciente?",
+      description: `${patient.display_name} sai da listagem ativa. O histórico é preservado.`,
+      confirmLabel: "Arquivar",
+      tone: "danger",
+    });
     if (confirmed) archive.mutate(patient.id);
   };
 

@@ -1,14 +1,15 @@
 "use client";
 
-import { useId, useMemo, useState } from "react";
+import { useMemo, useState, useEffect, useId } from "react";
 
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { Input, Textarea } from "@/components/ui/input";
 import { Modal } from "@/components/ui/modal";
-import type { Patient } from "@/types";
-
 import { formatCurrency } from "../financeiro-formatters";
 import { useGenerateCharges } from "../hooks/use-financeiro-dashboard";
+import type { Patient } from "@/types";
+import { PatientCombobox } from "@/features/patients/components/patient-combobox";
+import { todayISO } from "@/lib/utils";
 
 interface UnbilledItem {
   id: number;
@@ -26,10 +27,6 @@ interface Props {
   unbilled: UnbilledItem[];
 }
 
-function today(): string {
-  return new Date().toISOString().slice(0, 10);
-}
-
 export function FinanceiroNewBillingModal({
   open,
   onClose,
@@ -37,214 +34,299 @@ export function FinanceiroNewBillingModal({
   unbilled,
 }: Props) {
   const [patientId, setPatientId] = useState<number | "">("");
-  const [dueDate, setDueDate] = useState(today);
+  const [dueDate, setDueDate] = useState("");
+  const [paymentLink, setPaymentLink] = useState("");
+  const [notes, setNotes] = useState("");
+  const [valueBase, setValueBase] = useState<"session" | "patient">("session");
   const [selectedSessions, setSelectedSessions] = useState<number[]>([]);
-  const generateCharges = useGenerateCharges();
 
   const baseId = useId();
-  const patientSelectId = `${baseId}-patient`;
   const dueDateId = `${baseId}-due-date`;
+  const paymentLinkId = `${baseId}-payment-link`;
+  const paymentLinkHintId = `${baseId}-payment-link-hint`;
+  const notesId = `${baseId}-notes`;
+  const generateCharges = useGenerateCharges();
+
+  useEffect(() => {
+    if (open) {
+      setPatientId("");
+      setDueDate(todayISO());
+      setPaymentLink("");
+      setNotes("");
+      setValueBase("session");
+      setSelectedSessions([]);
+    }
+  }, [open]);
 
   const patientUnbilled = useMemo(() => {
     if (!patientId) return [];
-    return unbilled.filter((item) => item.patient_id === patientId);
+    return unbilled.filter((u) => u.patient_id === Number(patientId));
   }, [unbilled, patientId]);
 
-  const totalValue = useMemo(
-    () =>
-      selectedSessions.reduce((total, id) => {
-        const session = patientUnbilled.find((item) => item.id === id);
-        const value = Number.parseFloat(session?.session_value ?? "0");
-        return total + (Number.isFinite(value) ? value : 0);
-      }, 0),
-    [patientUnbilled, selectedSessions],
-  );
-
-  const resetAndClose = () => {
-    setPatientId("");
-    setDueDate(today());
-    setSelectedSessions([]);
-    onClose();
-  };
-
-  const selectPatient = (rawValue: string) => {
-    if (!rawValue) {
-      setPatientId("");
+  useEffect(() => {
+    if (patientId) {
+      // Auto-select all sessions when a patient is chosen
+      setSelectedSessions(patientUnbilled.map((s) => s.id));
+    } else {
       setSelectedSessions([]);
-      return;
     }
-
-    const nextPatientId = Number(rawValue);
-    setPatientId(nextPatientId);
-    setSelectedSessions(
-      unbilled
-        .filter((item) => item.patient_id === nextPatientId)
-        .map((item) => item.id),
-    );
-  };
+  }, [patientId, patientUnbilled]);
 
   const toggleSession = (id: number) => {
-    setSelectedSessions((current) =>
-      current.includes(id)
-        ? current.filter((item) => item !== id)
-        : [...current, id],
+    setSelectedSessions((prev) =>
+      prev.includes(id) ? prev.filter((i) => i !== id) : [...prev, id],
     );
   };
 
   const toggleAll = () => {
-    setSelectedSessions((current) =>
-      current.length === patientUnbilled.length
-        ? []
-        : patientUnbilled.map((item) => item.id),
-    );
+    if (selectedSessions.length === patientUnbilled.length) {
+      setSelectedSessions([]);
+    } else {
+      setSelectedSessions(patientUnbilled.map((s) => s.id));
+    }
   };
 
-  const submit = () => {
-    if (!dueDate || selectedSessions.length === 0) return;
+  const selectedPatient = patients.find((p) => p.id === Number(patientId));
+  const patientDefaultValue = selectedPatient?.session_value ?? "0";
+  const patientHasDefaultValue = Number(patientDefaultValue) > 0;
+
+  const totalValue = selectedSessions.reduce((acc, id) => {
+    const session = patientUnbilled.find((s) => s.id === id);
+    if (!session) return acc;
+    const val =
+      valueBase === "session"
+        ? parseFloat(session.session_value)
+        : parseFloat(patientDefaultValue);
+    return acc + (isNaN(val) ? 0 : val);
+  }, 0);
+
+  const canSubmit =
+    selectedSessions.length > 0 &&
+    Boolean(dueDate) &&
+    totalValue > 0 &&
+    !generateCharges.isPending;
+
+  const handleSubmit = () => {
+    if (!canSubmit) return;
     generateCharges.mutate(
-      { appointmentIds: selectedSessions, dueDate },
-      { onSuccess: resetAndClose },
+      {
+        appointmentIds: selectedSessions,
+        dueDate,
+        options: {
+          valueSource: valueBase,
+          paymentLink: paymentLink.trim(),
+          notes: notes.trim(),
+        },
+      },
+      { onSuccess: onClose },
     );
   };
 
   return (
     <Modal
       isOpen={open}
-      onClose={resetAndClose}
-      title="Nova cobrança"
-      description="Selecione o paciente e as sessões que devem gerar lançamentos financeiros."
+      onClose={onClose}
+      title="Nova Cobrança"
+      description="Selecione o paciente e as sessões para gerar uma cobrança"
       className="max-w-2xl"
     >
       <div className="space-y-6 pt-2">
-        <div className="space-y-1.5">
-          <label htmlFor={patientSelectId} className="text-sm font-semibold">
-            Paciente
-          </label>
-          <select
-            id={patientSelectId}
-            value={patientId}
-            onChange={(event) => selectPatient(event.target.value)}
-            className="flex h-10 w-full rounded-md border border-input bg-card px-3 py-2 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:ring-offset-2"
-          >
-            <option value="">Selecione um paciente</option>
-            {patients.map((patient) => (
-              <option key={patient.id} value={patient.id}>
-                {patient.full_name}
-              </option>
-            ))}
-          </select>
-        </div>
+        <PatientCombobox
+          label="Paciente"
+          patients={patients}
+          value={patientId}
+          onChange={(id) => setPatientId(id ?? "")}
+        />
 
         {patientId !== "" && (
-          <div className="space-y-2">
-            <div className="flex items-center justify-between gap-3">
-              <span className="text-sm font-semibold">
-                Sessões disponíveis para cobrança
-              </span>
-              {patientUnbilled.length > 0 && (
-                <button
-                  type="button"
-                  onClick={toggleAll}
-                  className="text-xs text-muted-foreground hover:text-foreground"
-                >
-                  {selectedSessions.length === patientUnbilled.length
-                    ? "Desmarcar todas"
-                    : "Marcar todas"}
-                </button>
-              )}
-            </div>
+          <div className="space-y-4">
+            <div className="space-y-3">
+              <label className="text-sm font-semibold">
+                Base do valor por sessão
+              </label>
 
-            <div className="max-h-[300px] space-y-2 overflow-y-auto pr-1">
-              {patientUnbilled.length === 0 ? (
-                <div className="rounded-lg border border-dashed py-4 text-center text-sm text-muted-foreground">
-                  Nenhuma sessão pendente para este paciente.
+              <label
+                className={`flex cursor-pointer gap-3 rounded-lg border p-4 transition-colors ${valueBase === "session" ? "border-blue-500 bg-blue-500/10" : "border-border"}`}
+              >
+                <input
+                  type="radio"
+                  name="valueBase"
+                  className="mt-1"
+                  checked={valueBase === "session"}
+                  onChange={() => setValueBase("session")}
+                />
+                <div>
+                  <div className="font-semibold text-sm">
+                    Valor de cada sessão
+                  </div>
+                  <div className="text-xs text-muted-foreground mt-0.5">
+                    Usa o valor registrado em cada agendamento
+                  </div>
                 </div>
-              ) : (
-                patientUnbilled.map((session) => {
-                  const isSelected = selectedSessions.includes(session.id);
-                  const startsAt = new Date(session.start_time);
+              </label>
 
-                  return (
-                    <label
-                      key={session.id}
-                      className={`flex cursor-pointer items-center justify-between rounded-lg border p-3 transition-colors ${
-                        isSelected
-                          ? "border-blue-500/50 bg-blue-500/5"
-                          : "border-border"
-                      }`}
-                    >
-                      <span className="flex items-center gap-3">
-                        <input
-                          type="checkbox"
-                          checked={isSelected}
-                          onChange={() => toggleSession(session.id)}
-                          className="rounded border-input text-blue-500"
-                        />
-                        <span>
-                          <span className="block text-sm font-semibold">
-                            {startsAt.toLocaleDateString("pt-BR")} às{" "}
-                            {startsAt.toLocaleTimeString("pt-BR", {
-                              hour: "2-digit",
-                              minute: "2-digit",
-                            })}
-                          </span>
-                          <span className="text-xs text-muted-foreground">
-                            Consulta
-                          </span>
-                        </span>
+              <label
+                className={`flex cursor-pointer gap-3 rounded-lg border p-4 transition-colors ${valueBase === "patient" ? "border-blue-500 bg-blue-500/10" : "border-border"}`}
+              >
+                <input
+                  type="radio"
+                  name="valueBase"
+                  className="mt-1"
+                  checked={valueBase === "patient"}
+                  disabled={!patientHasDefaultValue}
+                  onChange={() => setValueBase("patient")}
+                />
+                <div className="flex-1">
+                  <div className="flex items-center gap-2">
+                    <span className="font-semibold text-sm">
+                      Valor da ficha do paciente
+                    </span>
+                    {patientHasDefaultValue ? (
+                      <span className="text-xs text-muted-foreground">
+                        {formatCurrency(patientDefaultValue)}
                       </span>
-                      <span className="text-sm font-semibold text-blue-500">
-                        {formatCurrency(session.session_value)}
+                    ) : (
+                      <span className="text-xs text-destructive">
+                        Nenhum valor cadastrado na ficha
                       </span>
-                    </label>
-                  );
-                })
-              )}
+                    )}
+                  </div>
+                  <div className="text-xs text-muted-foreground mt-0.5">
+                    Usa o valor padrão cadastrado na ficha do paciente
+                  </div>
+                </div>
+              </label>
             </div>
 
-            {patientUnbilled.length > 0 && (
-              <div className="mt-2 flex items-center justify-between rounded-lg bg-secondary/30 p-4">
-                <span className="text-sm font-medium">
-                  {selectedSessions.length} sessão(ões) selecionada(s)
-                </span>
-                <span className="text-lg font-bold text-blue-500">
-                  {formatCurrency(totalValue.toFixed(2))}
-                </span>
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <label className="text-sm font-semibold">
+                  Sessões Disponíveis para Cobrança
+                </label>
+                {patientUnbilled.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={toggleAll}
+                    className="text-xs text-muted-foreground hover:text-foreground"
+                  >
+                    {selectedSessions.length === patientUnbilled.length
+                      ? "Desmarcar Todas"
+                      : "Marcar Todas"}
+                  </button>
+                )}
               </div>
-            )}
+
+              <div className="space-y-2 max-h-[300px] overflow-y-auto pr-1">
+                {patientUnbilled.length === 0 ? (
+                  <div className="text-sm text-muted-foreground py-4 text-center border rounded-lg border-dashed">
+                    Nenhuma sessão pendente para este paciente.
+                  </div>
+                ) : (
+                  patientUnbilled.map((session) => {
+                    const isSelected = selectedSessions.includes(session.id);
+                    const val =
+                      valueBase === "session"
+                        ? session.session_value
+                        : patientDefaultValue;
+
+                    return (
+                      <label
+                        key={session.id}
+                        className={`flex cursor-pointer items-center justify-between rounded-lg border p-3 transition-colors ${isSelected ? "border-blue-500/50 bg-blue-500/5" : "border-border"}`}
+                      >
+                        <div className="flex items-center gap-3">
+                          <input
+                            type="checkbox"
+                            checked={isSelected}
+                            onChange={() => toggleSession(session.id)}
+                            className="rounded border-input text-blue-500"
+                          />
+                          <div>
+                            <div className="text-sm font-semibold">
+                              {new Date(session.start_time).toLocaleDateString(
+                                "pt-BR",
+                              )}{" "}
+                              às{" "}
+                              {new Date(session.start_time).toLocaleTimeString(
+                                "pt-BR",
+                                { hour: "2-digit", minute: "2-digit" },
+                              )}
+                            </div>
+                            <div className="text-xs text-muted-foreground mt-0.5">
+                              Consulta
+                            </div>
+                          </div>
+                        </div>
+                        <div className="font-semibold text-blue-500 text-sm">
+                          {formatCurrency(val)}
+                        </div>
+                      </label>
+                    );
+                  })
+                )}
+              </div>
+
+              {patientUnbilled.length > 0 && (
+                <div className="flex items-center justify-between rounded-lg bg-secondary/30 p-4 mt-2">
+                  <span className="text-sm font-medium">
+                    {selectedSessions.length} sessão(ões) selecionada(s)
+                  </span>
+                  <span className="text-lg font-bold text-blue-500">
+                    {formatCurrency(totalValue.toString())}
+                  </span>
+                </div>
+              )}
+            </div>
           </div>
         )}
 
         <div className="space-y-1.5">
-          <label htmlFor={dueDateId} className="text-sm font-semibold">
-            Vencimento
-          </label>
+          <label htmlFor={dueDateId} className="text-sm font-semibold">Vencimento</label>
           <Input
             id={dueDateId}
             type="date"
             value={dueDate}
-            onChange={(event) => setDueDate(event.target.value)}
+            onChange={(e) => setDueDate(e.target.value)}
           />
         </div>
 
-        <p className="text-xs text-muted-foreground">
-          O valor de cada lançamento será o valor registrado na respectiva sessão.
-        </p>
+        <div className="space-y-1.5">
+          <label htmlFor={paymentLinkId} className="text-sm font-semibold">Link de pagamento (opcional)</label>
+          <Input
+            id={paymentLinkId}
+            type="url"
+            placeholder="https://"
+            value={paymentLink}
+            aria-describedby={paymentLinkHintId}
+            onChange={(e) => setPaymentLink(e.target.value)}
+          />
+          <p id={paymentLinkHintId} className="text-xs text-muted-foreground mt-1">
+            Fica salvo na cobrança para você enviar ao paciente.
+          </p>
+        </div>
+
+        <div className="space-y-1.5">
+          <label htmlFor={notesId} className="text-sm font-semibold">Observações</label>
+          <Textarea
+            id={notesId}
+            placeholder="Ex: Referente às sessões de janeiro/2026"
+            value={notes}
+            onChange={(e) => setNotes(e.target.value)}
+            rows={3}
+            className="resize-none"
+          />
+        </div>
 
         <div className="flex justify-end gap-2 pt-4">
-          <Button variant="outline" onClick={resetAndClose}>
+          <Button variant="outline" onClick={onClose}>
             Cancelar
           </Button>
           <Button
-            onClick={submit}
-            disabled={
-              generateCharges.isPending ||
-              !dueDate ||
-              selectedSessions.length === 0
-            }
-            className="bg-blue-600 text-white hover:bg-blue-700"
+            className="bg-blue-600 hover:bg-blue-700 text-white"
+            disabled={!canSubmit}
+            onClick={handleSubmit}
           >
-            {generateCharges.isPending ? "Criando..." : "Criar cobrança"}
+            {generateCharges.isPending ? "Criando…" : "Criar cobrança"}
           </Button>
         </div>
       </div>

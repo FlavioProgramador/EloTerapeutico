@@ -8,6 +8,7 @@ from apps.core.validators import validate_cpf as validate_cpf_value
 from apps.patients.api.serializers.legacy_serializers import PatientCreateUpdateSerializer
 from apps.patients.api.serializers.patient_professionals import serialize_patient_professionals
 from apps.patients.models import Patient
+from apps.patients.services.cpf import cpf_in_use, organization_for_serializer
 
 
 class PatientFormSerializer(PatientCreateUpdateSerializer):
@@ -105,24 +106,11 @@ class PatientFormSerializer(PatientCreateUpdateSerializer):
             return None
         validate_cpf_value(value)
         clean_cpf = re.sub(r"\D", "", value)
-
-        request = self.context.get("request")
-        organization = None
-        if request:
-            organization = getattr(request, "organization", None)
-        if not organization:
-            organization = self.context.get("organization")
-
-        if not organization:
-            raise serializers.ValidationError("Organização ativa não encontrada.")
-
-        queryset = Patient.all_objects.filter(
-            organization=organization,
-            cpf=clean_cpf,
-        )
-        if self.instance:
-            queryset = queryset.exclude(id=self.instance.id)
-        if queryset.exists():
+        if cpf_in_use(
+            clean_cpf,
+            organization=organization_for_serializer(self),
+            exclude_pk=self.instance.pk if self.instance else None,
+        ):
             raise serializers.ValidationError("Um paciente com este CPF já está cadastrado nesta organização.")
         return clean_cpf
 

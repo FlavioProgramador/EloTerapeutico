@@ -1,30 +1,34 @@
 "use client";
 
 import React, { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   Calendar,
   Clock,
-  Video,
-  User,
   FileEdit,
   Eye,
   AlertCircle,
+  Stethoscope,
+  CalendarDays,
+  UserMinus,
+  Ban,
+  Trash2
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { SegmentedTabs } from "@/components/ui/segmented-tabs";
 import { Card } from "@/components/ui/card";
-import {
-  Table,
-  TableHeader,
-  TableBody,
-  TableRow,
-  TableHead,
-  TableCell,
-} from "@/components/ui/table";
-import { SkeletonTable } from "@/components/ui/skeleton";
+import { cn } from "@/lib/utils";
 import { EmptyState } from "@/components/ui/empty-state";
+import { Modal } from "@/components/ui/modal";
+import { Input } from "@/components/ui/input";
+import { toast } from "sonner";
 import { agendaService } from "@/features/agenda/services/agenda.service";
-import type { Appointment } from "@/types";
+import type { AgendaAppointment } from "@/features/agenda/types";
+import { useConfirm } from "@/components/ui/confirm-dialog";
+
+// Note: Using AgendaAppointment since it has the detailed properties needed
+// and matches the response from agendaService.
+type Appointment = AgendaAppointment;
 
 interface AppointmentsTabProps {
   patientId: number;
@@ -37,9 +41,15 @@ export function AppointmentsTab({
   onNewEvolution,
   onViewEvolution,
 }: AppointmentsTabProps) {
+  const confirm = useConfirm();
   const [page, setPage] = useState(1);
+  const [filter, setFilter] = useState<"all" | "active" | "archived">("active");
+  const queryClient = useQueryClient();
+  
+  const [rescheduleAppointment, setRescheduleAppointment] = useState<Appointment | null>(null);
+  const [rescheduleDate, setRescheduleDate] = useState("");
+  const [rescheduleTime, setRescheduleTime] = useState("");
 
-  // Busca as consultas do paciente usando TanStack Query
   const {
     data: appointments = [],
     isLoading,
@@ -51,74 +61,118 @@ export function AppointmentsTab({
     enabled: Number.isFinite(patientId) && patientId > 0,
   });
 
-  const getStatusBadge = (status: string) => {
-    switch (status) {
-      case "scheduled":
-        return (
-          <span className="inline-flex items-center rounded-full bg-blue-500/10 px-2 py-0.5 text-[10px] font-medium text-blue-700 dark:text-blue-300">
-            Agendada
-          </span>
-        );
-      case "confirmed":
-        return (
-          <span className="inline-flex items-center rounded-full bg-amber-500/10 px-2 py-0.5 text-[10px] font-medium text-amber-700 dark:text-amber-300">
-            Confirmada
-          </span>
-        );
-      case "completed":
-        return (
-          <span className="inline-flex items-center rounded-full bg-emerald-500/10 px-2 py-0.5 text-[10px] font-medium text-emerald-700 dark:text-emerald-300">
-            Realizada
-          </span>
-        );
-      case "cancelled":
-        return (
-          <span className="inline-flex items-center rounded-full bg-red-500/10 px-2 py-0.5 text-[10px] font-medium text-red-700 dark:text-red-300">
-            Cancelada
-          </span>
-        );
-      case "missed":
-        return (
-          <span className="inline-flex items-center rounded-full bg-gray-500/10 px-2 py-0.5 text-[10px] font-medium text-gray-700 dark:text-gray-300">
-            Faltou
-          </span>
-        );
-      default:
-        return (
-          <span className="inline-flex items-center rounded-full bg-slate-500/10 px-2 py-0.5 text-[10px] font-medium text-slate-700 dark:text-slate-300">
-            {status}
-          </span>
-        );
+  const filteredAppointments = appointments.filter((appt: any) => {
+    if (filter === "all") return true;
+    if (filter === "active") return appt.status !== "cancelled" && appt.status !== "missed";
+    if (filter === "archived") return appt.status === "cancelled" || appt.status === "missed";
+    return true;
+  });
+
+  const invalidateList = async () => {
+    await queryClient.invalidateQueries({ queryKey: ["records", Number(patientId), "appointments"] });
+    refetch();
+  };
+
+  const cancelMutation = useMutation({
+    mutationFn: (id: number) => agendaService.appointments.transition(id, 'cancel'),
+    onSuccess: () => {
+      toast.success("Consulta cancelada.");
+      invalidateList();
+    }
+  });
+
+  const noShowMutation = useMutation({
+    mutationFn: (id: number) => agendaService.appointments.transition(id, 'mark-no-show'),
+    onSuccess: () => {
+      toast.success("Falta registrada.");
+      invalidateList();
+    }
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: (id: number) => agendaService.appointments.remove(id),
+    onSuccess: () => {
+      toast.success("Consulta excluída.");
+      invalidateList();
+    }
+  });
+
+  const rescheduleMutation = useMutation({
+    mutationFn: ({ id, start_time, end_time }: { id: number; start_time: string; end_time: string }) => 
+      agendaService.appointments.reschedule(id, { start_time, end_time }),
+    onSuccess: () => {
+      toast.success("Consulta remarcada com sucesso!");
+      invalidateList();
+      setRescheduleAppointment(null);
+    }
+  });
+
+  const handleReschedule = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!rescheduleAppointment || !rescheduleDate || !rescheduleTime) return;
+    
+    try {
+      const startDate = new Date(`${rescheduleDate}T${rescheduleTime}`);
+      const start_time = startDate.toISOString();
+      const endDate = new Date(startDate.getTime() + ((rescheduleAppointment.duration_minutes || 60) * 60000));
+      const end_time = endDate.toISOString();
+
+      rescheduleMutation.mutate({ id: rescheduleAppointment.id, start_time, end_time });
+    } catch (err) {
+      toast.error("Data ou hora inválida.");
     }
   };
 
-  const getEvolutionBadge = (appointment: Appointment) => {
+  const getStatusBadge = (status: string) => {
+    const base = "inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium";
+    switch (status) {
+      case "scheduled":
+        return <span className={cn(base, "bg-info/10 text-info dark:text-info")}>Agendada</span>;
+      case "confirmed":
+        return <span className={cn(base, "bg-amber-500/10 text-amber-600 dark:text-amber-400")}>Confirmada</span>;
+      case "completed":
+        return <span className={cn(base, "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400")}>Realizada</span>;
+      case "cancelled":
+        return <span className={cn(base, "bg-rose-500/10 text-rose-600 dark:text-rose-400")}>Cancelada</span>;
+      case "missed":
+        return <span className={cn(base, "bg-muted text-muted-foreground")}>Faltou</span>;
+      case "rescheduled":
+        return <span className={cn(base, "bg-primary/10 text-primary dark:text-primary")}>Remarcada</span>;
+      default:
+        return <span className={cn(base, "bg-secondary text-secondary-foreground")}>{status}</span>;
+    }
+  };
+
+  const getEvolutionBadge = (appointment: any) => {
     if (appointment.evolution_id) {
       const isDraft = appointment.evolution_status === "draft";
       return (
         <span
-          className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-medium ${
+          className={cn(
+            "inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium",
             isDraft
-              ? "bg-amber-500/10 text-amber-700 dark:text-amber-300"
-              : "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
-          }`}
+              ? "bg-amber-500/10 text-amber-600 dark:text-amber-400"
+              : "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
+          )}
         >
           {isDraft ? "Rascunho" : "Finalizada"}
         </span>
       );
     }
     return (
-      <span className="inline-flex items-center rounded-full bg-slate-500/10 px-2 py-0.5 text-[10px] font-medium text-slate-500">
-        Pendente
+      <span className="inline-flex items-center rounded-md bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">
+        Sem evolução
       </span>
     );
   };
 
   if (isLoading) {
     return (
-      <Card className="p-6">
-        <SkeletonTable rows={5} />
-      </Card>
+      <div className="flex flex-col gap-4">
+        {[1, 2, 3].map((i) => (
+          <div key={i} className="h-24 animate-pulse rounded-xl bg-muted/50" />
+        ))}
+      </div>
     );
   }
 
@@ -145,94 +199,238 @@ export function AppointmentsTab({
   }
 
   return (
-    <Card className="overflow-hidden">
-      {appointments.length === 0 ? (
-        <div className="py-12">
+    <div className="space-y-4">
+      <SegmentedTabs
+        ariaLabel="Filtrar consultas"
+        variant="filter"
+        size="sm"
+        value={filter}
+        onChange={setFilter}
+        items={[
+          { id: "all", label: "Todas" },
+          { id: "active", label: "Ativas" },
+          { id: "archived", label: "Arquivadas" },
+        ]}
+      />
+
+      {filteredAppointments.length === 0 ? (
+        <div className="rounded-2xl border border-border bg-card">
           <EmptyState
-            icon={<Calendar className="h-6 w-6 text-muted-foreground" />}
-            title="Nenhuma consulta registrada"
-            description="Não há consultas agendadas ou realizadas para este paciente no histórico."
+            icon={<Calendar />}
+            title="Nenhuma consulta encontrada"
+            description="Não há consultas para o filtro selecionado."
           />
         </div>
       ) : (
-        <div className="overflow-x-auto">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Data & Hora</TableHead>
-                <TableHead>Profissional</TableHead>
-                <TableHead>Status Consulta</TableHead>
-                <TableHead>Evolução</TableHead>
-                <TableHead className="w-[120px] text-right">Ação</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {appointments.map((appointment) => {
-                const dateObj = new Date(appointment.start_time);
-                const isCompleted = appointment.status === "completed";
-                const hasEvolution = !!appointment.evolution_id;
+        <div className="flex flex-col gap-3">
+          {filteredAppointments.map((appointment: any) => {
+            const dateObj = new Date(appointment.start_time);
+            const isCompleted = appointment.status === "completed";
+            const isCancelledOrMissed = appointment.status === "cancelled" || appointment.status === "missed";
+            const hasEvolution = !!appointment.evolution_id;
+            const month = dateObj.toLocaleString("pt-BR", { month: "short" }).replace(".", "").toUpperCase();
+            const day = dateObj.getDate();
 
-                return (
-                  <TableRow key={appointment.id}>
-                    <TableCell className="font-medium text-foreground">
-                      <div className="flex flex-col">
-                        <span className="flex items-center gap-1.5 font-semibold text-foreground">
-                          <Calendar className="h-3.5 w-3.5 text-emerald-600/70" />
-                          {dateObj.toLocaleDateString("pt-BR")}
-                        </span>
-                        <span className="flex items-center gap-1.5 text-xs text-muted-foreground mt-0.5">
-                          <Clock className="h-3.5 w-3.5 text-muted-foreground" />
-                          {dateObj.toLocaleTimeString("pt-BR", {
-                            hour: "2-digit",
-                            minute: "2-digit",
-                          })}
-                        </span>
-                      </div>
-                    </TableCell>
-                    <TableCell>
-                      <span className="flex items-center gap-1.5 text-xs font-medium text-foreground">
-                        <User className="h-3.5 w-3.5 text-slate-400" />
-                        {appointment.therapist_name || "Profissional"}
-                      </span>
-                    </TableCell>
-                    <TableCell>{getStatusBadge(appointment.status)}</TableCell>
-                    <TableCell>{getEvolutionBadge(appointment)}</TableCell>
-                    <TableCell className="text-right">
-                      {hasEvolution ? (
+            return (
+              <div
+                key={appointment.id}
+                className={cn(
+                  "group relative flex flex-col gap-4 rounded-2xl border border-border bg-card p-4 transition-colors sm:flex-row sm:items-center",
+                  isCancelledOrMissed ? "opacity-75" : "hover:bg-secondary/40"
+                )}
+              >
+                {/* Data Block */}
+                <div className="flex shrink-0 items-center gap-3">
+                  <div
+                    className={cn(
+                      "w-14 rounded-xl border border-border bg-card py-1 text-center",
+                      isCancelledOrMissed && "text-muted-foreground",
+                    )}
+                  >
+                    <b className="block text-xl font-medium leading-tight">{day.toString().padStart(2, "0")}</b>
+                    <span className="text-xs uppercase tracking-[0.06em] text-muted-foreground">{month}</span>
+                  </div>
+                  <div className="flex items-center gap-1.5 font-mono text-xs text-muted-foreground">
+                    <Clock aria-hidden="true" className="h-3.5 w-3.5" />
+                    {dateObj.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}
+                  </div>
+                </div>
+
+                {/* Detalhes */}
+                <div className="flex flex-1 flex-col gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    {getStatusBadge(appointment.status)}
+                    {getEvolutionBadge(appointment)}
+                  </div>
+                  
+                  <div className="flex items-center gap-4">
+                    <div className="flex items-center gap-1.5 text-sm font-medium text-foreground">
+                      <Stethoscope aria-hidden="true" className="h-4 w-4 text-muted-foreground" />
+                      {appointment.therapist_name || "Profissional"}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Ações */}
+                <div className="flex items-center gap-2 pt-2 sm:pt-0 sm:pl-4">
+                  {hasEvolution ? (
+                    <Button
+                      variant="outline"
+                      onClick={() => onViewEvolution(appointment.evolution_id!)}
+                      className="w-full sm:w-auto"
+                      leftIcon={<Eye className="h-4 w-4" />}
+                    >
+                      Ver evolução
+                    </Button>
+                  ) : isCompleted ? (
+                    <Button
+                      onClick={() => onNewEvolution(appointment.id)}
+                      className="w-full sm:w-auto"
+                      leftIcon={<FileEdit className="h-4 w-4" />}
+                    >
+                      Registrar evolução
+                    </Button>
+                  ) : isCancelledOrMissed ? (
+                    <span className="inline-flex h-9 w-full items-center justify-center rounded-full px-3 text-sm text-muted-foreground sm:w-auto">
+                      Arquivada
+                    </span>
+                  ) : (
+                    <span className="inline-flex h-9 w-full items-center justify-center rounded-full px-3 text-sm text-muted-foreground sm:w-auto">
+                      Aguardando
+                    </span>
+                  )}
+
+                  {/* Ações Rápidas Inline */}
+                  <div className="flex items-center gap-1 border-l border-border/50 pl-2 ml-2">
+                    {!isCompleted && !isCancelledOrMissed && (
+                      <>
                         <Button
                           variant="ghost"
                           size="icon"
-                          onClick={() =>
-                            onViewEvolution(appointment.evolution_id!)
-                          }
-                          title="Visualizar evolução vinculada"
-                          className="h-8 w-8 text-emerald-600 hover:text-emerald-700 hover:bg-emerald-500/10"
+                          className="h-8 w-8"
+                          title="Remarcar"
+                          onClick={() => {
+                            const d = new Date(appointment.start_time);
+                            setRescheduleDate(d.toISOString().split('T')[0]);
+                            setRescheduleTime(d.toTimeString().substring(0, 5));
+                            setRescheduleAppointment(appointment);
+                          }}
                         >
-                          <Eye className="h-4 w-4" />
+                          <CalendarDays className="h-4 w-4" />
                         </Button>
-                      ) : isCompleted ? (
                         <Button
                           variant="ghost"
                           size="icon"
-                          onClick={() => onNewEvolution(appointment.id)}
-                          title="Evoluir consulta realizada"
-                          className="h-8 w-8 text-emerald-600 hover:text-emerald-700 hover:bg-emerald-500/10"
+                          className="h-8 w-8 text-amber-500 hover:bg-amber-500/10 hover:text-amber-600 dark:hover:text-amber-400"
+                          title="Marcar falta"
+                          onClick={async () => {
+                            if (
+                              await confirm({
+                                title: "Marcar falta?",
+                                description: "A consulta fica registrada como falta do paciente.",
+                                confirmLabel: "Marcar falta",
+                              })
+                            ) {
+                              noShowMutation.mutate(appointment.id);
+                            }
+                          }}
                         >
-                          <FileEdit className="h-4 w-4" />
+                          <UserMinus className="h-4 w-4" />
                         </Button>
-                      ) : (
-                        <span className="text-xs text-muted-foreground">
-                          --
-                        </span>
-                      )}
-                    </TableCell>
-                  </TableRow>
-                );
-              })}
-            </TableBody>
-          </Table>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="h-8 w-8 text-amber-600 hover:bg-amber-500/10 dark:text-amber-500 dark:hover:text-amber-400"
+                          title="Cancelar"
+                          onClick={async () => {
+                            if (
+                              await confirm({
+                                title: "Cancelar esta consulta?",
+                                confirmLabel: "Cancelar consulta",
+                                cancelLabel: "Voltar",
+                                tone: "danger",
+                              })
+                            ) {
+                              cancelMutation.mutate(appointment.id);
+                            }
+                          }}
+                        >
+                          <Ban className="h-4 w-4" />
+                        </Button>
+                      </>
+                    )}
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="h-8 w-8 text-destructive hover:bg-destructive/10"
+                      title="Excluir permanentemente"
+                      onClick={async () => {
+                        if (
+                          await confirm({
+                            title: "Excluir esta consulta?",
+                            description: "A consulta e os dados ligados a ela serão apagados. Não dá para desfazer.",
+                            confirmLabel: "Excluir",
+                            tone: "danger",
+                          })
+                        ) {
+                          deleteMutation.mutate(appointment.id);
+                        }
+                      }}
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </Button>
+                  </div>
+                </div>
+              </div>
+            );
+          })}
         </div>
       )}
-    </Card>
+
+      {/* Modal de Remarcação */}
+      <Modal
+        isOpen={!!rescheduleAppointment}
+        onClose={() => setRescheduleAppointment(null)}
+        title="Remarcar Consulta"
+        description="Escolha a nova data e horário para a consulta."
+        className="max-w-md"
+      >
+        <form onSubmit={handleReschedule} className="mt-4 flex flex-col gap-4">
+          <div className="space-y-2">
+            <label className="text-sm font-medium">Nova Data</label>
+            <Input
+              type="date"
+              required
+              value={rescheduleDate}
+              onChange={(e) => setRescheduleDate(e.target.value)}
+            />
+          </div>
+          <div className="space-y-2">
+            <label className="text-sm font-medium">Novo Horário (Início)</label>
+            <Input
+              type="time"
+              required
+              value={rescheduleTime}
+              onChange={(e) => setRescheduleTime(e.target.value)}
+            />
+          </div>
+
+          <div className="mt-4 flex justify-end gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setRescheduleAppointment(null)}
+              disabled={rescheduleMutation.isPending}
+            >
+              Cancelar
+            </Button>
+            <Button type="submit" isLoading={rescheduleMutation.isPending}>
+              Salvar alterações
+            </Button>
+          </div>
+        </form>
+      </Modal>
+    </div>
   );
 }
+

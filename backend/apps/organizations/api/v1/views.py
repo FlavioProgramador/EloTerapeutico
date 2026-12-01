@@ -3,12 +3,21 @@
 from __future__ import annotations
 
 from django.core.exceptions import ObjectDoesNotExist
+from django.utils.decorators import method_decorator
+from django_ratelimit.decorators import ratelimit
 from rest_framework import status
-from rest_framework.exceptions import NotFound, ValidationError
+from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
+from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from apps.organizations.models import Organization, OrganizationInvitation
+from apps.core.public_errors import public_message
+from apps.core.ratelimit import client_ip_key
+from apps.organizations.models import (
+    Organization,
+    OrganizationInvitation,
+    OrganizationMembership,
+)
 from apps.organizations.permissions import require_capability
 from apps.organizations.selectors import (
     get_active_membership,
@@ -33,6 +42,7 @@ from apps.organizations.services import (
     update_onboarding,
     update_organization,
 )
+from apps.organizations.services.invitations import preview_invitation
 from apps.organizations.services.member_creation import add_existing_member
 
 from .serializers import (
@@ -64,6 +74,25 @@ def _get_context(request, organization_id):
     except ObjectDoesNotExist as exc:
         raise NotFound("Organização não encontrada.") from exc
     return organization, membership
+
+
+def _guard_member_change(actor_membership, membership) -> None:
+    """Ninguém altera o próprio vínculo por aqui; só proprietário mexe em proprietário."""
+
+    if membership.pk == actor_membership.pk:
+        raise ValidationError("Você não pode alterar o próprio papel ou se remover da equipe.")
+    if (
+        membership.role == OrganizationMembership.Role.OWNER
+        and actor_membership.role != OrganizationMembership.Role.OWNER
+    ):
+        raise PermissionDenied("Somente um proprietário pode alterar outro proprietário.")
+
+
+def _get_member(organization, membership_id):
+    try:
+        return get_membership(organization=organization, membership_id=membership_id)
+    except ObjectDoesNotExist as exc:
+        raise NotFound("Membro não encontrado.") from exc
 
 
 class OrganizationListCreateView(APIView):
@@ -147,12 +176,10 @@ class OrganizationMembersView(APIView):
     def get(self, request, organization_id):
         organization, membership = _get_context(request, organization_id)
         require_capability(membership, "organization.manage_members")
-        return Response(
-            MembershipSerializer(
-                list_memberships(organization=organization),
-                many=True,
-            ).data
+        members = list_memberships(organization=organization).exclude(
+            status=OrganizationMembership.Status.REVOKED
         )
+        return Response(MembershipSerializer(members, many=True).data)
 
     def post(self, request, organization_id):
         organization, membership = _get_context(request, organization_id)
@@ -193,10 +220,8 @@ class OrganizationMemberDetailView(APIView):
     def patch(self, request, organization_id, membership_id):
         organization, actor_membership = _get_context(request, organization_id)
         require_capability(actor_membership, "organization.manage_members")
-        membership = get_membership(
-            organization=organization,
-            membership_id=membership_id,
-        )
+        membership = _get_member(organization, membership_id)
+        _guard_member_change(actor_membership, membership)
         serializer = MembershipUpdateSerializer(data=request.data, partial=True)
         serializer.is_valid(raise_exception=True)
         if serializer.validated_data.get("role") == "owner" and actor_membership.role != "owner":
@@ -212,10 +237,8 @@ class OrganizationMemberDetailView(APIView):
     def delete(self, request, organization_id, membership_id):
         organization, actor_membership = _get_context(request, organization_id)
         require_capability(actor_membership, "organization.manage_members")
-        membership = get_membership(
-            organization=organization,
-            membership_id=membership_id,
-        )
+        membership = _get_member(organization, membership_id)
+        _guard_member_change(actor_membership, membership)
         remove_membership(
             actor=request.user,
             membership=membership,
@@ -240,12 +263,24 @@ class OrganizationInvitationsView(APIView):
         require_capability(membership, "organization.manage_invitations")
         serializer = InvitationCreateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        invitation, _ = create_invitation(
-            actor=request.user,
+        email = serializer.validated_data["email"].strip().lower()
+        if OrganizationInvitation.objects.filter(
             organization=organization,
-            request=request,
-            **serializer.validated_data,
-        )
+            email__iexact=email,
+            status=OrganizationInvitation.Status.PENDING,
+        ).exists():
+            raise ValidationError({"email": "Já existe um convite pendente para este e-mail. Use “Reenviar”."})
+        try:
+            invitation, _ = create_invitation(
+                actor=request.user,
+                organization=organization,
+                request=request,
+                **serializer.validated_data,
+            )
+        except PermissionError as exc:
+            raise PermissionDenied(public_message(exc)) from exc
+        except ValueError as exc:
+            raise ValidationError({"email": public_message(exc)}) from exc
         return Response(
             InvitationSerializer(invitation).data,
             status=status.HTTP_201_CREATED,
@@ -278,6 +313,21 @@ class OrganizationInvitationActionView(APIView):
         else:
             raise NotFound("Ação não encontrada.")
         return Response(InvitationSerializer(invitation).data)
+
+
+@method_decorator(ratelimit(key=client_ip_key, rate="30/m", block=True, method="POST"), name="post")
+class InvitationPreviewView(APIView):
+    """Dados do convite para a tela de aceite, inclusive sem login."""
+
+    permission_classes = [AllowAny]
+
+    # POST com o token no corpo: na URL ele ficaria nos logs de acesso.
+    def post(self, request):
+        token = str(request.data.get("token") or "")
+        if not 32 <= len(token) <= 256:
+            return Response({"status": "invalid"})
+        user = request.user if getattr(request.user, "is_authenticated", False) else None
+        return Response(preview_invitation(raw_token=token, user=user))
 
 
 class InvitationAcceptView(APIView):

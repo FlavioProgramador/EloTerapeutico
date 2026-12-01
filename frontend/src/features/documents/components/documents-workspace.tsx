@@ -4,7 +4,6 @@ import { useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
   Archive,
-  BookOpen,
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
@@ -23,6 +22,8 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { PageHeader } from "@/components/ui/page-header";
+import { SegmentedTabs } from "@/components/ui/segmented-tabs";
 import { Modal } from "@/components/ui/modal";
 import { usePatients } from "@/features/patients/hooks/use-patients";
 import { extractApiError, formatDate } from "@/lib/utils";
@@ -55,16 +56,17 @@ import {
   EvolutionTemplateModal,
 } from "./document-template-modal";
 import { GenerateDocumentModal } from "./generate-document-modal";
+import { useConfirm } from "@/components/ui/confirm-dialog";
 
 type Tab = "templates" | "generated" | "evolution";
 
 const fieldClass =
-  "h-10 rounded-lg border border-border bg-background px-3 text-xs text-foreground outline-none focus:border-primary focus:ring-2 focus:ring-primary/20";
+  "h-10 rounded-full border border-border bg-card px-4 text-sm text-foreground outline-none transition placeholder:text-muted-foreground focus:border-brand focus:ring-4 focus:ring-brand/15";
 
 const tabs: Array<{ value: Tab; label: string; icon: typeof FileText }> = [
-  { value: "templates", label: "Templates", icon: Library },
-  { value: "generated", label: "Documentos gerados", icon: FileText },
-  { value: "evolution", label: "Templates de evolução", icon: ClipboardList },
+  { value: "templates", label: "Modelos", icon: Library },
+  { value: "generated", label: "Emitidos", icon: FileText },
+  { value: "evolution", label: "Modelos de evolução", icon: ClipboardList },
 ];
 
 function StatusBadge({ status, label }: { status: string; label: string }) {
@@ -80,7 +82,7 @@ function StatusBadge({ status, label }: { status: string; label: string }) {
   };
   return (
     <span
-      className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-bold ${styles[status] ?? styles.inactive}`}
+      className={`inline-flex items-center rounded-full border px-2 py-0.5 text-xs font-bold ${styles[status] ?? styles.inactive}`}
     >
       {label}
     </span>
@@ -91,7 +93,7 @@ function LoadingState() {
   return (
     <div
       role="status"
-      className="space-y-3 rounded-xl border border-border bg-card p-4"
+      className="space-y-3 rounded-2xl border border-border bg-card shadow-[0_1px_0_rgba(0,0,0,0.03),0_12px_32px_-24px_rgba(0,0,0,0.28)] p-4"
     >
       {[1, 2, 3].map((item) => (
         <div
@@ -138,12 +140,12 @@ function EmptyState({
   icon?: typeof FileText;
 }) {
   return (
-    <div className="rounded-xl border border-border bg-card px-6 py-14 text-center">
-      <span className="mx-auto grid h-16 w-16 place-items-center rounded-full bg-primary/12 text-primary">
-        <Icon className="h-8 w-8" />
+    <div className="rounded-2xl border border-border bg-card shadow-[0_1px_0_rgba(0,0,0,0.03),0_12px_32px_-24px_rgba(0,0,0,0.28)] px-6 py-14 text-center">
+      <span className="mx-auto grid h-[52px] w-[52px] place-items-center rounded-2xl border border-border bg-secondary text-muted-foreground">
+        <Icon className="h-[22px] w-[22px]" />
       </span>
-      <h3 className="mt-5 text-sm font-bold text-foreground">{title}</h3>
-      <p className="mx-auto mt-2 max-w-lg text-xs leading-5 text-muted-foreground">
+      <h3 className="mt-4 text-[15px] font-medium text-foreground">{title}</h3>
+      <p className="mx-auto mt-1 max-w-[44ch] text-[13.5px] leading-relaxed text-muted-foreground">
         {description}
       </p>
       <div className="mt-5 flex flex-wrap justify-center gap-2">
@@ -168,6 +170,7 @@ const focusRingClass =
   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:ring-offset-2";
 
 export function DocumentsWorkspace() {
+  const confirm = useConfirm();
   const router = useRouter();
   const searchParams = useSearchParams();
   const tab = (searchParams.get("tab") as Tab) || "templates";
@@ -355,55 +358,26 @@ export function DocumentsWorkspace() {
 
   return (
     <div className="space-y-6">
-      <header>
-        <div className="flex items-center gap-2">
-          <h1 className="text-2xl font-extrabold tracking-tight text-foreground">
-            Documentos
-          </h1>
-          <BookOpen className="h-5 w-5 text-primary" />
-        </div>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Gerencie templates e gere documentos protegidos para pacientes.
-        </p>
-      </header>
+      <PageHeader
+        title="Documentos"
+        description="Modelos e documentos emitidos para pacientes: declarações, relatórios e encaminhamentos."
+      />
 
-      <nav
-        className="flex overflow-x-auto border-b border-border"
-        aria-label="Seções de documentos"
-      >
-        {tabs.map((item) => {
-          const Icon = item.icon;
-          const active = tab === item.value && !libraryOpen;
-          return (
-            <button
-              key={item.value}
-              type="button"
-              onClick={() => navigate(item.value)}
-              aria-current={active ? "page" : undefined}
-              className={`relative flex shrink-0 items-center gap-2 px-4 py-3 text-xs font-semibold transition ${focusRingClass} ${
-                active
-                  ? "text-foreground"
-                  : "text-muted-foreground hover:text-foreground"
-              }`}
-            >
-              <Icon className="h-4 w-4" />
-              {item.label}
-              {active && (
-                <span className="absolute inset-x-0 bottom-0 h-0.5 bg-primary" />
-              )}
-            </button>
-          );
-        })}
-      </nav>
+      <SegmentedTabs
+        ariaLabel="Seções de documentos"
+        value={libraryOpen ? ("library" as Tab) : tab}
+        onChange={(value) => navigate(value)}
+        items={tabs.map((item) => ({ id: item.value, label: item.label, icon: item.icon }))}
+      />
 
       <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
         <div className="relative min-w-0 flex-1 lg:max-w-md">
-          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+          <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <input
             value={search}
             onChange={(event) => updateSearch(event.target.value)}
-            placeholder="Buscar por nome, paciente ou número..."
-            className={`${fieldClass} w-full pl-9 ${focusRingClass}`}
+            placeholder="Buscar por nome, paciente ou número"
+            className={`${fieldClass} w-full pl-10 ${focusRingClass}`}
             aria-label="Buscar documentos"
           />
         </div>
@@ -466,10 +440,10 @@ export function DocumentsWorkspace() {
                 onClick={() => navigate("templates")}
                 className={`mb-2 inline-flex items-center gap-1 rounded-md p-1 text-xs font-semibold text-muted-foreground hover:text-foreground ${focusRingClass}`}
               >
-                <ChevronLeft className="h-4 w-4" /> Voltar aos templates
+                <ChevronLeft className="h-4 w-4" /> Voltar aos modelos
               </button>
-              <h2 className="text-base font-bold text-foreground">
-                Biblioteca de templates
+              <h2 className="text-[15px] font-medium text-foreground">
+                Biblioteca de modelos
               </h2>
               <p className="text-xs text-muted-foreground">
                 Modelos prontos para importar e personalizar sem alterar o
@@ -495,38 +469,38 @@ export function DocumentsWorkspace() {
               icon={Search}
             />
           ) : (
-            <div className="grid gap-3 lg:grid-cols-2">
+            <div className="grid gap-3 md:grid-cols-2 2xl:grid-cols-3">
               {libraryQuery.data?.results.map((template) => (
                 <article
                   key={template.public_id}
-                  className="rounded-xl border border-border bg-card p-4 transition hover:border-primary/25"
+                  className="rounded-2xl border border-border bg-card shadow-[0_1px_0_rgba(0,0,0,0.03),0_12px_32px_-24px_rgba(0,0,0,0.28)] flex flex-col p-4 transition hover:-translate-y-0.5 hover:border-border-strong"
                 >
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
-                      <h3 className="truncate text-sm font-bold text-foreground">
+                      <h3 className="text-[15px] font-medium text-foreground">
                         {template.name}
                       </h3>
-                      <p className="mt-1 line-clamp-2 text-[11px] leading-5 text-muted-foreground">
+                      <p className="mt-1 line-clamp-2 text-xs leading-5 text-muted-foreground">
                         {template.description || template.content_preview}
                       </p>
                     </div>
-                    <span className="shrink-0 rounded-full border border-border px-2 py-0.5 text-[9px] text-muted-foreground">
+                    <span className="shrink-0 rounded-full bg-primary-soft px-2.5 py-0.5 text-xs text-primary">
                       {template.document_type_display}
                     </span>
                   </div>
-                  <div className="mt-3 flex flex-wrap gap-2 text-[9px] text-muted-foreground">
+                  <div className="mt-3 flex flex-wrap gap-2 text-xs text-muted-foreground">
                     {template.specialty && (
-                      <span className="rounded bg-secondary px-2 py-1">
+                      <span className="rounded-lg bg-secondary px-2 py-1">
                         {template.specialty}
                       </span>
                     )}
-                    <span className="rounded bg-secondary px-2 py-1">
+                    <span className="rounded-lg bg-secondary px-2 py-1">
                       {template.category}
                     </span>
                   </div>
-                  <div className="mt-4 grid grid-cols-2 gap-2">
+                  <div className="mt-auto grid grid-cols-2 gap-2 pt-4">
                     <Button
-                      variant="outline"
+                      variant="ghost"
                       size="sm"
                       isLoading={previewLoading}
                       leftIcon={<Eye className="h-4 w-4" />}
@@ -536,6 +510,7 @@ export function DocumentsWorkspace() {
                     </Button>
                     <Button
                       size="sm"
+                      variant="outline"
                       isLoading={importLibrary.isPending}
                       leftIcon={<Download className="h-4 w-4" />}
                       onClick={() => importLibrary.mutate(template.public_id)}
@@ -552,7 +527,7 @@ export function DocumentsWorkspace() {
         <section className="space-y-4">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div>
-              <h2 className="text-base font-bold text-foreground">
+              <h2 className="text-[15px] font-medium text-foreground">
                 Templates de documentos
               </h2>
               <p className="text-xs text-muted-foreground">
@@ -593,10 +568,10 @@ export function DocumentsWorkspace() {
               icon={Library}
             />
           ) : (
-            <div className="overflow-hidden rounded-xl border border-border bg-card">
+            <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-[0_1px_0_rgba(0,0,0,0.03),0_12px_32px_-24px_rgba(0,0,0,0.28)]">
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[58rem] text-left text-xs">
-                  <thead className="border-b border-border bg-secondary/30 text-[10px] uppercase tracking-wide text-muted-foreground">
+                  <thead className="border-b border-border bg-secondary/30 text-xs font-medium text-muted-foreground">
                     <tr>
                       <th className="px-4 py-3">Nome</th>
                       <th className="px-4 py-3">Categoria</th>
@@ -617,7 +592,7 @@ export function DocumentsWorkspace() {
                           <strong className="block text-foreground">
                             {template.name}
                           </strong>
-                          <span className="mt-1 block max-w-sm truncate text-[10px] text-muted-foreground">
+                          <span className="mt-1 block max-w-sm truncate text-xs text-muted-foreground">
                             {template.content_preview || template.description}
                           </span>
                         </td>
@@ -696,11 +671,14 @@ export function DocumentsWorkspace() {
                             </button>
                             <button
                               type="button"
-                              onClick={() => {
+                              onClick={async () => {
                                 if (
-                                  confirm(
-                                    `Arquivar o template “${template.name}”?`,
-                                  )
+                                  await confirm({
+                                    title: "Arquivar este template?",
+                                    description: `“${template.name}” deixa de aparecer na lista de templates.`,
+                                    confirmLabel: "Arquivar",
+                                    tone: "danger",
+                                  })
                                 ) {
                                   templateAction.mutate({
                                     publicId: template.public_id,
@@ -734,7 +712,7 @@ export function DocumentsWorkspace() {
         <section className="space-y-4">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div>
-              <h2 className="text-base font-bold text-foreground">
+              <h2 className="text-[15px] font-medium text-foreground">
                 Todos os documentos
               </h2>
               <p className="text-xs text-muted-foreground">
@@ -763,10 +741,10 @@ export function DocumentsWorkspace() {
               icon={FileText}
             />
           ) : (
-            <div className="overflow-hidden rounded-xl border border-border bg-card">
+            <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-[0_1px_0_rgba(0,0,0,0.03),0_12px_32px_-24px_rgba(0,0,0,0.28)]">
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[62rem] text-left text-xs">
-                  <thead className="border-b border-border bg-secondary/30 text-[10px] uppercase tracking-wide text-muted-foreground">
+                  <thead className="border-b border-border bg-secondary/30 text-xs font-medium text-muted-foreground">
                     <tr>
                       <th className="px-4 py-3">Documento</th>
                       <th className="px-4 py-3">Paciente</th>
@@ -787,7 +765,7 @@ export function DocumentsWorkspace() {
                           <strong className="block text-foreground">
                             {document.title}
                           </strong>
-                          <span className="mt-1 block font-mono text-[10px] text-muted-foreground">
+                          <span className="mt-1 block font-mono text-xs text-muted-foreground">
                             {document.document_number}
                           </span>
                         </td>
@@ -859,11 +837,14 @@ export function DocumentsWorkspace() {
                             {document.status !== "archived" && (
                               <button
                                 type="button"
-                                onClick={() => {
+                                onClick={async () => {
                                   if (
-                                    confirm(
-                                      `Arquivar o documento “${document.title}”?`,
-                                    )
+                                    await confirm({
+                                      title: "Arquivar este documento?",
+                                      description: `“${document.title}” deixa de aparecer na lista de documentos.`,
+                                      confirmLabel: "Arquivar",
+                                      tone: "danger",
+                                    })
                                   ) {
                                     generatedAction.mutate({
                                       publicId: document.public_id,
@@ -898,7 +879,7 @@ export function DocumentsWorkspace() {
         <section className="space-y-4">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div>
-              <h2 className="text-base font-bold text-foreground">
+              <h2 className="text-[15px] font-medium text-foreground">
                 Templates de evolução
               </h2>
               <p className="text-xs text-muted-foreground">
@@ -930,10 +911,10 @@ export function DocumentsWorkspace() {
               icon={ClipboardList}
             />
           ) : (
-            <div className="overflow-hidden rounded-xl border border-border bg-card">
+            <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-[0_1px_0_rgba(0,0,0,0.03),0_12px_32px_-24px_rgba(0,0,0,0.28)]">
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[52rem] text-left text-xs">
-                  <thead className="border-b border-border bg-secondary/30 text-[10px] uppercase tracking-wide text-muted-foreground">
+                  <thead className="border-b border-border bg-secondary/30 text-xs font-medium text-muted-foreground">
                     <tr>
                       <th className="px-4 py-3">Nome</th>
                       <th className="px-4 py-3">Categoria</th>
@@ -1036,11 +1017,14 @@ export function DocumentsWorkspace() {
                               {!template.is_system && (
                                 <button
                                   type="button"
-                                  onClick={() => {
+                                  onClick={async () => {
                                     if (
-                                      confirm(
-                                        `Arquivar o template “${template.name}”?`,
-                                      )
+                                      await confirm({
+                                        title: "Arquivar este template?",
+                                        description: `“${template.name}” deixa de aparecer na lista de templates.`,
+                                        confirmLabel: "Arquivar",
+                                        tone: "danger",
+                                      })
                                     ) {
                                       evolutionAction.mutate({
                                         id: template.id,

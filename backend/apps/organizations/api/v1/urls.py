@@ -4,6 +4,7 @@ from django.urls import path
 
 from .views import (
     InvitationAcceptView,
+    InvitationPreviewView,
     OrganizationActivateView,
     OrganizationContextView,
     OrganizationDetailView,
@@ -68,6 +69,11 @@ urlpatterns = [
         "<uuid:organization_id>/onboarding/complete/",
         OrganizationOnboardingCompleteView.as_view(),
         name="onboarding-complete",
+    ),
+    path(
+        "invitations/preview/",
+        InvitationPreviewView.as_view(),
+        name="invitation-preview",
     ),
     path(
         "invitations/accept/",

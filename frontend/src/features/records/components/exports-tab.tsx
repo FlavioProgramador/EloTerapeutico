@@ -14,16 +14,9 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import {
-  Table,
-  TableHeader,
-  TableBody,
-  TableRow,
-  TableHead,
-  TableCell,
-} from "@/components/ui/table";
 import { SkeletonTable } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/ui/empty-state";
+import { cn } from "@/lib/utils";
 import { recordWorkspaceService } from "../services/record-workspace.service";
 import { toast } from "sonner";
 
@@ -116,42 +109,43 @@ export function ExportsTab({ patientId }: ExportsTabProps) {
   };
 
   const getStatusBadge = (status: string) => {
+    const base = "inline-flex items-center gap-1.5 rounded-md px-2 py-0.5 text-xs font-medium";
     switch (status) {
       case "PENDING":
         return (
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-500/10 px-2 py-0.5 text-[10px] font-medium text-slate-600 dark:text-slate-400">
+          <span className={cn(base, "bg-slate-500/10 text-slate-600 dark:text-slate-400")}>
             <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-slate-500" />
-            Fila (Pendente)
+            Fila
           </span>
         );
       case "PROCESSING":
         return (
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-blue-500/10 px-2 py-0.5 text-[10px] font-medium text-blue-700 dark:text-blue-300">
-            <RefreshCw className="h-2.5 w-2.5 animate-spin text-blue-600" />
+          <span className={cn(base, "bg-info/10 text-info dark:text-info")}>
+            <RefreshCw className="h-2.5 w-2.5 animate-spin" />
             Processando
           </span>
         );
       case "COMPLETED":
         return (
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/10 px-2 py-0.5 text-[10px] font-medium text-emerald-700 dark:text-emerald-300">
+          <span className={cn(base, "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400")}>
             Concluído
           </span>
         );
       case "FAILED":
         return (
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-red-500/10 px-2 py-0.5 text-[10px] font-medium text-red-700 dark:text-red-300">
+          <span className={cn(base, "bg-rose-500/10 text-rose-600 dark:text-rose-400")}>
             Falhou
           </span>
         );
       case "EXPIRED":
         return (
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-500/10 px-2 py-0.5 text-[10px] font-medium text-amber-700 dark:text-amber-300">
+          <span className={cn(base, "bg-amber-500/10 text-amber-600 dark:text-amber-400")}>
             Expirado
           </span>
         );
       default:
         return (
-          <span className="inline-flex items-center rounded-full bg-slate-500/10 px-2 py-0.5 text-[10px] font-medium text-slate-700 dark:text-slate-300">
+          <span className={cn(base, "bg-secondary text-secondary-foreground")}>
             {status}
           </span>
         );
@@ -168,9 +162,11 @@ export function ExportsTab({ patientId }: ExportsTabProps) {
 
   if (isLoading) {
     return (
-      <Card className="p-6">
-        <SkeletonTable rows={5} />
-      </Card>
+      <div className="flex flex-col gap-4">
+        {[1, 2, 3].map((i) => (
+          <div key={i} className="h-24 animate-pulse rounded-xl bg-muted/50" />
+        ))}
+      </div>
     );
   }
 
@@ -199,11 +195,11 @@ export function ExportsTab({ patientId }: ExportsTabProps) {
   return (
     <div className="space-y-6">
       {/* Painel de Solicitação */}
-      <Card className="p-5 border border-emerald-500/10 bg-emerald-500/5/10">
+      <Card className="p-5 border border-border/40 bg-card shadow-sm">
         <div className="flex flex-col gap-4 md:flex-row md:items-end justify-between">
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 flex-1 max-w-xl">
             <div className="space-y-1.5">
-              <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+              <label className="text-xs font-mediumr text-muted-foreground">
                 Tipo de Exportação
               </label>
               <select
@@ -224,7 +220,7 @@ export function ExportsTab({ patientId }: ExportsTabProps) {
             </div>
 
             <div className="space-y-1.5">
-              <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+              <label className="text-xs font-mediumr text-muted-foreground">
                 Período
               </label>
               <select
@@ -245,7 +241,7 @@ export function ExportsTab({ patientId }: ExportsTabProps) {
             onClick={() => createMutation.mutate()}
             isLoading={createMutation.isPending}
             leftIcon={<Play className="h-4 w-4" />}
-            className="bg-emerald-600 hover:bg-emerald-500 text-white"
+            className="bg-primary hover:bg-primary/90 text-primary-foreground"
           >
             Iniciar Exportação
           </Button>
@@ -253,100 +249,86 @@ export function ExportsTab({ patientId }: ExportsTabProps) {
       </Card>
 
       {/* Histórico de Exportações */}
-      <Card className="overflow-hidden">
+      <div className="space-y-4">
         {exports.length === 0 ? (
-          <div className="py-12">
+          <div className="relative flex items-center justify-center rounded-2xl border border-dashed border-border bg-card/50 py-24">
             <EmptyState
-              icon={<FileDown className="h-6 w-6 text-muted-foreground" />}
+              icon={<FileDown className="relative z-10 h-10 w-10 text-primary/40" />}
               title="Nenhuma exportação solicitada"
               description="Você pode gerar relatórios em PDF do prontuário e baixá-los a qualquer momento."
             />
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Arquivo</TableHead>
-                  <TableHead>Tipo</TableHead>
-                  <TableHead>Solicitado Em</TableHead>
-                  <TableHead>Tamanho</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead className="w-[100px] text-right">Ação</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {exports.map((job: any) => {
-                  const dateObj = new Date(job.created_at);
-                  const isCompleted = job.status === "COMPLETED";
-                  const isFailedOrExpired =
-                    job.status === "FAILED" || job.status === "EXPIRED";
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {exports.map((job: any) => {
+              const dateObj = new Date(job.created_at);
+              const isCompleted = job.status === "COMPLETED";
+              const isFailedOrExpired = job.status === "FAILED" || job.status === "EXPIRED";
 
-                  return (
-                    <TableRow key={job.id}>
-                      <TableCell className="font-semibold text-foreground max-w-xs truncate">
-                        <div className="flex items-center gap-2">
-                          <FileText className="h-4 w-4 text-emerald-600/70 shrink-0" />
-                          <span className="truncate" title={job.filename}>
-                            {job.filename}
-                          </span>
-                        </div>
-                      </TableCell>
-                      <TableCell className="text-xs text-muted-foreground">
-                        {job.export_type}
-                      </TableCell>
-                      <TableCell>
-                        <div className="flex flex-col text-xs text-muted-foreground">
-                          <span className="flex items-center gap-1 font-medium text-foreground">
-                            <Calendar className="h-3 w-3 text-muted-foreground" />
-                            {dateObj.toLocaleDateString("pt-BR")}
-                          </span>
-                          <span className="flex items-center gap-1 mt-0.5">
-                            <User className="h-3 w-3 text-muted-foreground" />
-                            {job.created_by_name || "Sistema"}
-                          </span>
-                        </div>
-                      </TableCell>
-                      <TableCell className="text-xs text-muted-foreground">
-                        {formatBytes(job.size_bytes)}
-                      </TableCell>
-                      <TableCell>{getStatusBadge(job.status)}</TableCell>
-                      <TableCell className="text-right">
-                        {isCompleted ? (
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            onClick={() => handleDownload(job)}
-                            className="h-8 w-8 text-emerald-600 hover:bg-emerald-500/10"
-                            title="Fazer download do arquivo PDF"
-                          >
-                            <Download className="h-4 w-4" />
-                          </Button>
-                        ) : isFailedOrExpired ? (
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            onClick={() => retryMutation.mutate(job.id)}
-                            isLoading={retryMutation.isPending}
-                            className="h-8 w-8 text-amber-600 hover:bg-amber-500/10"
-                            title="Tentar reprocessar exportação"
-                          >
-                            <RefreshCw className="h-4 w-4" />
-                          </Button>
-                        ) : (
-                          <span className="text-xs text-muted-foreground">
-                            --
-                          </span>
-                        )}
-                      </TableCell>
-                    </TableRow>
-                  );
-                })}
-              </TableBody>
-            </Table>
+              return (
+                <div
+                  key={job.id}
+                  className="group relative flex flex-col gap-4 overflow-hidden rounded-2xl border border-border/40 bg-card p-5 shadow-sm transition-all hover:border-primary/30 hover:shadow-md"
+                >
+                  
+                  <div className="flex items-start justify-between gap-4">
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary transition-colors group-hover:bg-primary/20 dark:text-primary">
+                      <FileText className="h-5 w-5" />
+                    </div>
+                    <div className="flex items-center gap-1">
+                      {isCompleted ? (
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          onClick={() => handleDownload(job)}
+                          className="h-8 w-8 text-info hover:bg-info/10 hover:text-info"
+                          title="Fazer download"
+                        >
+                          <Download className="h-4 w-4" />
+                        </Button>
+                      ) : isFailedOrExpired ? (
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          onClick={() => retryMutation.mutate(job.id)}
+                          isLoading={retryMutation.isPending}
+                          className="h-8 w-8 text-amber-600 hover:bg-amber-500/10"
+                          title="Tentar reprocessar exportação"
+                        >
+                          <RefreshCw className="h-4 w-4" />
+                        </Button>
+                      ) : null}
+                    </div>
+                  </div>
+
+                  <div className="flex flex-col gap-1">
+                    <h3 className="line-clamp-2 text-sm font-bold text-foreground" title={job.filename}>
+                      {job.filename}
+                    </h3>
+                    <p className="text-xs font-medium text-muted-foreground">
+                      {job.export_type} • {formatBytes(job.size_bytes)}
+                    </p>
+                  </div>
+
+                  <div className="mt-2 flex flex-col gap-2 border-t border-border/50 pt-4">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                        <Calendar className="h-3.5 w-3.5" />
+                        <span>{dateObj.toLocaleDateString("pt-BR")}</span>
+                      </div>
+                      {getStatusBadge(job.status)}
+                    </div>
+                    <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                      <User className="h-3.5 w-3.5" />
+                      <span className="line-clamp-1">{job.created_by_name || "Sistema"}</span>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
           </div>
         )}
-      </Card>
+      </div>
     </div>
   );
 }

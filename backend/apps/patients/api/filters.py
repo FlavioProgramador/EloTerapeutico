@@ -8,9 +8,44 @@ Todos os filtros são declarados explicitamente e recebem o model do queryset em
 tempo de execução pelo django-filter.
 """
 
+import unicodedata
+
 from django.db.models import Q
 from django.utils import timezone
 from django_filters import rest_framework as filters
+
+# Letras que podem vir com acento no nome cadastrado.
+_ACCENT_CLASSES = {
+    "a": "aáàâãä",
+    "e": "eéèêë",
+    "i": "iíìîï",
+    "o": "oóòôõö",
+    "u": "uúùûü",
+    "c": "cç",
+    "n": "nñ",
+}
+_REGEX_SPECIAL = set(".^$*+?()[]{}|\\")
+
+
+def accent_insensitive_pattern(term: str) -> str:
+    """Expressão regular que casa o termo com ou sem acento ("joao" acha "João").
+
+    Funciona em PostgreSQL e SQLite sem extensão: cada vogal vira uma classe
+    com as variações acentuadas, e os caracteres especiais são escapados.
+    """
+
+    folded = "".join(char for char in unicodedata.normalize("NFD", term.lower()) if unicodedata.category(char) != "Mn")
+    parts = []
+    for char in folded:
+        if char in _ACCENT_CLASSES:
+            variants = _ACCENT_CLASSES[char]
+            parts.append(f"[{variants}{variants.upper()}]")
+        elif char in _REGEX_SPECIAL:
+            parts.append("\\" + char)
+        else:
+            parts.append(char)
+    return "".join(parts)
+
 
 PATIENT_STATUS_CHOICES = (
     ("active", "Ativo"),
@@ -85,6 +120,7 @@ class PatientFilter(filters.FilterSet):
     birthday_month = filters.NumberFilter(method="filter_birthday_month")
     birthdays = filters.BooleanFilter(method="filter_birthdays")
     reminders_enabled = filters.BooleanFilter()
+    pending_evolution = filters.BooleanFilter(method="filter_pending_evolution")
 
     def filter_search(self, queryset, name, value):
         term = (value or "").strip()
@@ -92,9 +128,12 @@ class PatientFilter(filters.FilterSet):
             return queryset
 
         digits = "".join(filter(str.isdigit, term))
+        pattern = accent_insensitive_pattern(term)
         criteria = (
             Q(full_name__icontains=term)
             | Q(social_name__icontains=term)
+            | Q(full_name__iregex=pattern)
+            | Q(social_name__iregex=pattern)
             | Q(email__icontains=term)
             | Q(phone__icontains=term)
             | Q(whatsapp__icontains=term)
@@ -136,6 +175,25 @@ class PatientFilter(filters.FilterSet):
         if not value or value < 1 or value > 12:
             return queryset.none() if value else queryset
         return queryset.filter(birth_date__month=value)
+
+    def filter_pending_evolution(self, queryset, name, value):
+        """Pacientes com sessão realizada e sem evolução registrada.
+
+        Só vale para quem pode ver prontuário: para recepção, financeiro e leitura,
+        a existência de evolução já é informação clínica, e o filtro é ignorado.
+        """
+        if not value:
+            return queryset
+        from django.db.models import Exists
+
+        from apps.organizations.permissions import has_capability
+        from apps.organizations.services.tenant_context import ensure_request_organization
+        from apps.patients.selectors.dashboard_queries import pending_evolution_appointments
+
+        _organization, membership = ensure_request_organization(request=self.request, required=False)
+        if not has_capability(membership, "records.view"):
+            return queryset
+        return queryset.filter(Exists(pending_evolution_appointments()))
 
     def filter_birthdays(self, queryset, name, value):
         if not value:

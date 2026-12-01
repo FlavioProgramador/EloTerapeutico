@@ -9,7 +9,8 @@ from django.contrib.auth.models import AbstractBaseUser, PermissionsMixin
 from django.db import models
 from django.utils import timezone as django_timezone
 
-from apps.core.validators import validate_crp, validate_phone
+from apps.core.fields.encrypted import EncryptedTextField
+from apps.core.validators import validate_phone, validate_professional_registration
 
 from .managers import UserManager
 
@@ -52,12 +53,23 @@ class User(AbstractBaseUser, PermissionsMixin):
         verbose_name="Especialidade",
         help_text="Ex: Psicologia Cognitivo-Comportamental, Fonoaudiologia...",
     )
-    crp_number = models.CharField(
+    council_type = models.CharField(
         max_length=20,
         blank=True,
-        validators=[validate_crp],
-        verbose_name="Número do CRP",
-        help_text="Formato: XX/XXXXXX (ex: 06/123456)",
+        verbose_name="Conselho profissional",
+        help_text="Sigla do conselho (CRP, CRM, CREFITO, CRFa...).",
+    )
+    crp_number = models.CharField(
+        max_length=24,
+        blank=True,
+        validators=[validate_professional_registration],
+        verbose_name="Registro profissional",
+        help_text="Número no conselho (ex.: 06/123456).",
+    )
+    therapeutic_approach = models.CharField(
+        max_length=160,
+        blank=True,
+        verbose_name="Abordagem terapêutica",
     )
     bio = models.TextField(blank=True, verbose_name="Apresentação / Bio")
     phone = models.CharField(
@@ -106,6 +118,11 @@ class User(AbstractBaseUser, PermissionsMixin):
     time_format = models.CharField(max_length=10, default="24h")
 
     # ── Ciclo de vida da conta ──────────────────────────────────────────────
+    email_verified_at = models.DateTimeField(
+        null=True,
+        blank=True,
+        verbose_name="E-mail confirmado em",
+    )
     terms_accepted_at = models.DateTimeField(
         null=True,
         blank=True,
@@ -251,6 +268,41 @@ class AuthSession(models.Model):
         return self.revoked_at is None and self.expires_at > django_timezone.now()
 
 
+class SocialAccount(models.Model):
+    """Identidade de um provedor externo (Google, Microsoft) ligada a um usuário.
+
+    Guarda só o identificador estável do provedor (``sub``) e o e-mail visto no
+    último login. Nenhum token do provedor é persistido.
+    """
+
+    class Provider(models.TextChoices):
+        GOOGLE = "google", "Google"
+        MICROSOFT = "microsoft", "Microsoft"
+
+    user = models.ForeignKey(
+        User,
+        on_delete=models.CASCADE,
+        related_name="social_accounts",
+        verbose_name="Usuário",
+    )
+    provider = models.CharField(max_length=20, choices=Provider.choices, verbose_name="Provedor")
+    subject = models.CharField(max_length=255, verbose_name="Identificador no provedor")
+    email = models.EmailField(blank=True, verbose_name="E-mail no provedor")
+    created_at = models.DateTimeField(auto_now_add=True, verbose_name="Conectada em")
+    last_login_at = models.DateTimeField(null=True, blank=True, verbose_name="Último acesso")
+
+    class Meta:
+        verbose_name = "Conta conectada"
+        verbose_name_plural = "Contas conectadas"
+        constraints = [
+            models.UniqueConstraint(fields=["provider", "subject"], name="users_social_provider_subject_uniq"),
+            models.UniqueConstraint(fields=["user", "provider"], name="users_social_user_provider_uniq"),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.get_provider_display()} do usuário {self.user_id}"
+
+
 class WorkingHours(models.Model):
     """Horários de atendimento configurados pelo terapeuta para cada dia da semana."""
 
@@ -287,13 +339,25 @@ class WorkingHours(models.Model):
 class PracticeSettings(models.Model):
     """Preferências institucionais, de agenda e comunicação da conta proprietária."""
 
+    class PixKeyType(models.TextChoices):
+        CPF = "cpf", "CPF"
+        CNPJ = "cnpj", "CNPJ"
+        EMAIL = "email", "E-mail"
+        PHONE = "phone", "Telefone"
+        RANDOM = "random", "Chave aleatória"
+
+    class BankAccountType(models.TextChoices):
+        CHECKING = "checking", "Corrente"
+        SAVINGS = "savings", "Poupança"
+        PAYMENT = "payment", "Pagamento"
+
     user = models.OneToOneField(
         User,
         on_delete=models.CASCADE,
         related_name="practice_settings",
     )
-    trade_name = models.CharField(max_length=160, blank=True)
-    document = models.CharField(max_length=32, blank=True)
+    trade_name = models.CharField(max_length=160, blank=True, verbose_name="Razão social")
+    document = models.CharField(max_length=32, blank=True, verbose_name="CPF ou CNPJ")
     phone = models.CharField(max_length=20, blank=True, validators=[validate_phone])
     email = models.EmailField(blank=True)
     address = models.JSONField(default=dict, blank=True)
@@ -318,6 +382,34 @@ class PracticeSettings(models.Model):
     quiet_hours_end = models.TimeField(null=True, blank=True)
     communication_policy = models.TextField(blank=True)
 
+    # Identidade visual usada no cabeçalho de documentos e PDFs.
+    logo = models.ImageField(upload_to="practice-logos/", null=True, blank=True, verbose_name="Logo")
+
+    # Políticas de falta e cancelamento comunicadas ao paciente.
+    cancellation_policy = models.TextField(blank=True, verbose_name="Política de cancelamento")
+    no_show_policy = models.TextField(blank=True, verbose_name="Política de faltas")
+    charge_late_cancellation = models.BooleanField(default=False, verbose_name="Cobrar cancelamento tardio")
+    late_cancellation_fee_percent = models.PositiveSmallIntegerField(
+        default=100, verbose_name="Percentual cobrado no cancelamento tardio"
+    )
+    charge_no_show = models.BooleanField(default=True, verbose_name="Cobrar falta sem aviso")
+    no_show_fee_percent = models.PositiveSmallIntegerField(default=100, verbose_name="Percentual cobrado na falta")
+
+    # Dados para recebimento usados em cobranças. Sensíveis: criptografados em
+    # repouso e nunca registrados em logs ou auditoria.
+    pix_key_type = models.CharField(max_length=10, choices=PixKeyType.choices, blank=True, verbose_name="Tipo da chave PIX")
+    pix_key = EncryptedTextField(blank=True, verbose_name="Chave PIX")
+    bank_code = models.CharField(max_length=3, blank=True, verbose_name="Código do banco")
+    bank_name = models.CharField(max_length=80, blank=True, verbose_name="Banco")
+    bank_agency = EncryptedTextField(blank=True, verbose_name="Agência")
+    bank_account = EncryptedTextField(blank=True, verbose_name="Conta")
+    bank_account_type = models.CharField(
+        max_length=10, choices=BankAccountType.choices, blank=True, verbose_name="Tipo de conta"
+    )
+    account_holder_name = models.CharField(max_length=160, blank=True, verbose_name="Titular da conta")
+    account_holder_document = EncryptedTextField(blank=True, verbose_name="CPF ou CNPJ do titular")
+    payment_instructions = models.TextField(blank=True, verbose_name="Instruções de pagamento")
+
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -327,3 +419,96 @@ class PracticeSettings(models.Model):
 
     def __str__(self) -> str:
         return f"Configurações de {self.user.email}"
+
+
+class MFADevice(models.Model):
+    """App autenticador (TOTP) da verificação em duas etapas.
+
+    O segredo fica criptografado em repouso. ``last_used_step`` impede reutilizar
+    o mesmo código dentro da janela de 30 segundos.
+    """
+
+    user = models.OneToOneField(
+        User,
+        on_delete=models.CASCADE,
+        related_name="mfa_device",
+        verbose_name="Usuário",
+    )
+    secret = EncryptedTextField(verbose_name="Segredo TOTP")
+    confirmed_at = models.DateTimeField(null=True, blank=True, verbose_name="Ativado em")
+    last_used_step = models.BigIntegerField(default=0, verbose_name="Último passo usado")
+    created_at = models.DateTimeField(auto_now_add=True, verbose_name="Criado em")
+
+    class Meta:
+        verbose_name = "Verificação em duas etapas"
+        verbose_name_plural = "Verificações em duas etapas"
+
+    def __str__(self) -> str:
+        return f"Verificação em duas etapas do usuário {self.user_id}"
+
+    @property
+    def is_confirmed(self) -> bool:
+        return self.confirmed_at is not None
+
+
+class MFARecoveryCode(models.Model):
+    """Código de uso único para entrar sem o app autenticador. Só o hash é guardado."""
+
+    user = models.ForeignKey(
+        User,
+        on_delete=models.CASCADE,
+        related_name="mfa_recovery_codes",
+        verbose_name="Usuário",
+    )
+    code_hash = models.CharField(max_length=64, verbose_name="Hash do código")
+    used_at = models.DateTimeField(null=True, blank=True, verbose_name="Usado em")
+    created_at = models.DateTimeField(auto_now_add=True, verbose_name="Criado em")
+
+    class Meta:
+        verbose_name = "Código de recuperação"
+        verbose_name_plural = "Códigos de recuperação"
+        indexes = [models.Index(fields=["user", "used_at"], name="users_mfarc_user_used_idx")]
+
+    def __str__(self) -> str:
+        return f"Código de recuperação do usuário {self.user_id}"
+
+
+class AccountDeletionRequest(models.Model):
+    """Pedido do titular para excluir a conta (LGPD, art. 18).
+
+    Não apaga nada sozinho: prontuários têm prazo legal de guarda e pacientes
+    podem precisar ser transferidos. O encarregado analisa e conclui.
+    """
+
+    class Status(models.TextChoices):
+        PENDING = "pending", "Pendente"
+        CANCELED = "canceled", "Cancelado pelo titular"
+        COMPLETED = "completed", "Concluído"
+        REJECTED = "rejected", "Recusado"
+
+    user = models.ForeignKey(
+        User,
+        on_delete=models.CASCADE,
+        related_name="deletion_requests",
+        verbose_name="Usuário",
+    )
+    status = models.CharField(max_length=20, choices=Status.choices, default=Status.PENDING, db_index=True)
+    reason = models.TextField(blank=True, max_length=1000, verbose_name="Motivo informado")
+    requested_at = models.DateTimeField(auto_now_add=True, verbose_name="Pedido em")
+    resolved_at = models.DateTimeField(null=True, blank=True, verbose_name="Resolvido em")
+    resolution_note = models.TextField(blank=True, verbose_name="Observação da resolução")
+
+    class Meta:
+        verbose_name = "Pedido de exclusão de conta"
+        verbose_name_plural = "Pedidos de exclusão de conta"
+        ordering = ["-requested_at"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["user"],
+                condition=models.Q(status="pending"),
+                name="users_one_pending_deletion_request",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"Pedido de exclusão do usuário {self.user_id} ({self.status})"

@@ -1,5 +1,8 @@
 from .appointments import Appointment
+from .calendar_sync import CalendarSync
+from .online_booking import OnlineBookingProfile, OnlineBookingRequest, OnlineBookingWindow
 from .packages import PatientPackage
+from .preferences import AgendaPreferences
 from .remote import (
     AppointmentReminder,
     TelemedicineConsent,
@@ -10,11 +13,17 @@ from .remote import (
 )
 from .rooms import AppointmentRecurrence, Room
 from .support import PackageSession, ScheduleBlock
+from .waitlist import WaitlistEntry, WaitlistOffer
 
 __all__ = [
+    "AgendaPreferences",
     "Appointment",
     "AppointmentRecurrence",
     "AppointmentReminder",
+    "CalendarSync",
+    "OnlineBookingProfile",
+    "OnlineBookingRequest",
+    "OnlineBookingWindow",
     "PackageSession",
     "PatientPackage",
     "Room",
@@ -24,4 +33,6 @@ __all__ = [
     "TelemedicineParticipantSession",
     "TelemedicineRoom",
     "TelemedicineWebhookEvent",
+    "WaitlistEntry",
+    "WaitlistOffer",
 ]

@@ -12,6 +12,7 @@ from rest_framework.views import APIView
 
 from ..models import PublicCommunicationActionToken
 from ..services import handle_public_action, public_action_context, submit_public_form
+from ..services.public_actions import handle_payment_action, handle_waitlist_action
 from .common import _rate_limit
 
 
@@ -47,15 +48,30 @@ class PublicCommunicationActionView(APIView):
         return Response(payload)
 
     def post(self, request, token, action):
-        _rate_limit(f"public-post:{hashlib.sha256(token.encode()).hexdigest()[:16]}", limit=8, window_seconds=300)
+        fingerprint = hashlib.sha256(token.encode()).hexdigest()[:16]
+        if action == "payment-status":
+            # Só consulta (a página confere sozinha enquanto o pagamento processa): cota própria,
+            # para não esgotar a do "pagar" e das demais ações.
+            _rate_limit(f"public-payment-status:{fingerprint}", limit=100, window_seconds=600)
+        else:
+            _rate_limit(f"public-post:{fingerprint}", limit=8, window_seconds=300)
         try:
             if action == "form-submit":
                 answers = request.data.get("answers")
                 if not isinstance(answers, dict):
                     raise DjangoValidationError("Respostas inválidas.")
                 payload = submit_public_form(token, answers)
+            elif action in {"accept-offer", "decline-offer"}:
+                payload = handle_waitlist_action(token, action)
+            elif action in {"pay", "payment-status"}:
+                try:
+                    payload = handle_payment_action(token, action)
+                except DjangoValidationError as exc:
+                    # Mensagens já escritas para o paciente (sem detalhe técnico).
+                    return Response({"status": "invalid", "message": " ".join(exc.messages)}, status=status.HTTP_400_BAD_REQUEST)
             else:
-                payload = handle_public_action(token, action)
+                note = request.data.get("note") if isinstance(request.data, dict) else ""
+                payload = handle_public_action(token, action, note=str(note or ""))
         except DjangoValidationError:
             return Response({"status": "invalid", "message": "Não foi possível concluir esta ação."}, status=status.HTTP_400_BAD_REQUEST)
         return Response(payload)

@@ -1,8 +1,11 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
 
 import { usePatients } from "@/features/patients/hooks/use-patients";
+import { todayISO } from "@/lib/utils";
 import { currentMonthRange } from "../financeiro-formatters";
 import type { FinanceiroTab } from "../components/financeiro-header";
 import {
@@ -50,11 +53,49 @@ function range(preset: string) {
   return currentMonthRange();
 }
 
+/**
+ * Avisa quando uma receita que estava em aberto aparece paga numa recarga
+ * (pagamento online confirmado) e atualiza os totais do topo.
+ */
+function usePaidNotice(items: FinancialTransaction[] | undefined) {
+  const queryClient = useQueryClient();
+  const openIds = useRef<Set<number> | null>(null);
+
+  useEffect(() => {
+    if (!items) return;
+    const previous = openIds.current;
+    const nowOpen = new Set<number>();
+    const newlyPaid: FinancialTransaction[] = [];
+    for (const item of items) {
+      if (item.type !== "income") continue;
+      if (item.status === "pending" || item.status === "overdue") nowOpen.add(item.id);
+      else if (item.status === "paid" && previous?.has(item.id)) newlyPaid.push(item);
+    }
+    openIds.current = nowOpen;
+    if (!newlyPaid.length) return;
+    queryClient.invalidateQueries({ queryKey: ["financeiro", "dashboard"] });
+    // Baixa feita agora pela própria equipe já tem o aviso dela.
+    const recentAction = queryClient
+      .getMutationCache()
+      .getAll()
+      .some((mutation) => Date.now() - mutation.state.submittedAt < 15_000);
+    if (recentAction) return;
+    const first = newlyPaid[0];
+    toast.success(
+      newlyPaid.length === 1
+        ? `Pagamento recebido${first.patient_name ? `: ${first.patient_name}` : ""}.`
+        : `${newlyPaid.length} pagamentos recebidos.`,
+    );
+  }, [items, queryClient]);
+}
+
 export function useFinanceiroPage() {
   const initial = currentMonthRange();
   const [tab, setTab] = useState<FinanceiroTab>("income");
   const [modal, setModal] = useState<FinanceiroModal>(null);
   const [markPaidTransaction, setMarkPaidTransaction] =
+    useState<FinancialTransaction | null>(null);
+  const [editingTransaction, setEditingTransaction] =
     useState<FinancialTransaction | null>(null);
   const [hidden, setHidden] = useState(false);
   const [preset, setPreset] = useState("current");
@@ -83,10 +124,23 @@ export function useFinanceiroPage() {
 
   const summary = useFinanceiroDashboard(startDate, endDate);
   const patients = usePatients({ status: "active" });
+  // "Vencidos" busca no servidor tudo o que venceu e segue em aberto, de
+  // qualquer mês: o período do topo não esconde cobrança atrasada antiga.
+  const overdueMode = statusFilter === "overdue";
+  const yesterday = (() => {
+    const date = new Date();
+    date.setDate(date.getDate() - 1);
+    return todayISO(date);
+  })();
   const transactions = useTransactions({
     transaction_type: tab === "subscriptions" ? undefined : tab,
-    payment_status: statusFilter === "all" ? undefined : statusFilter,
-  });
+    payment_status:
+      statusFilter === "all" ? undefined : overdueMode ? "pending" : statusFilter,
+    due_date_lte: overdueMode ? yesterday : undefined,
+    ordering: overdueMode ? "due_date" : undefined,
+    page_size: 100,
+  }, { watchOpenIncome: tab === "income" });
+  usePaidNotice(transactions.data);
   const subscriptions = useMonthlySubscriptions(subscriptionStatus);
   const unbilled = useUnbilledAppointments();
   const markPaid = useMarkAsPaid();
@@ -99,11 +153,12 @@ export function useFinanceiroPage() {
     () =>
       (transactions.data ?? []).filter((item) => {
         if (tab === "subscriptions" || item.type !== tab) return false;
+        if (overdueMode) return Boolean(item.due_date && item.due_date <= yesterday);
         const itemDate =
           item.due_date || item.payment_date || item.created_at.slice(0, 10);
         return itemDate >= startDate && itemDate <= endDate;
       }),
-    [transactions.data, tab, startDate, endDate],
+    [transactions.data, tab, startDate, endDate, overdueMode, yesterday],
   );
 
   return {
@@ -113,6 +168,8 @@ export function useFinanceiroPage() {
     setModal,
     markPaidTransaction,
     setMarkPaidTransaction,
+    editingTransaction,
+    setEditingTransaction,
     hidden,
     toggleHidden,
     preset,

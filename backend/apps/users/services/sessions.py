@@ -202,6 +202,28 @@ def revoke_user_session(
     return session
 
 
+@transaction.atomic
+def revoke_other_user_sessions(*, user: User, current_public_id, reason: str = "other_sessions_revoked") -> int:
+    """Encerra todas as sessões ativas do usuário, menos a atual."""
+
+    now = timezone.now()
+    sessions = list(
+        AuthSession.objects.select_for_update()
+        .filter(user=user, revoked_at__isnull=True, expires_at__gt=now)
+        .exclude(public_id=current_public_id)
+    )
+    if not sessions:
+        return 0
+    jtis = [session.refresh_jti for session in sessions]
+    for outstanding in OutstandingToken.objects.filter(user=user, jti__in=jtis):
+        BlacklistedToken.objects.get_or_create(token=outstanding)
+    AuthSession.objects.filter(pk__in=[session.pk for session in sessions]).update(
+        revoked_at=now,
+        revoked_reason=reason[:80],
+    )
+    return len(sessions)
+
+
 def active_sessions_for_user(*, user: User):
     now = timezone.now()
     return AuthSession.objects.filter(

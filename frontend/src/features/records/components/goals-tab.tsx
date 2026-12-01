@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, useId } from "react";
+import { useMemo, useState, useId, type ReactNode } from "react";
 import {
   Archive,
   ArrowDown,
@@ -18,13 +18,15 @@ import {
 
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
-import { cn } from "@/lib/utils";
+import { cn, todayISO } from "@/lib/utils";
 import type {
   GoalPriority,
   GoalStatus,
   RecordSummary,
   TreatmentGoal,
 } from "../types";
+import { useConfirm } from "@/components/ui/confirm-dialog";
+import { fieldControlClass } from "@/lib/form-styles";
 
 interface GoalsTabProps {
   goals: TreatmentGoal[];
@@ -35,6 +37,10 @@ interface GoalsTabProps {
   onCreate: (payload: Partial<TreatmentGoal>) => Promise<void>;
   onUpdate: (id: number, payload: Partial<TreatmentGoal>) => Promise<void>;
   onArchive: (id: number) => Promise<void>;
+  /** Abre o registro de acompanhamento (sessão a sessão) de uma meta. */
+  onRecordProgress?: (goal: TreatmentGoal) => void;
+  /** Ações extras ao lado de "Nova meta" (ex.: resumo do plano). */
+  headerActions?: ReactNode;
 }
 
 const emptyGoal: Partial<TreatmentGoal> = {
@@ -47,7 +53,7 @@ const emptyGoal: Partial<TreatmentGoal> = {
   strategies: "",
   evaluation_criteria: "",
   observations: "",
-  start_date: new Date().toISOString().slice(0, 10),
+  start_date: todayISO(),
   target_date: null,
   evolutions: [],
 };
@@ -62,12 +68,12 @@ function statusTone(status: GoalStatus) {
   if (status === "archived") {
     return "border-border bg-secondary text-muted-foreground";
   }
-  return "border-sky-400/20 bg-sky-500/10 text-sky-300";
+  return "border-info/20 bg-info/10 text-info";
 }
 
 function priorityTone(priority: GoalPriority) {
   if (priority === "high") return "text-rose-300";
-  if (priority === "low") return "text-sky-300";
+  if (priority === "low") return "text-info";
   return "text-amber-300";
 }
 
@@ -80,7 +86,10 @@ export function GoalsTab({
   onCreate,
   onUpdate,
   onArchive,
+  onRecordProgress,
+  headerActions,
 }: GoalsTabProps) {
+  const confirm = useConfirm();
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<TreatmentGoal | null>(null);
   const [draft, setDraft] = useState<Partial<TreatmentGoal>>(emptyGoal);
@@ -159,24 +168,24 @@ export function GoalsTab({
   return (
     <div className="space-y-4">
       <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_17rem]">
-        <section className="rounded-xl border border-emerald-400/20 bg-gradient-to-br from-emerald-500/10 via-card to-card p-4">
+        <section className="rounded-2xl border border-border bg-card p-4">
           <div className="flex items-start gap-3">
             <span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-emerald-500/15 text-emerald-300">
               <Target className="h-5 w-5" />
             </span>
             <div className="min-w-0">
-              <p className="text-[10px] font-semibold uppercase tracking-wide text-emerald-300">
+              <p className="text-xs font-medium text-emerald-300">
                 Objetivo principal
               </p>
               <h3 className="mt-1 text-sm font-bold text-foreground">
                 {mainGoal?.title ?? "Nenhum objetivo principal definido"}
               </h3>
-              <p className="mt-1 line-clamp-2 text-[10px] leading-4 text-muted-foreground">
+              <p className="mt-1 line-clamp-2 text-xs leading-4 text-muted-foreground">
                 {mainGoal?.description ||
                   "Cadastre uma meta para definir o objetivo principal do acompanhamento."}
               </p>
               {mainGoal && (
-                <div className="mt-3 flex flex-wrap gap-3 text-[9px] text-muted-foreground">
+                <div className="mt-3 flex flex-wrap gap-3 text-xs text-muted-foreground">
                   <span>Status: {mainGoal.status_display}</span>
                   <span>Início: {new Date(`${mainGoal.start_date}T12:00:00`).toLocaleDateString("pt-BR")}</span>
                   {mainGoal.created_by_name && <span>Responsável: {mainGoal.created_by_name}</span>}
@@ -186,17 +195,17 @@ export function GoalsTab({
           </div>
         </section>
 
-        <section className="rounded-xl border border-sky-400/20 bg-sky-500/5 p-4">
-          <div className="flex items-center gap-2 text-sky-300">
+        <section className="rounded-xl border border-info/20 bg-info/5 p-4">
+          <div className="flex items-center gap-2 text-info">
             <CalendarClock className="h-4 w-4" />
             <h3 className="text-xs font-bold text-foreground">Próxima revisão</h3>
           </div>
           {summary.next_session ? (
             <>
-              <strong className="mt-3 block text-sm text-sky-200">
+              <strong className="mt-3 block text-sm text-info">
                 {new Date(summary.next_session.start_time).toLocaleDateString("pt-BR")}
               </strong>
-              <p className="mt-1 text-[10px] text-muted-foreground">
+              <p className="mt-1 text-xs text-muted-foreground">
                 {new Date(summary.next_session.start_time).toLocaleString("pt-BR", {
                   weekday: "long",
                   hour: "2-digit",
@@ -205,7 +214,7 @@ export function GoalsTab({
               </p>
             </>
           ) : (
-            <p className="mt-3 text-[10px] leading-4 text-muted-foreground">
+            <p className="mt-3 text-xs leading-4 text-muted-foreground">
               Nenhuma revisão ou sessão futura agendada.
             </p>
           )}
@@ -213,22 +222,25 @@ export function GoalsTab({
       </div>
 
       <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_17rem]">
-        <section className="rounded-xl border border-border bg-card">
+        <section className="rounded-2xl border border-border bg-card shadow-[0_1px_0_rgba(0,0,0,0.03),0_12px_32px_-24px_rgba(0,0,0,0.28)]">
           <header className="flex flex-col gap-3 border-b border-border px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <h3 className="text-xs font-bold text-foreground">Metas terapêuticas</h3>
-              <p className="mt-1 text-[10px] text-muted-foreground">
+              <p className="mt-1 text-xs text-muted-foreground">
                 Objetivos, estratégias, prioridade e progresso do acompanhamento.
               </p>
             </div>
-            <Button
-              size="sm"
-              onClick={openCreate}
-              leftIcon={<Plus className="h-4 w-4" />}
-              className="bg-emerald-500 text-emerald-950 hover:bg-emerald-400"
-            >
-              Nova meta
-            </Button>
+            <div className="flex flex-wrap gap-2">
+              {headerActions}
+              <Button
+                size="sm"
+                onClick={openCreate}
+                leftIcon={<Plus className="h-4 w-4" />}
+                className="bg-emerald-500 text-emerald-950 hover:bg-emerald-400"
+              >
+                Nova meta
+              </Button>
+            </div>
           </header>
 
           {visibleGoals.length === 0 ? (
@@ -264,28 +276,28 @@ export function GoalsTab({
                         <span className={cn("rounded-full border px-2 py-0.5 text-[8px] font-bold", statusTone(goal.status))}>
                           {goal.status_display}
                         </span>
-                        <span className={cn("text-[9px] font-semibold", priorityTone(goal.priority))}>
+                        <span className={cn("text-xs font-semibold", priorityTone(goal.priority))}>
                           Prioridade {goal.priority_display.toLowerCase()}
                         </span>
                       </div>
-                      <p className="mt-1 line-clamp-2 text-[10px] leading-4 text-muted-foreground">
+                      <p className="mt-1 line-clamp-2 text-xs leading-4 text-muted-foreground">
                         {goal.description || "Sem descrição complementar."}
                       </p>
 
                       <div className="mt-3">
-                        <div className="flex items-center justify-between text-[10px]">
+                        <div className="flex items-center justify-between text-xs">
                           <span className="font-semibold text-muted-foreground">Progresso</span>
                           <strong className="text-emerald-300">{goal.progress}%</strong>
                         </div>
                         <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-secondary">
                           <span
-                            className="block h-full rounded-full bg-gradient-to-r from-emerald-400 to-cyan-400 transition-all"
+                            className="block h-full rounded-full bg-brand transition-all"
                             style={{ width: `${goal.progress}%` }}
                           />
                         </div>
                       </div>
 
-                      <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-[9px] text-muted-foreground">
+                      <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
                         <span>Início: {new Date(`${goal.start_date}T12:00:00`).toLocaleDateString("pt-BR")}</span>
                         <span>
                           Prazo: {goal.target_date ? new Date(`${goal.target_date}T12:00:00`).toLocaleDateString("pt-BR") : "não definido"}
@@ -325,6 +337,15 @@ export function GoalsTab({
                   </div>
 
                   <div className="mt-3 flex flex-wrap gap-2 pl-12">
+                    {onRecordProgress && goal.status !== "completed" && goal.status !== "archived" && (
+                      <Button
+                        size="sm"
+                        onClick={() => onRecordProgress(goal)}
+                        leftIcon={<Target className="h-3.5 w-3.5" />}
+                      >
+                        Registrar acompanhamento
+                      </Button>
+                    )}
                     {goal.status !== "completed" && (
                       <Button
                         size="sm"
@@ -359,9 +380,18 @@ export function GoalsTab({
                     <Button
                       size="sm"
                       variant="ghost"
-                      onClick={() =>
-                        window.confirm("Arquivar esta meta terapêutica?") && onArchive(goal.id)
-                      }
+                      onClick={async () => {
+                        if (
+                          await confirm({
+                            title: "Arquivar esta meta terapêutica?",
+                            description: "Ela sai da lista de metas ativas.",
+                            confirmLabel: "Arquivar",
+                            tone: "danger",
+                          })
+                        ) {
+                          onArchive(goal.id);
+                        }
+                      }}
                       leftIcon={<Archive className="h-3.5 w-3.5" />}
                     >
                       Arquivar
@@ -374,9 +404,9 @@ export function GoalsTab({
         </section>
 
         <aside className="space-y-3 xl:sticky xl:top-4">
-          <section className="rounded-xl border border-emerald-400/20 bg-gradient-to-b from-emerald-500/10 via-card to-card p-4">
+          <section className="rounded-2xl border border-border bg-card p-4">
             <h3 className="text-xs font-bold text-foreground">Evolução geral</h3>
-            <p className="mt-1 text-[10px] text-muted-foreground">Progresso médio do plano</p>
+            <p className="mt-1 text-xs text-muted-foreground">Progresso médio do plano</p>
             <div className="my-5 flex justify-center">
               <div
                 className="grid h-24 w-24 place-items-center rounded-full p-2"
@@ -389,14 +419,14 @@ export function GoalsTab({
                 </div>
               </div>
             </div>
-            <dl className="grid grid-cols-2 gap-2 text-center text-[10px]">
+            <dl className="grid grid-cols-2 gap-2 text-center text-xs">
               <div className="rounded-lg bg-emerald-500/5 p-2">
                 <dt className="text-muted-foreground">Ativas</dt>
                 <dd className="mt-1 text-sm font-bold text-emerald-300">{activeCount}</dd>
               </div>
-              <div className="rounded-lg bg-sky-500/5 p-2">
+              <div className="rounded-lg bg-info/5 p-2">
                 <dt className="text-muted-foreground">Concluídas</dt>
-                <dd className="mt-1 text-sm font-bold text-sky-300">{completedCount}</dd>
+                <dd className="mt-1 text-sm font-bold text-info">{completedCount}</dd>
               </div>
             </dl>
             <Button
@@ -412,17 +442,17 @@ export function GoalsTab({
         </aside>
       </div>
 
-      <section className="overflow-hidden rounded-xl border border-border bg-card">
+      <section className="overflow-hidden rounded-2xl border border-border bg-card shadow-[0_1px_0_rgba(0,0,0,0.03),0_12px_32px_-24px_rgba(0,0,0,0.28)]">
         <header className="flex items-center justify-between gap-3 border-b border-border px-4 py-3">
           <div>
             <h3 className="text-xs font-bold text-foreground">Intervenções terapêuticas</h3>
-            <p className="mt-1 text-[10px] text-muted-foreground">
+            <p className="mt-1 text-xs text-muted-foreground">
               Estratégias registradas nas metas e seus responsáveis.
             </p>
           </div>
         </header>
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[42rem] text-left text-[10px]">
+          <table className="w-full min-w-[42rem] text-left text-xs">
             <thead className="bg-background/40 text-muted-foreground">
               <tr>
                 <th className="px-4 py-2.5 font-semibold">Intervenção</th>
@@ -489,7 +519,7 @@ export function GoalsTab({
               id={titleId}
               value={draft.title ?? ""}
               onChange={(event) => setDraft((current) => ({ ...current, title: event.target.value }))}
-              className="h-10 w-full rounded-md border border-border bg-background px-3 text-xs text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+              className={fieldControlClass}
             />
           </div>
           <div className="space-y-1.5 sm:col-span-2">
@@ -512,7 +542,7 @@ export function GoalsTab({
               id={categoryId}
               value={draft.category ?? ""}
               onChange={(event) => setDraft((current) => ({ ...current, category: event.target.value }))}
-              className="h-10 w-full rounded-md border border-border bg-background px-3 text-xs text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+              className={fieldControlClass}
             />
           </div>
           <div className="space-y-1.5">
@@ -523,7 +553,7 @@ export function GoalsTab({
               id={priorityId}
               value={draft.priority ?? "medium"}
               onChange={(event) => setDraft((current) => ({ ...current, priority: event.target.value as GoalPriority }))}
-              className="h-10 w-full rounded-md border border-border bg-background px-3 text-xs text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+              className={fieldControlClass}
             >
               <option value="low">Baixa</option>
               <option value="medium">Média</option>
@@ -539,7 +569,7 @@ export function GoalsTab({
               type="date"
               value={draft.start_date ?? ""}
               onChange={(event) => setDraft((current) => ({ ...current, start_date: event.target.value }))}
-              className="h-10 w-full rounded-md border border-border bg-background px-3 text-xs text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+              className={fieldControlClass}
             />
           </div>
           <div className="space-y-1.5">
@@ -551,7 +581,7 @@ export function GoalsTab({
               type="date"
               value={draft.target_date ?? ""}
               onChange={(event) => setDraft((current) => ({ ...current, target_date: event.target.value || null }))}
-              className="h-10 w-full rounded-md border border-border bg-background px-3 text-xs text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+              className={fieldControlClass}
             />
           </div>
           <div className="space-y-1.5">
@@ -562,7 +592,7 @@ export function GoalsTab({
               id={statusId}
               value={draft.status ?? "active"}
               onChange={(event) => setDraft((current) => ({ ...current, status: event.target.value as GoalStatus }))}
-              className="h-10 w-full rounded-md border border-border bg-background px-3 text-xs text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+              className={fieldControlClass}
             >
               <option value="active">Em andamento</option>
               <option value="paused">Pausada</option>

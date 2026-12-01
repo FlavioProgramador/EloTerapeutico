@@ -2,6 +2,8 @@
 
 from rest_framework.exceptions import APIException
 
+from apps.core.public_errors import PublicError
+
 
 class OrganizationContextRequiredError(APIException):
     status_code = 400
@@ -45,6 +47,18 @@ class InvitationAlreadyUsedError(APIException):
     default_code = "invitation_already_used"
 
 
+class InvitationRevokedError(APIException):
+    status_code = 410
+    default_detail = "Este convite foi cancelado por quem convidou."
+    default_code = "invitation_revoked"
+
+
+class InvitationEmailMismatchError(APIException):
+    status_code = 403
+    default_detail = "Este convite é para outro e-mail. Entre com a conta do e-mail convidado."
+    default_code = "invitation_email_mismatch"
+
+
 class InvitationInvalidError(APIException):
     status_code = 404
     default_detail = "Convite inválido."
@@ -75,3 +89,11 @@ __all__ = [
     "OrganizationContextRequiredError",
     "OrganizationSuspendedError",
 ]
+
+
+class OrganizationRuleError(PublicError, ValueError):
+    """Regra de organização violada; a mensagem é mostrada ao usuário."""
+
+
+class OrganizationPermissionError(PublicError, PermissionError):
+    """Ação de organização não permitida ao papel atual; mensagem pública."""

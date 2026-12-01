@@ -17,8 +17,10 @@ interface AuthResponse {
 
 export interface RegisterPayload {
   email: string;
-  password: string;
-  password_confirm: string;
+  password?: string;
+  password_confirm?: string;
+  /** Cadastro com Google/Microsoft: o BFF anexa a identidade guardada em cookie. */
+  social?: boolean;
   full_name: string;
   phone?: string;
   role?: "therapist" | "secretary" | "admin";
@@ -31,6 +33,8 @@ export interface RegisterPayload {
   billing_cycle?: "MONTHLY" | "YEARLY";
   payment_mode?: "RECURRING" | "ONE_TIME" | "INSTALLMENT";
   access_mode?: "TRIAL" | "PAID";
+  /** Cadastro de convidado: entra na equipe sem plano próprio. */
+  invitation_token?: string;
 }
 
 function csrfHeaders(): Record<string, string> {

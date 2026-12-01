@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { SmoothScroll } from "@/components/motion/smooth-scroll";
 import { LandingPage } from "@/features/landing/landing-page";
 import "@/features/landing/styles/landing.css";
 
@@ -19,5 +20,9 @@ export const metadata: Metadata = {
 };
 
 export default function HomePage() {
-  return <LandingPage />;
+  return (
+    <SmoothScroll>
+      <LandingPage />
+    </SmoothScroll>
+  );
 }

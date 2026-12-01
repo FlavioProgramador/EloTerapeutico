@@ -198,3 +198,26 @@ def test_anamnesis_put_cannot_reassign_patient(owner, patient):
 
     anamnesis.refresh_from_db()
     assert anamnesis.patient == patient
+
+
+@pytest.mark.django_db
+def test_locked_evolution_update_is_rejected_and_not_saved(owner, patient):
+    """
+    Regression: perform_update devolvia Response, o DRF ignorava e respondia 200
+    sem salvar. Agora a edição de evolução bloqueada responde 400.
+    """
+    ev = Evolution.objects.create(
+        patient=patient,
+        content="Texto original",
+        session_date=timezone.localdate(),
+        created_by=owner,
+    )
+    Evolution.objects.filter(pk=ev.pk).update(is_locked=True)
+
+    client = APIClient()
+    client.force_authenticate(owner)
+    response = client.patch(f"/api/v1/records/evolutions/{ev.id}/", {"content": "Texto alterado"}, format="json")
+
+    assert response.status_code == 400
+    ev.refresh_from_db()
+    assert ev.content == "Texto original"

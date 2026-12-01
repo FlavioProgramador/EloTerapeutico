@@ -1,11 +1,12 @@
 "use client";
 
-import React, { useEffect } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
 import { Activity } from "lucide-react";
 
 import { Header } from "@/components/navigation/header";
+import { EmailVerificationBanner } from "@/features/auth/components/email-verification-banner";
 import { Sidebar } from "@/components/navigation/sidebar";
 import { useAuth } from "@/contexts/auth";
 import { useOrganization } from "@/contexts/organization";
@@ -23,6 +24,17 @@ export default function DashboardLayout({
   } = useOrganization();
   const router = useRouter();
   const pathname = usePathname();
+  const [menuOpen, setMenuOpen] = useState(false);
+  const closeMenu = useCallback(() => setMenuOpen(false), []);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setMenuOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [menuOpen]);
 
   useEffect(() => {
     if (!authLoading && !isAuthenticated) {
@@ -75,11 +87,12 @@ export default function DashboardLayout({
 
   return (
     <div className="flex h-screen w-screen overflow-hidden bg-background">
-      <Sidebar />
-      <div className="relative flex flex-1 flex-col overflow-hidden">
-        <Header />
+      <Sidebar mobileOpen={menuOpen} onMobileClose={closeMenu} />
+      <div className="relative flex min-w-0 flex-1 flex-col overflow-hidden">
+        <Header onOpenMenu={() => setMenuOpen(true)} menuOpen={menuOpen} />
         <SubscriptionAccessBanner />
-        <main className="z-10 flex-1 overflow-y-auto p-6 md:p-8">
+        <EmailVerificationBanner />
+        <main className="z-10 flex-1 overflow-y-auto px-4 py-6 md:px-7 md:py-7">
           <AnimatePresence mode="wait">
             <motion.div
               key={`${activeOrganization.id}:${pathname}`}

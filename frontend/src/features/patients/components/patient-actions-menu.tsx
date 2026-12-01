@@ -153,7 +153,7 @@ export function PatientActionsMenu({
     action();
   };
   const itemClass =
-    "flex w-full items-center gap-2.5 rounded-md px-3 py-2 text-left text-xs font-medium text-popover-foreground outline-none transition hover:bg-secondary focus-visible:bg-secondary focus-visible:ring-2 focus-visible:ring-ring/40";
+    "flex w-full items-center gap-2.5 rounded-[10px] px-3 py-2 text-left text-[13.5px] text-popover-foreground outline-none transition hover:bg-secondary focus-visible:bg-secondary focus-visible:ring-2 focus-visible:ring-ring/40";
   const restorable = ["inactive", "archived"].includes(patient.status);
 
   const menu = open ? (
@@ -162,10 +162,10 @@ export function PatientActionsMenu({
       role="menu"
       aria-label={`Ações de ${patient.display_name}`}
       onKeyDown={onMenuKeyDown}
-      className="fixed z-[100] w-[232px] rounded-xl border border-border bg-popover p-1.5 text-popover-foreground shadow-xl"
+      className="fixed z-[100] w-[232px] rounded-2xl border border-border bg-popover p-1.5 text-popover-foreground shadow-[0_24px_60px_-20px_rgba(0,0,0,0.35)]"
       style={{ left: position.left, top: position.top }}
     >
-      <p className="border-b border-border px-3 py-2 text-xs font-bold text-foreground">
+      <p className="border-b border-border px-3 py-2 text-xs font-medium text-muted-foreground">
         Ações
       </p>
       <div className="py-1">
@@ -178,7 +178,7 @@ export function PatientActionsMenu({
               run(() => router.push(`/dashboard/records/${patient.id}`))
             }
           >
-            <ClipboardList className="h-4 w-4" /> Ver Prontuário
+            <ClipboardList className="h-4 w-4" /> Abrir prontuário
           </button>
         )}
         <button
@@ -189,7 +189,7 @@ export function PatientActionsMenu({
             run(() => router.push(`/dashboard/agenda?patient=${patient.id}`))
           }
         >
-          <CalendarPlus className="h-4 w-4" /> Agendar Consulta
+          <CalendarPlus className="h-4 w-4" /> Agendar consulta
         </button>
         <button
           type="button"
@@ -217,7 +217,7 @@ export function PatientActionsMenu({
             className={itemClass}
             onClick={() => run(onRegistrationLink)}
           >
-            <Link2 className="h-4 w-4" /> Enviar Link de Cadastro
+            <Link2 className="h-4 w-4" /> Enviar link de cadastro
           </button>
         )}
         {canManage && (
@@ -227,7 +227,7 @@ export function PatientActionsMenu({
             className={itemClass}
             onClick={() => run(onEdit)}
           >
-            <Pencil className="h-4 w-4" /> Editar Dados
+            <Pencil className="h-4 w-4" /> Editar dados
           </button>
         )}
         {canManage && (
@@ -254,7 +254,7 @@ export function PatientActionsMenu({
             className={`${itemClass} text-destructive hover:bg-destructive/10 focus-visible:bg-destructive/10`}
             onClick={() => run(onRemove)}
           >
-            <Trash2 className="h-4 w-4" /> Remover Paciente
+            <Trash2 className="h-4 w-4" /> Remover paciente
           </button>
         </div>
       )}

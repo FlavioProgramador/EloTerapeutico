@@ -1,21 +1,34 @@
 import type { NextConfig } from "next";
 
-function liveKitConnectSource(): string | null {
+function liveKitConnectSource(): string[] {
   const configured = process.env.LIVEKIT_URL?.trim();
-  if (!configured) return null;
+  if (!configured) return [];
   try {
     const parsed = new URL(configured);
-    if (!["wss:", "https:"].includes(parsed.protocol)) return null;
-    return parsed.origin;
+    const local = ["localhost", "127.0.0.1"].includes(parsed.hostname);
+    if (local && ["ws:", "http:"].includes(parsed.protocol)) {
+      // `livekit-server --dev` na própria máquina, só para desenvolvimento.
+      return [`http://${parsed.host}`, `ws://${parsed.host}`];
+    }
+    if (!["wss:", "https:"].includes(parsed.protocol)) return [];
+    const sources = [`https://${parsed.host}`, `wss://${parsed.host}`];
+    // O LiveKit Cloud troca de região em falhas e reconexões usando
+    // <projeto>.<região>.production.livekit.cloud. O CSP não aceita curinga
+    // no meio do host, então liberamos só o domínio de produção do LiveKit Cloud.
+    if (parsed.hostname.endsWith(".livekit.cloud")) {
+      sources.push(
+        "https://*.production.livekit.cloud",
+        "wss://*.production.livekit.cloud",
+      );
+    }
+    return sources;
   } catch {
-    return null;
+    return [];
   }
 }
 
-const liveKitSource = liveKitConnectSource();
-const connectSources = ["'self'", ...(liveKitSource ? [liveKitSource] : [])].join(
-  " ",
-);
+const liveKitSources = liveKitConnectSource();
+const connectSources = ["'self'", ...liveKitSources].join(" ");
 const scripts = [
   "'self'",
   "'unsafe-inline'",

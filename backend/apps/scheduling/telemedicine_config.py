@@ -28,6 +28,9 @@ class TelemedicineConfig:
     require_e2ee: bool
     join_before_minutes: int
     join_after_minutes: int
+    # Prazo para entrar depois do horário marcado. Passou disso sem o paciente
+    # entrar, a sala vira "Paciente não compareceu".
+    late_entry_minutes: int
     provider_token_ttl_seconds: int
     empty_room_timeout_seconds: int
     max_participants: int
@@ -57,6 +60,7 @@ def get_telemedicine_config() -> TelemedicineConfig:
         require_e2ee=_as_bool("TELEMEDICINE_REQUIRE_E2EE", True),
         join_before_minutes=max(_as_int("TELEMEDICINE_JOIN_BEFORE_MINUTES", 15), 0),
         join_after_minutes=max(_as_int("TELEMEDICINE_JOIN_AFTER_MINUTES", 30), 0),
+        late_entry_minutes=max(_as_int("TELEMEDICINE_LATE_ENTRY_MINUTES", 15), 0),
         provider_token_ttl_seconds=max(
             _as_int("TELEMEDICINE_PROVIDER_TOKEN_TTL_SECONDS", 300),
             60,

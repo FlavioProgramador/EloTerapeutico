@@ -8,6 +8,7 @@ import type {
   RecordSummary,
   TreatmentGoal,
 } from "../types";
+import { toast } from "sonner";
 
 function downloadBlob(blob: Blob, filename: string) {
   const url = URL.createObjectURL(blob);
@@ -149,7 +150,7 @@ export const recordWorkspaceService = {
 
   downloadDocument: async (document: ClinicalDocument) => {
     if (document.scan_status !== "clean" || !document.download_url) {
-      window.alert(
+      toast.info(
         document.status_display ??
           "O arquivo ainda não está disponível para download.",
       );

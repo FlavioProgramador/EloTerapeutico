@@ -178,3 +178,15 @@ test("retry atualiza Authorization sem alterar body ou Idempotency-Key", () => {
   assert.equal(retried.headers["Idempotency-Key"], "checkout-key-001");
   assert.equal(retried.headers.Authorization, "Bearer new-access-token");
 });
+
+test("convidado sem plano volta para o convite depois do login", () => {
+  assert.equal(
+    resolvePostLoginDestination({
+      requested: "/convites/aceitar/abc123",
+      entitlementAllowed: false,
+      subscriptionStatus: null,
+      entitlementRedirect: "/planos",
+    }),
+    "/convites/aceitar/abc123",
+  );
+});

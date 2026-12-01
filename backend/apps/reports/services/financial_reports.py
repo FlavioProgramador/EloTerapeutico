@@ -53,7 +53,7 @@ def serialize_transaction(transaction: FinancialTransaction) -> dict[str, Any]:
     }
 
 
-def financial_report(user, params, organization=None) -> dict[str, Any]:
+def financial_report(user, params, organization=None, table_limit=None) -> dict[str, Any]:
     start, end = resolve_period(params)
     organization = resolve_report_organization(user=user, organization=organization)
     today = timezone.localdate()
@@ -207,7 +207,9 @@ def financial_report(user, params, organization=None) -> dict[str, Any]:
         )
     projected_total = (monthly_amount * Decimal("3")) + package_remaining
 
-    paginated = page_queryset(queryset.order_by("-created_at"), params)
+    paginated = page_queryset(
+        queryset.order_by("-created_at"), params, limit=table_limit
+    )
     return {
         "period": {"start_date": start.isoformat(), "end_date": end.isoformat()},
         "kpis": {

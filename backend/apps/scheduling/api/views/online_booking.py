@@ -1,0 +1,340 @@
+"""Agendamento online: configuração do terapeuta, pedidos da equipe e página pública."""
+
+from __future__ import annotations
+
+from django.core.exceptions import ValidationError as DjangoValidationError
+from django.shortcuts import get_object_or_404
+from django.utils import timezone
+from django.utils.dateparse import parse_date, parse_datetime
+from django.utils.decorators import method_decorator
+from django_ratelimit.decorators import ratelimit
+from rest_framework import mixins, serializers, status, viewsets
+from rest_framework.decorators import action
+from rest_framework.exceptions import ValidationError
+from rest_framework.permissions import AllowAny
+from rest_framework.response import Response
+from rest_framework.views import APIView
+
+from apps.core.ratelimit import client_ip_key
+from apps.organizations.models import Organization
+from apps.scheduling.api.v1.permissions import SchedulingAccessPermission
+from apps.scheduling.models import Appointment, OnlineBookingProfile, OnlineBookingRequest
+from apps.scheduling.services.online_booking import (
+    available_slots,
+    can_offer_booking,
+    confirm_request,
+    create_request,
+    decline_request,
+    profile_timezone,
+    public_profiles,
+    requests_visible_to,
+    save_profile,
+)
+
+
+def _django_errors(exc: DjangoValidationError) -> ValidationError:
+    if hasattr(exc, "message_dict"):
+        return ValidationError(exc.message_dict)
+    return ValidationError({"detail": " ".join(exc.messages)})
+
+
+# --- Configuração (terapeuta) ----------------------------------------------------
+
+
+class WindowSerializer(serializers.Serializer):
+    weekday = serializers.IntegerField(min_value=0, max_value=6)
+    start_time = serializers.TimeField()
+    end_time = serializers.TimeField()
+
+    def validate(self, attrs):
+        if attrs["end_time"] <= attrs["start_time"]:
+            raise ValidationError({"end_time": "O fim da faixa deve ser depois do início."})
+        return attrs
+
+
+class OnlineBookingProfileSerializer(serializers.ModelSerializer):
+    windows = WindowSerializer(many=True, required=False)
+
+    class Meta:
+        model = OnlineBookingProfile
+        fields = [
+            "public_id",
+            "is_enabled",
+            "confirmation_mode",
+            "session_minutes",
+            "buffer_minutes",
+            "min_notice_hours",
+            "max_days_ahead",
+            "offer_in_person",
+            "offer_online",
+            "intro",
+            "windows",
+        ]
+        read_only_fields = ["public_id"]
+
+    def validate_windows(self, windows):
+        by_day: dict[int, list] = {}
+        for window in sorted(windows, key=lambda item: (item["weekday"], item["start_time"])):
+            previous = by_day.setdefault(window["weekday"], [])
+            if previous and window["start_time"] < previous[-1]["end_time"]:
+                raise ValidationError("Há faixas sobrepostas no mesmo dia.")
+            previous.append(window)
+        return windows
+
+
+class OnlineBookingProfileView(APIView):
+    """GET/PUT da configuração do próprio usuário na organização ativa."""
+
+    permission_classes = [SchedulingAccessPermission]
+
+    def _payload(self, request, profile):
+        organization = request.organization
+        data = OnlineBookingProfileSerializer(profile).data if profile else {
+            **OnlineBookingProfileSerializer(OnlineBookingProfile()).data,
+            "public_id": None,
+            "windows": [],
+        }
+        data["can_offer"] = can_offer_booking(organization=organization, user=request.user)
+        data["public_path"] = f"/agendar/{organization.slug}"
+        return data
+
+    def get(self, request):
+        profile = (
+            OnlineBookingProfile.objects.filter(organization=request.organization, therapist=request.user)
+            .prefetch_related("windows")
+            .first()
+        )
+        return Response(self._payload(request, profile))
+
+    def put(self, request):
+        serializer = OnlineBookingProfileSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = dict(serializer.validated_data)
+        windows = data.pop("windows", [])
+        try:
+            profile = save_profile(
+                organization=request.organization, therapist=request.user, data=data, windows=windows
+            )
+        except DjangoValidationError as exc:
+            raise _django_errors(exc) from exc
+        return Response(self._payload(request, profile))
+
+
+# --- Pedidos (equipe) -------------------------------------------------------------
+
+
+class OnlineBookingRequestSerializer(serializers.ModelSerializer):
+    therapist_name = serializers.CharField(source="therapist.full_name", read_only=True)
+    modality_display = serializers.CharField(source="get_modality_display", read_only=True)
+    status_display = serializers.CharField(source="get_status_display", read_only=True)
+    is_known_patient = serializers.SerializerMethodField()
+
+    class Meta:
+        model = OnlineBookingRequest
+        fields = [
+            "id",
+            "therapist",
+            "therapist_name",
+            "start_time",
+            "end_time",
+            "modality",
+            "modality_display",
+            "full_name",
+            "email",
+            "phone",
+            "message",
+            "patient",
+            "is_known_patient",
+            "status",
+            "status_display",
+            "appointment",
+            "decline_reason",
+            "decided_at",
+            "created_at",
+        ]
+        read_only_fields = fields
+
+    def get_is_known_patient(self, booking) -> bool:
+        """Já era paciente? Antes da decisão, pelo cadastro encontrado; depois, pelo tipo da sessão criada."""
+
+        if booking.appointment_id is not None:
+            return booking.appointment.appointment_type != Appointment.AppointmentType.ASSESSMENT
+        return booking.patient_id is not None
+
+
+class DeclineSerializer(serializers.Serializer):
+    reason = serializers.CharField(max_length=300, required=False, allow_blank=True)
+
+
+class OnlineBookingRequestViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.GenericViewSet):
+    permission_classes = [SchedulingAccessPermission]
+    serializer_class = OnlineBookingRequestSerializer
+    pagination_class = None
+
+    def get_queryset(self):
+        queryset = requests_visible_to(
+            organization=self.request.organization,
+            membership=self.request.organization_membership,
+            user=self.request.user,
+        )
+        wanted = self.request.query_params.get("status")
+        if wanted in OnlineBookingRequest.Status.values:
+            queryset = queryset.filter(status=wanted)
+        return queryset[:200]
+
+    def get_object(self):
+        booking = get_object_or_404(
+            requests_visible_to(
+                organization=self.request.organization,
+                membership=self.request.organization_membership,
+                user=self.request.user,
+            ),
+            pk=self.kwargs["pk"],
+        )
+        self.check_object_permissions(self.request, booking)
+        return booking
+
+    @action(detail=True, methods=["post"])
+    def confirm(self, request, pk=None):
+        try:
+            booking = confirm_request(booking=self.get_object(), actor=request.user)
+        except DjangoValidationError as exc:
+            raise _django_errors(exc) from exc
+        return Response(self.get_serializer(booking).data)
+
+    @action(detail=True, methods=["post"])
+    def decline(self, request, pk=None):
+        serializer = DeclineSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        try:
+            booking = decline_request(
+                booking=self.get_object(), actor=request.user, reason=serializer.validated_data.get("reason", "")
+            )
+        except DjangoValidationError as exc:
+            raise _django_errors(exc) from exc
+        return Response(self.get_serializer(booking).data)
+
+
+# --- Página pública ---------------------------------------------------------------
+
+
+def _no_store(response: Response) -> Response:
+    response["Cache-Control"] = "no-store, private, max-age=0"
+    response["Referrer-Policy"] = "no-referrer"
+    return response
+
+
+def _organization(slug: str) -> Organization:
+    return get_object_or_404(Organization, slug=slug, status=Organization.Status.ACTIVE)
+
+
+def _profile(organization: Organization, public_id) -> OnlineBookingProfile:
+    profile = public_profiles(organization).filter(public_id=public_id).first()
+    if profile is None:
+        raise ValidationError({"detail": "Este profissional não está com agenda aberta."})
+    return profile
+
+
+@method_decorator(ratelimit(key=client_ip_key, rate="60/m", block=True, method="GET"), name="get")
+class PublicBookingContextView(APIView):
+    permission_classes = [AllowAny]
+    authentication_classes: list = []
+
+    def get(self, request, slug):
+        organization = _organization(slug)
+        therapists = [
+            {
+                "id": str(profile.public_id),
+                "name": profile.therapist.full_name,
+                "session_minutes": profile.session_minutes,
+                "modalities": profile.modalities,
+                "intro": profile.intro,
+                "requires_approval": profile.confirmation_mode == OnlineBookingProfile.ConfirmationMode.MANUAL,
+            }
+            for profile in public_profiles(organization)
+        ]
+        return _no_store(Response({"clinic_name": organization.name, "therapists": therapists}))
+
+
+@method_decorator(ratelimit(key=client_ip_key, rate="60/m", block=True, method="GET"), name="get")
+class PublicBookingSlotsView(APIView):
+    permission_classes = [AllowAny]
+    authentication_classes: list = []
+
+    def get(self, request, slug, public_id):
+        profile = _profile(_organization(slug), public_id)
+        start = parse_date(request.query_params.get("start", "") or "") or timezone.localdate()
+        tz = profile_timezone(profile)
+        days: dict[str, list[str]] = {}
+        for slot in available_slots(profile, start_date=start, days=7):
+            local = slot.start.astimezone(tz)
+            days.setdefault(local.date().isoformat(), []).append(local.isoformat())
+        return _no_store(Response({"start": start.isoformat(), "days": days}))
+
+
+class PublicBookingRequestSerializer(serializers.Serializer):
+    start = serializers.CharField()
+    modality = serializers.ChoiceField(choices=Appointment.Modality.choices)
+    full_name = serializers.CharField(min_length=3, max_length=160)
+    email = serializers.EmailField(max_length=254)
+    phone = serializers.CharField(min_length=10, max_length=20)
+    message = serializers.CharField(max_length=300, required=False, allow_blank=True)
+    consent = serializers.BooleanField()
+    # Armadilha para robôs: pessoas não veem este campo.
+    website = serializers.CharField(required=False, allow_blank=True)
+
+    def validate_start(self, value):
+        parsed = parse_datetime(value)
+        if parsed is None or parsed.tzinfo is None:
+            raise ValidationError("Horário inválido.")
+        return parsed
+
+    def validate_phone(self, value):
+        digits = "".join(ch for ch in value if ch.isdigit())
+        if not 10 <= len(digits) <= 13:
+            raise ValidationError("Informe um telefone com DDD.")
+        return value
+
+    def validate_consent(self, value):
+        if not value:
+            raise ValidationError("É preciso concordar com o uso dos dados para o agendamento.")
+        return value
+
+
+@method_decorator(ratelimit(key=client_ip_key, rate="5/m", block=True, method="POST"), name="post")
+@method_decorator(ratelimit(key=client_ip_key, rate="20/h", block=True, method="POST"), name="post")
+class PublicBookingRequestView(APIView):
+    permission_classes = [AllowAny]
+    authentication_classes: list = []
+
+    def post(self, request, slug, public_id):
+        profile = _profile(_organization(slug), public_id)
+        serializer = PublicBookingRequestSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+        if data.get("website"):
+            # Robô: responde como se tivesse dado certo, sem criar nada.
+            return _no_store(Response({"status": "pending"}, status=status.HTTP_201_CREATED))
+        try:
+            booking = create_request(
+                profile=profile,
+                start=data["start"],
+                modality=data["modality"],
+                full_name=data["full_name"],
+                email=data["email"],
+                phone=data["phone"],
+                message=data.get("message", ""),
+            )
+        except DjangoValidationError as exc:
+            raise _django_errors(exc) from exc
+        tz = profile_timezone(profile)
+        return _no_store(
+            Response(
+                {
+                    "status": booking.status,
+                    "start": booking.start_time.astimezone(tz).isoformat(),
+                    "therapist": profile.therapist.full_name,
+                },
+                status=status.HTTP_201_CREATED,
+            )
+        )

@@ -26,6 +26,8 @@ class FormTemplate(models.Model):
     fields_schema = models.JSONField(default=list, blank=True)
     is_system_template = models.BooleanField(default=True, db_index=True)
     is_active = models.BooleanField(default=True, db_index=True)
+    # Escala padronizada com pontuação automática (ex.: "phq9"); vazio para modelos comuns.
+    scale_key = models.CharField(max_length=16, blank=True, default="", db_index=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 

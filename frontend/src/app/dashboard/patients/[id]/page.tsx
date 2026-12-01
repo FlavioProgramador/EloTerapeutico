@@ -12,7 +12,7 @@ import {
   Trash2,
   UserRound,
 } from "lucide-react";
-import { useParams, useRouter } from "next/navigation";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 
 import { Badge, getPatientStatusVariant } from "@/components/ui/badge";
@@ -20,6 +20,7 @@ import { Button } from "@/components/ui/button";
 import { SensitiveValue } from "@/components/ui/sensitive-value";
 import { useAuth } from "@/contexts/auth";
 import { PatientFormDrawer } from "@/features/patients/components/patient-form-drawer";
+import { PatientRegistrationCard } from "@/features/patients/components/patient-registration-card";
 import {
   useDeletePatient,
   usePatient,
@@ -31,6 +32,7 @@ import {
   maskEmail,
   maskPhone,
 } from "@/lib/privacy/masks";
+import { useConfirm } from "@/components/ui/confirm-dialog";
 
 function Detail({ label, value }: { label: string; value?: ReactNode }) {
   return (
@@ -61,8 +63,10 @@ function addressLabel(value: unknown) {
 }
 
 export default function PatientDetailPage() {
+  const confirm = useConfirm();
   const params = useParams<{ id: string }>();
   const router = useRouter();
+  const searchParams = useSearchParams();
   const { user } = useAuth();
   const patientId = Number(params.id);
   const [editOpen, setEditOpen] = useState(false);
@@ -105,11 +109,14 @@ export default function PatientDetailPage() {
     ? new Date(patient.created_at).toLocaleDateString("pt-BR")
     : "Não informado";
 
-  const archive = () => {
+  const archive = async () => {
     if (
-      !window.confirm(
-        `Arquivar o cadastro de ${patient.full_name}? O histórico será preservado.`,
-      )
+      !(await confirm({
+        title: "Arquivar este cadastro?",
+        description: `${patient.full_name} sai da lista de pacientes ativos. O histórico e o prontuário são preservados.`,
+        confirmLabel: "Arquivar",
+        tone: "danger",
+      }))
     ) {
       return;
     }
@@ -255,6 +262,18 @@ export default function PatientDetailPage() {
           </div>
         </section>
       </div>
+
+      <PatientRegistrationCard
+        patient={{
+          id: patient.id,
+          name: patient.social_name || patient.full_name,
+          phone: patient.phone,
+          whatsapp: patient.whatsapp,
+          email: patient.email,
+        }}
+        canManage={canManage}
+        openReviewOnLoad={searchParams.get("cadastro") === "revisar"}
+      />
 
       <PatientFormDrawer
         open={editOpen}

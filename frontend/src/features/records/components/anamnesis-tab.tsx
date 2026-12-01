@@ -21,6 +21,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import type { AnamnesisWorkspace } from "../types";
+import { useConfirm } from "@/components/ui/confirm-dialog";
 
 interface AnamnesisTabProps {
   data?: AnamnesisWorkspace;
@@ -141,6 +142,7 @@ export function AnamnesisTab({
   onSave,
   onExport,
 }: AnamnesisTabProps) {
+  const confirm = useConfirm();
   const baseId = useId();
   const [selectedSectionId, setSelectedSectionId] = useState<string>(
     sections[0].id,
@@ -198,11 +200,17 @@ export function AnamnesisTab({
     setEditing(false);
   };
 
-  const selectSection = (sectionId: string) => {
+  const selectSection = async (sectionId: string) => {
     if (saving) return;
     if (
       dirty &&
-      !window.confirm("Descartar alterações não salvas desta seção?")
+      !(await confirm({
+        title: "Descartar as alterações desta seção?",
+        description: "Há alterações que ainda não foram salvas.",
+        confirmLabel: "Descartar",
+        cancelLabel: "Continuar editando",
+        tone: "danger",
+      }))
     ) {
       return;
     }
@@ -271,7 +279,7 @@ export function AnamnesisTab({
                       {completed}/{section.fields.length}
                     </small>
                   </span>
-                  <small className="mt-1 block truncate text-[10px] text-muted-foreground">
+                  <small className="mt-1 block truncate text-xs text-muted-foreground">
                     {sectionSummary(draft, section.fields)}
                   </small>
                 </span>
@@ -292,7 +300,7 @@ export function AnamnesisTab({
               <h3 className="text-xs font-bold text-foreground">
                 {selectedSection.title}
               </h3>
-              <p className="mt-1 text-[10px] text-muted-foreground">
+              <p className="mt-1 text-xs text-muted-foreground">
                 {selectedSection.description}
               </p>
             </div>
@@ -313,7 +321,7 @@ export function AnamnesisTab({
             {selectedSection.fields.map(([field, label]) => {
               const textareaId = `${baseId}-${field}`;
               return editing ? (
-                <div key={field} className="space-y-1.5 text-[10px] font-semibold text-muted-foreground">
+                <div key={field} className="space-y-1.5 text-xs font-semibold text-muted-foreground">
                   <label htmlFor={textareaId} className="block">
                     {label}
                   </label>
@@ -334,7 +342,7 @@ export function AnamnesisTab({
                   />
                 </div>
               ) : (
-                <div key={field} className="space-y-1.5 text-[10px] font-semibold text-muted-foreground">
+                <div key={field} className="space-y-1.5 text-xs font-semibold text-muted-foreground">
                   <span className="block">
                     {label}
                   </span>
@@ -348,7 +356,7 @@ export function AnamnesisTab({
 
           {editing && (
             <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-border px-4 py-3">
-              <span className="text-[10px] text-muted-foreground">
+              <span className="text-xs text-muted-foreground">
                 {dirty
                   ? "Existem alterações não salvas."
                   : "Nenhuma alteração pendente."}
@@ -374,11 +382,11 @@ export function AnamnesisTab({
       </div>
 
       <aside className="space-y-3 lg:sticky lg:top-4 lg:self-start">
-        <section className="rounded-xl border border-emerald-400/20 bg-gradient-to-b from-emerald-500/10 via-card to-card p-4">
+        <section className="rounded-2xl border border-border bg-card p-4">
           <h3 className="text-xs font-bold text-foreground">
             Resumo da anamnese
           </h3>
-          <p className="mt-1 text-[10px] text-muted-foreground">
+          <p className="mt-1 text-xs text-muted-foreground">
             Preenchimento geral
           </p>
 
@@ -398,7 +406,7 @@ export function AnamnesisTab({
             </div>
           </div>
 
-          <dl className="space-y-3 text-[10px]">
+          <dl className="space-y-3 text-xs">
             <div className="flex items-center justify-between gap-3">
               <dt className="text-muted-foreground">Status</dt>
               <dd className="rounded-full border border-emerald-400/20 bg-emerald-500/10 px-2 py-0.5 font-bold text-emerald-300">
@@ -445,15 +453,15 @@ export function AnamnesisTab({
           </div>
         </section>
 
-        <section className="rounded-xl border border-sky-400/15 bg-sky-500/5 p-4 text-[10px] text-muted-foreground">
+        <section className="rounded-xl border border-info/15 bg-info/5 p-4 text-xs text-muted-foreground">
           <div className="flex items-center gap-2 text-foreground">
-            <History className="h-4 w-4 text-sky-300" />
+            <History className="h-4 w-4 text-info" />
             <strong>Histórico de versões</strong>
           </div>
           <p className="mt-3 leading-4">
             {data?.version_count ?? 0} versão(ões) preservada(s) para auditoria.
           </p>
-          <div className="mt-3 flex items-center gap-2 border-t border-sky-400/10 pt-3">
+          <div className="mt-3 flex items-center gap-2 border-t border-info/10 pt-3">
             {data?.updated_at ? (
               <CheckCircle2 className="h-3.5 w-3.5 text-emerald-300" />
             ) : (

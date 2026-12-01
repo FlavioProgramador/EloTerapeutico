@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 
 import { api } from "@/lib/api";
+import { getPublicErrorMessage } from "@/lib/errors/public-error";
 import { telemedicineProfessionalService } from "../services/telemedicine.service";
 import type { TelemedicineDashboardRoom } from "../types";
 
@@ -35,6 +36,9 @@ function buildQuery(filters?: Record<string, unknown>) {
 export function useTelemedicineRooms(filters?: Record<string, unknown>) {
   return useQuery({
     queryKey: [...TELEMEDICINE_QUERY_KEY, filters],
+    // O painel acompanha o relógio: a sala abre, o prazo de entrada passa e a
+    // sala vira "Paciente não compareceu" sem a pessoa precisar recarregar.
+    refetchInterval: 60_000,
     queryFn: async () => {
       const query = buildQuery(filters);
       const response = await api.get<TelemedicinePage>(
@@ -42,6 +46,24 @@ export function useTelemedicineRooms(filters?: Record<string, unknown>) {
       );
       return response.data;
     },
+  });
+}
+
+export interface TelemedicineAvailability {
+  available: boolean;
+  reason: "server_disabled" | "provider_not_configured" | "organization_disabled" | "plan" | null;
+  message: string;
+}
+
+/** Se o atendimento online pode ser usado agora e, se não, por quê. */
+export function useTelemedicineAvailability() {
+  return useQuery({
+    queryKey: [...TELEMEDICINE_QUERY_KEY, "availability"],
+    queryFn: async () => {
+      const response = await api.get<TelemedicineAvailability>("scheduling/telemedicine/availability/");
+      return response.data;
+    },
+    staleTime: 60_000,
   });
 }
 
@@ -54,7 +76,7 @@ export function useCreateTelemedicineInvitation() {
       await queryClient.invalidateQueries({ queryKey: TELEMEDICINE_QUERY_KEY });
       toast.success("Convite criado e copiado.");
     },
-    onError: () => toast.error("Não foi possível criar o convite."),
+    onError: (error) => toast.error(getPublicErrorMessage(error, "Não foi possível criar o convite.")),
   });
 }
 
@@ -76,7 +98,7 @@ export function useSendTelemedicineInvitation() {
           : "Convite preparado para envio manual pelo WhatsApp.",
       );
     },
-    onError: () => toast.error("Não foi possível enviar o convite."),
+    onError: (error) => toast.error(getPublicErrorMessage(error, "Não foi possível enviar o convite.")),
   });
 }
 
@@ -88,6 +110,6 @@ export function useRevokeTelemedicineInvitation() {
       await queryClient.invalidateQueries({ queryKey: TELEMEDICINE_QUERY_KEY });
       toast.success("Convite revogado.");
     },
-    onError: () => toast.error("Não foi possível revogar o convite."),
+    onError: (error) => toast.error(getPublicErrorMessage(error, "Não foi possível revogar o convite.")),
   });
 }

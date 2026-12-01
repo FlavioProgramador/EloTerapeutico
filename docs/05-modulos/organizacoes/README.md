@@ -228,6 +228,14 @@ Riscos que exigem revisão transversal:
 - invalidação de cache do frontend;
 - tasks, relatórios, exportações e integrações no tenant correto.
 
+Telemedicina permanece indicada como indisponível enquanto não houver provedor real de vídeo configurado.
+
+## Convidados e acesso da equipe
+
+- Membros convidados (admin, terapeuta, recepção, financeiro, leitura) não assinam plano próprio. Quando a pessoa não tem assinatura válida, `get_entitlement` libera o acesso pela assinatura do proprietário da organização ativa, com o código `TEAM_ACCESS` e `onboarding_required=false`. Se a assinatura da clínica vencer, a equipe perde o acesso junto.
+- Cadastro de convidado: `POST /api/v1/auth/register/` aceita `invitation_token`. Com ele, o e-mail precisa ser o convidado e o convite precisa estar pendente. A conta é criada sem plano e sem CRP, o e-mail fica confirmado (a pessoa abriu o link enviado a ele), o convite é aceito na mesma transação e a resposta traz `next: "/dashboard"`.
+- A tela `/convites/aceitar/{token}` tem o cadastro embutido ("Criar conta"). O login com `?next=/convites/...` volta para o convite mesmo sem plano.
+- O frontend espelha a matriz de capacidades em `features/organizations/capabilities.ts`, só para esconder menus e consultas que o papel não pode usar. A autorização continua no backend.
 ## Limitações atuais
 
 - o domínio explícito existe, mas a migração de ownership não é presumida como concluída em todos os apps;

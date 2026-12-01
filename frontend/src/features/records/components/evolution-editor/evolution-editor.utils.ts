@@ -5,9 +5,9 @@ import type {
   EvolutionEditorFormState,
   EvolutionWithModalData,
 } from "./evolution-editor.types";
+import { fieldControlClass } from "@/lib/form-styles";
 
-export const evolutionFieldClass =
-  "h-10 w-full rounded-md border border-border bg-background px-3 text-sm text-foreground outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/15 disabled:cursor-not-allowed disabled:opacity-60";
+export const evolutionFieldClass = fieldControlClass;
 
 export function createEvolutionEditorForm(
   evolution?: EvolutionWithModalData | null,

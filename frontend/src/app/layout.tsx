@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { IBM_Plex_Mono, Outfit, Piazzolla, Work_Sans } from "next/font/google";
+import { IBM_Plex_Mono, Instrument_Serif, Inter_Tight } from "next/font/google";
 
 import { Providers } from "@/providers/providers";
 import "@livekit/components-styles";
@@ -7,28 +7,25 @@ import "./globals.css";
 import "./orange-theme.css";
 import "./legacy-typography.css";
 
-const outfit = Outfit({
+// Mesma família da landing: Inter Tight no texto, Instrument Serif itálica só em
+// destaques curtos e IBM Plex Mono em números alinhados.
+const interTight = Inter_Tight({
   subsets: ["latin"],
-  variable: "--font-outfit",
-  weight: ["300", "400", "500", "600", "700", "800"],
+  variable: "--font-ui",
+  weight: ["400", "500", "600", "700"],
 });
 
-const piazzolla = Piazzolla({
+const instrumentSerif = Instrument_Serif({
   subsets: ["latin"],
-  variable: "--font-display",
-  weight: ["600", "700"],
-});
-
-const workSans = Work_Sans({
-  subsets: ["latin"],
-  variable: "--font-body",
-  weight: ["400", "500", "700"],
+  variable: "--font-accent",
+  weight: "400",
+  style: "italic",
 });
 
 const ibmPlexMono = IBM_Plex_Mono({
   subsets: ["latin"],
-  variable: "--font-mono",
-  weight: ["400"],
+  variable: "--font-code",
+  weight: ["400", "500"],
 });
 
 export const metadata: Metadata = {
@@ -54,7 +51,7 @@ export default function RootLayout({
   return (
     <html
       lang="pt-BR"
-      className={`${outfit.variable} ${piazzolla.variable} ${workSans.variable} ${ibmPlexMono.variable} h-full antialiased`}
+      className={`${interTight.variable} ${instrumentSerif.variable} ${ibmPlexMono.variable} h-full antialiased`}
       suppressHydrationWarning
     >
       <body

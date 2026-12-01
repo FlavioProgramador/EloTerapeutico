@@ -6,7 +6,10 @@ from apps.reports.services.periods import resolve_period
 from apps.reports.services.tenant import resolve_report_organization
 
 
-def online_scheduling_report(user, params, organization=None) -> dict[str, Any]:
+def online_scheduling_report(
+    user, params, organization=None, table_limit=None
+) -> dict[str, Any]:
+    del table_limit  # sem tabela paginada enquanto o recurso está desligado
     start, end = resolve_period(params)
     resolve_report_organization(user=user, organization=organization)
     return {

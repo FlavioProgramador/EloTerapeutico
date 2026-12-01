@@ -13,6 +13,7 @@ import {
   type PatientFormData,
 } from "../schemas/patient.schemas";
 import { usePatient, usePatientProfessionals } from "./use-patients";
+import { useConfirm } from "@/components/ui/confirm-dialog";
 
 export function usePatientFormState(
   open: boolean,
@@ -20,6 +21,7 @@ export function usePatientFormState(
   pending: boolean,
   onClose: () => void,
 ) {
+  const confirm = useConfirm();
   const { user } = useAuth();
   const patientQuery = usePatient(open ? patientId : undefined);
   const professionalsQuery = usePatientProfessionals();
@@ -62,11 +64,17 @@ export function usePatientFormState(
     };
   }, [preview]);
 
-  const close = () => {
+  const close = async () => {
     if (pending) return;
     if (
       form.formState.isDirty &&
-      !window.confirm("Há alterações não salvas. Deseja fechar mesmo assim?")
+      !(await confirm({
+        title: "Descartar as alterações?",
+        description: "Há alterações que ainda não foram salvas.",
+        confirmLabel: "Descartar",
+        cancelLabel: "Continuar editando",
+        tone: "danger",
+      }))
     ) {
       return;
     }

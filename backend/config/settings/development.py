@@ -43,6 +43,12 @@ CORS_ALLOW_CREDENTIALS = False
 
 # Banco de dados local (Usa a DATABASE_URL definida no .env, com fallback para SQLite)
 DATABASES = {"default": env.db("DATABASE_URL", default="sqlite:///db.sqlite3")}  # noqa: F405
+if DATABASES["default"]["ENGINE"].endswith("sqlite3"):
+    # O processador de envios e o servidor gravam ao mesmo tempo: espera o
+    # bloqueio do SQLite em vez de falhar com "database is locked".
+    # IMMEDIATE: uma transação que lê e depois grava não consegue esperar o bloqueio
+    # (o SQLite recusa na hora); pegando o bloqueio de escrita no início, o timeout vale.
+    DATABASES["default"].setdefault("OPTIONS", {}).update({"timeout": 20, "transaction_mode": "IMMEDIATE"})
 
 # Redis é opcional fora do Docker; quando configurado, cache e Celery usam o mesmo serviço.
 _redis_url = env("REDIS_URL", default="")  # noqa: F405
@@ -54,8 +60,15 @@ if _redis_url:
         }
     }
 
-# E-mail – exibir no console em dev
-EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
+# E-mail em dev: por padrão só aparece no terminal do backend (nada é entregue).
+# Para receber de verdade, defina EMAIL_BACKEND=django.core.mail.backends.smtp.EmailBackend
+# e EMAIL_HOST, EMAIL_HOST_USER, EMAIL_HOST_PASSWORD no backend/.env.
+EMAIL_BACKEND = env(  # noqa: F405
+    "EMAIL_BACKEND", default="django.core.mail.backends.console.EmailBackend"
+)
+
+# PDF vazio quando o WeasyPrint não tem Pango (comum no Windows)
+PDF_ALLOW_DUMMY_FALLBACK = env.bool("PDF_ALLOW_DUMMY_FALLBACK", default=True)  # noqa: F405
 
 # Desabilitar rate limiting em dev
 RATELIMIT_ENABLE = False
@@ -93,3 +106,5 @@ LOGGING = {
         },
     },
 }
+
+API_DOCS_ENABLED = env.bool("API_DOCS_ENABLED", default=True)  # noqa: F405

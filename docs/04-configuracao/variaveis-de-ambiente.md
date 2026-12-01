@@ -34,6 +34,8 @@ Esta referência compara `.env.example`, `backend/.env.example`, `frontend/.env.
 | `CORS_ALLOWED_ORIGINS` | Backend | Sim em prod | Todos | `https://app.example.test` | Não | Origens CORS |
 | `CSRF_TRUSTED_ORIGINS` | Backend | Conforme topologia | Todos | `https://app.example.test` | Não | Origens confiáveis para CSRF |
 | `TRUST_PROXY_CLIENT_IP_HEADERS` | Backend | Não | Prod | `False` | Não | Confiar em headers de IP do proxy |
+| `BFF_PROXY_SECRET` | Backend e frontend | Recomendada em prod | Prod | `configure-segredo-distinto` | Sim | Autentica o IP do cliente repassado pelo BFF; mesmo valor nos dois serviços |
+| `PDF_ALLOW_DUMMY_FALLBACK` | Backend | Não | Dev/teste | `True` | Não | PDF vazio quando o WeasyPrint não tem Pango; produção força `False` |
 | `HEALTH_CHECK_STORAGE` | Backend | Não | Prod | `False` | Não | Incluir storage no readiness |
 | `PASSWORD_RESET_TIMEOUT` | Backend | Não | Todos | `900` | Não | Validade do reset em segundos |
 
@@ -121,6 +123,10 @@ Em produção, `SECRET_KEY`, `JWT_SECRET`, `FIELD_ENCRYPTION_KEY` e `ASAAS_WEBHO
 | --- | --- | --- | --- | --- | ---: | --- |
 | `BACKEND_API_URL` | Servidor Next.js | Sim | Todos | `http://backend:8000/api/v1/` | Pode conter rede interna | URL server-side do backend |
 | `NEXT_PUBLIC_API_URL` | Browser/frontend | Sim | Dev | `http://localhost:8000/api/v1/` | Não pode ser | Fallback público |
+| `BFF_CLIENT_IP_HEADER` | BFF | Recomendada em prod | Prod | `x-azure-clientip` | Não | Cabeçalho que a hospedagem preenche com o IP do navegador |
+| `BFF_CLIENT_IP_HOPS` | BFF | Não | Prod | `1` | Não | Posição, contada da direita, em listas como `x-forwarded-for` |
+| `BFF_MAX_BODY_BYTES` | BFF | Não | Todos | `1048576` | Não | Teto de corpo para JSON e formulários (413 acima disso) |
+| `BFF_MAX_UPLOAD_BYTES` | BFF | Não | Todos | `12582912` | Não | Teto de corpo para `multipart/form-data` |
 | `AUTH_ACCESS_COOKIE_MAX_AGE` | BFF | Não | Todos | `1800` | Não | Expiração do cookie access |
 | `AUTH_REFRESH_COOKIE_MAX_AGE` | BFF | Não | Todos | `604800` | Não | Expiração do cookie refresh |
 | `LIVEKIT_URL` | Frontend/telemedicina | Condicional | Dev/prod | `wss://livekit.example.test` | Não | Endpoint WebSocket LiveKit |
@@ -137,6 +143,8 @@ Variáveis `NEXT_PUBLIC_*` entram no bundle. Nunca use esse prefixo para tokens,
 | `LIVEKIT_API_KEY` | Quando ativa | vazio | Sim | Credencial LiveKit |
 | `LIVEKIT_API_SECRET` | Quando ativa | vazio | Sim | Segredo LiveKit |
 | `TELEMEDICINE_REQUIRE_E2EE` | Não | `True` | Não | Exigir E2EE |
+| `TELEMEDICINE_LATE_ENTRY_MINUTES` | Não | `15` | Não | Prazo para o paciente entrar depois do horário; depois disso a sala marca falta |
+| `CALENDAR_IMPORT_INTERVAL_SECONDS` | Não | `1800` | Não | Atualização dos horários ocupados das agendas pessoais (links iCal) |
 | `TELEMEDICINE_JOIN_BEFORE_MINUTES` | Não | `15` | Não | Entrada antes do horário |
 | `TELEMEDICINE_JOIN_AFTER_MINUTES` | Não | `30` | Não | Entrada após o horário |
 | `TELEMEDICINE_PROVIDER_TOKEN_TTL_SECONDS` | Não | `300` | Não | TTL do token do provider |
@@ -190,6 +198,41 @@ Configurações por organização podem substituir valores globais conforme o fl
 | `BILLING_CHECKOUT_EXPIRATION_MINUTES` | Não | `30` | Não | Validade do checkout |
 
 Produção rejeita `ASAAS_BASE_URL` de sandbox.
+
+## Login social (Google e Microsoft)
+
+| Variável | Obrigatória | Default | Sensível | Finalidade |
+| --- | --- | --- | ---: | --- |
+| `GOOGLE_OAUTH_CLIENT_ID` | Para login com Google | vazio | Não | Client ID do app OAuth do Google |
+| `GOOGLE_OAUTH_CLIENT_SECRET` | Para login com Google | vazio | Sim | Segredo do app OAuth do Google |
+| `MICROSOFT_OAUTH_CLIENT_ID` | Para login com Microsoft | vazio | Não | Client ID do app no Entra ID |
+| `MICROSOFT_OAUTH_CLIENT_SECRET` | Para login com Microsoft | vazio | Sim | Segredo do app no Entra ID |
+| `MICROSOFT_OAUTH_TENANT` | Não | `common` | Não | Tenant aceito no login Microsoft |
+
+URL de retorno a cadastrar no provedor: `{FRONTEND_URL}/api/auth/oauth/<google|microsoft>/callback`. Vazio desliga o botão correspondente.
+
+## Lia (assistente de IA)
+
+| Variável | Obrigatória | Default | Sensível | Finalidade |
+| --- | --- | --- | ---: | --- |
+| `ASSISTANT_PROVIDER` | Para ativar | vazio | Não | Provedor do modelo (`groq`, `gemini`, `openrouter`) |
+| `ASSISTANT_API_KEY` | Para ativar | vazio | Sim | Chave do provedor |
+| `ASSISTANT_MODEL` | Não | do provedor | Não | Modelo principal |
+| `ASSISTANT_FALLBACK_MODELS` | Não | vazio | Não | Modelos reserva, separados por vírgula |
+| `ASSISTANT_REQUIRE_PLAN_FEATURE` | Não | `True` | Não | Exige plano com a Lia |
+| `ASSISTANT_TOOLS_ENABLED` | Não | `True` | Não | Consultas sob demanda e ações com confirmação |
+| `ASSISTANT_STREAMING` | Não | `True` | Não | Resposta em tempo real |
+
+## Pagamento online (Mercado Pago)
+
+| Variável | Obrigatória | Default | Sensível | Finalidade |
+| --- | --- | --- | ---: | --- |
+| `BACKEND_PUBLIC_URL` | Para webhook | vazio | Não | Endereço público HTTPS do backend, usado na URL do webhook e na `notification_url` |
+| `ONLINE_PAYMENTS_RECONCILE_INTERVAL_SECONDS` | Não | `60` | Não | Conferência dos pagamentos em aberto |
+| `ONLINE_PAYMENTS_REVERSALS_INTERVAL_SECONDS` | Não | `21600` | Não | Conferência de estornos e contestações |
+| `RECURRING_BILLING_INTERVAL_SECONDS` | Não | `21600` | Não | Rotina que cria as cobranças das mensalidades e manda o link |
+
+O Access Token de cada organização fica no banco, criptografado, e não em variável de ambiente. Veja [Pagamento online](../05-modulos/financeiro/pagamento-online.md).
 
 ## E-mail
 

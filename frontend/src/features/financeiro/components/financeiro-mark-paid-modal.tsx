@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Modal } from "@/components/ui/modal";
 import type { FinancialPaymentMethod, FinancialTransaction } from "@/types";
+import { todayISO } from "@/lib/utils";
 
 interface Props {
   transaction: FinancialTransaction | null;
@@ -34,7 +35,7 @@ export function FinanceiroMarkPaidModal({
 
   useEffect(() => {
     if (transaction) {
-      setPaidAt(new Date().toISOString().slice(0, 10)); // Default: today
+      setPaidAt(todayISO()); // Default: today
       setPaymentMethod(transaction.payment_method || "uninformed");
     }
   }, [transaction]);

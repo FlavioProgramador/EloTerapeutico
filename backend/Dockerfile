@@ -8,7 +8,6 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 RUN apk upgrade --no-cache \
     && apk add --no-cache --virtual .build-deps \
         build-base \
-        python3-dev \
         libpq-dev \
         cairo-dev \
         gdk-pixbuf-dev \
@@ -28,8 +27,17 @@ RUN apk upgrade --no-cache \
         harfbuzz \
         fribidi \
         fontconfig \
+        font-dejavu \
         libffi \
         openssl
+
+# Usuário sem privilégios para rodar a aplicação. UID 1000 por padrão para
+# coincidir com o usuário comum do host quando o código é montado por volume
+# no docker-compose de desenvolvimento.
+ARG APP_UID=1000
+ARG APP_GID=1000
+RUN addgroup -S -g "${APP_GID}" app \
+    && adduser -S -D -u "${APP_UID}" -G app -h /app -s /sbin/nologin app
 
 WORKDIR /app
 
@@ -45,7 +53,12 @@ RUN python -m pip install --upgrade pip "setuptools>=78.1.1" \
     # antigo que ele carrega embutido (alerta da varredura). Dev mantém o pip.
     && if [ "${REQUIREMENTS_FILE}" = "requirements-prod.txt" ]; then python -m pip uninstall -y pip; fi
 
-COPY . .
+COPY --chown=app:app . .
+
+# Pastas que a aplicação grava (collectstatic e mídia local de desenvolvimento).
+RUN mkdir -p /app/staticfiles /app/media && chown -R app:app /app/staticfiles /app/media
+
+USER app
 
 EXPOSE 8000
 

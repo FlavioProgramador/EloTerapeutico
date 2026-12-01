@@ -2,6 +2,9 @@
 
 import { useCallback, useState } from "react";
 import { ShieldCheck, Video } from "lucide-react";
+import { toast } from "sonner";
+
+import { getPublicErrorMessage } from "@/lib/errors/public-error";
 
 import { telemedicineProfessionalService } from "../services/telemedicine.service";
 import type {
@@ -46,11 +49,7 @@ export function ProfessionalTelemedicineFlow({
         setCredentials(issued);
         setStep("session");
       } catch (reason: unknown) {
-        fail(
-          reason instanceof Error
-            ? reason.message
-            : "Não foi possível iniciar o atendimento.",
-        );
+        fail(getPublicErrorMessage(reason, "Não foi possível iniciar o atendimento."));
       } finally {
         setJoining(false);
       }
@@ -66,6 +65,16 @@ export function ProfessionalTelemedicineFlow({
 
   const finish = useCallback(async () => {
     await telemedicineProfessionalService.finish(roomId);
+  }, [roomId]);
+
+  const copyLink = useCallback(async () => {
+    try {
+      const response = await telemedicineProfessionalService.createInvitation(roomId);
+      await navigator.clipboard.writeText(response.invitation_url);
+      toast.success("Link copiado com sucesso!");
+    } catch (reason: unknown) {
+      toast.error(getPublicErrorMessage(reason, "Não foi possível gerar ou copiar o link do atendimento."));
+    }
   }, [roomId]);
 
   return (
@@ -92,7 +101,6 @@ export function ProfessionalTelemedicineFlow({
             role="professional"
             joining={joining}
             onJoin={join}
-            onError={fail}
           />
         ) : null}
         {step === "session" && credentials && choices ? (
@@ -102,10 +110,13 @@ export function ProfessionalTelemedicineFlow({
             onDisconnected={disconnect}
             onError={fail}
             onFinish={finish}
+            onCopyLink={copyLink}
           />
         ) : null}
-        {step === "ended" ? <TelemedicineEndedState /> : null}
-        {step === "error" ? <TelemedicineErrorState message={error} /> : null}
+        {step === "ended" ? <TelemedicineEndedState onRejoin={() => setStep("prejoin")} /> : null}
+        {step === "error" ? (
+          <TelemedicineErrorState message={error} onRetry={() => setStep("prejoin")} />
+        ) : null}
       </section>
     </main>
   );

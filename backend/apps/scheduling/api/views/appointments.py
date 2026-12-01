@@ -9,6 +9,7 @@ from rest_framework.response import Response
 from apps.audit.integrations import AuditLogMixin
 from apps.audit.models import AuditLog
 from apps.audit.services import log_access
+from apps.core.public_errors import public_message
 from apps.scheduling.api.v1.filters import AppointmentFilter
 from apps.scheduling.api.v1.serializers import (
     AppointmentCreateSerializer,
@@ -24,6 +25,7 @@ from apps.scheduling.selectors import appointment_queryset
 from apps.scheduling.selectors.users import get_accessible_therapist
 from apps.scheduling.services import (
     cancel_appointment_for_deletion,
+    cancel_appointment_scope,
     update_appointment_status,
 )
 from apps.scheduling.services.exports import build_appointments_csv
@@ -32,7 +34,7 @@ from .base import ScopedAgendaMixin
 
 
 def _validation_detail(exc: DjangoValidationError):
-    return getattr(exc, "message_dict", None) or getattr(exc, "messages", [str(exc)])
+    return getattr(exc, "message_dict", None) or getattr(exc, "messages", [public_message(exc)])
 
 
 class AppointmentViewSet(AuditLogMixin, ScopedAgendaMixin, viewsets.ModelViewSet):
@@ -42,9 +44,7 @@ class AppointmentViewSet(AuditLogMixin, ScopedAgendaMixin, viewsets.ModelViewSet
 
     def get_queryset(self):
         include_details = self.action not in ["list", "today", "export"]
-        return self.scope_queryset(
-            appointment_queryset(include_details=include_details)
-        )
+        return self.scope_queryset(appointment_queryset(include_details=include_details))
 
     def get_serializer_class(self):
         if self.action == "create":
@@ -75,7 +75,7 @@ class AppointmentViewSet(AuditLogMixin, ScopedAgendaMixin, viewsets.ModelViewSet
                 appointment=appointment,
             )
         except CompletedAppointmentDeletionError as exc:
-            return Response({"detail": str(exc)}, status=status.HTTP_409_CONFLICT)
+            return Response({"detail": public_message(exc)}, status=status.HTTP_409_CONFLICT)
         log_access(
             request,
             AuditLog.Action.DELETE,
@@ -101,10 +101,35 @@ class AppointmentViewSet(AuditLogMixin, ScopedAgendaMixin, viewsets.ModelViewSet
 
     @action(detail=True, methods=["post"])
     def cancel(self, request, pk=None):
-        return self._transition(
+        scope = request.data.get("scope") or "occurrence"
+        if scope == "occurrence":
+            return self._transition(
+                request,
+                Appointment.Status.CANCELLED,
+                cancellation_reason=request.data.get("cancellation_reason", ""),
+            )
+        appointment = self.get_object()
+        try:
+            cancelled = cancel_appointment_scope(
+                actor=request.user,
+                appointment=appointment,
+                scope=scope,
+                cancellation_reason=str(request.data.get("cancellation_reason", "")),
+            )
+        except DjangoValidationError as exc:
+            raise DRFValidationError(_validation_detail(exc)) from exc
+        log_access(
             request,
-            Appointment.Status.CANCELLED,
-            cancellation_reason=request.data.get("cancellation_reason", ""),
+            AuditLog.Action.UPDATE,
+            appointment,
+            f"Série cancelada ({scope}): {len(cancelled)} sessões",
+        )
+        appointment.refresh_from_db()
+        return Response(
+            {
+                **AppointmentDetailSerializer(appointment, context={"request": request}).data,
+                "cancelled_count": len(cancelled),
+            }
         )
 
     @action(detail=True, methods=["post"])

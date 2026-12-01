@@ -1,0 +1,62 @@
+# Portal do paciente
+
+Em `/portal`, o paciente vê num só lugar:
+
+- as próximas sessões;
+- as cobranças em aberto;
+- os formulários a responder;
+- os documentos que a clínica enviou.
+
+Não há senha: a entrada é por link mágico enviado ao e-mail do cadastro.
+
+## Entrada
+
+1. O paciente informa o e-mail em `/portal`.
+2. A resposta é sempre a mesma, exista ou não o cadastro, para não revelar quem é paciente.
+3. Para cada cadastro com aquele e-mail (até 5, um por clínica), o sistema envia um link `/portal/entrar?token=...`.
+4. O link vale **20 minutos** e funciona **uma vez**. Ao abri-lo, a página troca o link por uma sessão de **12 horas** e tira o token da URL.
+5. "Sair" encerra a sessão no servidor.
+
+Os tokens (`PatientPortalAccess`) ficam no banco só como hash SHA-256. Uma sessão é de um cadastro, ou seja, de um paciente numa organização, e só enxerga os dados dele.
+
+## Sessão no navegador
+
+- A sessão fica num cookie **httpOnly**, `elo_portal` (SameSite=Lax, Secure em produção). O JavaScript da página não tem acesso a ele.
+- As rotas do Next em `/api/portal/*` conferem a origem e repassam o token ao Django no cabeçalho `X-Portal-Session`.
+- O portal não usa os cookies, o CSRF nem o JWT da equipe.
+
+## O que aparece
+
+| Seção | Regra |
+|---|---|
+| Próximas sessões | Agendadas ou confirmadas, dos próximos 90 dias |
+| Cobranças em aberto | Receitas pendentes ou parciais do paciente. O botão "Pagar" só aparece com o Mercado Pago conectado |
+| Formulários | Rascunhos que a clínica **já enviou** ao paciente (com link de acesso emitido) |
+| Documentos | Documentos concluídos que a clínica **já enviou** ao paciente |
+
+Nada que a clínica não tenha mandado aparece no portal.
+
+## Ações
+
+Cada ação pede ao backend um link público do tipo que a clínica já usa. O backend só emite o link depois de confirmar que o item é do paciente da sessão.
+
+| Ação | Link |
+|---|---|
+| Confirmar ou remarcar | `confirm_appointment`: página de resposta da sessão |
+| Pagar | `payment`: página do pagamento online |
+| Responder formulário | `form_access` |
+| Baixar documento | `document_access` (vale 1 hora) |
+
+A página do portal só navega para caminhos `/comunicacoes/acao/...` do próprio site.
+
+## API (pública, com limite por IP)
+
+| Método | Rota | Limite |
+|---|---|---|
+| POST | `/api/v1/public/communications/portal/request-link/` | 5/min e 30/h por IP; 3 a cada 15 min por e-mail |
+| POST | `/api/v1/public/communications/portal/exchange/` | 10/min |
+| GET | `/api/v1/public/communications/portal/me/` | 60/min |
+| POST | `/api/v1/public/communications/portal/action/` | 30/min |
+| POST | `/api/v1/public/communications/portal/logout/` | — |
+
+O link de entrada é enviado pelo canal de e-mail da organização. Sem o canal ativo, nenhum e-mail sai e o paciente não consegue entrar.

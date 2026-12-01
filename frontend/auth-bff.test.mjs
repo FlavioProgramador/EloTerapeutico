@@ -31,6 +31,8 @@ test("proxy genérico bloqueia endpoints que retornam ou revogam tokens", () => 
   assert.equal(isBlockedAuthProxyPath("/auth/logout/"), true);
   assert.equal(isBlockedAuthProxyPath("auth/logout-all"), true);
   assert.equal(isBlockedAuthProxyPath("auth/token/refresh"), true);
+  assert.equal(isBlockedAuthProxyPath("auth/oauth/link"), true);
+  assert.equal(isBlockedAuthProxyPath("/auth/oauth/google/callback/"), true);
   assert.equal(isBlockedAuthProxyPath("auth/me"), false);
   assert.equal(isBlockedAuthProxyPath("patients"), false);
 });
@@ -57,7 +59,7 @@ test("BFF não encaminha headers hop-by-hop", async () => {
   assert.equal(source.includes('"transfer-encoding",'), false);
 });
 
-test("proxy não usa papel controlado pelo navegador", async () => {
+test("proxy de navegação não usa papel controlado pelo navegador", async () => {
   const source = await readFile("./src/proxy.ts", "utf8");
   assert.equal(source.includes("auth_role"), false);
   assert.equal(source.includes("role ==="), false);

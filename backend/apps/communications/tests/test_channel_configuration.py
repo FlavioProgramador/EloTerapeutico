@@ -124,13 +124,14 @@ def test_default_email_can_be_validated_and_tested(authenticated_client, therapi
 
     test_message = authenticated_client.post(
         "/api/v1/communications/channels/email/test/",
-        {"destination": "delivery@example.test"},
+        {},
         format="json",
     )
     assert test_message.status_code == 202
     assert test_message.data["test"]["success"] is True
     assert len(mail.outbox) == 1
-    assert mail.outbox[0].to == ["delivery@example.test"]
+    # O teste vai sempre para o e-mail da própria conta.
+    assert mail.outbox[0].to == [therapist.email]
 
 
 @pytest.mark.django_db

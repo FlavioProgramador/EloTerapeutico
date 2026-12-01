@@ -162,7 +162,6 @@ export function PatientTelemedicineFlow() {
             role="patient"
             joining={submitting}
             onJoin={handleJoin}
-            onError={fail}
           />
         ) : null}
         {step === "session" && credentials && choices ? (
@@ -174,7 +173,12 @@ export function PatientTelemedicineFlow() {
           />
         ) : null}
         {step === "ended" ? <TelemedicineEndedState /> : null}
-        {step === "error" ? <TelemedicineErrorState message={error} /> : null}
+        {step === "error" ? (
+          <TelemedicineErrorState
+            message={error}
+            hint="Solicite um novo convite ao profissional quando necessário."
+          />
+        ) : null}
       </section>
     </main>
   );

@@ -27,8 +27,12 @@ def eligible_appointments_for_charge(
 def unbilled_appointments_for(*, actor, organization=None, membership=None):
     if not actor or actor.is_anonymous:
         return Appointment.objects.none()
+    # Mesmos status aceitos por ``eligible_appointments_for_charge``: sessões
+    # confirmadas e, principalmente, as já realizadas.
     queryset = (
-        Appointment.objects.filter(status=Appointment.Status.CONFIRMED)
+        Appointment.objects.filter(
+            status__in=[Appointment.Status.CONFIRMED, Appointment.Status.COMPLETED]
+        )
         .exclude(financial_transactions__isnull=False)
         .select_related("organization", "patient", "therapist")
         .order_by("-start_time")

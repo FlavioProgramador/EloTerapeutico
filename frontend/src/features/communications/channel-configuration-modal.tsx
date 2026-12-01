@@ -41,6 +41,9 @@ import type {
   CommunicationChannelConfig,
   UpdateChannelConfigurationPayload,
 } from "./types";
+import { useConfirm } from "@/components/ui/confirm-dialog";
+import { fieldControlClass, fieldTextareaClass } from "@/lib/form-styles";
+import { providerSetupGuide, testDestinationLabel } from "./channel-setup-guide";
 
 const steps = [
   "Provedor",
@@ -95,13 +98,29 @@ function fieldAutoComplete(field: ChannelConfigurationField): string {
   return "off";
 }
 
+/** Atalhos de SMTP: preenchem servidor, porta e segurança. */
+const SMTP_PRESETS = [
+  { id: "sendpulse", label: "SendPulse", host: "smtp-pulse.com", port: 587, security: "tls" },
+  { id: "brevo", label: "Brevo", host: "smtp-relay.brevo.com", port: 587, security: "tls" },
+  { id: "gmail", label: "Gmail", host: "smtp.gmail.com", port: 587, security: "tls" },
+  { id: "outlook", label: "Outlook / Hotmail", host: "smtp-mail.outlook.com", port: 587, security: "tls" },
+  { id: "office365", label: "Microsoft 365", host: "smtp.office365.com", port: 587, security: "tls" },
+  { id: "yahoo", label: "Yahoo", host: "smtp.mail.yahoo.com", port: 465, security: "ssl" },
+  { id: "zoho", label: "Zoho", host: "smtp.zoho.com", port: 587, security: "tls" },
+  { id: "hostinger", label: "Hostinger", host: "smtp.hostinger.com", port: 465, security: "ssl" },
+] as const;
+
 export function ChannelConfigurationModal({
   channel,
   onClose,
+  emailSimulated = false,
 }: {
   channel: CommunicationChannelConfig;
   onClose: () => void;
+  /** O e-mail da plataforma está em modo de teste neste servidor. */
+  emailSimulated?: boolean;
 }) {
+  const confirm = useConfirm();
   const panelRef = useRef<HTMLDivElement>(null);
   const [currentChannel, setCurrentChannel] = useState(channel);
   const availableProviders = currentChannel.available_providers ?? [];
@@ -113,7 +132,6 @@ export function ChannelConfigurationModal({
     Record<string, string | number | boolean>
   >(() => initialMetadata(currentChannel, initialProvider));
   const [secrets, setSecrets] = useState<Record<string, string>>({});
-  const [testDestination, setTestDestination] = useState("");
   const [manualTestUrl, setManualTestUrl] = useState<string | null>(null);
   const updateChannel = useUpdateCommunicationChannel();
   const testConnection = useTestCommunicationChannelConnection();
@@ -199,7 +217,23 @@ export function ChannelConfigurationModal({
       setSecrets((current) => ({ ...current, [field.name]: String(value) }));
       return;
     }
-    setMetadata((current) => ({ ...current, [field.name]: value }));
+    setMetadata((current) => {
+      const next = { ...current, [field.name]: value };
+      // TLS e SSL não podem ficar ligados juntos: ligar um desliga o outro.
+      if (field.name === "use_tls" && value === true) next.use_ssl = false;
+      if (field.name === "use_ssl" && value === true) next.use_tls = false;
+      return next;
+    });
+  }
+
+  function applySmtpPreset(preset: (typeof SMTP_PRESETS)[number]) {
+    setMetadata((current) => ({
+      ...current,
+      host: preset.host,
+      port: preset.port,
+      use_tls: preset.security === "tls",
+      use_ssl: preset.security === "ssl",
+    }));
   }
 
   async function save(saveAsDraft: boolean, showToast = true) {
@@ -213,9 +247,11 @@ export function ChannelConfigurationModal({
     const confirmed =
       !providerChanged ||
       !currentChannel.is_active ||
-      window.confirm(
-        "Trocar o provedor desativará o canal atual. Deseja continuar?",
-      );
+      (await confirm({
+        title: "Trocar o provedor?",
+        description: "O canal atual será desativado até a nova configuração ser validada.",
+        confirmLabel: "Trocar provedor",
+      }));
     if (!confirmed) return null;
 
     const payload: UpdateChannelConfigurationPayload = {
@@ -283,11 +319,17 @@ export function ChannelConfigurationModal({
     try {
       const result = await sendTest.mutateAsync({
         channel: currentChannel.channel,
-        destination: testDestination || undefined,
       });
       setCurrentChannel(result.channel);
       const manualUrl = result.test.metadata.manual_url;
       setManualTestUrl(manualUrl || null);
+      if (result.test.metadata.simulated) {
+        toast.warning(
+          "Teste simulado: o e-mail apareceu só no terminal do servidor e nada foi entregue. Para envio real, use um SMTP próprio ou configure o e-mail do servidor.",
+          { duration: 9000 },
+        );
+        return;
+      }
       toast.success(
         manualUrl
           ? "Link de teste preparado. O envio continua manual."
@@ -322,9 +364,12 @@ export function ChannelConfigurationModal({
 
   async function handleRemove() {
     if (
-      !window.confirm(
-        "Remover esta configuração? As credenciais armazenadas serão apagadas.",
-      )
+      !(await confirm({
+        title: "Remover esta configuração?",
+        description: "As credenciais guardadas serão apagadas.",
+        confirmLabel: "Remover",
+        tone: "danger",
+      }))
     ) {
       return;
     }
@@ -347,22 +392,25 @@ export function ChannelConfigurationModal({
       : (metadata[field.name] ?? field.default ?? "");
     const fieldId = `channel-field-${field.name}`;
     const hintId = configuredSecret ? `${fieldId}-configured` : undefined;
-    const commonClass =
-      "h-11 w-full rounded-lg border border-input bg-background px-3 text-base text-foreground outline-none transition focus:border-primary focus:ring-4 focus:ring-primary-soft";
+    const commonClass = fieldControlClass;
 
     return (
       <div key={field.name} className="grid gap-2">
         <label
           htmlFor={fieldId}
-          className="text-xs font-semibold text-foreground"
+          className="flex items-baseline gap-0.5 text-sm font-medium text-foreground"
         >
           {field.label}
-          {field.required && <span className="ml-1 text-danger">*</span>}
+          {field.required && (
+            <span aria-hidden="true" className="text-primary">
+              *
+            </span>
+          )}
         </label>
         {field.kind === "boolean" ? (
           <label
             htmlFor={fieldId}
-            className="flex h-11 items-center gap-3 rounded-lg border border-input bg-background px-3"
+            className={cn(fieldControlClass, "flex cursor-pointer items-center gap-3")}
           >
             <input
               id={fieldId}
@@ -378,7 +426,7 @@ export function ChannelConfigurationModal({
         ) : field.kind === "textarea" ? (
           <textarea
             id={fieldId}
-            className="min-h-28 rounded-lg border border-input bg-background p-3 text-base font-normal text-foreground outline-none transition focus:border-primary focus:ring-4 focus:ring-primary-soft"
+            className={cn(fieldTextareaClass, "min-h-28")}
             value={String(currentValue)}
             disabled={field.read_only || pending}
             placeholder={field.placeholder}
@@ -420,6 +468,9 @@ export function ChannelConfigurationModal({
               )
             }
           />
+        )}
+        {field.help && !configuredSecret && (
+          <span className="text-xs font-normal text-muted-foreground">{field.help}</span>
         )}
         {configuredSecret && (
           <span id={hintId} className="text-xs font-normal text-success">
@@ -557,6 +608,12 @@ export function ChannelConfigurationModal({
                     <p className="mt-2 text-xs text-muted-foreground">
                       {item.description}
                     </p>
+                    {emailSimulated && item.id === "django_email" && (
+                      <p className="mt-2 rounded-lg bg-warning-soft px-2.5 py-1.5 text-xs text-warning">
+                        Neste servidor o e-mail da plataforma está em modo de teste: nada é entregue. Para
+                        enviar de verdade, escolha SMTP personalizado.
+                      </p>
+                    )}
                   </button>
                 ))}
                 {availableProviders.length === 0 && (
@@ -569,6 +626,7 @@ export function ChannelConfigurationModal({
                   </div>
                 )}
               </div>
+              {provider && <SetupGuide providerId={provider.id} />}
               {provider && (
                 <div className="mt-5 rounded-xl border border-primary/20 bg-primary/5 p-4 text-xs text-muted-foreground">
                   <ShieldCheck
@@ -588,6 +646,32 @@ export function ChannelConfigurationModal({
                 Campos de credenciais vazios preservam o valor protegido já
                 configurado.
               </p>
+              {providerId === "smtp" && (
+                <div className="mt-4 grid gap-2">
+                  <span className="text-xs font-medium text-muted-foreground">
+                    Seu e-mail é de qual provedor? Preenchemos servidor, porta e segurança.
+                  </span>
+                  <div className="flex flex-wrap gap-1.5" role="group" aria-label="Atalhos de provedor SMTP">
+                    {SMTP_PRESETS.map((preset) => (
+                      <button
+                        key={preset.id}
+                        type="button"
+                        disabled={pending}
+                        onClick={() => applySmtpPreset(preset)}
+                        aria-pressed={metadata.host === preset.host}
+                        className={cn(
+                          "rounded-full border px-3 py-1.5 text-[12.5px] transition",
+                          metadata.host === preset.host
+                            ? "border-primary bg-primary-soft text-foreground"
+                            : "border-border bg-card text-muted-foreground hover:text-foreground",
+                        )}
+                      >
+                        {preset.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
               <div className="mt-5 grid gap-4 sm:grid-cols-2">
                 {technicalFields.map(renderField)}
                 {credentialFields.map(renderField)}
@@ -675,21 +759,13 @@ export function ChannelConfigurationModal({
                   </Button>
                 </div>
               </div>
-              <label
-                htmlFor="communication-test-destination"
-                className="mt-5 grid gap-2 text-xs font-semibold"
-              >
-                Destino da mensagem de teste
-              </label>
-              <input
-                id="communication-test-destination"
-                className="mt-2 h-11 w-full rounded-lg border border-input bg-background px-3 text-base font-normal text-foreground outline-none transition focus:border-primary focus:ring-4 focus:ring-primary-soft"
-                value={testDestination}
-                disabled={pending}
-                autoComplete="off"
-                onChange={(event) => setTestDestination(event.target.value)}
-                placeholder="Vazio usa seu contato cadastrado"
-              />
+              <p className="mt-5 text-xs text-muted-foreground">
+                A mensagem de teste vai para{" "}
+                <b className="text-foreground">
+                  {testDestinationLabel(currentChannel.channel)}
+                </b>
+                . Por segurança, o teste nunca é enviado a outras pessoas.
+              </p>
               <Button
                 type="button"
                 className="mt-4"
@@ -851,5 +927,36 @@ export function ChannelConfigurationModal({
       </div>
     </div>,
     document.body,
+  );
+}
+
+function SetupGuide({ providerId }: { providerId: string }) {
+  const guide = providerSetupGuide(providerId);
+  if (!guide) return null;
+  return (
+    <div className="mt-5 rounded-2xl border border-border p-4">
+      <p className="text-xs font-semibold">Passo a passo</p>
+      <p className="mt-1 text-xs text-muted-foreground">{guide.needs}</p>
+      <ol className="mt-3 grid gap-3">
+        {guide.steps.map((item, index) => (
+          <li key={item.title} className="flex gap-3 text-xs">
+            <span className="grid size-5 shrink-0 place-items-center rounded-md border border-border bg-secondary/60 text-xs">{index + 1}</span>
+            <span>
+              <b className="block text-foreground">{item.title}</b>
+              <span className="text-muted-foreground">{item.detail}</span>
+              {item.link && (
+                <a href={item.link.href} target="_blank" rel="noopener noreferrer" className="mt-1 inline-flex items-center gap-1 font-medium text-primary underline-offset-2 hover:underline">
+                  {item.link.label}
+                  <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                </a>
+              )}
+            </span>
+          </li>
+        ))}
+      </ol>
+      {guide.caveats?.map((caveat) => (
+        <p key={caveat} className="mt-3 rounded-xl bg-warning-soft px-3 py-2 text-xs text-warning">{caveat}</p>
+      ))}
+    </div>
   );
 }

@@ -17,6 +17,10 @@ export interface FinancialDashboardSummary {
   overdue_receivable_count: number;
   overdue_payable_count: number;
   projected_balance: string;
+  /** Só com `include=breakdown`: entradas e saídas pagas por dia. */
+  daily?: Array<{ date: string; income: string; expense: string }>;
+  /** Só com `include=breakdown`: recebido por forma de pagamento. */
+  by_payment_method?: Array<{ method: string; amount: string; count: number }>;
 }
 
 export interface MonthlySubscription {
@@ -54,22 +58,36 @@ export interface CreateMonthlySubscription {
   notes?: string;
 }
 
+export interface GenerateChargesOptions {
+  /** `session`: valor gravado na sessão; `patient`: valor de referência da ficha. */
+  valueSource?: "session" | "patient";
+  paymentLink?: string;
+  notes?: string;
+}
+
 export const financeiroDashboardService = {
   summary: async (startDate: string, endDate: string) => {
     const response = await api.get<FinancialDashboardSummary>(
       `${FINANCES_API_PREFIX}/summary/`,
       {
-        params: { start_date: startDate, end_date: endDate },
+        params: { start_date: startDate, end_date: endDate, include: "breakdown" },
       },
     );
     return response.data;
   },
-  generateCharges: async (appointmentIds: number[], dueDate: string) => {
+  generateCharges: async (
+    appointmentIds: number[],
+    dueDate: string,
+    options: GenerateChargesOptions = {},
+  ) => {
     const response = await api.post(
       `${FINANCES_API_PREFIX}/generate-monthly-charges/`,
       {
         appointment_ids: appointmentIds,
         due_date: dueDate,
+        ...(options.valueSource ? { value_source: options.valueSource } : {}),
+        ...(options.paymentLink ? { payment_link: options.paymentLink } : {}),
+        ...(options.notes ? { notes: options.notes } : {}),
       },
     );
     return response.data as {

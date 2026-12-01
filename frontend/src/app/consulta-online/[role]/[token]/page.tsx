@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { useParams } from "next/navigation";
 import { CalendarDays, Clock3, ShieldCheck, Video } from "lucide-react";
 
@@ -120,16 +121,28 @@ export default function OnlineConsultationPage() {
               link é individual, revogável e expira após o atendimento. Não
               compartilhe com terceiros.
             </div>
-            <Button
-              className="w-full"
-              size="lg"
-              leftIcon={<Video className="size-5" />}
-              disabled={
-                data.status === "cancelled" || data.status === "expired"
-              }
-            >
-              Entrar na consulta
-            </Button>
+            {data.status === "cancelled" || data.status === "expired" ? (
+              <Button className="w-full" size="lg" disabled>
+                Sala encerrada
+              </Button>
+            ) : data.role === "professional" ? (
+              // A sala com criptografia ponta a ponta é aberta pelo painel.
+              <Link href="/dashboard/agenda/atendimento-online" className="block">
+                <Button
+                  className="w-full"
+                  size="lg"
+                  leftIcon={<Video className="size-5" />}
+                >
+                  Abrir no painel de atendimento
+                </Button>
+              </Link>
+            ) : (
+              <p className="rounded-xl border border-border bg-secondary/40 p-4 text-sm text-muted-foreground">
+                Este link é de uma versão anterior da teleconsulta. Peça ao seu
+                profissional um novo convite: ele chega por e-mail com o botão
+                para entrar na sala.
+              </p>
+            )}
           </div>
         )}
       </section>

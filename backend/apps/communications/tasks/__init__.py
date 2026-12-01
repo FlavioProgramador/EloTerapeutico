@@ -8,13 +8,17 @@ from .maintenance import (
     cleanup_expired_notifications,
     cleanup_expired_public_tokens,
 )
-from .notifications import send_notification_delivery
+from .notifications import (
+    run_scheduled_system_notifications,
+    send_notification_delivery,
+)
 
 __all__ = [
     "claim_due_communications",
     "cleanup_expired_notifications",
     "cleanup_expired_public_tokens",
     "dispatch_due_communications",
+    "run_scheduled_system_notifications",
     "schedule_operational_automations_task",
     "send_communication",
     "send_notification_delivery",

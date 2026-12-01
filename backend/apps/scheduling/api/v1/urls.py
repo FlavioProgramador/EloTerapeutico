@@ -4,10 +4,13 @@ from django.urls import include, path
 from rest_framework.routers import DefaultRouter
 
 from .views import (
+    AgendaSettingsView,
     AppointmentRecurrenceViewSet,
     AppointmentReminderViewSet,
     AppointmentViewSet,
     LiveKitWebhookView,
+    OnlineBookingProfileView,
+    OnlineBookingRequestViewSet,
     PackageSessionViewSet,
     PatientPackageViewSet,
     RoomViewSet,
@@ -19,7 +22,9 @@ from .views import (
     TelemedicinePublicJoinView,
     TelemedicinePublicLeaveView,
     TelemedicineRoomViewSet,
+    WaitlistEntryViewSet,
 )
+from .views.calendar_sync import CalendarSyncView
 
 router = DefaultRouter()
 router.register(r"appointments", AppointmentViewSet, basename="appointment")
@@ -34,8 +39,13 @@ router.register(r"patient-packages", PatientPackageViewSet, basename="patient-pa
 router.register(r"package-sessions", PackageSessionViewSet, basename="package-session")
 router.register(r"telemedicine", TelemedicineRoomViewSet, basename="telemedicine")
 router.register(r"reminders", AppointmentReminderViewSet, basename="appointment-reminder")
+router.register(r"waitlist", WaitlistEntryViewSet, basename="waitlist")
+router.register(r"online-booking/requests", OnlineBookingRequestViewSet, basename="online-booking-request")
 
 urlpatterns = [
+    path("agenda-settings/", AgendaSettingsView.as_view(), name="agenda-settings"),
+    path("online-booking/profile/", OnlineBookingProfileView.as_view(), name="online-booking-profile"),
+    path("calendar-sync/", CalendarSyncView.as_view(), name="calendar-sync"),
     path(
         "telemedicine/operational-metrics/",
         TelemedicineOperationalMetricsView.as_view(),

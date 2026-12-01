@@ -2,7 +2,8 @@ export type ReportTab =
   | "appointments"
   | "patients"
   | "financial"
-  | "online-scheduling";
+  | "online-scheduling"
+  | "indicators";
 
 export interface PeriodPayload {
   start_date: string;
@@ -58,6 +59,8 @@ export interface AppointmentsReport {
     by_room: ChartPoint[];
     by_insurance: ChartPoint[];
     busy_hours: ChartPoint[];
+    /** Sessões por dia da semana (0 = segunda) e faixa de duas horas. */
+    weekday_hours?: Array<{ weekday: number; label: string; value: number }>;
     monthly_evolution: MonthlyEvolutionPoint[];
   };
   table: ReportTable<AppointmentRow>;
@@ -90,4 +93,79 @@ export interface PatientsReport {
     age_distribution: ChartPoint[];
   };
   risk: ReportTable<PatientRiskRow>;
+}
+
+export interface FinancialTransactionRow {
+  id: number;
+  date: string;
+  type: string;
+  type_display: string;
+  description: string;
+  patient: string;
+  category: string;
+  category_display: string;
+  insurance: string;
+  amount: number;
+  paid_amount: number;
+  outstanding_amount: number;
+  status: string;
+  status_display: string;
+  due_date: string | null;
+  paid_at: string | null;
+}
+
+export interface DelinquencyRow {
+  patient: string;
+  value: number;
+  titles: number;
+  days_overdue: number;
+}
+
+export interface FinancialReport {
+  period: PeriodPayload;
+  kpis: {
+    overdue_titles: number;
+    overdue_value: number;
+    operational_result: number;
+    projected_revenue_3m: number;
+  };
+  delinquency_by_patient: DelinquencyRow[];
+  revenue_by_insurance: ChartPoint[];
+  dre: {
+    gross_revenue: number;
+    cancellations: number;
+    net_revenue: number;
+    expenses: number;
+    operational_result: number;
+  };
+  projection: {
+    monthly_active: number;
+    package_remaining: number;
+    projected_total_3m: number;
+    series: ChartPoint[];
+  };
+  transactions: ReportTable<FinancialTransactionRow>;
+}
+
+interface StatusShare {
+  count: number;
+  percentage: number;
+}
+
+export interface OnlineSchedulingReport {
+  period: PeriodPayload;
+  enabled: boolean;
+  kpis: {
+    views: number;
+    unique_views: number;
+    requests: number;
+    pending_requests: number;
+    conversion_rate: number;
+    average_approval_minutes: number;
+  };
+  statuses: {
+    approved: StatusShare;
+    pending: StatusShare;
+    rejected: StatusShare;
+  };
 }

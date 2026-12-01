@@ -116,7 +116,8 @@ _PROVIDER_DEFINITIONS: dict[str, dict[str, Any]] = {
                         "label": "Servidor SMTP",
                         "kind": "text",
                         "required": True,
-                        "placeholder": "smtp.exemplo.com",
+                        "placeholder": "smtp.gmail.com",
+                        "help": "Use os atalhos acima para Gmail, Outlook e outros.",
                     },
                     {
                         "name": "port",
@@ -130,6 +131,8 @@ _PROVIDER_DEFINITIONS: dict[str, dict[str, Any]] = {
                         "label": "Usuário",
                         "kind": "text",
                         "required": True,
+                        "placeholder": "voce@seudominio.com.br",
+                        "help": "Quase sempre é o próprio endereço de e-mail.",
                         "secret": _SENSITIVE_FIELD,
                     },
                     {
@@ -137,6 +140,10 @@ _PROVIDER_DEFINITIONS: dict[str, dict[str, Any]] = {
                         "label": "Senha",
                         "kind": "password",
                         "required": True,
+                        "help": (
+                            "Gmail, Outlook e Yahoo exigem uma senha de app, criada nas "
+                            "configurações de segurança da conta (não é a senha normal)."
+                        ),
                         "secret": _SENSITIVE_FIELD,
                     },
                     {
@@ -156,6 +163,7 @@ _PROVIDER_DEFINITIONS: dict[str, dict[str, Any]] = {
                     {
                         "name": "timeout",
                         "label": "Tempo limite (segundos)",
+                        "help": "Pode deixar 15.",
                         "kind": "number",
                         "required": False,
                         "default": 15,
@@ -520,10 +528,13 @@ def configure_channel(
     return config
 
 
-@transaction.atomic
 def validate_channel_configuration(
     config: CommunicationChannelConfig,
 ) -> CommunicationChannelConfig:
+    # Sem transação externa de propósito: o estado de erro precisa ficar
+    # gravado quando a validação falha (antes o rollback apagava o erro e o
+    # cartão do canal nunca mostrava a falha). Também evita segurar uma
+    # transação aberta durante a chamada de rede ao provedor.
     if get_missing_configuration_fields(config):
         config.connection_status = CommunicationChannelConfig.ConnectionStatus.INCOMPLETE
         config.last_tested_at = timezone.now()
@@ -573,8 +584,9 @@ def validate_channel_configuration(
         config.connection_status = CommunicationChannelConfig.ConnectionStatus.ERROR
         config.last_error_code = "CHANNEL_NOT_AVAILABLE"
         config.last_error_message = (
-            "Não foi possível validar a conexão. Revise os dados e tente novamente."
-        )
+            getattr(exc, "public_message", None)
+            or "Não foi possível validar a conexão. Revise os dados e tente novamente."
+        )[:255]
         config.save(
             update_fields=[
                 "connection_status",

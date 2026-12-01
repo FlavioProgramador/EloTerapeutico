@@ -25,6 +25,9 @@ export function usePatientReferenceFilters() {
   const [birthdaysOnly, setBirthdaysOnly] = useState(
     url.get("birthdays") === "true",
   );
+  const [pendingOnly, setPendingOnly] = useState(
+    url.get("pending_evolution") === "true",
+  );
   const [page, setPage] = useState(Math.max(1, Number(url.get("page") || 1)));
   const [pageSize, setPageSize] = useState(
     Math.max(5, Number(url.get("page_size") || 10)),
@@ -46,8 +49,9 @@ export function usePatientReferenceFilters() {
         page,
         pageSize,
         birthdaysOnly,
+        pendingOnly,
       ),
-    [birthdaysOnly, debouncedSearch, filters, page, pageSize],
+    [birthdaysOnly, debouncedSearch, filters, page, pageSize, pendingOnly],
   );
 
   useEffect(() => {
@@ -72,6 +76,7 @@ export function usePatientReferenceFilters() {
     setDraftFilters(EMPTY_PATIENT_FILTERS);
     setFilters(EMPTY_PATIENT_FILTERS);
     setBirthdaysOnly(false);
+    setPendingOnly(false);
     setPage(1);
   };
 
@@ -87,6 +92,8 @@ export function usePatientReferenceFilters() {
     setFiltersOpen,
     birthdaysOnly,
     setBirthdaysOnly,
+    pendingOnly,
+    setPendingOnly,
     page,
     setPage,
     pageSize,

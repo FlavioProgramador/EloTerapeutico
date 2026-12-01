@@ -1,43 +1,59 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
-  CalendarDays,
+  BellRing,
   ChevronLeft,
   ChevronRight,
   Download,
-  MoreHorizontal,
+  Eye,
+  EyeOff,
+  FileText,
+  SlidersHorizontal,
 } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
-import { Modal } from "@/components/ui/modal";
+import { SegmentedTabs } from "@/components/ui/segmented-tabs";
 import { usePatients } from "@/features/patients/hooks/use-patients";
 import { cn } from "@/lib/utils";
 import {
-  useAppointmentTransition,
+  useAgendaSettings,
+  useAppointment,
   useAppointments,
   useRooms,
   useScheduleBlocks,
+  useUpdateAgendaSettings,
 } from "../hooks/use-agenda";
+import { visibleAppointments } from "../lib/agenda-rules";
 import {
   addDays,
   periodBounds,
   startOfWeek,
   toDateInput,
 } from "../lib/calendar.mjs";
-import type { AgendaAppointment, AppointmentFilters } from "../types";
+import type { AgendaAppointment, AgendaView, AppointmentFilters } from "../types";
+import { FilterSelect } from "./agenda-ui";
+import { AppointmentDetailModal } from "./appointment-detail-modal";
+import { ReminderQueueModal } from "./reminder-queue-modal";
 import {
-  Field,
-  FilterSelect,
-  StatusBadge,
-  Toolbar,
-  formatDateTime,
-  fieldClass,
-} from "./agenda-ui";
-import { DayView, MonthView, WeekView } from "./calendar-views";
+  DEFAULT_DISPLAY,
+  DayView,
+  MonthView,
+  STATUS_COLOR,
+  WeekView,
+  type CalendarDisplay,
+} from "./calendar-views";
 
-export type AgendaView = "day" | "week" | "month";
+const LEGEND: Array<[string, string]> = [
+  ["confirmed", "Confirmada"],
+  ["scheduled", "Sem confirmação"],
+  ["completed", "Realizada"],
+  ["missed", "Falta"],
+];
+
+export type { AgendaView };
 
 export function AgendaCalendarPanel({
   selectedDate,
@@ -45,19 +61,63 @@ export function AgendaCalendarPanel({
   onDateChange,
   onViewChange,
   onNewAppointment,
+  onOpenPreferences,
 }: {
   selectedDate: Date;
   view: AgendaView;
   onDateChange: (date: Date) => void;
   onViewChange: (view: AgendaView) => void;
   onNewAppointment: (date: Date, time?: string) => void;
+  onOpenPreferences: () => void;
 }) {
+  const { data: settings } = useAgendaSettings();
+  const updateSettings = useUpdateAgendaSettings({ silent: true });
+  const prefs = settings?.preferences;
+  const display: CalendarDisplay = prefs
+    ? {
+        weekStartsOn: prefs.week_starts_on,
+        startHour: prefs.day_start_hour,
+        endHour: prefs.day_end_hour,
+        compact: prefs.compact,
+      }
+    : DEFAULT_DISPLAY;
+  const hidePast = prefs?.hide_past ?? false;
   const [patient, setPatient] = useState("");
   const [room, setRoom] = useState("");
   const [modality, setModality] = useState("");
   const [status, setStatus] = useState("");
   const [detail, setDetail] = useState<AgendaAppointment>();
-  const bounds = periodBounds(selectedDate, view);
+  const [remindersOpen, setRemindersOpen] = useState(false);
+
+  // "?appointment=<id>" (links da visão geral e dos avisos) abre a sessão direto.
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const linkedId = Number(searchParams.get("appointment")) || undefined;
+  const linked = useAppointment(linkedId);
+  const [handledLink, setHandledLink] = useState<number>();
+  if (linked.data && linkedId && handledLink !== linkedId) {
+    setHandledLink(linkedId);
+    setDetail(linked.data);
+  }
+  const linkedDate = linked.data?.start_time;
+  useEffect(() => {
+    if (!linkedDate) return;
+    const date = new Date(linkedDate);
+    if (toDateInput(date) !== toDateInput(selectedDate)) onDateChange(date);
+    // Só ao chegar pelo link: depois a pessoa navega livremente.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [linkedDate]);
+
+  function closeDetail() {
+    setDetail(undefined);
+    if (!searchParams.get("appointment")) return;
+    const params = new URLSearchParams(searchParams.toString());
+    params.delete("appointment");
+    const query = params.toString();
+    router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
+  }
+  const bounds = periodBounds(selectedDate, view, display.weekStartsOn);
   const filters: AppointmentFilters = {
     start_time_gte: bounds.start.toISOString(),
     start_time_lte: bounds.end.toISOString(),
@@ -78,19 +138,30 @@ export function AgendaCalendarPanel({
     page_size: 100,
   });
   const { data: rooms = [] } = useRooms();
-  const appointments = page?.results || [];
+  const allAppointments = useMemo(() => page?.results || [], [page]);
+  const appointments = useMemo(
+    () =>
+      visibleAppointments(allAppointments, {
+        hidePast,
+        showCancelled: prefs?.show_cancelled ?? true,
+        statusFilter: status,
+      }),
+    [allAppointments, hidePast, prefs?.show_cancelled, status],
+  );
+  const hiddenCount = allAppointments.length - appointments.length;
   const blocks = blockPage?.results || [];
   const patients = patientsPage?.results || [];
 
   const periodLabel = useMemo(() => {
     if (view === "month") {
-      return selectedDate.toLocaleDateString("pt-BR", {
+      const label = selectedDate.toLocaleDateString("pt-BR", {
         month: "long",
         year: "numeric",
       });
+      return label.charAt(0).toUpperCase() + label.slice(1);
     }
     if (view === "week") {
-      const start = startOfWeek(selectedDate);
+      const start = startOfWeek(selectedDate, display.weekStartsOn);
       const end = addDays(start, 6);
       return `${start.toLocaleDateString("pt-BR", {
         day: "2-digit",
@@ -101,13 +172,14 @@ export function AgendaCalendarPanel({
         year: "numeric",
       })}`;
     }
-    return selectedDate.toLocaleDateString("pt-BR", {
+    const label = selectedDate.toLocaleDateString("pt-BR", {
       weekday: "long",
       day: "2-digit",
       month: "long",
-      year: "numeric",
     });
-  }, [selectedDate, view]);
+    return label.charAt(0).toUpperCase() + label.slice(1);
+  }, [selectedDate, view, display.weekStartsOn]);
+  const todayMonth = new Date().toLocaleDateString("pt-BR", { month: "short" }).replace(".", "");
 
   function navigate(direction: number) {
     if (view === "month") {
@@ -168,57 +240,67 @@ export function AgendaCalendarPanel({
   }
 
   return (
-    <section className="overflow-hidden rounded-xl border border-border bg-card">
-      <div className="flex flex-col gap-3 border-b border-border p-4 xl:flex-row xl:items-center xl:justify-between">
-        <div className="flex items-center gap-2">
-          <Button
-            size="icon"
-            variant="ghost"
-            onClick={() => navigate(-1)}
-            aria-label="Período anterior"
-          >
-            <ChevronLeft className="size-4" />
-          </Button>
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={() => onDateChange(new Date())}
-          >
-            Hoje
-          </Button>
-          <Button
-            size="icon"
-            variant="ghost"
-            onClick={() => navigate(1)}
-            aria-label="Próximo período"
-          >
-            <ChevronRight className="size-4" />
-          </Button>
-          <h2 className="ml-2 text-sm font-semibold capitalize">
-            {periodLabel}
-          </h2>
+    <section className="overflow-hidden rounded-2xl border border-border bg-card shadow-[0_1px_0_rgba(0,0,0,0.03),0_12px_32px_-24px_rgba(0,0,0,0.28)]">
+      <div className="flex flex-wrap items-center justify-between gap-x-5 gap-y-3.5 px-[18px] py-4">
+        <div className="flex min-w-0 items-center gap-3.5">
+          <div aria-hidden="true" className="w-[58px] shrink-0 overflow-hidden rounded-xl border border-border bg-secondary text-center">
+            <span className="block pb-px pt-[3px] font-mono text-xs font-medium text-muted-foreground">
+              {todayMonth}
+            </span>
+            <b className="mx-[3px] mb-[3px] block rounded-[10px] bg-card py-0.5 text-xl font-semibold">{new Date().getDate()}</b>
+          </div>
+          <div className="min-w-0">
+            <h2 className="text-xl font-medium tracking-[-0.02em]">{periodLabel}</h2>
+            <p className="text-[13px] text-muted-foreground">
+              {isLoading
+                ? "Carregando sessões"
+                : `${appointments.length} ${appointments.length === 1 ? "sessão" : "sessões"} no período${
+                    hiddenCount ? ` · ${hiddenCount} ${hiddenCount === 1 ? "oculta" : "ocultas"}` : ""
+                  }`}
+            </p>
+          </div>
         </div>
-        <div className="inline-flex w-fit rounded-lg bg-secondary p-1">
-          {(["day", "week", "month"] as const).map((item) => (
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="inline-flex overflow-hidden rounded-full border border-border bg-card">
             <button
-              key={item}
               type="button"
-              onClick={() => onViewChange(item)}
-              className={cn(
-                "rounded-md px-4 py-2 text-xs font-semibold transition",
-                view === item
-                  ? "bg-card text-foreground shadow-sm"
-                  : "text-muted-foreground hover:text-foreground",
-              )}
+              onClick={() => navigate(-1)}
+              aria-label="Período anterior"
+              className="grid h-[38px] w-10 place-items-center transition hover:bg-secondary"
             >
-              {item === "day" ? "Dia" : item === "week" ? "Semana" : "Mês"}
+              <ChevronLeft className="size-4" />
             </button>
-          ))}
+            <button
+              type="button"
+              onClick={() => onDateChange(new Date())}
+              className="h-[38px] border-x border-border px-3.5 text-sm font-medium transition hover:bg-secondary"
+            >
+              Hoje
+            </button>
+            <button
+              type="button"
+              onClick={() => navigate(1)}
+              aria-label="Próximo período"
+              className="grid h-[38px] w-10 place-items-center transition hover:bg-secondary"
+            >
+              <ChevronRight className="size-4" />
+            </button>
+          </div>
+          <SegmentedTabs
+            ariaLabel="Visualização"
+            variant="filter"
+            value={view}
+            onChange={onViewChange}
+            items={[
+              { id: "day", label: "Dia" },
+              { id: "week", label: "Semana" },
+              { id: "month", label: "Mês" },
+            ]}
+          />
         </div>
       </div>
 
-      <Toolbar>
-        <CalendarDays className="size-4 text-muted-foreground" />
+      <div className="flex flex-wrap items-center gap-2 border-t border-border px-[18px] py-3">
         <FilterSelect value={patient} onChange={setPatient} label="Paciente">
           <option value="">Paciente: todos</option>
           {patients.map((item) => (
@@ -235,55 +317,74 @@ export function AgendaCalendarPanel({
             </option>
           ))}
         </FilterSelect>
-        <FilterSelect
-          value={modality}
-          onChange={setModality}
-          label="Modalidade"
-        >
+        <FilterSelect value={modality} onChange={setModality} label="Modalidade">
           <option value="">Modalidade: todas</option>
           <option value="in_person">Presencial</option>
           <option value="online">Online</option>
           <option value="hybrid">Híbrida</option>
         </FilterSelect>
-        <FilterSelect value={status} onChange={setStatus} label="Status">
-          <option value="">Status: todos</option>
-          <option value="scheduled">Agendado</option>
-          <option value="confirmed">Confirmado</option>
-          <option value="completed">Realizado</option>
+        <FilterSelect value={status} onChange={setStatus} label="Situação">
+          <option value="">Situação: todas</option>
+          <option value="scheduled">Sem confirmação</option>
+          <option value="confirmed">Confirmada</option>
+          <option value="completed">Realizada</option>
           <option value="missed">Falta</option>
-          <option value="cancelled">Cancelado</option>
+          <option value="cancelled">Cancelada</option>
         </FilterSelect>
-        <div className="ml-auto flex items-center gap-3 text-[11px] text-muted-foreground">
-          <span>
-            <i className="mr-1 inline-block size-2 rounded-full bg-emerald-500" />
-            Confirmado
-          </span>
-          <span>
-            <i className="mr-1 inline-block size-2 rounded-full bg-amber-500" />
-            Pendente
-          </span>
-          <span>
-            <i className="mr-1 inline-block size-2 rounded-full bg-sky-500" />
-            Realizado
-          </span>
+        <div className="ml-auto flex flex-wrap items-center gap-3">
+          <ul className="flex flex-wrap gap-3 text-[12.5px] text-muted-foreground" aria-label="Legenda das cores">
+            {LEGEND.map(([key, text]) => (
+              <li key={key} className="inline-flex items-center gap-1.5">
+                <i aria-hidden="true" className={cn("size-[7px] rounded-full", STATUS_COLOR[key])} />
+                {text}
+              </li>
+            ))}
+          </ul>
           <Button
             size="sm"
-            variant="outline"
-            leftIcon={<Download className="size-3.5" />}
-            onClick={exportCsv}
+            variant={hidePast ? "primary" : "outline"}
+            aria-pressed={hidePast}
+            leftIcon={hidePast ? <EyeOff className="size-3.5" /> : <Eye className="size-3.5" />}
+            onClick={() => updateSettings.mutate({ preferences: { hide_past: !hidePast } })}
+            disabled={!settings}
+            title={hidePast ? "Mostrar de novo as sessões que já passaram" : "Esconder as sessões que já terminaram"}
           >
+            {hidePast ? "Passadas ocultas" : "Ocultar passadas"}
+          </Button>
+          <Button size="sm" variant="outline" leftIcon={<Download className="size-3.5" />} onClick={exportCsv}>
             Exportar
           </Button>
+          <Button
+            size="icon"
+            variant="outline"
+            aria-label="Fila de lembretes"
+            title="Fila de lembretes"
+            onClick={() => setRemindersOpen(true)}
+          >
+            <BellRing className="size-4" />
+          </Button>
+          <Button
+            size="icon"
+            variant="outline"
+            aria-label="Preferências da agenda"
+            title="Preferências da agenda"
+            onClick={onOpenPreferences}
+          >
+            <SlidersHorizontal className="size-4" />
+          </Button>
         </div>
-      </Toolbar>
+      </div>
 
-      <div className="overflow-auto">
+      <div className="overflow-x-auto border-t border-border">
         {isLoading ? (
-          <div className="grid min-h-[520px] place-items-center text-sm text-muted-foreground">
-            Carregando agenda...
+          <div aria-busy="true" aria-label="Carregando agenda" className="grid grid-cols-7 gap-2 p-[18px]">
+            {Array.from({ length: 35 }, (_, index) => (
+              <div key={index} className="h-16 animate-pulse rounded-[14px] bg-secondary sm:h-[112px]" />
+            ))}
           </div>
         ) : view === "month" ? (
           <MonthView
+            display={display}
             currentDate={selectedDate}
             appointments={appointments}
             blocks={blocks}
@@ -292,9 +393,11 @@ export function AgendaCalendarPanel({
               onViewChange("day");
             }}
             onSelectAppointment={setDetail}
+            onNewAppointment={onNewAppointment}
           />
         ) : view === "week" ? (
           <WeekView
+            display={display}
             currentDate={selectedDate}
             appointments={appointments}
             blocks={blocks}
@@ -303,6 +406,7 @@ export function AgendaCalendarPanel({
           />
         ) : (
           <DayView
+            display={display}
             currentDate={selectedDate}
             appointments={appointments}
             blocks={blocks}
@@ -314,149 +418,9 @@ export function AgendaCalendarPanel({
 
       <AppointmentDetailModal
         appointment={detail}
-        onClose={() => setDetail(undefined)}
+        onClose={closeDetail}
       />
+      <ReminderQueueModal open={remindersOpen} onClose={() => setRemindersOpen(false)} />
     </section>
-  );
-}
-
-function AppointmentDetailModal({
-  appointment,
-  onClose,
-}: {
-  appointment?: AgendaAppointment;
-  onClose: () => void;
-}) {
-  const transition = useAppointmentTransition();
-  const [reason, setReason] = useState("");
-  const [pendingAction, setPendingAction] = useState<string | null>(null);
-
-  if (!appointment) return null;
-
-  function run(action: "confirm" | "cancel" | "complete" | "mark-no-show") {
-    setPendingAction(action);
-    transition.mutate(
-      {
-        id: appointment!.id,
-        action,
-        payload:
-          action === "cancel" ? { cancellation_reason: reason } : undefined,
-      },
-      {
-        onSuccess: onClose,
-        onSettled: () => setPendingAction(null),
-      },
-    );
-  }
-
-  return (
-    <Modal
-      isOpen
-      onClose={onClose}
-      title="Detalhes da consulta"
-      description={`${appointment.patient_name} · ${formatDateTime(appointment.start_time)}`}
-      className="max-w-lg"
-    >
-      <div className="space-y-4">
-        <div className="flex items-start justify-between gap-3 rounded-lg border border-border p-4">
-          <div>
-            <strong className="block">{appointment.patient_name}</strong>
-            <span className="text-sm text-muted-foreground">
-              {appointment.type_display} · {appointment.modality_display}
-            </span>
-          </div>
-          <StatusBadge status={appointment.status} />
-        </div>
-        <dl className="grid grid-cols-2 gap-3 text-sm">
-          <Info label="Profissional" value={appointment.therapist_name} />
-          <Info label="Duração" value={appointment.duration_display} />
-          <Info label="Sala" value={appointment.room_name || "Sem sala"} />
-          <Info
-            label="Valor"
-            value={Number(appointment.session_value).toLocaleString("pt-BR", {
-              style: "currency",
-              currency: "BRL",
-            })}
-          />
-        </dl>
-        {appointment.notes && (
-          <div className="rounded-lg bg-secondary/30 p-3 text-sm">
-            <strong className="mb-1 block text-xs">Observações</strong>
-            {appointment.notes}
-          </div>
-        )}
-        {appointment.status === "scheduled" && (
-          <Field label="Motivo do cancelamento">
-            <input
-              value={reason}
-              onChange={(event) => setReason(event.target.value)}
-              placeholder="Obrigatório apenas ao cancelar"
-              className={fieldClass}
-            />
-          </Field>
-        )}
-        <div className="flex flex-wrap justify-end gap-2 border-t border-border pt-4">
-          {appointment.status === "scheduled" && (
-            <>
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={() => run("mark-no-show")}
-                isLoading={pendingAction === "mark-no-show"}
-                disabled={transition.isPending}
-              >
-                Marcar falta
-              </Button>
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={() => run("cancel")}
-                isLoading={pendingAction === "cancel"}
-                disabled={transition.isPending || !reason.trim()}
-              >
-                Cancelar
-              </Button>
-              <Button
-                size="sm"
-                onClick={() => run("confirm")}
-                isLoading={pendingAction === "confirm"}
-                disabled={transition.isPending}
-              >
-                Confirmar
-              </Button>
-            </>
-          )}
-          {appointment.status === "confirmed" && (
-            <Button
-              size="sm"
-              onClick={() => run("complete")}
-              isLoading={pendingAction === "complete"}
-              disabled={transition.isPending}
-            >
-              Marcar realizada
-            </Button>
-          )}
-          <Button
-            size="icon"
-            variant="ghost"
-            aria-label="Mais ações"
-            disabled={transition.isPending}
-          >
-            <MoreHorizontal className="size-4" />
-          </Button>
-        </div>
-      </div>
-    </Modal>
-  );
-}
-
-function Info({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="rounded-lg border border-border p-3">
-      <dt className="text-[11px] font-semibold uppercase text-muted-foreground">
-        {label}
-      </dt>
-      <dd className="mt-1 font-medium">{value}</dd>
-    </div>
   );
 }

@@ -4,6 +4,7 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { ReactQueryDevtools } from "@tanstack/react-query-devtools";
 import { Toaster } from "sonner";
 
+import { ConfirmProvider } from "@/components/ui/confirm-dialog";
 import { AuthProvider } from "@/contexts/auth";
 import { OrganizationProvider } from "@/contexts/organization";
 import { ThemeProvider } from "./theme-provider";
@@ -13,9 +14,11 @@ export function Providers({ children }: { children: React.ReactNode }) {
   return (
     <ThemeProvider>
       <QueryClientProvider client={queryClient}>
-        <AuthProvider>
-          <OrganizationProvider>{children}</OrganizationProvider>
-        </AuthProvider>
+        <ConfirmProvider>
+          <AuthProvider>
+            <OrganizationProvider>{children}</OrganizationProvider>
+          </AuthProvider>
+        </ConfirmProvider>
         <Toaster
           position="bottom-right"
           theme="system"

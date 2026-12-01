@@ -14,6 +14,7 @@ from apps.records.api.views.clinical_views import (
     TreatmentGoalListCreateView,
 )
 from apps.records.api.views.finalize_views import EvolutionFinalizeFreshView
+from apps.records.api.views.goal_progress import GoalProgressView, TreatmentPlanSummaryView
 from apps.records.api.views.legacy_views import AnamnesisView, EvolutionViewSet
 from apps.records.api.views.secure_document_views import (
     SecureClinicalDocumentDetailView,
@@ -82,6 +83,7 @@ urlpatterns = [
         TreatmentGoalListCreateView.as_view(),
         name="treatment-goals",
     ),
+    path("patients/<int:patient_id>/plan-summary/", TreatmentPlanSummaryView.as_view(), name="treatment-plan-summary"),
     path(
         "patients/<int:patient_id>/documents/",
         SecureClinicalDocumentListCreateView.as_view(),
@@ -167,6 +169,7 @@ urlpatterns = [
         TreatmentGoalDetailView.as_view(),
         name="treatment-goal-detail",
     ),
+    path("goals/<int:pk>/progress/", GoalProgressView.as_view(), name="treatment-goal-progress"),
     path(
         "documents/<int:pk>/",
         SecureClinicalDocumentDetailView.as_view(),

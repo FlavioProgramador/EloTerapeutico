@@ -8,9 +8,9 @@ import {
   formatPhone,
 } from "./patient-form-formatters";
 import type { PatientFieldConfig } from "./patient-form-personal-config";
+import { fieldControlClass } from "@/lib/form-styles";
 
-const inputClass =
-  "h-10 w-full rounded-md border border-border bg-background px-3 text-xs text-foreground outline-none transition placeholder:text-muted-foreground/70 focus:border-primary focus:ring-2 focus:ring-primary/15";
+const inputClass = fieldControlClass;
 
 function applyMask(mask: PatientFieldConfig["mask"], value: string) {
   if (mask === "cpf") return formatCpf(value);
@@ -59,7 +59,7 @@ export function PatientFormFieldGrid({
           return (
             <label
               key={field.name}
-              className={`space-y-1 text-[11px] font-medium text-foreground ${
+              className={`space-y-1 text-xs font-medium text-foreground ${
                 field.full ? "sm:col-span-2" : ""
               }`}
             >
@@ -98,7 +98,7 @@ export function PatientFormFieldGrid({
               )}
               {error && (
                 <span
-                  className="block text-[10px] font-normal text-destructive"
+                  className="block text-xs font-normal text-destructive"
                   role="alert"
                 >
                   {error}

@@ -18,7 +18,17 @@ from pathlib import Path
 from urllib.parse import unquote
 
 ROOT = Path(__file__).resolve().parents[1]
-EXCLUDED_PARTS = {".git", ".next", ".venv", "venv", "node_modules", "dist", "build"}
+EXCLUDED_PARTS = {
+    ".git",
+    ".next",
+    ".venv",
+    "venv",
+    "node_modules",
+    "dist",
+    "build",
+    ".claude",
+    "graphify-out",
+}
 MARKDOWN_LINK = re.compile(r"!?\[[^\]]*\]\(([^)]+)\)")
 ENV_ASSIGNMENT = re.compile(r"^[ \t]*([A-Z][A-Z0-9_]*)[ \t]*=", re.MULTILINE)
 SECRET_ASSIGNMENT = re.compile(
@@ -93,7 +103,8 @@ REQUIRED_TOP_LEVEL_ROUTES = {
 def iter_markdown_files() -> list[Path]:
     files: list[Path] = []
     for path in ROOT.rglob("*.md"):
-        if any(part in EXCLUDED_PARTS for part in path.parts):
+        # Partes relativas: a raiz pode estar dentro de .claude/worktrees/.
+        if any(part in EXCLUDED_PARTS for part in path.relative_to(ROOT).parts):
             continue
         files.append(path)
     return sorted(files)
@@ -134,7 +145,7 @@ def validate_link(source: Path, raw_target: str) -> str | None:
     return None
 
 
-def validate_secrets(path: Path, text: str) -> list[str]:
+def find_unsafe_examples(path: Path, text: str) -> list[str]:
     errors: list[str] = []
     for token_pattern in TOKEN_PATTERNS:
         if token_pattern.search(text):
@@ -170,7 +181,7 @@ def parse_compose_services() -> set[str]:
     services: set[str] = set()
     in_services = False
     for raw_line in compose.read_text(encoding="utf-8").splitlines():
-        if raw_line.strip() == "services":
+        if raw_line.strip() in {"services", "services:"}:
             in_services = True
             continue
         if in_services and raw_line and not raw_line.startswith(" "):
@@ -433,12 +444,12 @@ def main() -> int:
                 line = text.count("\n", 0, match.start()) + 1
                 errors.append(f"{relative}:{line}: {problem}")
 
-        errors.extend(validate_secrets(path, text))
+        errors.extend(find_unsafe_examples(path, text))
 
     env_paths = [ROOT / ".env.example", ROOT / "backend/.env.example", ROOT / "frontend/.env.example"]
     for env_path in env_paths:
         if env_path.exists():
-            errors.extend(validate_secrets(env_path, env_path.read_text(encoding="utf-8")))
+            errors.extend(find_unsafe_examples(env_path, env_path.read_text(encoding="utf-8")))
 
     services = parse_compose_services()
     if not services:

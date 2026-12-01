@@ -152,7 +152,7 @@ export function PatientImportModal({ open, onClose }: Props) {
                 <strong className="block text-lg text-foreground">
                   {preview.total}
                 </strong>
-                <span className="text-[10px] text-muted-foreground">
+                <span className="text-xs text-muted-foreground">
                   Linhas
                 </span>
               </div>
@@ -160,7 +160,7 @@ export function PatientImportModal({ open, onClose }: Props) {
                 <strong className="block text-lg text-primary">
                   {preview.valid}
                 </strong>
-                <span className="text-[10px] text-muted-foreground">
+                <span className="text-xs text-muted-foreground">
                   Válidas
                 </span>
               </div>
@@ -168,7 +168,7 @@ export function PatientImportModal({ open, onClose }: Props) {
                 <strong className="block text-lg text-destructive">
                   {preview.errors.length + preview.duplicates.length}
                 </strong>
-                <span className="text-[10px] text-muted-foreground">
+                <span className="text-xs text-muted-foreground">
                   Pendências
                 </span>
               </div>

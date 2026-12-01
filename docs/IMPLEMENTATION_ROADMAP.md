@@ -2,13 +2,15 @@
 
 ## Estado atual verificado
 
+Atualizado em 23/11/2026. O diagnóstico completo (módulos, segurança, o que falta e plano de IA) está em [quality/DIAGNOSTICO_2026-11-23.md](quality/DIAGNOSTICO_2026-11-23.md).
+
 | Área | Implementação encontrada | Maturidade | Observação principal |
 | --- | --- | --- | --- |
 | Usuários e autenticação | `apps/users`, Simple JWT, rotação, blacklist, lockout, reset e BFF Next.js | Implementada, em validação de estabilização | Access/refresh ficam em cookies HttpOnly; esta revisão adiciona sanitização, CSRF e E2E. |
 | Pacientes | `apps/patients`, services, selectors, importação e lifecycle | Com dívida técnica | Isolamento predominante por terapeuta, sem tenant explícito. |
 | Prontuário | `apps/records`, evoluções, anamnese, anexos e exportações | Parcial | Exige tenant explícito, optimistic locking, retenção e pipeline antimalware. |
 | Agenda | `apps/scheduling` (`label=agenda`), services, recorrências, salas, pacotes e locks | Parcial | Revisar calendário mensal, timezone e concorrência PostgreSQL. |
-| Telemedicina | Sala lógica, tokens, expiração e acesso público | Parcial | Não existe infraestrutura de áudio e vídeo em tempo real. |
+| Telemedicina | LiveKit com criptografia de ponta a ponta, tokens, expiração e acesso público | Implementada, depende de configuração | Requer servidor LiveKit configurado (`LIVEKIT_URL`). |
 | Financeiro clínico | `apps/finances` (`label=financeiro`), services, selectors e relatórios | Parcial | Preservar separação em relação ao Billing e migrar ownership para tenant. |
 | Documentos | `apps/documents`, models/services/selectors/views separados | Parcial/configurável | Ampliar versionamento, retenção, assinatura e storage privado operacional. |
 | Formulários | `apps/forms`, templates, submissões e respostas | Parcial | Consolidar snapshots/versionamento e portal público seguro. |
@@ -16,9 +18,9 @@
 | Relatórios | Selectors/services/views | Parcial | Necessita suíte própria, métricas documentadas e exportação assíncrona uniforme. |
 | Billing | `apps/billing`, Asaas, planos, assinatura, entitlements e pagamentos | Parcial/configurável | Validar todos os estados em staging e reconciliar backlog histórico. |
 | Auditoria | `apps/audit` refatorado, com sanitização, selectors, services e testes | Parcial | Refatoração integrada; ainda é necessário validar retenção e cobertura transversal. |
-| Tenant/clínica | Inexistente | Incompleto | Bloqueador arquitetural para clínica, equipe e múltiplos profissionais. |
+| Tenant/clínica | `apps/organizations`: organizações, membros, papéis, capabilities e convites | Implementada | Revisar permissões dos módulos restantes e o desligamento de profissionais. |
 | Portal do paciente | Inexistente como domínio completo | Incompleto | Criar autenticação, permissões e fluxos próprios. |
-| Inteligência artificial | Feature flag e placeholder | Planejada | Não há provedor nem fluxo funcional; deve permanecer assistiva e supervisionada. |
+| Inteligência artificial | Feature flag (`CLINICAL_AI_ENABLED`, plano `has_ai`) e cartão desligado no prontuário | Planejada | Plano em três fases no diagnóstico de 23/11/2026; sempre assistiva e supervisionada. |
 
 ## Ordem de execução
 

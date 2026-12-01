@@ -43,11 +43,11 @@ export function EvolutionLinkSection({
             </option>
           ))}
         </select>
-        <p className="text-[11px] text-muted-foreground">
+        <p className="text-xs text-muted-foreground">
           Vincule esta evolução a uma consulta específica do paciente.
         </p>
         {controller.appointmentQuery.isError && (
-          <p role="alert" className="text-[11px] text-destructive">
+          <p role="alert" className="text-xs text-destructive">
             Não foi possível carregar as consultas. O registro ainda pode ser
             criado sem vínculo.
           </p>
@@ -88,7 +88,7 @@ export function EvolutionLinkSection({
           )}
         />
         {controller.dateDiffersFromAppointment && (
-          <label className="flex items-start gap-2 rounded-md border border-amber-500/25 bg-amber-500/10 p-3 text-[11px] text-foreground">
+          <label className="flex items-start gap-2 rounded-md border border-amber-500/25 bg-amber-500/10 p-3 text-xs text-foreground">
             <input
               type="checkbox"
               checked={controller.form.dateOverrideConfirmed}
@@ -114,7 +114,7 @@ export function EvolutionLinkSection({
           <p
             id="evolution-session-date-error"
             role="alert"
-            className="text-[11px] text-destructive"
+            className="text-xs text-destructive"
           >
             {controller.errors.sessionDate}
           </p>

@@ -55,7 +55,9 @@ Campos essenciais:
 }
 ```
 
-Plano e modalidade são opcionais. Sem plano, a conta é criada e o próximo destino é `/planos`.
+Plano e modalidade são opcionais. Sem plano, a conta é criada e o próximo destino é `/planos`, onde cada plano mostra "Testar 7 dias grátis" enquanto a conta não usou o teste (`POST /api/v1/billing/subscription/start-trial/`).
+
+Na página de planos, visitantes vão para `/register?plan=<slug>&billing_cycle=<ciclo>&mode=TRIAL|PAID`. No modo `PAID` o cadastro cria a assinatura pendente e devolve `/checkout?plan=…&price=…&billing_cycle=…`; o checkout aceita `interval` ou `billing_cycle`.
 
 A operação usa `transaction.atomic()`. Usuário, aceites legais, trial ou assinatura pendente não ficam parcialmente persistidos.
 

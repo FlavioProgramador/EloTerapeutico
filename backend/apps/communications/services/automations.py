@@ -298,6 +298,58 @@ def _resolve_event_organization(
     return membership.organization
 
 
+def automation_idempotency_key(
+    *,
+    organization,
+    automation: CommunicationAutomation,
+    event_type: str,
+    source_object_id: str,
+    event_version: str,
+) -> str:
+    return (
+        f"automation:{organization.pk}:{automation.pk}:{event_type}:"
+        f"{source_object_id}:{event_version}"
+    )
+
+
+def has_pending_automation_runs(
+    *,
+    owner,
+    event_type: str,
+    organization,
+    source_object_id: str,
+    event_version: str,
+) -> bool:
+    """Indica se algum gatilho ativo ainda não foi executado nesta versão.
+
+    Usado antes de emitir links públicos: sem isso, cada rodada do agendador
+    revogava o link já enviado e gerava outro que nunca chegava ao paciente.
+    """
+
+    automations = list(
+        active_automations_for_event(owner, event_type, organization=organization)
+    )
+    if not automations:
+        return False
+    keys = {
+        automation.pk: automation_idempotency_key(
+            organization=organization,
+            automation=automation,
+            event_type=event_type,
+            source_object_id=source_object_id,
+            event_version=event_version,
+        )
+        for automation in automations
+    }
+    executed = set(
+        CommunicationAutomationRun.objects.filter(
+            automation_id__in=keys.keys(),
+            idempotency_key__in=keys.values(),
+        ).values_list("automation_id", flat=True)
+    )
+    return any(pk not in executed for pk in keys)
+
+
 def emit_domain_event(
     *,
     owner,
@@ -329,9 +381,12 @@ def emit_domain_event(
         event_type,
         organization=organization,
     ):
-        idem = (
-            f"automation:{organization.pk}:{automation.pk}:{event_type}:"
-            f"{source_object_id}:{event_version}"
+        idem = automation_idempotency_key(
+            organization=organization,
+            automation=automation,
+            event_type=event_type,
+            source_object_id=source_object_id,
+            event_version=event_version,
         )
         run, run_created = CommunicationAutomationRun.objects.get_or_create(
             automation=automation,
@@ -345,6 +400,11 @@ def emit_domain_event(
         if not run_created:
             continue
         try:
+            template = automation.template
+            if not template.is_active or template.is_archived:
+                run.status = CommunicationAutomationRun.Status.SKIPPED
+                run.skip_reason = "template_inactive"
+                continue
             if any(
                 not _condition_matches(condition, context)
                 for condition in automation.conditions
@@ -396,6 +456,16 @@ def emit_domain_event(
             )
             if adjusted_at > timezone.now() + timedelta(seconds=2):
                 scheduled_at = adjusted_at
+            if (
+                appointment
+                and automation.send_before_event
+                and scheduled_at
+                and scheduled_at >= appointment.start_time
+            ):
+                # A janela de horário empurrou o lembrete para depois da sessão.
+                run.status = CommunicationAutomationRun.Status.SKIPPED
+                run.skip_reason = "outside_delivery_window"
+                continue
             communication = create_communication(
                 organization=organization,
                 owner=owner,

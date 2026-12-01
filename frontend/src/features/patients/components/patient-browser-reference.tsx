@@ -1,12 +1,12 @@
 "use client";
 
 import { useState } from "react";
-import { toast } from "sonner";
+import { useSearchParams } from "next/navigation";
 
 import { useAuth } from "@/contexts/auth";
 import { usePatientReferenceData } from "../hooks/use-patient-reference-data";
 import { usePatientReferenceFilters } from "../hooks/use-patient-reference-filters";
-import { patientsService } from "../services/patients.service";
+import type { RegistrationLinkPatient } from "../types/registration.types";
 import { NewPatientModal } from "./new-patient-modal";
 import { countPatientFilters } from "./patient-list-config";
 import type { PatientListItem } from "./patient-list-item";
@@ -15,13 +15,18 @@ import { PatientMetricsReference } from "./patient-metrics-reference";
 import { PatientPageHeader } from "./patient-page-header";
 import { PatientTable, PatientTableSkeleton } from "./patient-table";
 import { PatientToolbarReference } from "./patient-toolbar-reference";
+import { RegistrationLinkModal } from "./registration-link-modal";
+import { useConfirm } from "@/components/ui/confirm-dialog";
 
 export function PatientBrowserReference() {
+  const confirm = useConfirm();
   const { user } = useAuth();
+  const searchParams = useSearchParams();
+  // "?novo=1" (atalho da visão geral) já abre o cadastro.
   const [drawer, setDrawer] = useState<{
     open: boolean;
     patientId?: number;
-  }>({ open: false });
+  }>(() => ({ open: searchParams.get("novo") === "1" }));
   const state = usePatientReferenceFilters();
   const data = usePatientReferenceData({
     params: state.params,
@@ -44,18 +49,18 @@ export function PatientBrowserReference() {
     state.setSearch("");
     state.clearFilters();
   };
-  const filtered = Boolean(state.debouncedSearch || filterCount);
+  const filtered = Boolean(state.debouncedSearch || filterCount || state.pendingOnly);
 
-  const createRegistrationLink = async (patient: PatientListItem) => {
-    try {
-      const result = await patientsService.createRegistrationLink(patient.id);
-      const url = new URL(result.path, window.location.origin).toString();
-      await navigator.clipboard.writeText(url);
-      toast.success("Link seguro copiado para a área de transferência.");
-    } catch {
-      toast.error("Não foi possível gerar o link de cadastro.");
-    }
-  };
+  const [registrationPatient, setRegistrationPatient] =
+    useState<RegistrationLinkPatient | null>(null);
+  const createRegistrationLink = (patient: PatientListItem) =>
+    setRegistrationPatient({
+      id: patient.id,
+      name: patient.display_name || patient.full_name,
+      phone: patient.phone,
+      whatsapp: patient.whatsapp,
+      email: patient.email,
+    });
 
   return (
     <div className="space-y-5">
@@ -75,6 +80,15 @@ export function PatientBrowserReference() {
         userRole={user?.role}
         filtersOpen={state.filtersOpen}
         birthdaysOnly={state.birthdaysOnly}
+        pendingOnly={state.pendingOnly}
+        onTogglePending={
+          user?.role === "therapist" || user?.role === "admin"
+            ? () => {
+                state.setPendingOnly((value) => !value);
+                state.setPage(1);
+              }
+            : undefined
+        }
         filterCount={filterCount}
         exporting={data.exporting}
         onSearchChange={state.setSearch}
@@ -110,7 +124,11 @@ export function PatientBrowserReference() {
           page={state.page}
           pageSize={state.pageSize}
           loading={data.list.isFetching}
-          reminderPendingId={data.reminder.variables?.id}
+          reminderPendingId={
+            // Só trava o interruptor enquanto a requisição está em andamento;
+            // `variables` continua preenchido depois e deixava o botão desativado.
+            data.reminder.isPending ? data.reminder.variables?.id : undefined
+          }
           canManage={canManage}
           canAccessRecords={canAccessRecords}
           onReminderChange={(patient, enabled) =>
@@ -118,8 +136,14 @@ export function PatientBrowserReference() {
           }
           onEdit={(patient) => setDrawer({ open: true, patientId: patient.id })}
           onDeactivate={data.deactivatePatient}
-          onRestore={(patient) => {
-            if (window.confirm(`Reativar ${patient.display_name}?`)) {
+          onRestore={async (patient) => {
+            if (
+              await confirm({
+                title: "Reativar este paciente?",
+                description: `${patient.display_name} volta para a lista de pacientes ativos.`,
+                confirmLabel: "Reativar",
+              })
+            ) {
               data.restore.mutate(patient.id);
             }
           }}
@@ -132,6 +156,11 @@ export function PatientBrowserReference() {
           }}
         />
       )}
+
+      <RegistrationLinkModal
+        patient={registrationPatient}
+        onClose={() => setRegistrationPatient(null)}
+      />
 
       <NewPatientModal
         open={drawer.open}

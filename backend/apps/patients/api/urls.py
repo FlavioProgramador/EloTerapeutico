@@ -8,8 +8,12 @@ from apps.patients.api.serializers.list_serializers import PatientReferenceListS
 from apps.patients.api.views.dashboard_actions import PatientDashboardActions
 from apps.patients.api.views.export_actions import PatientExportActions
 from apps.patients.api.views.patient_viewset import PatientViewSet
+from apps.patients.api.views.registration_public import (
+    PatientRegistrationPublicContextView,
+    PatientRegistrationPublicSubmitView,
+)
 from apps.patients.api.views.reminder_view import PatientReminderView
-from apps.patients.selectors.dashboard_queries import annotate_dashboard, annotate_essential
+from apps.patients.selectors.dashboard_queries import annotate_dashboard, annotate_essential, annotate_list
 from apps.patients.selectors.patients import patients_accessible_to
 
 
@@ -37,13 +41,15 @@ class PatientDashboardViewSet(
         if self.action == "dashboard_metrics":
             return queryset.order_by("full_name")
 
-        if self.action in ["list", "export_csv"]:
+        if self.action == "list":
+            return annotate_list(queryset.order_by("full_name"))
+        if self.action == "export_csv":
             return annotate_essential(queryset.order_by("full_name"))
 
         return annotate_dashboard(queryset.order_by("full_name"))
 
     def get_serializer_class(self):
-        if self.action == "retrieve" and self._is_administrative_member():
+        if self.action in {"list", "retrieve"} and self._is_administrative_member():
             return super().get_serializer_class()
         if self.action == "list":
             return PatientReferenceListSerializer
@@ -56,6 +62,17 @@ router = DefaultRouter()
 router.register(r"", PatientDashboardViewSet, basename="patient")
 
 urlpatterns = [
+    # Link de cadastro: rotas públicas (token no corpo, nunca na URL).
+    path(
+        "registration/public/context/",
+        PatientRegistrationPublicContextView.as_view(),
+        name="patient-registration-public-context",
+    ),
+    path(
+        "registration/public/submit/",
+        PatientRegistrationPublicSubmitView.as_view(),
+        name="patient-registration-public-submit",
+    ),
     path(
         "<int:pk>/reminders/",
         PatientReminderView.as_view(),

@@ -3,28 +3,34 @@
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import {
+  ArrowLeft,
   Calendar as CalendarIcon,
   Check,
   Download,
   ExternalLink,
   FileText,
   Loader2,
+  LogOut,
   RefreshCw,
   RotateCcw,
   ShieldCheck,
+  Sparkles,
   TriangleAlert,
 } from "lucide-react";
+import { toast } from "sonner";
 import { useAuth } from "@/contexts/auth";
 
 import {
   cancelSubscription,
   getMySubscription,
   getPaymentSummary,
+  getSubscriptionState,
   listPayments,
   listPlans,
   refreshPayment,
   resumeSubscription,
   scheduleCancellation,
+  startTrial,
 } from "./api";
 import type {
   BillingInterval,
@@ -34,6 +40,7 @@ import type {
   PlanPrice,
   Subscription,
 } from "./types";
+import { useConfirm } from "@/components/ui/confirm-dialog";
 
 type Mode =
   | "plans"
@@ -47,6 +54,7 @@ type Action =
   | "cancel"
   | "schedule"
   | "resume"
+  | `trial-${number}`
   | `payment-${number}`
   | null;
 type PaymentFilter = "ALL" | "PENDING" | "PAID" | "OVERDUE" | "REFUNDED";
@@ -120,6 +128,19 @@ function paymentMatchesFilter(payment: Payment, filter: PaymentFilter) {
   );
 }
 
+function registerPath(
+  plan: Plan,
+  interval: BillingInterval,
+  mode: "TRIAL" | "PAID",
+) {
+  const query = new URLSearchParams({
+    plan: plan.slug,
+    billing_cycle: interval,
+    mode,
+  });
+  return `/register?${query}`;
+}
+
 function preferredPrice(
   plan: Plan,
   interval: BillingInterval,
@@ -140,6 +161,7 @@ function preferredPrice(
 }
 
 export function BillingShell({ mode }: { mode: Mode }) {
+  const confirm = useConfirm();
   const [plans, setPlans] = useState<Plan[]>([]);
   const [subscription, setSubscription] = useState<Subscription | null>(null);
   const [payments, setPayments] = useState<Payment[]>([]);
@@ -151,12 +173,33 @@ export function BillingShell({ mode }: { mode: Mode }) {
   const [showPlans, setShowPlans] = useState(false);
   const [interval, setInterval] = useState<BillingInterval>("MONTHLY");
   const [paymentFilter, setPaymentFilter] = useState<PaymentFilter>("ALL");
-  const { isAuthenticated, isLoading: authLoading } = useAuth();
+  const [trialAvailable, setTrialAvailable] = useState(false);
+  const { isAuthenticated, isLoading: authLoading, logout } = useAuth();
 
   const shouldLoadPlans = useMemo(
     () => ["plans", "subscription", "upgrade"].includes(mode),
     [mode],
   );
+
+  // Na página de planos a pessoa pode estar logada sem plano: descobre se o
+  // teste gratuito ainda está disponível para oferecer o botão certo.
+  useEffect(() => {
+    if (mode !== "plans" || authLoading || !isAuthenticated) return;
+    let mounted = true;
+    getSubscriptionState()
+      .then((state) => {
+        if (!mounted) return;
+        setSubscription(state.subscription);
+        setTrialAvailable(
+          state.trialAvailable &&
+            !["ACTIVE", "TRIALING"].includes(state.subscription?.status ?? ""),
+        );
+      })
+      .catch(() => undefined);
+    return () => {
+      mounted = false;
+    };
+  }, [mode, authLoading, isAuthenticated]);
 
   useEffect(() => {
     let mounted = true;
@@ -206,18 +249,48 @@ export function BillingShell({ mode }: { mode: Mode }) {
     }
     const checkoutPath = `/checkout?plan=${encodeURIComponent(plan.slug)}&interval=${interval}`;
     if (!authLoading && !isAuthenticated) {
-      window.location.href = `/register?next=${encodeURIComponent(checkoutPath)}`;
+      // O cadastro lê plano, ciclo e modalidade da URL: no modo PAID ele cria
+      // a assinatura pendente e devolve a pessoa direto para o checkout.
+      window.location.href = registerPath(plan, interval, "PAID");
       return;
     }
     setActionLoading(planId);
     window.location.href = checkoutPath;
   }
 
+  async function handleStartTrial(planId: number) {
+    const plan = plans.find((item) => item.id === planId);
+    if (!plan) return;
+    if (!isAuthenticated) {
+      window.location.href = registerPath(plan, interval, "TRIAL");
+      return;
+    }
+    setActionLoading(`trial-${planId}`);
+    setError(null);
+    try {
+      const result = await startTrial({
+        plan: plan.slug,
+        billing_interval: interval,
+      });
+      toast.success("Teste gratuito iniciado", {
+        description: `Você tem 7 dias para usar o plano ${plan.name}.`,
+      });
+      window.location.assign(result.next || "/onboarding");
+    } catch (err) {
+      setError(extractError(err));
+      setActionLoading(null);
+    }
+  }
+
   async function handleScheduleCancellation() {
     if (
-      !window.confirm(
-        "Deseja cancelar a renovação? O acesso continuará até o fim do período já pago.",
-      )
+      !(await confirm({
+        title: "Cancelar a renovação?",
+        description: "O acesso continua até o fim do período já pago.",
+        confirmLabel: "Cancelar renovação",
+        cancelLabel: "Manter assinatura",
+        tone: "danger",
+      }))
     )
       return;
     setActionLoading("schedule");
@@ -253,9 +326,13 @@ export function BillingShell({ mode }: { mode: Mode }) {
 
   async function handleImmediateCancel() {
     if (
-      !window.confirm(
-        "Cancelar imediatamente pode retirar o acesso agora. Confirme somente se esta é sua intenção.",
-      )
+      !(await confirm({
+        title: "Cancelar a assinatura agora?",
+        description: "O acesso ao sistema pode ser retirado imediatamente.",
+        confirmLabel: "Cancelar agora",
+        cancelLabel: "Manter assinatura",
+        tone: "danger",
+      }))
     )
       return;
     setActionLoading("cancel");
@@ -712,7 +789,35 @@ export function BillingShell({ mode }: { mode: Mode }) {
   }
 
   return (
-    <section className="space-y-8 px-4 py-10 md:px-8 lg:px-12">
+    <section className="space-y-8 px-4 py-6 md:px-8 lg:px-12">
+      <nav
+        aria-label="Navegação dos planos"
+        className="mx-auto flex max-w-6xl items-center justify-between gap-3"
+      >
+        <Link
+          href={isAuthenticated ? "/dashboard" : "/"}
+          className="inline-flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold text-muted-foreground transition hover:bg-muted hover:text-foreground"
+        >
+          <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+          {isAuthenticated ? "Voltar ao painel" : "Voltar ao início"}
+        </Link>
+        {isAuthenticated ? (
+          <button
+            type="button"
+            onClick={() => void logout()}
+            className="inline-flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold text-muted-foreground transition hover:bg-muted hover:text-foreground"
+          >
+            <LogOut className="h-4 w-4" aria-hidden="true" /> Sair
+          </button>
+        ) : (
+          <Link
+            href="/login?next=/planos"
+            className="rounded-xl px-3 py-2 text-sm font-semibold text-primary transition hover:bg-primary/10"
+          >
+            Já tenho conta
+          </Link>
+        )}
+      </nav>
       <div className="mx-auto max-w-4xl text-center">
         <Badge>Planos Elo Terapêutico</Badge>
         <h1 className="mt-5 text-4xl font-extrabold tracking-tight text-foreground md:text-5xl">
@@ -735,6 +840,8 @@ export function BillingShell({ mode }: { mode: Mode }) {
         interval={interval}
         onSelect={handleSubscribe}
         actionLoading={actionLoading}
+        trialAvailable={!isAuthenticated || trialAvailable}
+        onStartTrial={handleStartTrial}
       />
     </section>
   );
@@ -769,12 +876,16 @@ function PlanGrid({
   interval,
   onSelect,
   actionLoading,
+  trialAvailable = false,
+  onStartTrial,
 }: {
   plans: Plan[];
   subscription: Subscription | null;
   interval: BillingInterval;
   onSelect: (planId: number) => void;
   actionLoading: Action;
+  trialAvailable?: boolean;
+  onStartTrial?: (planId: number) => void;
 }) {
   const available = plans
     .map((plan) => ({ plan, price: preferredPrice(plan, interval) }))
@@ -861,10 +972,26 @@ function PlanGrid({
                 </span>
               </li>
             </ul>
+            {trialAvailable && onStartTrial && !current && (
+              <button
+                type="button"
+                disabled={actionLoading !== null}
+                onClick={() => onStartTrial(plan.id)}
+                className="mb-2.5 mt-auto inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-primary px-4 py-3.5 text-sm font-bold text-primary-foreground shadow-sm transition hover:opacity-90 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {actionLoading === `trial-${plan.id}` ? (
+                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                ) : (
+                  <Sparkles className="h-4 w-4" aria-hidden="true" />
+                )}
+                Testar 7 dias grátis
+              </button>
+            )}
             <button
+              type="button"
               disabled={current || actionLoading === plan.id}
               onClick={() => onSelect(plan.id)}
-              className={`mt-auto w-full rounded-2xl px-4 py-3.5 text-sm font-bold shadow-sm transition active:scale-[0.98] disabled:cursor-not-allowed ${current ? "bg-muted/50 text-muted-foreground" : recommended ? "bg-primary text-primary-foreground hover:opacity-90" : "bg-primary/10 text-primary hover:bg-primary/20"}`}
+              className={`w-full rounded-2xl px-4 py-3.5 text-sm font-bold shadow-sm transition active:scale-[0.98] disabled:cursor-not-allowed ${trialAvailable && onStartTrial && !current ? "" : "mt-auto"} ${current ? "bg-muted/50 text-muted-foreground" : trialAvailable && onStartTrial ? "border border-border bg-card text-foreground hover:bg-muted" : recommended ? "bg-primary text-primary-foreground hover:opacity-90" : "bg-primary/10 text-primary hover:bg-primary/20"}`}
             >
               {current
                 ? "Sua modalidade atual"

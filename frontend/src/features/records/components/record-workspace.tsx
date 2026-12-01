@@ -20,16 +20,21 @@ import type { EvolutionPayload, EvolutionWorkspace, RecordTab } from "../types";
 
 import { AppointmentsTab } from "./appointments-tab";
 import { FormsTab } from "./forms-tab";
+import { TreatmentPlanTab } from "./treatment-plan-tab";
 import { ExportsTab } from "./exports-tab";
 import { DocumentsTab } from "./documents-tab";
 import { EvolutionEditor } from "./evolution-editor";
 import { EvolutionTimeline } from "./evolution-timeline";
 import { RecordHeader } from "./record-header";
+import { RecordSidePanel } from "./record-side-panel";
 import { RecordTabsNav } from "./record-tabs-nav";
+import { usePrompt } from "@/components/ui/confirm-dialog";
+import { todayISO } from "@/lib/utils";
 
 function isRecordTab(value: string | null): value is RecordTab {
   return [
     "evolutions",
+    "plan",
     "appointments",
     "documents",
     "forms",
@@ -38,6 +43,7 @@ function isRecordTab(value: string | null): value is RecordTab {
 }
 
 export function RecordWorkspace({ patientId }: { patientId: number }) {
+  const prompt = usePrompt();
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -202,14 +208,19 @@ export function RecordWorkspace({ patientId }: { patientId: number }) {
         <RecordTabsNav activeTab={activeTab} onChange={changeTab} />
 
         {activeTab === "appointments" && (
-          <AppointmentsTab
-            patientId={patientId}
-            onNewEvolution={openNewEvolution}
-            onViewEvolution={(evoId) => {
-              setSelectedEvolutionId(evoId);
-              changeTab("evolutions");
-            }}
-          />
+          <div className="grid items-start gap-3.5 xl:grid-cols-[minmax(0,1fr)_340px]">
+            <div className="min-w-0">
+              <AppointmentsTab
+                patientId={patientId}
+                onNewEvolution={openNewEvolution}
+                onViewEvolution={(evoId) => {
+                  setSelectedEvolutionId(evoId);
+                  changeTab("evolutions");
+                }}
+              />
+            </div>
+            <RecordSidePanel summary={summary} onOpenDocuments={() => changeTab("documents")} />
+          </div>
         )}
 
         {activeTab === "evolutions" && (
@@ -222,10 +233,14 @@ export function RecordWorkspace({ patientId }: { patientId: number }) {
             onSelect={setSelectedEvolutionId}
             onEdit={editEvolution}
             onDuplicate={async (evolution) => {
-              const date = window.prompt(
-                "Data da nova sessão (AAAA-MM-DD):",
-                new Date().toISOString().slice(0, 10),
-              );
+              const date = await prompt({
+                title: "Duplicar evolução",
+                description: "A nova evolução copia o conteúdo desta. Escolha a data da sessão.",
+                label: "Data da nova sessão",
+                inputType: "date",
+                defaultValue: todayISO(),
+                confirmLabel: "Duplicar",
+              });
               if (!date) return;
               const created = await duplicateEvolution.mutateAsync({
                 id: evolution.id,
@@ -258,12 +273,14 @@ export function RecordWorkspace({ patientId }: { patientId: number }) {
           />
         )}
 
+        {activeTab === "plan" && <TreatmentPlanTab patientId={patientId} />}
+
         {activeTab === "forms" && <FormsTab patientId={patientId} />}
 
         {activeTab === "exports" && <ExportsTab patientId={patientId} />}
       </div>
 
-      <div className="flex items-center justify-center gap-2 py-2 text-[10px] text-muted-foreground">
+      <div className="flex items-center justify-center gap-2 py-2 text-xs text-muted-foreground">
         <span className="h-2 w-2 rounded-full bg-emerald-400" />
         Dados clínicos protegidos por controle de acesso, auditoria e
         criptografia em repouso.

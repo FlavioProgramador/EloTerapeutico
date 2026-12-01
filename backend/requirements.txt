@@ -12,6 +12,8 @@ django-cors-headers>=4.3,<4.4
 django-filter>=24.1,<24.2
 django-environ>=0.14.0,<0.15
 httpx>=0.28,<0.29
+# Pagamento online de sessões (Checkout Pro, conta Mercado Pago de cada terapeuta)
+mercadopago>=3.6.1,<3.7
 python-dateutil>=2.9,<3.0
 types-python-dateutil>=2.9,<3.0
 sqlparse>=0.6.0,<0.7
@@ -34,6 +36,7 @@ psycopg2-binary>=2.9,<3.0
 
 # Criptografia de campos sensíveis
 cryptography>=50.0.0,<51.0
+segno>=1.6,<1.7  # QR code da verificação em duas etapas (puro Python, sem dependências)
 
 # Servidor de produção
 gunicorn>=22.0,<23.0
@@ -46,12 +49,19 @@ argon2-cffi>=23.1,<23.2
 
 # Geração de PDF para recibos e prontuários
 weasyprint>=70.0,<71.0
+# Relatórios em PDF (apps.reports) em todos os ambientes e, só em
+# desenvolvimento no Windows, reserva do WeasyPrint (Pango/GObject ausentes)
+# para recibos e prontuários. Recibos e prontuários em produção seguem no WeasyPrint.
+fpdf2>=2.8,<3.0
 
 # Upload para Azure Blob Storage
 azure-storage-blob>=12.19,<12.20
 
 # Rate limiting
 django-ratelimit>=4.1,<4.2
+
+# Logging estruturado (paridade com produção para testar o formatter JSON)
+structlog>=24.1,<24.2
 
 # Testes
 pytest>=9.0.3,<10.0

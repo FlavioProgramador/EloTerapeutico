@@ -1,6 +1,14 @@
 """Contratos públicos de views da API v1 de scheduling."""
 
+from .agenda_settings import AgendaSettingsView
 from .appointments import AppointmentViewSet
+from .online_booking import (
+    OnlineBookingProfileView,
+    OnlineBookingRequestViewSet,
+    PublicBookingContextView,
+    PublicBookingRequestView,
+    PublicBookingSlotsView,
+)
 from .package_sessions import PackageSessionViewSet
 from .packages import PatientPackageViewSet
 from .recurrences import AppointmentRecurrenceViewSet
@@ -17,8 +25,10 @@ from .telemedicine import (
     TelemedicineRoomViewSet,
 )
 from .telemedicine_metrics import TelemedicineOperationalMetricsView
+from .waitlist import WaitlistEntryViewSet
 
 __all__ = [
+    "AgendaSettingsView",
     "AppointmentRecurrenceViewSet",
     "AppointmentReminderViewSet",
     "AppointmentViewSet",
@@ -34,4 +44,10 @@ __all__ = [
     "TelemedicinePublicJoinView",
     "TelemedicinePublicLeaveView",
     "TelemedicineRoomViewSet",
+    "WaitlistEntryViewSet",
+    "OnlineBookingProfileView",
+    "OnlineBookingRequestViewSet",
+    "PublicBookingContextView",
+    "PublicBookingRequestView",
+    "PublicBookingSlotsView",
 ]

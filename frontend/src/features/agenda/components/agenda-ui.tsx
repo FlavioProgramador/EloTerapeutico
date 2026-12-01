@@ -1,15 +1,15 @@
 "use client";
 
-import { Search, X } from "lucide-react";
+import { ChevronDown, Search, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { AgendaPagination, AppointmentStatus } from "../types";
+import { fieldControlClass } from "@/lib/form-styles";
 
-export const fieldClass =
-  "h-10 w-full rounded-md border border-border bg-background px-3 text-sm text-foreground outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/15 disabled:cursor-not-allowed disabled:opacity-60";
+export const fieldClass = fieldControlClass;
 
 export function Toolbar({ children }: { children: React.ReactNode }) {
   return (
-    <div className="flex flex-wrap items-center gap-2 rounded-xl border border-border bg-card p-3">
+    <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-border bg-card p-3 shadow-[0_1px_0_rgba(0,0,0,0.03),0_12px_32px_-24px_rgba(0,0,0,0.28)]">
       {children}
     </div>
   );
@@ -25,14 +25,14 @@ export function SearchInput({
   placeholder: string;
 }) {
   return (
-    <div className="relative min-w-[220px] flex-1">
-      <Search className="absolute left-3 top-2.5 size-4 text-muted-foreground" />
+    <div className="relative min-w-[220px] flex-1 sm:max-w-[420px]">
+      <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
       <input
         value={value}
         onChange={(event) => onChange(event.target.value)}
         placeholder={placeholder}
         className={cn(
-          "h-9 w-full rounded-md border border-border bg-background pl-9 text-sm outline-none transition focus:border-primary",
+          "h-10 w-full rounded-full border border-border bg-card pl-10 text-sm outline-none transition placeholder:text-muted-foreground focus:border-brand focus:ring-4 focus:ring-brand/15",
           value ? "pr-9" : "pr-3",
         )}
       />
@@ -40,7 +40,7 @@ export function SearchInput({
         <button
           type="button"
           onClick={() => onChange("")}
-          className="absolute right-2 top-1.5 flex items-center justify-center rounded-md p-1 text-muted-foreground transition hover:bg-secondary hover:text-foreground"
+          className="absolute right-2.5 top-1/2 flex -translate-y-1/2 items-center justify-center rounded-full p-1 text-muted-foreground transition hover:bg-secondary hover:text-foreground"
           aria-label="Limpar busca"
         >
           <X className="size-3.5" />
@@ -62,15 +62,25 @@ export function FilterSelect({
   children: React.ReactNode;
 }) {
   return (
-    <label>
+    <label className="relative inline-flex">
       <span className="sr-only">{label}</span>
       <select
         value={value}
         onChange={(event) => onChange(event.target.value)}
-        className="h-9 rounded-md border border-border bg-background px-3 text-xs font-medium"
+        className={cn(
+          "h-9 appearance-none rounded-full border border-border bg-card pl-3.5 pr-8 text-[13px] text-muted-foreground outline-none transition hover:text-foreground focus:border-brand focus:ring-4 focus:ring-brand/15",
+          value && "border-foreground bg-foreground text-background hover:text-background",
+        )}
       >
         {children}
       </select>
+      <ChevronDown
+        aria-hidden="true"
+        className={cn(
+          "pointer-events-none absolute right-3 top-1/2 size-3.5 -translate-y-1/2",
+          value ? "text-background" : "text-muted-foreground",
+        )}
+      />
     </label>
   );
 }
@@ -89,7 +99,7 @@ export function Field({
       <span className="text-xs font-semibold text-foreground">{label}</span>
       {children}
       {hint && (
-        <span className="block text-[11px] text-muted-foreground">{hint}</span>
+        <span className="block text-xs text-muted-foreground">{hint}</span>
       )}
     </label>
   );
@@ -97,7 +107,7 @@ export function Field({
 
 export function SectionLabel({ children }: { children: React.ReactNode }) {
   return (
-    <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-muted-foreground">
+    <p className="text-xs font-medium text-muted-foreground">
       {children}
     </p>
   );
@@ -108,14 +118,20 @@ export function Toggle({
   onChange,
   label,
   description,
+  disabled = false,
 }: {
   checked: boolean;
   onChange: (value: boolean) => void;
   label: string;
   description?: string;
+  disabled?: boolean;
 }) {
   return (
-    <label className="flex cursor-pointer items-start justify-between gap-4 rounded-lg border border-border bg-secondary/10 p-3">
+    <label
+      className={`flex items-start justify-between gap-4 rounded-lg border border-border bg-secondary/10 p-3 ${
+        disabled ? "cursor-not-allowed opacity-70" : "cursor-pointer"
+      }`}
+    >
       <span>
         <strong className="block text-sm font-medium">{label}</strong>
         {description && (
@@ -127,8 +143,9 @@ export function Toggle({
       <input
         type="checkbox"
         checked={checked}
+        disabled={disabled}
         onChange={(event) => onChange(event.target.checked)}
-        className="mt-1"
+        className="mt-1 size-4 accent-[hsl(var(--primary))]"
       />
     </label>
   );
@@ -146,7 +163,7 @@ export function TableShell({
   children: React.ReactNode;
 }) {
   return (
-    <div className="overflow-x-auto rounded-xl border border-border bg-card">
+    <div className="overflow-x-auto rounded-2xl border border-border bg-card shadow-[0_1px_0_rgba(0,0,0,0.03),0_12px_32px_-24px_rgba(0,0,0,0.28)]">
       {loading ? (
         <div className="animate-pulse space-y-2 p-4">
           {Array.from({ length: 4 }, (_, index) => (
@@ -165,16 +182,17 @@ export function TableShell({
 }
 
 const statusLabels: Record<string, string> = {
-  scheduled: "Agendado",
-  confirmed: "Confirmado",
-  completed: "Realizado",
-  missed: "Falta",
-  cancelled: "Cancelado",
-  rescheduled: "Remarcado",
+  scheduled: "Sem confirmação",
+  confirmed: "Confirmada",
+  completed: "Realizada",
+  missed: "Faltou",
+  cancelled: "Cancelada",
+  rescheduled: "Remarcada",
   active: "Ativo",
   paused: "Pausado",
   ended: "Encerrado",
   expired: "Expirado",
+  no_show: "Paciente não compareceu",
   pending: "Pendente",
   available: "Disponível",
   waiting: "Aguardando",
@@ -190,18 +208,16 @@ export function StatusBadge({
   return (
     <span
       className={cn(
-        "inline-flex w-fit items-center rounded-full border px-2 py-1 text-[11px] font-semibold",
+        "inline-flex w-fit items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs before:size-1.5 before:rounded-full before:bg-current before:opacity-80",
         status === "confirmed" || status === "active" || status === "available"
-          ? "border-primary/25 bg-primary/10 text-primary"
-          : status === "scheduled" || status === "pending"
-            ? "border-warning/25 bg-warning/10 text-warning"
+          ? "bg-primary-soft text-primary"
+          : status === "scheduled" || status === "pending" || status === "waiting" || status === "paused"
+            ? "bg-warning-soft text-warning"
             : status === "completed" || status === "finished"
-              ? "border-success/25 bg-success/10 text-success"
-              : status === "missed" ||
-                  status === "cancelled" ||
-                  status === "expired"
-                ? "border-destructive/25 bg-destructive/10 text-destructive"
-                : "border-border bg-secondary text-muted-foreground",
+              ? "bg-success-soft text-success"
+              : status === "missed" || status === "expired" || status === "no_show"
+                ? "bg-danger-soft text-danger"
+                : "bg-secondary text-muted-foreground",
       )}
     >
       {statusLabels[status] || status}

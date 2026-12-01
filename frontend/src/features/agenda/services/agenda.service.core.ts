@@ -3,6 +3,10 @@ import type { Appointment as LegacyAppointment } from "@/types";
 import type {
   AgendaAppointment,
   AgendaRoom,
+  AgendaSettings,
+  AgendaSettingsUpdate,
+  AppointmentReminder,
+  RecurrenceScope,
   AppointmentFilters,
   AppointmentRecurrence,
   CreateAppointmentPayload,
@@ -73,6 +77,16 @@ export const agendaService = {
           payload,
         )
       ).data,
+    cancel: async (
+      id: number,
+      payload: { cancellation_reason: string; scope: RecurrenceScope },
+    ) =>
+      (
+        await api.post<AgendaAppointment & { cancelled_count?: number }>(
+          `scheduling/appointments/${id}/cancel/`,
+          payload,
+        )
+      ).data,
     transition: async (
       id: number,
       action: "confirm" | "cancel" | "complete" | "mark-no-show",
@@ -114,6 +128,27 @@ export const agendaService = {
       const query = buildParams(filters as Record<string, unknown>);
       return `scheduling/appointments/export/${query ? `?${query}` : ""}`;
     },
+  },
+
+  settings: {
+    get: async () =>
+      (await api.get<AgendaSettings>("scheduling/agenda-settings/")).data,
+    update: async (payload: AgendaSettingsUpdate) =>
+      (await api.patch<AgendaSettings>("scheduling/agenda-settings/", payload))
+        .data,
+  },
+
+  reminders: {
+    list: async (filters?: { status?: string; appointment?: number; page_size?: number }) => {
+      const query = buildParams(filters);
+      const response = await api.get<
+        PaginatedAgendaResponse<AppointmentReminder> | AppointmentReminder[]
+      >(`scheduling/reminders/${query ? `?${query}` : ""}`);
+      return normalizePage(response.data);
+    },
+    cancel: async (id: number) =>
+      (await api.post<AppointmentReminder>(`scheduling/reminders/${id}/cancel/`, {}))
+        .data,
   },
 
   rooms: {
@@ -170,7 +205,7 @@ export const agendaService = {
     applyChange: async (
       id: number,
       payload: {
-        scope: "occurrence" | "following" | "all";
+        scope: RecurrenceScope;
         occurrence_id: number;
         changes: Record<string, unknown>;
       },

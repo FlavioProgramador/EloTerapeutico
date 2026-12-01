@@ -49,6 +49,26 @@ O fluxo de login deve:
 
 Mensagens públicas devem permanecer genéricas para reduzir enumeração de contas.
 
+## Login com Google e Microsoft
+
+Além de e-mail e senha, a pessoa pode entrar com Google ou Microsoft (OpenID Connect, code + PKCE, feito no servidor). Quando o e-mail já tem conta, a ligação só acontece depois de confirmar a senha do Elo uma vez. Fluxo, regras e configuração em [login-social.md](login-social.md).
+
+## Verificação em duas etapas
+
+Opcional por usuário, em Configurações › Segurança e sessões. Usa app autenticador (TOTP, RFC 6238: 6 dígitos, passo de 30 s, tolerância de um passo), com 10 códigos de recuperação de uso único.
+
+- o segredo fica em `MFADevice.secret` (campo criptografado); dos códigos de recuperação só o HMAC é guardado;
+- um código aceito não vale de novo (`last_used_step`);
+- com a verificação ativa, `POST /auth/login/` com senha certa devolve `{"mfa_required": true, "mfa_token": …}` e nenhum token. O BFF guarda o desafio em cookie HttpOnly (`elo_mfa`, 5 min) e a sessão só sai em `POST /auth/login/mfa/` com o código. Login com Google/Microsoft e a conexão de conta passam pelo mesmo desafio;
+- o desafio deixa de valer se a senha mudar; 5 códigos errados bloqueiam a conta por 30 minutos, como no login;
+- ativar e desativar geram evento na auditoria; desativar e gerar novos códigos exigem um código válido.
+
+Rotas: `GET /auth/mfa/`, `POST /auth/mfa/setup/`, `/confirm/`, `/disable/`, `/recovery-codes/`, `POST /auth/login/mfa/`. Testes em `apps/users/tests/test_mfa.py`.
+
+## Confirmação de e-mail
+
+Cadastros por senha recebem um link (`/confirmar-email?token=…`, válido por 3 dias, assinado com o e-mail da época). Até a confirmação, o painel mostra um aviso com "Reenviar link" (`POST /auth/email/resend/`, 3 por hora). Cadastros por Google/Microsoft já chegam confirmados. Contas anteriores ao recurso foram marcadas como confirmadas na migration `0008_email_verification`. Por enquanto a falta de confirmação não bloqueia o uso; o perfil expõe `email_verified`.
+
 ## Recuperação de senha
 
 O fluxo deve usar token de uso único e prazo configurado por `PASSWORD_RESET_TIMEOUT`. A resposta pública não deve confirmar a existência da conta.

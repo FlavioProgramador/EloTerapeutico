@@ -18,7 +18,7 @@ import {
   useState,
 } from "react";
 import { useRouter } from "next/navigation";
-import { useForm, type FieldPath } from "react-hook-form";
+import { Controller, useForm, type FieldPath } from "react-hook-form";
 
 import { useAuth } from "@/contexts/auth";
 import { useOrganization } from "@/contexts/organization";
@@ -42,6 +42,10 @@ import {
   type ApiErrorEnvelope,
 } from "@/lib/auth-flow";
 import { sanitizePublicMessage } from "@/lib/errors/sanitize-error";
+import { BareCurrencyInput } from "@/components/ui/currency-input";
+import { parseMoney, toInputMoney, formatBRL } from "@/lib/money";
+import { maskPhone } from "@/lib/masks";
+import { fieldControlClass } from "@/lib/form-styles";
 
 const steps = [
   "Organização",
@@ -111,7 +115,7 @@ const TextField = forwardRef<
         aria-invalid={Boolean(error)}
         aria-describedby={errorId}
         {...props}
-        className="h-10 w-full rounded-lg border border-border bg-background px-3 text-sm outline-none transition focus:border-primary/60 focus:ring-2 focus:ring-primary/10"
+        className={fieldControlClass}
       />
       {error ? (
         <span id={errorId} className="block text-[11px] text-destructive">
@@ -362,7 +366,7 @@ export default function OnboardingPage() {
             <span>Como você trabalha?</span>
             <select
               {...form.register("organization_type")}
-              className="h-10 w-full rounded-lg border border-border bg-background px-3 text-sm"
+              className={fieldControlClass}
             >
               <option value="individual">Trabalho sozinho</option>
               <option value="clinic">Clínica ou equipe</option>
@@ -387,7 +391,13 @@ export default function OnboardingPage() {
           />
           <TextField
             label="Telefone"
-            {...form.register("phone")}
+            type="tel"
+            placeholder="(11) 3456-7890"
+            {...form.register("phone", {
+              onChange: (event) => {
+                event.target.value = maskPhone(event.target.value);
+              },
+            })}
             error={form.formState.errors.phone?.message}
           />
         </div>
@@ -436,7 +446,13 @@ export default function OnboardingPage() {
           />
           <TextField
             label="Telefone profissional"
-            {...form.register("professional_phone")}
+            type="tel"
+            placeholder="(11) 91234-5678"
+            {...form.register("professional_phone", {
+              onChange: (event) => {
+                event.target.value = maskPhone(event.target.value);
+              },
+            })}
             error={form.formState.errors.professional_phone?.message}
           />
           <label className="space-y-1.5 text-xs font-medium md:col-span-2">
@@ -465,12 +481,28 @@ export default function OnboardingPage() {
             {...form.register("default_appointment_duration")}
             error={form.formState.errors.default_appointment_duration?.message}
           />
-          <TextField
-            label="Valor padrão da sessão"
-            type="number"
-            step="0.01"
-            {...form.register("default_session_value")}
-            error={form.formState.errors.default_session_value?.message}
+          <Controller
+            control={form.control}
+            name="default_session_value"
+            render={({ field }) => (
+              <label className="space-y-1.5 text-xs font-medium text-foreground">
+                <span>Valor padrão da sessão</span>
+                <BareCurrencyInput
+                  ref={field.ref}
+                  name={field.name}
+                  value={toInputMoney(field.value)}
+                  onBlur={field.onBlur}
+                  onChange={(event) => field.onChange(parseMoney(event.target.value) ?? 0)}
+                  aria-invalid={Boolean(form.formState.errors.default_session_value)}
+                  className={fieldControlClass}
+                />
+                {form.formState.errors.default_session_value ? (
+                  <span className="block text-[11px] text-destructive">
+                    {form.formState.errors.default_session_value.message}
+                  </span>
+                ) : null}
+              </label>
+            )}
           />
           <ToggleField
             label="Atendimento presencial"
@@ -573,8 +605,8 @@ export default function OnboardingPage() {
           <div className="rounded-xl border border-border p-4">
             <strong>Atendimento</strong>
             <p className="mt-2 text-muted-foreground">
-              {values.default_appointment_duration} minutos · R${" "}
-              {Number(values.default_session_value).toFixed(2)}
+              {values.default_appointment_duration} minutos ·{" "}
+              {formatBRL(values.default_session_value)}
             </p>
           </div>
           <div className="rounded-xl border border-border p-4">

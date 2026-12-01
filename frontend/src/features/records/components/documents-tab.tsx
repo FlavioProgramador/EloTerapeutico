@@ -12,7 +12,6 @@ import {
   FilePlus2,
   FileText,
   FileType2,
-  Filter,
   MoreHorizontal,
   Paperclip,
   Pencil,
@@ -21,11 +20,16 @@ import {
   X,
 } from "lucide-react";
 
+import Link from "next/link";
+
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
 import { cn } from "@/lib/utils";
 import { recordWorkspaceService } from "../services/record-workspace.service";
 import type { ClinicalDocument } from "../types";
+import { useConfirm } from "@/components/ui/confirm-dialog";
+import { toast } from "sonner";
+import { fieldControlClass } from "@/lib/form-styles";
 
 interface Props {
   patientId?: number;
@@ -62,6 +66,7 @@ function formatSize(size: number) {
 }
 
 export function DocumentsTab({
+  patientId,
   documents,
   loading,
   uploading,
@@ -70,13 +75,12 @@ export function DocumentsTab({
   onUpdate,
   onArchive,
 }: Props) {
+  const confirm = useConfirm();
   const inputRef = useRef<HTMLInputElement>(null);
   const [uploadOpen, setUploadOpen] = useState(false);
   const [editingDocument, setEditingDocument] =
     useState<ClinicalDocument | null>(null);
-  const [selectedId, setSelectedId] = useState<number | null>(
-    documents[0]?.id ?? null,
-  );
+  const [selectedId, setSelectedId] = useState<number | null>(null);
 
   const baseId = useId();
   const uploadCategoryId = `${baseId}-upload-category`;
@@ -95,12 +99,11 @@ export function DocumentsTab({
   const pageSize = 6;
 
   useEffect(() => {
-    if (!selectedId && documents[0]) setSelectedId(documents[0].id);
     if (
       selectedId &&
       !documents.some((document) => document.id === selectedId)
     ) {
-      setSelectedId(documents[0]?.id ?? null);
+      setSelectedId(null);
     }
   }, [documents, selectedId]);
 
@@ -137,11 +140,13 @@ export function DocumentsTab({
     const valid = selected.filter((file) => {
       const extension = file.name.split(".").pop()?.toLowerCase() ?? "";
       if (!allowedExtensions.includes(extension)) {
-        window.alert(`${file.name}: tipo de arquivo não permitido.`);
+        toast.error(`${file.name}: tipo de arquivo não permitido.`, {
+          description: "Envie PDF, JPG, PNG, TXT ou DOCX.",
+        });
         return false;
       }
       if (file.size > 10 * 1024 * 1024) {
-        window.alert(`${file.name}: o arquivo deve possuir no máximo 10 MB.`);
+        toast.error(`${file.name}: o arquivo passa de 10 MB.`);
         return false;
       }
       return true;
@@ -201,7 +206,7 @@ export function DocumentsTab({
           <h3 className="text-sm font-bold text-foreground">
             Documentos clínicos
           </h3>
-          <p className="mt-1 text-[10px] text-muted-foreground">
+          <p className="mt-1 text-xs text-muted-foreground">
             {documents.length} documento(s) protegido(s) no prontuário.
           </p>
         </div>
@@ -214,21 +219,23 @@ export function DocumentsTab({
           >
             Anexar documento
           </Button>
-          <Button
-            size="sm"
-            variant="outline"
-            disabled
-            title="A geração por modelos ainda não está configurada."
-            leftIcon={<FilePlus2 className="h-4 w-4" />}
+          <Link
+            href={
+              patientId
+                ? `/dashboard/documentos?tab=generated&patient=${patientId}`
+                : "/dashboard/documentos?tab=generated"
+            }
+            className="inline-flex h-9 items-center gap-2 rounded-full border border-border bg-card px-4 text-sm font-medium text-foreground transition hover:bg-muted"
           >
+            <FilePlus2 className="h-4 w-4" aria-hidden="true" />
             Gerar documento
-          </Button>
+          </Link>
         </div>
       </div>
 
-      <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_17rem]">
-        <section className="overflow-hidden rounded-xl border border-border bg-card">
-          <div className="flex flex-col gap-2 border-b border-border p-3 sm:flex-row">
+      <div className={cn("grid items-start gap-4", selectedDocument ? "xl:grid-cols-[minmax(0,1fr)_17rem]" : "grid-cols-1")}>
+        <section className="overflow-hidden rounded-xl border border-border/50 bg-card shadow-sm">
+          <div className="flex flex-col gap-2 border-b border-border/50 p-3 sm:flex-row">
             <label className="relative min-w-0 flex-1">
               <span className="sr-only">Buscar documentos</span>
               <Search className="absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
@@ -251,20 +258,12 @@ export function DocumentsTab({
                 </option>
               ))}
             </select>
-            <button
-              type="button"
-              className="grid h-9 w-9 place-items-center rounded-md border border-border bg-background text-muted-foreground hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:ring-offset-2"
-              title="Filtros aplicados por nome e categoria"
-              aria-label="Filtros adicionais"
-            >
-              <Filter className="h-3.5 w-3.5" />
-            </button>
           </div>
 
           {documents.length === 0 ? (
-            <div className="px-6 py-16 text-center">
-              <FileText className="mx-auto h-7 w-7 text-emerald-300" />
-              <h4 className="mt-4 text-sm font-bold text-foreground">
+            <div className="relative flex flex-col items-center justify-center px-6 py-20 text-center">
+              <FileText className="relative z-10 mx-auto h-8 w-8 text-emerald-400" />
+              <h4 className="relative z-10 mt-5 text-sm font-bold text-foreground">
                 Nenhum documento anexado
               </h4>
               <p className="mx-auto mt-2 max-w-md text-xs leading-5 text-muted-foreground">
@@ -279,9 +278,9 @@ export function DocumentsTab({
               </Button>
             </div>
           ) : filteredDocuments.length === 0 ? (
-            <div className="px-6 py-16 text-center">
-              <Search className="mx-auto h-6 w-6 text-muted-foreground" />
-              <p className="mt-3 text-xs font-semibold text-foreground">
+            <div className="relative flex flex-col items-center justify-center px-6 py-20 text-center">
+              <Search className="relative z-10 mx-auto h-8 w-8 text-muted-foreground/60" />
+              <p className="relative z-10 mt-4 text-xs font-semibold text-foreground">
                 Nenhum documento encontrado
               </p>
               <button
@@ -290,113 +289,95 @@ export function DocumentsTab({
                   setSearch("");
                   setCategoryFilter("all");
                 }}
-                className="mt-2 text-[10px] font-semibold text-emerald-300 hover:underline"
+                className="mt-2 text-xs font-semibold text-emerald-300 hover:underline"
               >
                 Limpar filtros
               </button>
             </div>
           ) : (
             <>
-              <div className="overflow-x-auto">
-                <table className="w-full min-w-[44rem] text-left text-[10px]">
-                  <thead className="bg-background/40 text-muted-foreground">
-                    <tr>
-                      <th className="px-4 py-2.5 font-semibold">
-                        Nome do documento
-                      </th>
-                      <th className="px-4 py-2.5 font-semibold">Categoria</th>
-                      <th className="px-4 py-2.5 font-semibold">Status</th>
-                      <th className="px-4 py-2.5 font-semibold">Data</th>
-                      <th className="px-4 py-2.5 text-right font-semibold">
-                        Ações
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-border">
-                    {pageDocuments.map((document) => {
-                      const Icon = fileIcon(document.content_type);
-                      const selected = document.id === selectedId;
-                      return (
-                        <tr
-                          key={document.id}
-                          onClick={() => setSelectedId(document.id)}
-                          className={cn(
-                            "cursor-pointer transition hover:bg-emerald-500/5",
-                            selected && "bg-emerald-500/10",
-                          )}
-                        >
-                          <td className="px-4 py-3">
-                            <div className="flex min-w-0 items-center gap-3">
-                              <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-rose-500/10 text-rose-300">
-                                <Icon className="h-4 w-4" />
-                              </span>
-                              <div className="min-w-0">
-                                <strong className="block max-w-xs truncate text-[10px] text-foreground">
-                                  {document.original_name}
-                                </strong>
-                                <small className="mt-1 block text-[9px] text-muted-foreground">
-                                  {formatSize(document.size_bytes)} · versão{" "}
-                                  {document.version}
-                                </small>
-                              </div>
-                            </div>
-                          </td>
-                          <td className="px-4 py-3 text-muted-foreground">
-                            {document.category_display}
-                          </td>
-                          <td className="px-4 py-3">
-                            <span className="rounded-full border border-emerald-400/20 bg-emerald-500/10 px-2 py-0.5 text-[8px] font-bold text-emerald-300">
-                              {document.status_display ?? "Disponível"}
-                            </span>
-                          </td>
-                          <td className="px-4 py-3 text-muted-foreground">
-                            {new Date(document.created_at).toLocaleDateString(
-                              "pt-BR",
-                            )}
-                          </td>
-                          <td className="px-4 py-3">
-                            <div className="flex justify-end gap-1">
-                              <button
-                                type="button"
-                                onClick={(event) => {
-                                  event.stopPropagation();
-                                  recordWorkspaceService.downloadDocument(
-                                    document,
-                                  );
-                                }}
-                                className="rounded-md p-1.5 text-sky-300 hover:bg-sky-500/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:ring-offset-2"
-                                aria-label={`Baixar documento ${document.original_name}`}
-                              >
-                                <Download className="h-3.5 w-3.5" />
-                              </button>
-                              <button
-                                type="button"
-                                onClick={(event) => {
-                                  event.stopPropagation();
-                                  openMetadataEditor(document);
-                                }}
-                                className="rounded-md p-1.5 text-emerald-300 hover:bg-emerald-500/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:ring-offset-2"
-                                aria-label={`Editar dados do documento ${document.original_name}`}
-                              >
-                                <Pencil className="h-3.5 w-3.5" />
-                              </button>
-                              <button
-                                type="button"
-                                className="rounded-md p-1.5 text-muted-foreground hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:ring-offset-2"
-                                aria-label={`Mais ações para ${document.original_name}`}
-                              >
-                                <MoreHorizontal className="h-3.5 w-3.5" />
-                              </button>
-                            </div>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+                {pageDocuments.map((document) => {
+                  const Icon = fileIcon(document.content_type);
+                  const selected = document.id === selectedId;
+                  
+                  return (
+                    <div
+                      key={document.id}
+                      onClick={() => setSelectedId(document.id)}
+                      className={cn(
+                        "group relative flex cursor-pointer flex-col overflow-hidden rounded-2xl border border-border/40 bg-card p-4 transition-all duration-300",
+                        selected 
+                          ? "border-primary/50 shadow-md ring-1 ring-primary/20" 
+                          : "hover:border-primary/20 hover:shadow-sm"
+                      )}
+                    >
+                      {/* Decorative Background */}
+                      {selected && (
+                        <div className="absolute inset-0 bg-primary/5" />
+                      )}
+                      
+                      <div className="relative z-10 flex items-start justify-between gap-3">
+                        <div className={cn(
+                          "flex h-10 w-10 shrink-0 items-center justify-center rounded-xl transition-colors",
+                          selected ? "bg-primary/20 text-primary" : "bg-secondary text-muted-foreground group-hover:bg-primary/10 group-hover:text-primary"
+                        )}>
+                          <Icon className="h-5 w-5" />
+                        </div>
+                        
+                        <div className="flex items-center gap-1">
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              recordWorkspaceService.downloadDocument(document);
+                            }}
+                            className="rounded-lg p-1.5 text-muted-foreground transition-colors hover:bg-info/10 hover:text-info"
+                            aria-label="Baixar"
+                          >
+                            <Download className="h-4 w-4" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              openMetadataEditor(document);
+                            }}
+                            className="rounded-lg p-1.5 text-muted-foreground transition-colors hover:bg-amber-500/10 hover:text-amber-500"
+                            aria-label="Editar"
+                          >
+                            <Pencil className="h-4 w-4" />
+                          </button>
+                        </div>
+                      </div>
+
+                      <div className="relative z-10 mt-4 flex flex-col gap-1">
+                        <h3 className="line-clamp-1 text-sm font-semibold text-foreground" title={document.original_name}>
+                          {document.original_name}
+                        </h3>
+                        <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                          <span>{formatSize(document.size_bytes)}</span>
+                          <span className="h-1 w-1 rounded-full bg-border" />
+                          <span>{new Date(document.created_at).toLocaleDateString("pt-BR")}</span>
+                        </div>
+                      </div>
+
+                      <div className="relative z-10 mt-4 flex items-center justify-between">
+                        <span className="rounded-md bg-secondary/50 px-2.5 py-1 text-xs font-medium text-foreground">
+                          {document.category_display}
+                        </span>
+                        {document.status_display && (
+                          <span className="text-xs font-semibold text-emerald-500">
+                            {document.status_display}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
 
-              <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-border px-4 py-3 text-[9px] text-muted-foreground">
+              <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-border px-4 py-3 text-xs text-muted-foreground">
                 <span>
                   Mostrando {(page - 1) * pageSize + 1} a{" "}
                   {Math.min(page * pageSize, filteredDocuments.length)} de{" "}
@@ -434,26 +415,26 @@ export function DocumentsTab({
           )}
         </section>
 
-        <aside className="rounded-xl border border-border bg-card xl:sticky xl:top-4">
-          {selectedDocument ? (
-            <>
-              <header className="border-b border-border p-4">
+        {selectedDocument && (
+          <aside className="rounded-xl border border-border/50 bg-card shadow-sm xl:sticky xl:top-4 relative overflow-hidden">
+            <div className="relative z-10">
+              <header className="border-b border-border/50 p-5">
                 <div className="flex items-start gap-3">
-                  <span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-rose-500/10 text-rose-300">
+                  <span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-secondary text-muted-foreground">
                     <FileText className="h-5 w-5" />
                   </span>
                   <div className="min-w-0">
                     <h3 className="break-words text-xs font-bold text-foreground">
                       {selectedDocument.original_name}
                     </h3>
-                    <p className="mt-1 text-[9px] text-muted-foreground">
+                    <p className="mt-1 text-xs text-muted-foreground">
                       {formatSize(selectedDocument.size_bytes)}
                     </p>
                   </div>
                 </div>
               </header>
 
-              <dl className="space-y-3 p-4 text-[10px]">
+              <dl className="space-y-3 p-4 text-xs">
                 <div>
                   <dt className="text-muted-foreground">Categoria</dt>
                   <dd className="mt-1 font-semibold text-foreground">
@@ -515,7 +496,7 @@ export function DocumentsTab({
                     recordWorkspaceService.downloadDocument(selectedDocument)
                   }
                   leftIcon={<Eye className="h-3.5 w-3.5" />}
-                  className="bg-emerald-500 text-emerald-950 hover:bg-emerald-400"
+                  className="w-full text-xs"
                 >
                   Visualizar ou baixar
                 </Button>
@@ -530,29 +511,27 @@ export function DocumentsTab({
                 <Button
                   size="sm"
                   variant="ghost"
-                  onClick={() =>
-                    window.confirm("Arquivar este documento?") &&
-                    onArchive(selectedDocument.id)
-                  }
+                  onClick={async () => {
+                    if (
+                      await confirm({
+                        title: "Arquivar este documento?",
+                        description: "Ele sai da lista de documentos do paciente.",
+                        confirmLabel: "Arquivar",
+                        tone: "danger",
+                      })
+                    ) {
+                      onArchive(selectedDocument.id);
+                    }
+                  }}
                   leftIcon={<Archive className="h-3.5 w-3.5" />}
-                  className="text-amber-300 hover:bg-amber-500/10"
+                  className="text-amber-600 hover:bg-amber-500/10 dark:text-amber-400"
                 >
                   Arquivar
                 </Button>
               </div>
-            </>
-          ) : (
-            <div className="px-5 py-16 text-center">
-              <FileText className="mx-auto h-6 w-6 text-muted-foreground" />
-              <p className="mt-3 text-xs font-semibold">
-                Selecione um documento
-              </p>
-              <p className="mt-1 text-[10px] text-muted-foreground">
-                Os detalhes aparecerão neste painel.
-              </p>
             </div>
-          )}
-        </aside>
+          </aside>
+        )}
       </div>
 
       <Modal
@@ -581,7 +560,7 @@ export function DocumentsTab({
           <p className="mt-3 text-xs font-semibold text-foreground">
             Arraste arquivos ou clique para selecionar
           </p>
-          <p className="mt-1 text-[10px] text-muted-foreground">
+          <p className="mt-1 text-xs text-muted-foreground">
             PDF, JPG, PNG, TXT ou DOCX com até 10 MB por arquivo.
           </p>
           <input
@@ -613,10 +592,10 @@ export function DocumentsTab({
               >
                 <FileText className="h-4 w-4 text-emerald-300" />
                 <div className="min-w-0 flex-1">
-                  <strong className="block truncate text-[10px] text-foreground">
+                  <strong className="block truncate text-xs text-foreground">
                     {file.name}
                   </strong>
-                  <small className="text-[9px] text-muted-foreground">
+                  <small className="text-xs text-muted-foreground">
                     {formatSize(file.size)}
                   </small>
                 </div>
@@ -646,7 +625,7 @@ export function DocumentsTab({
               id={uploadCategoryId}
               value={category}
               onChange={(event) => setCategory(event.target.value)}
-              className="h-10 w-full rounded-md border border-border bg-background px-3 text-xs text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:ring-offset-2"
+              className={fieldControlClass}
             >
               {categories.slice(1).map(([value, label]) => (
                 <option key={value} value={value}>
@@ -664,7 +643,7 @@ export function DocumentsTab({
               value={description}
               onChange={(event) => setDescription(event.target.value)}
               placeholder="Descrição opcional"
-              className="h-10 w-full rounded-md border border-border bg-background px-3 text-xs text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:ring-offset-2"
+              className={fieldControlClass}
             />
           </div>
         </div>
@@ -700,7 +679,7 @@ export function DocumentsTab({
               id={editCategoryId}
               value={editCategory}
               onChange={(event) => setEditCategory(event.target.value)}
-              className="h-10 w-full rounded-md border border-border bg-background px-3 text-xs text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:ring-offset-2"
+              className={fieldControlClass}
             >
               {categories.slice(1).map(([value, label]) => (
                 <option key={value} value={value}>

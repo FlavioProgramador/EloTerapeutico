@@ -7,6 +7,7 @@ from django.db.models import Q
 from django.shortcuts import get_object_or_404
 from rest_framework import generics, status, viewsets
 from rest_framework.decorators import action
+from rest_framework.exceptions import ValidationError
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
@@ -181,11 +182,12 @@ class EvolutionViewSet(AuditLogMixin, viewsets.ModelViewSet):
             )
 
         if not instance.can_be_edited():
-            return Response(
+            # O DRF ignora o retorno de perform_update: é preciso levantar o erro
+            # para a resposta ser 400 e nada ser salvo.
+            raise ValidationError(
                 {
                     "detail": "Esta evolução está bloqueada para edição (limite de 48h atingido ou bloqueada manualmente)."
-                },
-                status=status.HTTP_400_BAD_REQUEST,
+                }
             )
 
         updated_instance = serializer.save()

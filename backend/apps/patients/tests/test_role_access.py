@@ -62,7 +62,7 @@ def test_every_role_receives_what_the_screens_use(clinic, role):
     client = client_as(clinic, role, clinic["owner"] if role in {Role.OWNER, Role.THERAPIST} else None)
     pk = clinic["patient"].pk
     row = client.get(f"{API}/patients/").json()["results"][0]
-    assert {"display_name", "status_display", "masked_cpf", "tags"} <= set(row)
+    assert {"id", "full_name", "display_name", "status", "status_display"} <= set(row)
     for path in ("", "form/"):
         data = client.get(f"{API}/patients/{pk}/{path}").json()
         assert {"id", "full_name", "status", "email", "phone"} <= set(data)

@@ -54,6 +54,9 @@ export function resolvePostLoginDestination(input: {
   }
 
   if (billingDestination) return requested;
+  // Quem entra para aceitar um convite ainda não tem plano nem equipe: o
+  // aceite é o que libera o acesso, então a tela do convite vem primeiro.
+  if (requested.startsWith("/convites/")) return requested;
 
   if (input.subscriptionStatus === "PENDING") {
     return "/billing/pending";

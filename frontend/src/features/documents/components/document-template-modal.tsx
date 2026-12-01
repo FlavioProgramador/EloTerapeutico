@@ -11,6 +11,8 @@ import type {
   EvolutionTemplatePayload,
   PlaceholderDefinition,
 } from "../types";
+import { fieldControlClass, fieldTextareaClass } from "@/lib/form-styles";
+import { cn } from "@/lib/utils";
 
 const documentTypes: Array<{
   value: DocumentTemplatePayload["document_type"];
@@ -24,10 +26,8 @@ const documentTypes: Array<{
   { value: "other", label: "Outro" },
 ];
 
-const inputClass =
-  "h-10 w-full rounded-lg border border-border bg-background px-3 text-sm text-foreground outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20";
-const textareaClass =
-  "w-full resize-y rounded-lg border border-border bg-background px-3 py-2.5 text-sm leading-6 text-foreground outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20";
+const inputClass = fieldControlClass;
+const textareaClass = fieldTextareaClass;
 
 interface DocumentTemplateModalProps {
   open: boolean;
@@ -250,7 +250,7 @@ export function DocumentTemplateModal({
               }
               placeholder="Digite o conteúdo. Use Markdown e selecione variáveis ao lado."
             />
-            <span className="block text-right text-[10px] font-normal text-muted-foreground">
+            <span className="block text-right text-xs font-normal text-muted-foreground">
               {form.content.length.toLocaleString("pt-BR")} / 50.000 caracteres
             </span>
           </div>
@@ -262,7 +262,7 @@ export function DocumentTemplateModal({
             <div className="space-y-4">
               {Object.entries(grouped).map(([group, items]) => (
                 <div key={group}>
-                  <p className="mb-1.5 text-[10px] font-bold uppercase tracking-wide text-muted-foreground">
+                  <p className="mb-1.5 text-xs font-medium text-muted-foreground">
                     {group}
                   </p>
                   <div className="space-y-1">
@@ -273,7 +273,7 @@ export function DocumentTemplateModal({
                         disabled={submitting}
                         onClick={() => insertPlaceholder(placeholder.token)}
                         title={placeholder.description}
-                        className="flex w-full items-center gap-2 rounded-md border border-transparent px-2 py-1.5 text-left text-[10px] text-muted-foreground transition hover:border-primary/20 hover:bg-primary/10 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:ring-offset-2 disabled:opacity-40"
+                        className="flex w-full items-center gap-2 rounded-md border border-transparent px-2 py-1.5 text-left text-xs text-muted-foreground transition hover:border-primary/20 hover:bg-primary/10 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:ring-offset-2 disabled:opacity-40"
                       >
                         <Plus className="h-3 w-3 shrink-0 text-primary" />
                         <span className="truncate">{placeholder.label}</span>

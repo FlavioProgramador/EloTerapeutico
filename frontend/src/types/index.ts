@@ -14,6 +14,8 @@ export interface User {
   crp?: string;
   phone?: string;
   default_session_value?: string;
+  /** Falso em cadastros por senha até o link de confirmação ser aberto. */
+  email_verified?: boolean;
 }
 
 export interface LoginCredentials {

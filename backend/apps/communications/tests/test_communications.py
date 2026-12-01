@@ -419,3 +419,79 @@ def test_preference_is_unique_per_patient(therapist, patient):
     )
     assert created is False
     assert first.pk == second.pk
+
+
+# --- diagnóstico de entrega -------------------------------------------------
+
+
+@pytest.mark.django_db
+@override_settings(
+    BILLING_REQUIRE_SUBSCRIPTION=False,
+    EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend",
+)
+def test_platform_email_in_test_backend_is_marked_simulated(therapist):
+    from ..services import process_due_communications
+    from ..services.system import create_system_email
+
+    organization = therapist.test_organization
+    ensure_default_channels(therapist, organization=organization)
+    communication = create_system_email(
+        owner=therapist,
+        created_by=therapist,
+        destination="convidado@example.test",
+        subject="Convite",
+        body="Você foi convidado.",
+        idempotency_key="test:simulated-email",
+        organization=organization,
+    )
+    process_due_communications()
+
+    communication.refresh_from_db()
+    assert communication.status == Communication.Status.SENT
+    # Com backend de teste nada sai do servidor, e o histórico precisa dizer isso.
+    assert communication.metadata.get("simulated") is True
+    assert len(mail.outbox) == 1
+
+
+@pytest.mark.django_db
+@override_settings(BILLING_REQUIRE_SUBSCRIPTION=False)
+def test_dashboard_warns_when_queue_has_no_worker(therapist, authenticated_client):
+    organization = therapist.test_organization
+    ensure_default_channels(therapist, organization=organization)
+    communication = create_communication(
+        organization=organization,
+        owner=therapist,
+        created_by=therapist,
+        channel=Communication.Channel.IN_APP,
+        category=Communication.Category.SYSTEM_NOTIFICATION,
+        subject="Aviso",
+        body="Conteúdo administrativo",
+        idempotency_key="test:stalled",
+    )
+    response = authenticated_client.get("/api/v1/communications/dashboard/")
+    assert response.status_code == 200
+    assert response.data["delivery"]["queue_stalled"] is False
+
+    Communication.objects.filter(pk=communication.pk).update(
+        status=Communication.Status.QUEUED,
+        created_at=timezone.now() - timedelta(minutes=30),
+        scheduled_at=None,
+        next_retry_at=None,
+    )
+    delivery = authenticated_client.get("/api/v1/communications/dashboard/").data["delivery"]
+    assert delivery["queue_stalled"] is True
+    assert delivery["queued_waiting"] == 1
+    assert delivery["oldest_queued_minutes"] >= 29
+
+
+def test_smtp_failures_get_clear_messages():
+    import smtplib
+    import socket
+
+    from ..integrations.providers.email import explain_smtp_failure
+
+    ip = explain_smtp_failure(smtplib.SMTPAuthenticationError(525, b"5.7.1 Unauthorized IP address"))
+    assert "IP" in ip and "Brevo" in ip
+    assert "senha" in explain_smtp_failure(smtplib.SMTPAuthenticationError(535, b"Authentication failed"))
+    assert "servidor" in explain_smtp_failure(socket.gaierror("nome desconhecido"))
+    assert explain_smtp_failure(ValueError("outra coisa")) is None

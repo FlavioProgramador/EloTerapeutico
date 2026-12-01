@@ -21,6 +21,32 @@ TELEMEDICINE_MAINTENANCE_INTERVAL_SECONDS=300
 
 A aplicação inicia normalmente com o módulo desligado. Quando ativado sem configuração completa, o Django system check retorna erro e a API falha de forma segura.
 
+## Por que aparece "Atendimento online indisponível"
+
+A rota `GET /api/v1/scheduling/telemedicine/availability/` diz se o recurso pode ser usado e o motivo quando não pode. A agenda mostra o aviso e bloqueia convites e entrada na sala; as ações da sala respondem com a mesma explicação.
+
+| Motivo (`reason`) | Causa | Como resolver |
+| --- | --- | --- |
+| `server_disabled` | `TELEMEDICINE_ENABLED` não está `True` | ativar no `.env` do backend e reiniciar |
+| `provider_not_configured` | falta `LIVEKIT_URL`, `LIVEKIT_API_KEY` ou `LIVEKIT_API_SECRET` | configurar o LiveKit (abaixo) |
+| `organization_disabled` | o consultório não ligou o recurso | Configurações › Atendimento › atendimento online |
+| `plan` | o plano não inclui telemedicina | trocar para um plano com `has_telemedicine` |
+
+## Desenvolvimento local
+
+Duas opções:
+
+1. **LiveKit Cloud (projeto gratuito):** criar um projeto em cloud.livekit.io e copiar URL (`wss://…livekit.cloud`), API key e API secret para o `backend/.env`. Pôr a mesma `LIVEKIT_URL` no ambiente do frontend (`.env.local` ou launch config) para a CSP liberar a conexão.
+2. **Servidor local:** baixar o `livekit-server` (github.com/livekit/livekit/releases) e rodar `livekit-server --dev`. Em modo dev ele usa `LIVEKIT_URL=ws://localhost:7880`, `LIVEKIT_API_KEY=devkey` e `LIVEKIT_API_SECRET=secret`. Serve só para testes na própria máquina.
+
+Nos dois casos: `TELEMEDICINE_ENABLED=True`, reiniciar backend e frontend, e ligar o atendimento online em Configurações › Atendimento.
+
+Outros cuidados locais:
+
+- `FRONTEND_URL` do backend precisa apontar para a porta em que o frontend roda; é com ela que o backend monta o link do convite, o link de redefinição de senha, o de confirmação de e-mail e o retorno do login social;
+- a sala só abre perto do horário do atendimento. Para testar fora do horário, crie uma sessão online que comece em poucos minutos;
+- se o navegador bloquear câmera e microfone, a sala abre mesmo assim, com um aviso. A pessoa pode liberar o acesso e ligar os dispositivos pela barra de controles.
+
 ## Configuração em staging
 
 1. Criar projeto separado no LiveKit Cloud.
@@ -159,3 +185,21 @@ Em indisponibilidade do provedor:
 4. revogar convites ativos se necessário;
 5. confirmar que consultas e demais módulos continuam operando;
 6. não executar migration destrutiva durante incidente.
+
+## Horários de entrada e "Paciente não compareceu"
+
+- A sala abre `TELEMEDICINE_JOIN_BEFORE_MINUTES` (15) antes do horário. Antes disso o
+  painel mostra "Abre às 08:45" e o botão Iniciar fica desativado.
+- O paciente entra pela primeira vez até `TELEMEDICINE_LATE_ENTRY_MINUTES` (15) depois
+  do horário marcado. Quem já entrou e caiu pode voltar até
+  `TELEMEDICINE_JOIN_AFTER_MINUTES` (30) depois do fim; o profissional também.
+- Passado o prazo sem o paciente, a sala vira **"Paciente não compareceu"**
+  (`no_show`), os convites são revogados e a sala no provedor é fechada. Isso acontece
+  na tarefa periódica `expire_stale_telemedicine_rooms` (a cada
+  `TELEMEDICINE_MAINTENANCE_INTERVAL_SECONDS`), ao abrir o painel de telemedicina e
+  em qualquer tentativa de entrar.
+- A consulta na agenda **não** vira falta sozinha: o painel oferece "Marcar falta",
+  porque falta pode gerar cobrança e é decisão do profissional.
+- Na sala, compartilhar tela, chat e gravação continuam desligados por política
+  (`ROOM_FEATURES` em `telemedicine-session.tsx`, verificado em
+  `telemedicine-security.test.mjs`).

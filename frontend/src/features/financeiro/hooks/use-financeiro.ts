@@ -14,12 +14,23 @@ import type { CreateTransactionPayload, FinancialPaymentMethod } from "@/types";
 /**
  * Hook para listar transações financeiras com filtros.
  */
-export function useTransactions(filters?: TransactionFilters) {
+export function useTransactions(filters?: TransactionFilters, options?: { watchOpenIncome?: boolean }) {
   return useQuery({
     queryKey: [...QUERY_KEYS.transactions, filters],
     queryFn: () => financeiroService.list(filters),
+    // Com receita em aberto na tela, recarrega de tempos em tempos: um pagamento online
+    // (webhook ou conferência automática) aparece sem a equipe atualizar a página.
+    refetchInterval: (query) =>
+      options?.watchOpenIncome &&
+      (query.state.data ?? []).some(
+        (item) => item.type === "income" && (item.status === "pending" || item.status === "overdue"),
+      )
+        ? OPEN_INCOME_REFRESH_MS
+        : false,
   });
 }
+
+const OPEN_INCOME_REFRESH_MS = 15_000;
 
 /**
  * Hook para buscar o resumo financeiro do período.
@@ -45,6 +56,8 @@ export function useCreateTransaction() {
       queryClient.invalidateQueries({
         queryKey: QUERY_KEYS.transactionsSummary,
       });
+      // Cartões de resumo e mensalidades do painel financeiro.
+      queryClient.invalidateQueries({ queryKey: ["financeiro"] });
       toast.success("Transação registrada com sucesso.");
     },
     onError: () => {
@@ -74,6 +87,8 @@ export function useMarkAsPaid() {
       queryClient.invalidateQueries({
         queryKey: QUERY_KEYS.transactionsSummary,
       });
+      // Cartões de resumo e mensalidades do painel financeiro.
+      queryClient.invalidateQueries({ queryKey: ["financeiro"] });
       toast.success("Pagamento registrado com sucesso.");
     },
     onError: () => {
@@ -97,6 +112,8 @@ export function useUpdateTransaction(id: number) {
       queryClient.invalidateQueries({
         queryKey: QUERY_KEYS.transactionsSummary,
       });
+      // Cartões de resumo e mensalidades do painel financeiro.
+      queryClient.invalidateQueries({ queryKey: ["financeiro"] });
       toast.success("Transação atualizada com sucesso.");
     },
     onError: () => {
@@ -118,6 +135,8 @@ export function useDeleteTransaction() {
       queryClient.invalidateQueries({
         queryKey: QUERY_KEYS.transactionsSummary,
       });
+      // Cartões de resumo e mensalidades do painel financeiro.
+      queryClient.invalidateQueries({ queryKey: ["financeiro"] });
       toast.success("Transação removida com sucesso.");
     },
     onError: () => {
@@ -139,6 +158,8 @@ export function useCancelTransaction() {
       queryClient.invalidateQueries({
         queryKey: QUERY_KEYS.transactionsSummary,
       });
+      // Cartões de resumo e mensalidades do painel financeiro.
+      queryClient.invalidateQueries({ queryKey: ["financeiro"] });
       toast.success("Transação cancelada com sucesso.");
     },
     onError: () => {
@@ -160,6 +181,8 @@ export function useRefundTransaction() {
       queryClient.invalidateQueries({
         queryKey: QUERY_KEYS.transactionsSummary,
       });
+      // Cartões de resumo e mensalidades do painel financeiro.
+      queryClient.invalidateQueries({ queryKey: ["financeiro"] });
       toast.success("Transação estornada com sucesso.");
     },
     onError: () => {

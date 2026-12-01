@@ -52,6 +52,8 @@ class AdministrativePatientSerializer(serializers.ModelSerializer):
             "status_display",
             "therapist_name",
             "is_active",
+            # O financeiro gera cobranças a partir do valor da ficha.
+            "session_value",
         ]
         read_only_fields = fields
 
@@ -128,7 +130,13 @@ class OrganizationPatientPermission(IsAuthenticated):
         )
         if request.method in {"GET", "HEAD", "OPTIONS"}:
             return has_capability(membership, "patients.view")
-        if getattr(view, "action", "") in {"deactivate", "restore"}:
+        if getattr(view, "action", "") in {
+            "deactivate",
+            "restore",
+            "registration_link",
+            "registration_link_email",
+            "registration_submission_review",
+        }:
             return has_capability(membership, "patients.update")
         if request.method == "POST":
             return has_capability(membership, "patients.create")

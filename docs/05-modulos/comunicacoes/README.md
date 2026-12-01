@@ -407,13 +407,44 @@ Providers reais não devem ser chamados pela suíte. Testes usam doubles, backen
 ## Limitações
 
 - e-mail real depende de SMTP válido;
-- WhatsApp Business depende de provider oficial, credenciais, templates e webhook;
-- SMS depende da escolha de provider;
-- confirmação de entrega e leitura depende do provider;
+- WhatsApp Business depende da escolha do provedor, credenciais oficiais e validação oficial do webhook;
+- SMS depende da escolha do provedor;
+- confirmação de entrega e leitura externa depende do provider configurado;
+- o módulo não responde automaticamente por IA e mensagens recebidas não viram prontuário sem revisão humana.
 - observabilidade externa não é comprovada pelo repositório;
 - quiet hours, DLQ e limites devem permanecer alinhados ao código real;
-- mensagens recebidas não viram prontuário automaticamente;
-- o módulo não responde por IA;
 - isolamento por organização precisa ser testado de ponta a ponta.
 
+## Por que um envio fica "na fila" (diagnóstico)
+
+Nada sai do sistema sem o **processador de envios** rodando: e-mails, SMS, WhatsApp,
+comunicação interna e os convites da equipe entram todos na mesma fila persistente.
+
+- **Localmente:** `python manage.py process_communications --sleep 5 --automations-every 300`.
+  Esse comando também roda o agendador das automações e os avisos diários do sino
+  (cobranças vencidas, fim do teste).
+- **Produção:** o serviço `communications-worker` (veja `docs/backend/asynchronous-tasks.md`).
+- A tela de Comunicações avisa quando há envios parados há mais de 10 minutos
+  (`delivery.queue_stalled` no `GET communications/dashboard/`).
+
+### E-mail em modo de teste
+
+Em desenvolvimento, `EMAIL_BACKEND` é o console do Django: o "envio" só aparece no
+terminal do processador. O histórico marca esses envios como simulados
+(`metadata.simulated`), o cartão do canal mostra **Modo de teste** e o painel avisa
+que nada é entregue. Para receber de verdade, use uma das opções:
+
+1. **SMTP próprio** em Comunicações → Canais → E-mail → SMTP personalizado. Os atalhos
+   preenchem servidor e porta (Gmail, Outlook, Microsoft 365, Yahoo, Zoho, Hostinger).
+   Gmail, Outlook e Yahoo exigem uma **senha de app**, não a senha normal.
+2. **SMTP do servidor** no `backend/.env`: `EMAIL_BACKEND=django.core.mail.backends.smtp.EmailBackend`,
+   `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD` e `DEFAULT_FROM_EMAIL`.
+
+## Resposta do paciente pelo link do lembrete
+
+- O link de confirmação (`{{confirmation_link}}`) é o link de resposta. Na página `/comunicacoes/acao/{token}` o paciente vê dia, horário, profissional e modalidade (nada clínico) e escolhe entre "Confirmo minha presença", "Preciso remarcar" e "Não vou poder ir", com recado opcional de até 300 caracteres. Ele pode mudar a resposta até o início da sessão.
+- A resposta fica na sessão (`patient_response`, `patient_response_at`, `patient_response_note`). Confirmar muda o status para confirmada. Pedir remarcação ou avisar que não vai não cancela nada: a equipe decide. Remarcar a sessão limpa a resposta anterior.
+- Terapeuta, dono, admin e recepção recebem um aviso sem nome do paciente e sem o recado. O recado aparece só na agenda e no cartão "Pedidos dos pacientes" da visão geral (`agenda.patient_requests` em `reports/overview`).
+- Os links antigos de uma ação só (`cancellation_link`, `reschedule_link`) continuam funcionando uma vez.
+- A página pública passa pelo BFF (`/api/backend/public/communications/actions/...`), liberado só para a própria origem.
 [Voltar ao índice de módulos](../README.md)

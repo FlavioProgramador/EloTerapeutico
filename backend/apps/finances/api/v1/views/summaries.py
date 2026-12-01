@@ -24,5 +24,6 @@ class FinancialSummaryActionsMixin:
                 membership=membership,
                 start_date=serializer.validated_data["start_date"],
                 end_date=serializer.validated_data["end_date"],
+                include_breakdown=request.query_params.get("include") == "breakdown",
             )
         )

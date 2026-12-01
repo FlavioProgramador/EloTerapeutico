@@ -1,10 +1,11 @@
-import { Plus, ReceiptText } from "lucide-react";
+import { CheckCircle2, FileSpreadsheet, Plus, ReceiptText, XCircle } from "lucide-react";
 
 import { Badge, getTransactionStatusVariant } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { SkeletonTable } from "@/components/ui/skeleton";
+import { cn } from "@/lib/utils";
 import type { FinancialTransaction } from "@/types";
 
 import {
@@ -26,6 +27,9 @@ interface Props {
   onEdit?: (id: number) => void;
   onDelete?: (id: number) => void;
   onRefund?: (id: number) => void;
+  onPaymentLink?: (id: number) => void;
+  onReceipt?: (id: number) => void;
+  onCarneLeao?: () => void;
   onGenerateCharges?: () => void;
   onNewCharge?: () => void;
   actionPending?: boolean;
@@ -42,6 +46,9 @@ export function FinanceiroTransactionsPanel({
   onEdit,
   onDelete,
   onRefund,
+  onPaymentLink,
+  onReceipt,
+  onCarneLeao,
   onGenerateCharges,
   onNewCharge,
   actionPending,
@@ -53,11 +60,11 @@ export function FinanceiroTransactionsPanel({
     : "Despesas e contas pendentes";
 
   return (
-    <Card className="overflow-hidden" aria-busy={actionPending || undefined}>
-      <div className="flex flex-col gap-4 border-b border-border p-5 lg:flex-row lg:items-center lg:justify-between">
+    <Card className="overflow-hidden">
+      <div className="flex flex-col gap-4 border-b border-border px-5 py-4 lg:flex-row lg:items-center lg:justify-between">
         <div>
-          <h2 className="text-lg font-bold">{title}</h2>
-          <p className="text-sm text-muted-foreground">{description}</p>
+          <h2 className="text-[15px] font-semibold tracking-[-0.01em]">{title}</h2>
+          <p className="text-[13px] text-muted-foreground">{description}</p>
         </div>
         <div className="flex flex-wrap gap-2">
           {isIncome && onGenerateCharges && (
@@ -68,6 +75,16 @@ export function FinanceiroTransactionsPanel({
               leftIcon={<ReceiptText className="h-4 w-4" />}
             >
               Gerar cobranças do mês
+            </Button>
+          )}
+          {isIncome && onCarneLeao && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={onCarneLeao}
+              leftIcon={<FileSpreadsheet className="h-4 w-4" />}
+            >
+              Carnê-Leão
             </Button>
           )}
           {isIncome && onNewCharge && (
@@ -112,14 +129,14 @@ export function FinanceiroTransactionsPanel({
       ) : (
         <div className="overflow-x-auto">
           <table className="w-full min-w-[920px] text-left text-sm">
-            <thead className="border-b border-border bg-secondary/30 text-xs uppercase text-muted-foreground">
+            <thead className="border-b border-border bg-secondary/40 text-[11.5px] uppercase tracking-[0.04em] text-muted-foreground">
               <tr>
                 {isIncome && <th className="px-5 py-3">Paciente</th>}
                 <th className="px-5 py-3">Descrição</th>
                 <th className="px-5 py-3">Valor</th>
                 <th className="px-5 py-3">Vencimento</th>
                 <th className="px-5 py-3">Data pgto.</th>
-                <th className="px-5 py-3">Meio Pgto.</th>
+                <th className="px-5 py-3">Forma</th>
                 <th className="px-5 py-3">Status</th>
                 <th className="px-5 py-3 text-right">Ações</th>
               </tr>
@@ -131,14 +148,25 @@ export function FinanceiroTransactionsPanel({
                   className="border-b border-border/60 last:border-0 hover:bg-secondary/20"
                 >
                   {isIncome && (
-                    <td className="px-5 py-4 font-semibold">
-                      {transaction.patient_name ?? "—"}
+                    <td className="px-5 py-3">
+                      <div className="flex items-center gap-2.5">
+                        <span
+                          aria-hidden="true"
+                          className={cn(
+                            "grid size-8 shrink-0 place-items-center rounded-[9px] text-[11px] font-semibold",
+                            AVATAR_TONES[(transaction.patient ?? transaction.id) % AVATAR_TONES.length],
+                          )}
+                        >
+                          {initials(transaction.patient_name)}
+                        </span>
+                        <span className="font-medium">{transaction.patient_name ?? "—"}</span>
+                      </div>
                     </td>
                   )}
                   <td className="max-w-72 truncate px-5 py-4">
                     {transaction.description || "Sem descrição"}
                   </td>
-                  <td className="px-5 py-4 font-semibold">
+                  <td className="px-5 py-4 font-medium tabular-nums">
                     {formatCurrency(transaction.amount, hidden)}
                   </td>
                   <td className="px-5 py-4">
@@ -147,17 +175,22 @@ export function FinanceiroTransactionsPanel({
                   <td className="px-5 py-4">
                     {formatDate(transaction.payment_date)}
                   </td>
-                  <td className="px-5 py-4 text-xs font-medium text-muted-foreground">
-                    {transaction.payment_method
-                      ? PAYMENT_METHOD_LABELS[transaction.payment_method]
-                      : "—"}
+                  <td className="px-5 py-4">
+                    {transaction.payment_method && transaction.payment_method !== "uninformed" ? (
+                      <span className="rounded-md border border-border px-1.5 py-0.5 text-[10.5px] font-medium uppercase tracking-[0.04em]">
+                        {PAYMENT_METHOD_LABELS[transaction.payment_method]}
+                      </span>
+                    ) : (
+                      <span className="text-muted-foreground">—</span>
+                    )}
                   </td>
                   <td className="px-5 py-4">
                     <Badge
-                      variant={getTransactionStatusVariant(transaction.status)}
+                      variant={getTransactionStatusVariant(
+                        transaction.is_overdue ? "overdue" : transaction.status,
+                      )}
                     >
-                      {TRANSACTION_STATUS_LABELS[transaction.status] ??
-                        transaction.status}
+                      {statusText(transaction)}
                     </Badge>
                   </td>
                   <td className="px-5 py-4">
@@ -169,6 +202,8 @@ export function FinanceiroTransactionsPanel({
                         onCancel={onCancel}
                         onDelete={onDelete}
                         onRefund={onRefund}
+                        onPaymentLink={onPaymentLink}
+                        onReceipt={onReceipt}
                       />
                     </div>
                   </td>
@@ -183,4 +218,28 @@ export function FinanceiroTransactionsPanel({
       </div>
     </Card>
   );
+}
+
+const AVATAR_TONES = [
+  "bg-success-soft text-success",
+  "bg-info-soft text-info",
+  "bg-warning-soft text-warning",
+  "bg-primary-soft text-primary",
+  "bg-danger-soft text-danger",
+];
+
+function initials(name?: string) {
+  const parts = (name ?? "").trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return "—";
+  return (parts[0][0] + (parts.length > 1 ? parts[parts.length - 1][0] : "")).toUpperCase();
+}
+
+function statusText(transaction: FinancialTransaction) {
+  if (transaction.is_overdue && transaction.status === "pending" && transaction.due_date) {
+    const days = Math.floor(
+      (Date.now() - new Date(`${transaction.due_date.slice(0, 10)}T12:00:00Z`).getTime()) / 86_400_000,
+    );
+    return days > 0 ? `Vencido · ${days} dia${days === 1 ? "" : "s"}` : "Vencido";
+  }
+  return TRANSACTION_STATUS_LABELS[transaction.status] ?? transaction.status;
 }

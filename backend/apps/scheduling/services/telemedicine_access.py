@@ -250,7 +250,7 @@ def _issue_credentials(
 
 def issue_patient_join_credentials(*, raw_token: str) -> dict:
     invitation = _get_valid_invitation(raw_token=raw_token, lock=False)
-    validate_room_availability(room=invitation.room, require_join_window=True)
+    validate_room_availability(room=invitation.room, require_join_window=True, participant="patient")
     if not get_active_telemedicine_consent(room=invitation.room):
         raise TelemedicineConsentRequiredError(
             "É necessário aceitar o termo para entrar no atendimento."

@@ -7,8 +7,12 @@ import {
   AUTH_CSRF_COOKIE,
   AUTH_REFRESH_COOKIE,
   isUnsafeHttpMethod,
+  MFA_CHALLENGE_COOKIE,
+  OAUTH_FLOW_COOKIE,
+  OAUTH_PENDING_COOKIE,
 } from "@/lib/auth-constants";
 import {
+  clientIpForwardingHeaders,
   csrfTokensMatch,
   gatewayUnavailableLog,
   gatewayUnavailablePayload,
@@ -16,6 +20,12 @@ import {
   sanitizeRequestId,
   shouldUseSecureCookies,
 } from "@/lib/server/auth-bff-policy";
+import {
+  BodyTooLargeError,
+  bodyTooLargePayload,
+  maxBodyBytesFor,
+  readLimitedBody,
+} from "@/lib/server/request-body";
 
 export interface TokenPair {
   access: string;
@@ -251,8 +261,43 @@ export function createBackendHeaders(
     if (contentLength) headers.set("content-length", contentLength);
   }
 
+  // IP real do navegador para rate limit e auditoria no Django. Os nomes não
+  // estão em FORWARDED_REQUEST_HEADERS, então valores enviados pelo navegador
+  // nunca são repassados.
+  for (const [name, value] of Object.entries(
+    clientIpForwardingHeaders(request.headers),
+  )) {
+    headers.set(name, value);
+  }
+
   if (accessToken) headers.set("authorization", `Bearer ${accessToken}`);
   return headers;
+}
+
+/**
+ * Lê o corpo da requisição respeitando o teto por tipo de conteúdo.
+ * Devolve uma resposta 413 pronta quando o corpo passa do limite.
+ */
+export async function readRequestBody(
+  request: NextRequest,
+): Promise<{ body: ArrayBuffer } | { response: NextResponse }> {
+  const maxBytes = maxBodyBytesFor(request.headers.get("content-type"));
+  try {
+    return { body: await readLimitedBody(request, maxBytes) };
+  } catch (error: unknown) {
+    if (error instanceof BodyTooLargeError) {
+      return {
+        response: NextResponse.json(bodyTooLargePayload(error.maxBytes), {
+          status: 413,
+          headers: {
+            "cache-control": "no-store",
+            "x-content-type-options": "nosniff",
+          },
+        }),
+      };
+    }
+    throw error;
+  }
 }
 
 export async function fetchBackend(
@@ -316,6 +361,16 @@ export async function backendResponseToNext(
   headers.set("cache-control", "no-store");
   headers.set("x-content-type-options", "nosniff");
 
+  // Respostas em tempo real (a Lia escrevendo): repassa o fluxo sem acumular.
+  const contentType = backendResponse.headers.get("content-type") || "";
+  if (contentType.toLowerCase().startsWith("text/event-stream") && backendResponse.body) {
+    headers.set("x-accel-buffering", "no");
+    return new NextResponse(backendResponse.body, {
+      status: backendResponse.status,
+      headers,
+    });
+  }
+
   const body =
     backendResponse.status === 204 || backendResponse.status === 304
       ? null
@@ -345,4 +400,57 @@ export async function refreshTokenPair(
   const payload = await parseBackendJson(response);
   const tokens = payload ? extractTokenPair(payload) : null;
   return { response, tokens, payload };
+}
+
+type OAuthCookie = typeof OAUTH_FLOW_COOKIE | typeof OAUTH_PENDING_COOKIE | typeof MFA_CHALLENGE_COOKIE;
+
+const OAUTH_COOKIE_PATH: Record<OAuthCookie, string> = {
+  // Só volta ao servidor no retorno do provedor.
+  [OAUTH_FLOW_COOKIE]: "/api/auth/oauth",
+  // Lido pelas rotas de vincular, consultar e cadastro.
+  [OAUTH_PENDING_COOKIE]: "/api/auth",
+  // Lido só pela rota que troca o código por sessão.
+  [MFA_CHALLENGE_COOKIE]: "/api/auth/login",
+};
+
+export const MFA_CHALLENGE_MAX_AGE_SECONDS = 5 * 60;
+
+/** Quando o backend pede o segundo fator: guarda o desafio em cookie e não devolve tokens. */
+export function mfaChallengeFrom(payload: JsonObject | null): string | null {
+  if (!payload || payload.mfa_required !== true) return null;
+  return typeof payload.mfa_token === "string" && payload.mfa_token ? payload.mfa_token : null;
+}
+
+/**
+ * Cookies do login social: HttpOnly e SameSite=Lax, porque o provedor devolve
+ * a pessoa por navegação (GET) de outro site. O valor vem assinado do backend.
+ */
+export function setOAuthCookie(
+  response: NextResponse,
+  name: OAuthCookie,
+  value: string,
+  maxAgeSeconds: number,
+): void {
+  response.cookies.set(name, value, {
+    httpOnly: true,
+    secure: COOKIE_SECURE,
+    sameSite: "lax",
+    path: OAUTH_COOKIE_PATH[name],
+    maxAge: maxAgeSeconds,
+  });
+}
+
+export function clearOAuthCookie(response: NextResponse, name: OAuthCookie): void {
+  response.cookies.set(name, "", {
+    httpOnly: true,
+    secure: COOKIE_SECURE,
+    sameSite: "lax",
+    path: OAUTH_COOKIE_PATH[name],
+    maxAge: 0,
+    expires: new Date(0),
+  });
+}
+
+export function readOAuthCookie(request: NextRequest, name: OAuthCookie): string | null {
+  return request.cookies.get(name)?.value || null;
 }

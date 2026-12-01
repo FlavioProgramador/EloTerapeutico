@@ -153,6 +153,7 @@ export function buildPatientListParams(
   page: number,
   pageSize: number,
   birthdaysOnly: boolean,
+  pendingEvolution = false,
 ) {
   const params = new URLSearchParams({
     page: String(page),
@@ -173,6 +174,7 @@ export function buildPatientListParams(
     ["has_anamnesis", filters.hasAnamnesis],
     ["reminders_enabled", filters.remindersEnabled],
     ["birthdays", birthdaysOnly],
+    ["pending_evolution", pendingEvolution],
   ];
   entries.forEach(([key, value]) => {
     if (value !== "" && value !== false) params.set(key, String(value));

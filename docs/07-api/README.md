@@ -31,6 +31,10 @@ A API principal usa o prefixo `/api/v1/` e é documentada por `drf-spectacular`.
 | Billing SaaS | `/api/v1/billing/` |
 | Comunicações | `/api/v1/communications/` |
 | Ações públicas de comunicações | `/api/v1/public/communications/` |
+| Webhook de pagamento online (Mercado Pago) | `/api/v1/public/payments/` |
+| Agendamento online (página pública) | `/api/v1/public/booking/` |
+| Feed de calendário (link secreto iCal) | `/api/v1/public/calendar/` |
+| Lia (assistente de IA) | `/api/v1/assistant/` |
 
 Uma rota legada de Billing pode ser registrada em `/api/billing/` quando a feature de compatibilidade estiver habilitada. Não use a rota legada em novos consumidores.
 
@@ -84,6 +88,8 @@ python manage.py spectacular --file schema.yml --validate
 ```
 
 O schema não deve conter dados reais, credenciais, tokens ou exemplos clínicos identificáveis.
+
+Schema, Swagger e ReDoc só existem com `API_DOCS_ENABLED=True` (padrão em desenvolvimento e testes). Em produção a variável é forçada para `False` e as três rotas respondem 404, para não publicar o mapa completo da API.
 
 ## Guias
 

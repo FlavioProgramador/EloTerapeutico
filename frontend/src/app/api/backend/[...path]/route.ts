@@ -11,6 +11,7 @@ import {
   getAccessCookie,
   hasValidCsrf,
   isTrustedRequestOrigin,
+  readRequestBody,
   originRejectedResponse,
   parseBackendJson,
   setAuthCookies,
@@ -30,11 +31,26 @@ const PUBLIC_ORIGIN_ONLY_PATHS = new Set([
   "auth/register",
   "auth/password/reset",
   "auth/password/reset/confirm",
+  // Link do e-mail de confirmação: aberto por quem ainda não tem sessão.
+  "auth/email/confirm",
   "scheduling/telemedicine/public/exchange",
   "scheduling/telemedicine/public/consent",
   "scheduling/telemedicine/public/join",
   "scheduling/telemedicine/public/leave",
+  // Link de cadastro do paciente: token no corpo, sem sessão.
+  "patients/registration/public/context",
+  "patients/registration/public/submit",
+  // Tela de convite da equipe: abre sem login; o token vai no corpo.
+  "organizations/invitations/preview",
 ]);
+// Links enviados ao paciente (confirmar sessão, formulário, documento): o
+// token faz parte do caminho e quem abre não tem sessão no Elo.
+// Página pública de agendamento online: escolhe horário e faz o pedido sem sessão.
+const PUBLIC_ORIGIN_ONLY_PREFIXES = ["public/communications/actions/", "public/booking/"];
+
+function isPublicOriginOnly(path: string): boolean {
+  return PUBLIC_ORIGIN_ONLY_PATHS.has(path) || PUBLIC_ORIGIN_ONLY_PREFIXES.some((prefix) => path.startsWith(prefix));
+}
 
 function validOrganizationId(value: string | null): value is string {
   return Boolean(
@@ -111,7 +127,7 @@ async function proxyRequest(
     );
   }
 
-  if (PUBLIC_ORIGIN_ONLY_PATHS.has(normalizedLowerPath)) {
+  if (isPublicOriginOnly(normalizedLowerPath)) {
     if (!isTrustedRequestOrigin(request)) return originRejectedResponse();
   } else if (!hasValidCsrf(request)) {
     return csrfRejectedResponse();
@@ -128,14 +144,12 @@ async function proxyRequest(
   };
 
   if (request.method !== "GET" && request.method !== "HEAD" && request.body) {
-    const contentType = request.headers.get("content-type") || "";
-    if (contentType.includes("multipart/form-data")) {
-      init.body = await request.formData();
-      headers.delete("content-type");
-      headers.delete("content-length");
-    } else {
-      init.body = await request.arrayBuffer();
-    }
+    // O corpo é repassado byte a byte (inclusive multipart, com o boundary
+    // original em content-type) e lido com teto de tamanho.
+    const read = await readRequestBody(request);
+    if ("response" in read) return read.response;
+    init.body = read.body;
+    headers.delete("content-length");
   }
 
   try {
@@ -144,15 +158,11 @@ async function proxyRequest(
       init,
       request.nextUrl.search,
     );
-    if (backendResponse.status === 404) {
-      console.log("BACKEND RETURNED 404 for:", normalizedPath);
-    }
     if (normalizedLowerPath === "auth/register") {
       return registrationResponse(request, backendResponse);
     }
     return backendResponseToNext(backendResponse);
   } catch (error: unknown) {
-    console.log("PROXY ERROR:", error);
     return gatewayUnavailableResponse(request, error);
   }
 }

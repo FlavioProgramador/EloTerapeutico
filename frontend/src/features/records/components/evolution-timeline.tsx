@@ -48,8 +48,8 @@ const PAGE_SIZE = 6;
 
 const dateTones = [
   "border-primary/20 bg-primary/5 text-primary",
-  "border-sky-400/30 bg-sky-500/10 text-sky-300",
-  "border-violet-400/30 bg-violet-500/10 text-violet-300",
+  "border-info/30 bg-info/10 text-info",
+  "border-primary/30 bg-primary/10 text-primary",
   "border-amber-400/30 bg-amber-500/10 text-amber-300",
 ];
 
@@ -73,33 +73,19 @@ function modalityLabel(modality: EvolutionModality) {
 
 function statusStyles(status: EvolutionStatus) {
   if (status === "finalized") {
-    return "border-success/20 bg-success/10 text-success";
+    return "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400";
   }
   if (status === "archived") {
-    return "border-border bg-secondary text-muted-foreground";
+    return "bg-muted text-muted-foreground";
   }
-  return "border-amber-500/20 bg-amber-500/10 text-amber-300";
+  return "bg-amber-500/10 text-amber-600 dark:text-amber-400";
 }
 
 function detailTone(tone: DetailSection["tone"]) {
   return {
-    emerald: {
-      card: "border-primary/15 bg-primary/5",
-      title: "text-primary",
-    },
-    sky: {
-      card: "border-sky-400/15 bg-sky-500/5",
-      title: "text-sky-300",
-    },
-    violet: {
-      card: "border-violet-400/15 bg-violet-500/5",
-      title: "text-violet-300",
-    },
-    amber: {
-      card: "border-amber-400/15 bg-amber-500/5",
-      title: "text-amber-300",
-    },
-  }[tone];
+    card: "border-border/30 bg-background/50",
+    title: "text-muted-foreground",
+  };
 }
 
 export function EvolutionTimeline({
@@ -246,8 +232,8 @@ export function EvolutionTimeline({
   };
 
   return (
-    <div className="space-y-3">
-      <section className="rounded-xl border border-border bg-card p-3">
+    <div className="space-y-4">
+      <section className="rounded-xl border border-border/40 bg-card/40 backdrop-blur-md shadow-sm p-3">
         <div className="grid gap-2 md:grid-cols-[minmax(12rem,1fr)_repeat(4,minmax(8rem,auto))]">
           <label className="relative min-w-0">
             <span className="sr-only">Buscar evoluções</span>
@@ -313,18 +299,18 @@ export function EvolutionTimeline({
         </div>
       </section>
 
-      <div className="grid min-h-[34rem] gap-3 lg:grid-cols-[minmax(20rem,0.85fr)_minmax(0,1.15fr)]">
-        <section className="flex min-h-[34rem] flex-col rounded-xl border border-emerald-400/15 bg-gradient-to-b from-emerald-500/5 via-card to-card p-3">
-          <header className="border-b border-emerald-400/15 px-2 pb-3">
+      <div className="grid min-h-[34rem] gap-4 lg:grid-cols-[minmax(20rem,0.85fr)_minmax(0,1.15fr)]">
+        <section className="flex min-h-[34rem] flex-col rounded-xl border border-border/50 bg-gradient-to-b from-card/80 to-background/50 p-4 shadow-md backdrop-blur-sm">
+          <header className="border-b border-border/40 px-2 pb-3">
             <div className="flex items-center justify-between gap-3">
               <div>
                 <div className="flex items-center gap-2">
-                  <span className="h-2 w-2 rounded-full bg-emerald-400" />
+                  <span className="h-2.5 w-2.5 animate-pulse rounded-full bg-primary" />
                   <h3 className="text-xs font-bold text-foreground">
                     Histórico de evoluções
                   </h3>
                 </div>
-                <p className="mt-1 text-[10px] text-muted-foreground">
+                <p className="mt-1 text-xs text-muted-foreground">
                   {filtered.length} registro(s) localizado(s)
                 </p>
               </div>
@@ -335,7 +321,7 @@ export function EvolutionTimeline({
                 <button
                   type="button"
                   onClick={clearFilters}
-                  className="text-[9px] font-semibold text-primary hover:underline"
+                  className="text-xs font-semibold text-primary hover:underline"
                 >
                   Limpar filtros
                 </button>
@@ -350,13 +336,13 @@ export function EvolutionTimeline({
                 <p className="mt-3 text-xs font-semibold text-foreground">
                   Nenhuma evolução encontrada
                 </p>
-                <p className="mt-1 text-[10px] text-muted-foreground">
+                <p className="mt-1 text-xs text-muted-foreground">
                   Ajuste os filtros ou o termo pesquisado.
                 </p>
               </div>
             </div>
           ) : (
-            <div className="relative mt-3 flex-1 space-y-2 before:absolute before:bottom-3 before:left-[1.45rem] before:top-3 before:w-px before:bg-primary/20">
+            <div className="relative mt-4 flex-1 space-y-3 before:absolute before:bottom-3 before:left-[1.45rem] before:top-3 before:w-0 before:border-l-2 before:border-dashed before:border-border/60">
               {visibleEvolutions.map((evolution, index) => {
                 const active = selected?.id === evolution.id;
                 const sessionNumber =
@@ -368,18 +354,18 @@ export function EvolutionTimeline({
                     type="button"
                     onClick={() => onSelect(evolution.id)}
                     className={cn(
-                      "relative z-10 grid w-full grid-cols-[2.9rem_1fr] gap-3 rounded-lg border p-3 text-left transition",
+                      "relative z-10 grid w-full grid-cols-[2.9rem_1fr] gap-3 rounded-xl border p-3 text-left transition-all duration-300",
                       active
-                        ? "border-primary/30 bg-gradient-to-r from-primary/10 to-accent/5 shadow-sm"
-                        : "border-transparent bg-background/35 hover:border-sky-400/15 hover:bg-sky-500/5",
+                        ? "border-primary/40 bg-primary/5 shadow-sm"
+                        : "border-transparent bg-background/40 hover:border-border/50 hover:bg-card/50",
                     )}
                   >
                     <span
                       className={cn(
-                        "grid h-10 w-10 place-items-center rounded-full border text-[10px] font-bold",
+                        "grid h-10 w-10 place-items-center rounded-full border text-xs font-bold",
                         active
-                          ? "border-primary/30 bg-primary/10 text-primary"
-                          : dateTones[index % dateTones.length],
+                          ? "border-primary bg-primary/10 text-primary"
+                          : "border-border bg-card text-muted-foreground group-hover:text-foreground",
                       )}
                     >
                       {evolution.session_date.slice(8, 10)}
@@ -397,26 +383,26 @@ export function EvolutionTimeline({
                         </strong>
                         <span
                           className={cn(
-                            "rounded-full border px-2 py-0.5 text-[8px] font-bold",
+                            "rounded-md px-2 py-0.5 text-xs font-medium",
                             statusStyles(evolution.status),
                           )}
                         >
                           {evolution.status_display}
                         </span>
                       </span>
-                      <span className="mt-1 line-clamp-2 text-[10px] leading-4 text-muted-foreground">
+                      <span className="mt-1 line-clamp-2 text-xs leading-4 text-muted-foreground">
                         {evolution.chief_complaint ||
                           evolution.therapist_observations ||
                           evolution.content ||
                           "Registro clínico sem resumo."}
                       </span>
-                      <span className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-[9px] text-muted-foreground">
+                      <span className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
                         <span className="inline-flex items-center gap-1">
-                          <MapPin className="h-3 w-3 text-sky-300" />
+                          <MapPin className="h-3 w-3 text-info" />
                           {modalityLabel(evolution.modality)}
                         </span>
                         <span className="inline-flex items-center gap-1">
-                          <Clock3 className="h-3 w-3 text-violet-300" />
+                          <Clock3 className="h-3 w-3 text-primary" />
                           {formatTime(evolution.session_time)} ·{" "}
                           {evolution.duration_minutes} min
                         </span>
@@ -435,7 +421,7 @@ export function EvolutionTimeline({
           )}
 
           {filtered.length > PAGE_SIZE && (
-            <footer className="mt-3 flex items-center justify-between border-t border-emerald-400/10 px-2 pt-3 text-[9px] text-muted-foreground">
+            <footer className="mt-4 flex items-center justify-between border-t border-border/40 px-2 pt-4 text-xs font-medium text-muted-foreground">
               <span>
                 Página {page} de {totalPages}
               </span>
@@ -465,22 +451,22 @@ export function EvolutionTimeline({
           )}
         </section>
 
-        <section className="rounded-xl border border-sky-400/15 bg-gradient-to-br from-sky-500/5 via-card to-card p-4">
+        <section className="rounded-xl border border-border/50 bg-card p-5 shadow-sm relative overflow-hidden">
           {!selected ? (
             <div className="grid h-full min-h-[26rem] place-items-center text-center">
               <div>
-                <UserRound className="mx-auto h-7 w-7 text-sky-300" />
+                <UserRound className="mx-auto h-7 w-7 text-info" />
                 <p className="mt-3 text-xs font-semibold text-foreground">
                   Selecione uma evolução
                 </p>
-                <p className="mt-1 text-[10px] text-muted-foreground">
+                <p className="mt-1 text-xs text-muted-foreground">
                   O conteúdo detalhado aparecerá aqui.
                 </p>
               </div>
             </div>
           ) : (
-            <div className="flex h-full flex-col">
-              <header className="flex flex-col gap-3 border-b border-sky-400/15 pb-4 sm:flex-row sm:items-start sm:justify-between">
+            <div className="flex h-full flex-col relative z-10">
+              <header className="flex flex-col gap-4 border-b border-border/40 pb-5 sm:flex-row sm:items-start sm:justify-between">
                 <div>
                   <div className="flex flex-wrap items-center gap-2">
                     <h3 className="text-sm font-bold text-foreground">
@@ -488,8 +474,8 @@ export function EvolutionTimeline({
                     </h3>
                     <span
                       className={cn(
-                        "rounded-full border px-2 py-0.5 text-[8px] font-bold",
-                        statusStyles(selected.status),
+                      "rounded-md px-2 py-0.5 text-xs font-medium",
+                      statusStyles(selected.status),
                       )}
                     >
                       {selected.status_display}
@@ -501,7 +487,7 @@ export function EvolutionTimeline({
                       />
                     )}
                   </div>
-                  <p className="mt-1 text-[10px] text-muted-foreground">
+                  <p className="mt-1 text-xs text-muted-foreground">
                     {selected.created_by_name} ·{" "}
                     {formatTime(selected.session_time)} ·{" "}
                     {selected.duration_minutes} minutos · versão{" "}
@@ -525,7 +511,7 @@ export function EvolutionTimeline({
                     variant="outline"
                     onClick={() => onDuplicate(selected)}
                     leftIcon={<Copy className="h-3.5 w-3.5" />}
-                    className="border-violet-400/20 text-violet-200 hover:bg-violet-500/10 hover:text-violet-100"
+                    className="border-primary/20 text-primary hover:bg-primary/10 hover:text-primary"
                   >
                     Duplicar
                   </Button>
@@ -535,7 +521,7 @@ export function EvolutionTimeline({
                     onClick={() => onExport(selected)}
                     aria-label="Exportar evolução"
                     title="Exportar evolução"
-                    className="text-sky-300 hover:bg-sky-500/10 hover:text-sky-200"
+                    className="text-info hover:bg-info/10 hover:text-info"
                   >
                     <FileDown className="h-4 w-4" />
                   </Button>
@@ -558,11 +544,11 @@ export function EvolutionTimeline({
                   return (
                     <article
                       key={section.label}
-                      className={cn("rounded-lg border p-3", tone.card)}
+                      className={cn("rounded-xl border p-4 shadow-sm transition-all duration-300", tone.card)}
                     >
                       <h4
                         className={cn(
-                          "text-[10px] font-bold uppercase tracking-wide",
+                          "text-xs font-medium",
                           tone.title,
                         )}
                       >
@@ -576,44 +562,44 @@ export function EvolutionTimeline({
                 })}
               </div>
 
-              <div className="grid gap-3 border-t border-sky-400/15 py-4 sm:grid-cols-3">
-                <div className="rounded-lg bg-background/35 p-3">
-                  <div className="flex items-center gap-2 text-sky-300">
+              <div className="grid gap-3 border-t border-border/40 py-5 sm:grid-cols-3">
+                <div className="rounded-xl border border-border/30 bg-background/40 p-4 transition-colors hover:bg-card/60">
+                  <div className="flex items-center gap-2 text-info">
                     <UserRound className="h-3.5 w-3.5" />
-                    <strong className="text-[10px]">Autoria</strong>
+                    <strong className="text-xs">Autoria</strong>
                   </div>
-                  <p className="mt-2 text-[10px] text-muted-foreground truncate">
+                  <p className="mt-2 text-xs text-muted-foreground truncate">
                     {selected.created_by_name}
                   </p>
                 </div>
-                <div className="rounded-lg bg-background/35 p-3">
-                  <div className="flex items-center gap-2 text-violet-300">
+                <div className="rounded-xl border border-border/30 bg-background/40 p-4 transition-colors hover:bg-card/60">
+                  <div className="flex items-center gap-2 text-primary">
                     <MapPin className="h-3.5 w-3.5" />
-                    <strong className="text-[10px]">Modalidade</strong>
+                    <strong className="text-xs">Modalidade</strong>
                   </div>
-                  <p className="mt-2 text-[10px] text-muted-foreground">
+                  <p className="mt-2 text-xs text-muted-foreground">
                     {modalityLabel(selected.modality)} ·{" "}
                     {selected.duration_minutes} min.
                   </p>
                 </div>
-                <div className="rounded-lg bg-background/35 p-3">
+                <div className="rounded-xl border border-border/30 bg-background/40 p-4 transition-colors hover:bg-card/60">
                   <div className="flex items-center gap-2 text-amber-300">
                     <History className="h-3.5 w-3.5" />
-                    <strong className="text-[10px]">Versões</strong>
+                    <strong className="text-xs">Versões</strong>
                   </div>
-                  <p className="mt-2 text-[10px] text-muted-foreground">
+                  <p className="mt-2 text-xs text-muted-foreground">
                     {selected.version_count} versão(ões) anterior(es).
                   </p>
                 </div>
               </div>
 
-              <footer className="mt-auto flex flex-wrap items-center justify-between gap-3 border-t border-sky-400/15 pt-4 text-[10px] text-muted-foreground">
+              <footer className="mt-auto flex flex-wrap items-center justify-between gap-3 border-t border-border/40 pt-5 text-xs text-muted-foreground">
                 <span>
                   Criada em{" "}
                   {new Date(selected.created_at).toLocaleString("pt-BR")}
                 </span>
                 <span className="inline-flex items-center gap-1">
-                  <Archive className="h-3 w-3 text-violet-300" />
+                  <Archive className="h-3 w-3 text-primary" />
                   {selected.addenda_count} aditivo(s) · última edição{" "}
                   {new Date(selected.updated_at).toLocaleString("pt-BR")}
                 </span>

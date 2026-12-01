@@ -1,16 +1,20 @@
 "use client";
 
-import { useDeferredValue, useMemo, useState } from "react";
-import { Ban, ChevronDown, Copy, RefreshCw, Send, Video } from "lucide-react";
+import { useDeferredValue, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import { AlertTriangle, Ban, ChevronDown, Clock, Copy, RefreshCw, Send, UserX, Video } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { useConfirm } from "@/components/ui/confirm-dialog";
 import {
   useCreateTelemedicineInvitation,
   useRevokeTelemedicineInvitation,
   useSendTelemedicineInvitation,
+  useTelemedicineAvailability,
   useTelemedicineRooms,
 } from "@/features/telemedicine/hooks/use-telemedicine";
 import { cn } from "@/lib/utils";
+import { useAppointmentTransition } from "../hooks/use-agenda";
 import { SearchInput, StatusBadge, TableShell, Toolbar } from "./agenda-ui";
 
 export function TelemedicinePanel() {
@@ -25,6 +29,17 @@ export function TelemedicinePanel() {
   const createInvitation = useCreateTelemedicineInvitation();
   const sendInvitation = useSendTelemedicineInvitation();
   const revokeInvitation = useRevokeTelemedicineInvitation();
+  const availability = useTelemedicineAvailability();
+  const confirm = useConfirm();
+  const transition = useAppointmentTransition();
+  // Relógio do painel: decide se "Iniciar" já pode ser usado.
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 30_000);
+    return () => window.clearInterval(timer);
+  }, []);
+  // Enquanto a checagem carrega, os botões ficam liberados; o servidor valida de novo.
+  const blocked = availability.data?.available === false;
   const rooms = (page?.results || []).filter(
     (room) =>
       !pendingOnly ||
@@ -39,35 +54,55 @@ export function TelemedicinePanel() {
     return Array.from(map.entries());
   }, [rooms]);
 
-  function createOrRegenerate(roomId: number, hasValidInvitation: boolean) {
+  async function createOrRegenerate(roomId: number, hasValidInvitation: boolean) {
     if (
       hasValidInvitation &&
-      !window.confirm(
-        "O convite atual será revogado imediatamente. Deseja gerar outro?",
-      )
+      !(await confirm({
+        title: "Gerar um novo convite?",
+        description: "O link enviado antes deixa de funcionar na hora. O paciente vai precisar do link novo para entrar.",
+        confirmLabel: "Gerar novo convite",
+      }))
     ) {
       return;
     }
     createInvitation.mutate(roomId);
   }
 
-  function sendByEmail(roomId: number, hasValidInvitation: boolean) {
+  async function sendByEmail(roomId: number, hasValidInvitation: boolean) {
     if (
       hasValidInvitation &&
-      !window.confirm(
-        "O envio cria um novo convite e revoga o anterior. Deseja continuar?",
-      )
+      !(await confirm({
+        title: "Enviar um novo convite por e-mail?",
+        description: "O envio cria um link novo e o anterior deixa de funcionar.",
+        confirmLabel: "Enviar convite",
+      }))
     ) {
       return;
     }
     sendInvitation.mutate({ roomId, channel: "email" });
   }
 
-  function revoke(roomId: number) {
+  async function markMissed(appointmentId: number, patientName: string) {
     if (
-      window.confirm(
-        "Revogar este convite impedirá novos acessos do paciente. Continuar?",
-      )
+      await confirm({
+        title: "Marcar falta na agenda?",
+        description: `A consulta de ${patientName} fica registrada como falta. Se você cobra faltas, a cobrança segue a regra do financeiro.`,
+        confirmLabel: "Marcar falta",
+        tone: "danger",
+      })
+    ) {
+      transition.mutate({ id: appointmentId, action: "mark-no-show" });
+    }
+  }
+
+  async function revoke(roomId: number) {
+    if (
+      await confirm({
+        title: "Revogar o convite?",
+        description: "O paciente não conseguirá mais entrar por este link.",
+        confirmLabel: "Revogar convite",
+        tone: "danger",
+      })
     ) {
       revokeInvitation.mutate(roomId);
     }
@@ -75,6 +110,7 @@ export function TelemedicinePanel() {
 
   return (
     <section className="space-y-4">
+      {blocked && availability.data ? <AvailabilityNotice data={availability.data} /> : null}
       <Toolbar>
         <SearchInput
           value={search}
@@ -114,7 +150,7 @@ export function TelemedicinePanel() {
         grouped.map(([dateKey, items]) => {
           const isClosed = closedGroups[dateKey];
           return (
-          <div key={dateKey} className="rounded-xl border border-border bg-card overflow-hidden">
+          <div key={dateKey} className="rounded-2xl border border-border bg-card shadow-[0_1px_0_rgba(0,0,0,0.03),0_12px_32px_-24px_rgba(0,0,0,0.28)] overflow-hidden">
             <button
               type="button"
               onClick={() => setClosedGroups(prev => ({ ...prev, [dateKey]: !prev[dateKey] }))}
@@ -134,11 +170,19 @@ export function TelemedicinePanel() {
                 <div className="divide-y divide-border">
                   {items.map((room) => {
                 const invitationValid = room.invitation_status.status === "valid";
-                const participantState = room.patient_joined_at
-                  ? "Paciente já entrou"
-                  : invitationValid
-                    ? "Convite válido"
-                    : "Sem convite válido";
+                const opensAt = room.join_opens_at ? new Date(room.join_opens_at).getTime() : null;
+                const notOpenYet = opensAt !== null && now < opensAt;
+                const entryClosesAt = room.patient_entry_closes_at
+                  ? new Date(room.patient_entry_closes_at)
+                  : null;
+                const noShow = room.status === "no_show";
+                const participantState = noShow
+                  ? `Não entrou até ${formatTime(entryClosesAt)}`
+                  : room.patient_joined_at
+                    ? "Paciente já entrou"
+                    : invitationValid
+                      ? "Convite válido"
+                      : "Sem convite válido";
                 return (
                   <div
                     key={room.id}
@@ -166,11 +210,37 @@ export function TelemedicinePanel() {
                         {room.therapist_name} · {participantState}
                       </span>
                     </div>
-                    <StatusBadge status={room.status} />
+                    {notOpenYet && room.is_accessible ? (
+                      <span
+                        className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-secondary px-2.5 py-0.5 text-xs text-muted-foreground"
+                        title={`Entrada do paciente até ${formatTime(entryClosesAt)}`}
+                      >
+                        <Clock className="size-3" aria-hidden="true" />
+                        Abre {formatOpening(opensAt, now)}
+                      </span>
+                    ) : (
+                      <StatusBadge status={room.status} />
+                    )}
                     <div className="flex flex-wrap gap-2 lg:justify-end">
+                      {noShow && room.appointment_status !== "missed" ? (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          disabled={transition.isPending}
+                          leftIcon={<UserX className="size-3.5" />}
+                          onClick={() => markMissed(room.appointment, room.patient_name)}
+                        >
+                          Marcar falta
+                        </Button>
+                      ) : null}
                       <Button
                         size="sm"
-                        disabled={!room.is_accessible}
+                        title={
+                          notOpenYet
+                            ? `A sala abre ${formatOpening(opensAt, now)}, 15 minutos antes do horário.`
+                            : undefined
+                        }
+                        disabled={!room.is_accessible || blocked || notOpenYet}
                         leftIcon={<Video className="size-3.5" />}
                         onClick={() =>
                           window.open(
@@ -185,7 +255,7 @@ export function TelemedicinePanel() {
                       <Button
                         size="sm"
                         variant="outline"
-                        disabled={!room.is_accessible || sendInvitation.isPending}
+                        disabled={!room.is_accessible || blocked || sendInvitation.isPending}
                         leftIcon={<Send className="size-3.5" />}
                         onClick={() => sendByEmail(room.id, invitationValid)}
                       >
@@ -194,7 +264,7 @@ export function TelemedicinePanel() {
                       <Button
                         size="sm"
                         variant="outline"
-                        disabled={!room.is_accessible || createInvitation.isPending}
+                        disabled={!room.is_accessible || blocked || createInvitation.isPending}
                         leftIcon={
                           invitationValid ? (
                             <RefreshCw className="size-3.5" />
@@ -230,4 +300,52 @@ export function TelemedicinePanel() {
       )}
     </section>
   );
+}
+
+/** Explica por que o atendimento online está indisponível e o que fazer. */
+function AvailabilityNotice({
+  data,
+}: {
+  data: { reason: string | null; message: string };
+}) {
+  const canFixHere = data.reason === "organization_disabled";
+  const needsAdmin = data.reason === "server_disabled" || data.reason === "provider_not_configured";
+  return (
+    <div
+      role="status"
+      className="flex flex-wrap items-start gap-3 rounded-2xl border border-warning/25 bg-warning-soft px-4 py-3 text-[13.5px] text-warning"
+    >
+      <AlertTriangle aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0" />
+      <div className="min-w-0 flex-1">
+        <p className="font-medium">Atendimento online indisponível</p>
+        <p className="mt-0.5">{data.message}</p>
+        {needsAdmin ? (
+          <p className="mt-1 text-foreground/70">
+            Enquanto isso, convites e entrada na sala ficam bloqueados. As consultas online continuam na agenda.
+          </p>
+        ) : null}
+      </div>
+      {canFixHere ? (
+        <Link
+          href="/dashboard/configuracoes/atendimento"
+          className="shrink-0 self-center rounded-full bg-foreground px-3.5 py-1.5 text-[13px] font-medium text-background hover:opacity-90"
+        >
+          Abrir configurações
+        </Link>
+      ) : null}
+    </div>
+  );
+}
+
+function formatTime(date: Date | null) {
+  return date ? date.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }) : "—";
+}
+
+/** "às 08:45" hoje; "26/11 às 08:45" em outro dia. */
+function formatOpening(opensAt: number | null, now: number) {
+  if (opensAt === null) return "";
+  const date = new Date(opensAt);
+  const sameDay = new Date(now).toDateString() === date.toDateString();
+  const time = formatTime(date);
+  return sameDay ? `às ${time}` : `${date.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" })} às ${time}`;
 }

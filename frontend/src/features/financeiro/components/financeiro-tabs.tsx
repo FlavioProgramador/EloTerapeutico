@@ -1,39 +1,44 @@
 import { cn } from "@/lib/utils";
 
-export type FinanceiroTab = "income" | "expense" | "subscriptions";
+import type { FinanceiroTab } from "./financeiro-header";
 
 const tabs: Array<{ id: FinanceiroTab; label: string }> = [
-  { id: "income", label: "A Receber" },
-  { id: "expense", label: "A Pagar" },
+  { id: "income", label: "A receber" },
+  { id: "expense", label: "A pagar" },
   { id: "subscriptions", label: "Mensalidades" },
 ];
 
 interface Props {
   value: FinanceiroTab;
   onChange: (tab: FinanceiroTab) => void;
+  counts?: Partial<Record<FinanceiroTab, number | undefined>>;
 }
 
-export function FinanceiroTabs({ value, onChange }: Props) {
+export function FinanceiroTabs({ value, onChange, counts }: Props) {
   return (
-    <nav
-      className="flex gap-1 border-b border-border"
-      aria-label="Seções financeiras"
-    >
-      {tabs.map((item) => (
-        <button
-          key={item.id}
-          type="button"
-          onClick={() => onChange(item.id)}
-          className={cn(
-            "border-b-2 px-4 py-3 text-sm font-semibold transition",
-            value === item.id
-              ? "border-primary text-primary"
-              : "border-transparent text-muted-foreground hover:text-foreground",
-          )}
-        >
-          {item.label}
-        </button>
-      ))}
+    <nav className="flex gap-1 border-b border-border" aria-label="Seções financeiras">
+      {tabs.map((item) => {
+        const count = counts?.[item.id];
+        return (
+          <button
+            key={item.id}
+            type="button"
+            aria-current={value === item.id ? "page" : undefined}
+            onClick={() => onChange(item.id)}
+            className={cn(
+              "-mb-px flex items-center gap-1.5 border-b-2 px-3 py-2.5 text-[13.5px] transition",
+              value === item.id
+                ? "border-primary font-medium text-foreground"
+                : "border-transparent text-muted-foreground hover:text-foreground",
+            )}
+          >
+            {item.label}
+            {count !== undefined && (
+              <span className="rounded-full bg-secondary px-1.5 text-[11px] tabular-nums text-muted-foreground">{count}</span>
+            )}
+          </button>
+        );
+      })}
     </nav>
   );
 }

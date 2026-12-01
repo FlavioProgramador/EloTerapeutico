@@ -10,9 +10,10 @@ import {
   FINANCIAL_FIELD_CONFIG,
   GUARDIAN_FIELD_CONFIG,
 } from "./patient-form-financial-config";
+import { fieldTextareaClass } from "@/lib/form-styles";
+import { cn } from "@/lib/utils";
 
-const textareaClass =
-  "min-h-28 w-full resize-y rounded-md border border-border bg-background px-3 py-3 text-xs text-foreground outline-none focus:border-primary focus:ring-2 focus:ring-primary/15";
+const textareaClass = fieldTextareaClass;
 
 export function PatientFormSupplementary({
   form,
@@ -51,24 +52,24 @@ export function PatientFormSupplementary({
         fields={FINANCIAL_FIELD_CONFIG}
       />
       {["financial_responsible", "both"].includes(reminderRecipient) && (
-        <p className="rounded-lg border border-warning/30 bg-warning/5 p-3 text-[11px] text-warning">
+        <p className="rounded-lg border border-warning/30 bg-warning/5 p-3 text-xs text-warning">
           Nome e telefone do responsável são obrigatórios para este
           destinatário.
         </p>
       )}
-      <section className="rounded-xl border border-border bg-card/40 p-4">
+      <section className="rounded-2xl border border-border bg-card shadow-[0_1px_0_rgba(0,0,0,0.03),0_12px_32px_-24px_rgba(0,0,0,0.28)]/40 p-4">
         <h3 className="border-b border-border pb-3 text-sm font-semibold">
           Observações
         </h3>
         <textarea
           {...register("notes")}
-          className={`${textareaClass} mt-4`}
+          className={cn(textareaClass, "mt-4")}
           placeholder="Observações sobre o paciente..."
         />
-        <div className="mt-1 text-right text-[10px] text-muted-foreground">
+        <div className="mt-1 text-right text-xs text-muted-foreground">
           {notes.length}/2000
         </div>
-        <p className="mt-2 text-[10px] text-muted-foreground">
+        <p className="mt-2 text-xs text-muted-foreground">
           Informações clínicas devem ser registradas no prontuário.
         </p>
         <label className="mt-4 flex items-start gap-2 text-xs">

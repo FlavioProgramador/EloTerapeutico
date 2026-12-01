@@ -30,8 +30,15 @@ class RoomSerializer(serializers.ModelSerializer):
     class Meta:
         model = Room
         fields = [
-            "id", "therapist", "therapist_name", "name", "location", "capacity",
-            "is_active", "created_at", "updated_at",
+            "id",
+            "therapist",
+            "therapist_name",
+            "name",
+            "location",
+            "capacity",
+            "is_active",
+            "created_at",
+            "updated_at",
         ]
         read_only_fields = ["created_at", "updated_at"]
 
@@ -83,11 +90,28 @@ class RoomSerializer(serializers.ModelSerializer):
 
 
 class AppointmentReminderSerializer(serializers.ModelSerializer):
+    # Só o necessário para a fila: nome de exibição e horário da sessão.
+    patient_name = serializers.CharField(source="appointment.patient.display_name", read_only=True)
+    appointment_start = serializers.DateTimeField(source="appointment.start_time", read_only=True)
+    channel_display = serializers.CharField(source="get_channel_display", read_only=True)
+    status_display = serializers.CharField(source="get_status_display", read_only=True)
+
     class Meta:
         model = AppointmentReminder
         fields = [
-            "id", "appointment", "channel", "scheduled_for", "status",
-            "recipient_masked", "error_message", "sent_at", "created_at",
+            "id",
+            "appointment",
+            "channel",
+            "channel_display",
+            "scheduled_for",
+            "status",
+            "status_display",
+            "recipient_masked",
+            "error_message",
+            "sent_at",
+            "created_at",
+            "patient_name",
+            "appointment_start",
         ]
         read_only_fields = fields
 
@@ -103,9 +127,18 @@ class TelemedicineRoomSerializer(serializers.ModelSerializer):
     class Meta:
         model = TelemedicineRoom
         fields = [
-            "id", "appointment", "appointment_start", "patient_name", "therapist_name",
-            "patient_link", "professional_link", "expires_at", "status", "is_accessible",
-            "created_at", "updated_at",
+            "id",
+            "appointment",
+            "appointment_start",
+            "patient_name",
+            "therapist_name",
+            "patient_link",
+            "professional_link",
+            "expires_at",
+            "status",
+            "is_accessible",
+            "created_at",
+            "updated_at",
         ]
         read_only_fields = fields
 
@@ -126,8 +159,15 @@ class PackageSessionSerializer(serializers.ModelSerializer):
     class Meta:
         model = PackageSession
         fields = [
-            "id", "package", "appointment", "appointment_status", "scheduled_for",
-            "status", "consumed", "created_at", "updated_at",
+            "id",
+            "package",
+            "appointment",
+            "appointment_status",
+            "scheduled_for",
+            "status",
+            "consumed",
+            "created_at",
+            "updated_at",
         ]
         read_only_fields = ["created_at", "updated_at"]
 
@@ -136,12 +176,8 @@ class PackageSessionSerializer(serializers.ModelSerializer):
         request = self.context.get("request")
         organization = getattr(request, "organization", None)
         if organization is not None:
-            self.fields["package"].queryset = self.fields["package"].queryset.filter(
-                organization=organization
-            )
-            self.fields["appointment"].queryset = self.fields["appointment"].queryset.filter(
-                organization=organization
-            )
+            self.fields["package"].queryset = self.fields["package"].queryset.filter(organization=organization)
+            self.fields["appointment"].queryset = self.fields["appointment"].queryset.filter(organization=organization)
         else:
             self.fields["package"].queryset = self.fields["package"].queryset.none()
             self.fields["appointment"].queryset = self.fields["appointment"].queryset.none()

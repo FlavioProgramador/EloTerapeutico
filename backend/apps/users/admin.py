@@ -6,7 +6,7 @@ from unfold.admin import ModelAdmin
 from apps.audit.models import AuditLog
 from apps.audit.services import log_access
 
-from .models import AuthSession, PracticeSettings, User, WorkingHours
+from .models import AccountDeletionRequest, AuthSession, PracticeSettings, SocialAccount, User, WorkingHours
 from .services.sessions import revoke_all_user_sessions
 
 
@@ -214,3 +214,33 @@ class PracticeSettingsAdmin(ModelAdmin):
     search_fields = ["user__email", "user__full_name", "trade_name", "document"]
     list_filter = ["internal_communications_enabled", "reminders_enabled", "allow_overbooking", "quiet_hours_enabled"]
     list_select_related = ["user"]
+
+
+@admin.register(AccountDeletionRequest)
+class AccountDeletionRequestAdmin(ModelAdmin):
+    """Fila de pedidos de exclusão (LGPD). Concluir exige checar pacientes e prontuários sob guarda."""
+
+    list_display = ["id", "user", "status", "requested_at", "resolved_at"]
+    list_filter = ["status"]
+    search_fields = ["user__email"]
+    list_select_related = ["user"]
+    readonly_fields = ["user", "reason", "requested_at"]
+    fields = ["user", "reason", "requested_at", "status", "resolved_at", "resolution_note"]
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(SocialAccount)
+class SocialAccountAdmin(ModelAdmin):
+    list_display = ["user", "provider", "email", "created_at", "last_login_at"]
+    list_filter = ["provider"]
+    search_fields = ["user__email", "email"]
+    list_select_related = ["user"]
+    readonly_fields = ["user", "provider", "subject", "email", "created_at", "last_login_at"]
+
+    def has_add_permission(self, request):
+        return False

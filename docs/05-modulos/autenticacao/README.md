@@ -73,10 +73,12 @@ Controles implementados: anti-enumeração, dummy hashing, bloqueio, rotação, 
 
 ## Limitações
 
-- não há MFA;
-- envio de reset é síncrono;
+- verificação em duas etapas (TOTP) é opcional por usuário;
+- a falta de confirmação de e-mail mostra aviso, mas ainda não bloqueia o uso;
 - bloqueio depende do banco e não substitui proteção no proxy/WAF;
-- cookies de autenticação devem ser redesenhados antes de produção com alto risco.
+- o e-mail de redefinição sai pelo Celery (`apps.users.tasks.send_password_reset`); se o broker falhar, é enviado na própria requisição e o evento `password_reset_enqueue_failed` fica no log.
+
+Tokens ficam em cookies HttpOnly gravados pelo BFF; login com Google e Microsoft em [login-social.md](../../backend/login-social.md).
 
 Implementação relacionada: `backend/apps/users/api/` e `frontend/src/contexts/auth.tsx`.
 

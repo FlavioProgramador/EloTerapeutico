@@ -116,6 +116,11 @@ CELERY_BEAT_SCHEDULE = {
         "schedule": crontab(hour=3, minute=30),
         "options": {"queue": "communications"},
     },
+    "communications-system-notifications": {
+        "task": "apps.communications.tasks.run_scheduled_system_notifications",
+        "schedule": crontab(hour=8, minute=0),
+        "options": {"queue": "communications"},
+    },
     "billing-dispatch-webhooks": {
         "task": "apps.billing.tasks.dispatch_pending_webhook_events",
         "schedule": env.int("BILLING_WEBHOOK_DISPATCH_INTERVAL_SECONDS", default=15),  # noqa: F405
@@ -124,6 +129,26 @@ CELERY_BEAT_SCHEDULE = {
     "billing-reconcile-payments": {
         "task": "apps.billing.tasks.reconcile_asaas_payments",
         "schedule": env.int("BILLING_RECONCILIATION_INTERVAL_MINUTES", default=60) * 60,  # noqa: F405
+        "options": {"queue": "default"},
+    },
+    "finances-reconcile-online-payments": {
+        "task": "apps.finances.tasks.reconcile_online_payments",
+        "schedule": env.int("ONLINE_PAYMENTS_RECONCILE_INTERVAL_SECONDS", default=60),  # noqa: F405
+        "options": {"queue": "default"},
+    },
+    "finances-bill-due-subscriptions": {
+        "task": "apps.finances.tasks.bill_due_subscriptions",
+        "schedule": env.int("RECURRING_BILLING_INTERVAL_SECONDS", default=6 * 60 * 60),  # noqa: F405
+        "options": {"queue": "default"},
+    },
+    "finances-reconcile-online-payment-reversals": {
+        "task": "apps.finances.tasks.reconcile_online_payment_reversals",
+        "schedule": env.int("ONLINE_PAYMENTS_REVERSALS_INTERVAL_SECONDS", default=6 * 60 * 60),  # noqa: F405
+        "options": {"queue": "default"},
+    },
+    "scheduling-import-external-calendars": {
+        "task": "apps.scheduling.tasks.import_external_calendars",
+        "schedule": env.int("CALENDAR_IMPORT_INTERVAL_SECONDS", default=30 * 60),  # noqa: F405
         "options": {"queue": "default"},
     },
     "telemedicine-expire-stale-rooms": {

@@ -6,7 +6,7 @@ async function source(path) {
   return readFile(path, "utf8");
 }
 
-test("tema global prioriza laranja e mantém verde apenas semântico", async () => {
+test("tema global usa terracota acessível com neutros da marca", async () => {
   const layout = await source("./src/app/layout.tsx");
   const theme = await source("./src/app/orange-theme.css");
   const brand = await source("./src/features/landing/brand.tsx");
@@ -14,31 +14,41 @@ test("tema global prioriza laranja e mantém verde apenas semântico", async () 
   const register = await source("./src/app/register/page.tsx");
 
   assert.match(layout, /import "\.\/orange-theme\.css"/);
-  assert.match(theme, /--primary:\s*27 86% 54%/);
-  assert.match(theme, /--sidebar:\s*24 18% 12%/);
+  // Laranja escurecido para contraste AA com texto branco e como cor de link;
+  // o laranja vivo da marca fica só em preenchimentos (--brand).
+  assert.match(theme, /--primary:\s*21 75% 40%/);
+  assert.match(theme, /--brand:\s*23 76% 53%/);
+  // Menu lateral claro, um tom abaixo do papel, como na landing.
+  assert.match(theme, /--sidebar:\s*50 15% 92%/);
   assert.match(theme, /--color-green-500:\s*hsl\(var\(--primary\)\)/);
   assert.match(theme, /--color-emerald-500:\s*hsl\(var\(--primary\)\)/);
-  assert.match(theme, /--sage:\s*30 82% 72%/);
+  // Escuro em carvão quente, não verde.
+  assert.match(theme, /\.dark \{[^}]*--background:\s*60 6% 7%/);
   assert.match(brand, /bg-primary text-primary-foreground/);
   assert.doesNotMatch(brand, /177,57%|147,30%/);
 
-  assert.match(login, /src="\/login_illustration\.svg"/);
-  assert.match(register, /src="\/register_illustration\.svg"/);
-  assert.match(login, /bg-primary\/8/);
-  assert.match(register, /bg-primary\/8/);
+  // Telas de acesso usam a moldura compartilhada e os tokens do tema.
+  assert.match(login, /<AuthShell active="login"/);
+  assert.match(register, /<AuthShell active="register"/);
+  assert.doesNotMatch(login, /--color-primary|#f9f9f9/);
+  assert.doesNotMatch(register, /--color-primary|#f9f9f9/);
   assert.doesNotMatch(login, /bg-sidebar|text-sidebar/);
   assert.doesNotMatch(register, /bg-sidebar|text-sidebar/);
 });
 
-test("landing mantém o laranja como ação principal", async () => {
-  const landing = await source("./src/features/landing/styles/landing.css");
-  const hero = await source("./src/features/landing/styles/hero-main.css");
+test("landing tem paleta própria e só afirma o que o produto faz", async () => {
+  const styles = await source("./src/features/landing/styles/landing.css");
+  const hero = await source("./src/features/landing/components/hero.tsx");
+  const facts = await source("./src/features/landing/components/facts.tsx");
+  const privacy = await source("./src/features/landing/components/privacy.tsx");
 
-  assert.match(landing, /--primary:\s*31 67% 50%/);
-  assert.match(landing, /--ring:\s*31 67% 50%/);
-  assert.match(hero, /background:\s*hsl\(var\(--primary\)\)/);
-  assert.match(hero, /color:\s*hsl\(var\(--primary-foreground\)\)/);
-  assert.doesNotMatch(hero, /color:\s*#fff/i);
+  // Paleta fixa com prefixo próprio: não muda com o tema escuro do app.
+  assert.match(styles, /\.lp \{[\s\S]*--lp-accent:\s*#e2712b/);
+  assert.match(hero, /href="\/register"/);
+  // Números são fatos do produto, nunca métricas de uso inventadas.
+  assert.doesNotMatch(facts, /clínicas ativas|sessões registradas|35\.000|100\+/i);
+  // A demonstração de sigilo segue a regra do backend: recepção e financeiro não leem o prontuário.
+  assert.match(privacy, /locked = role !== "therapist"/);
 });
 
 test("navegação não utiliza pessoa fictícia como fallback", async () => {
@@ -152,4 +162,42 @@ test("erros de comunicação usam a política pública central", async () => {
   assert.doesNotMatch(utilities, /firstErrorMessage/);
   assert.match(shared, /getPublicErrorMessage/);
   assert.doesNotMatch(shared, /response\.data/);
+});
+
+test("login social mantém tokens e identidades fora do navegador", async () => {
+  const bff = await source("./src/lib/server/auth-bff.ts");
+  const constants = await source("./src/lib/auth-constants.ts");
+  const register = await source("./src/app/register/page.tsx");
+  const registerRoute = await source("./src/app/api/auth/register/route.ts");
+  const callback = await source("./src/app/api/auth/oauth/[provider]/callback/route.ts");
+  const start = await source("./src/app/api/auth/oauth/[provider]/start/route.ts");
+
+  // Cookies do fluxo social são HttpOnly e Lax (o provedor volta por GET de outro site).
+  assert.match(bff, /export function setOAuthCookie[\s\S]*httpOnly: true[\s\S]*sameSite: "lax"/);
+  // O proxy genérico não alcança as rotas OAuth do backend.
+  assert.match(constants, /normalized\.startsWith\("auth\/oauth\/"\)/);
+  // O token do cadastro social só sai do cookie; o que vier do navegador é descartado.
+  assert.match(registerRoute, /delete payload\.social_signup/);
+  assert.match(registerRoute, /readOAuthCookie\(request, OAUTH_PENDING_COOKIE\)/);
+  assert.doesNotMatch(register, /social_signup|localStorage|sessionStorage/);
+  // Só redireciona para os endereços oficiais dos provedores.
+  assert.match(start, /accounts\.google\.com", "login\.microsoftonline\.com/);
+  // O retorno grava a sessão em cookies e nunca põe tokens na URL.
+  assert.match(callback, /setAuthCookies\(response, tokens\)/);
+  assert.doesNotMatch(callback, /searchParams\.set\("(access|refresh|token)/);
+});
+
+test("verificação em duas etapas não entrega sessão antes do código", async () => {
+  const loginRoute = await source("./src/app/api/auth/login/route.ts");
+  const mfaRoute = await source("./src/app/api/auth/login/mfa/route.ts");
+  const constants = await source("./src/lib/auth-constants.ts");
+  const callback = await source("./src/app/api/auth/oauth/[provider]/callback/route.ts");
+
+  // Senha certa com 2FA: só o desafio, em cookie HttpOnly; nada de tokens.
+  assert.match(loginRoute, /mfaChallengeFrom\(payload\)[\s\S]*setOAuthCookie\(response, MFA_CHALLENGE_COOKIE/);
+  // A troca do código por sessão só existe na rota própria, nunca pelo proxy genérico.
+  assert.match(constants, /"auth\/login\/mfa"/);
+  assert.match(mfaRoute, /setAuthCookies\(response, tokens\)[\s\S]*clearOAuthCookie\(response, MFA_CHALLENGE_COOKIE\)/);
+  // Google/Microsoft também caem no desafio quando a conta tem 2FA.
+  assert.match(callback, /status === "mfa_required"/);
 });

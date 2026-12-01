@@ -25,7 +25,11 @@ api_v1_patterns = [
     path("forms/", include("apps.forms.urls")),
     path("billing/", include("apps.billing.api.v1.urls")),
     path("communications/", include("apps.communications.urls")),
+    path("assistant/", include("apps.assistant.urls")),
     path("public/communications/", include("apps.communications.urls_public")),
+    path("public/payments/", include("apps.finances.api.public_urls")),
+    path("public/booking/", include("apps.scheduling.api.public_booking_urls")),
+    path("public/calendar/", include("apps.scheduling.api.public_calendar_urls")),
 ]
 
 
@@ -47,20 +51,26 @@ urlpatterns = [
     *sql_explorer_urlpatterns(),
     path("admin/", admin.site.urls),
     path("api/v1/", include(api_v1_patterns)),
-    path("api/schema/", SpectacularAPIView.as_view(), name="schema"),
-    path(
-        "api/docs/",
-        SpectacularSwaggerView.as_view(url_name="schema"),
-        name="swagger-ui",
-    ),
-    path(
-        "api/redoc/",
-        SpectacularRedocView.as_view(url_name="schema"),
-        name="redoc",
-    ),
     path("api/health/", include("apps.users.health_urls")),
     path("health/", include("apps.core.api.urls")),
 ]
+
+# Schema OpenAPI, Swagger e Redoc descrevem a API inteira; ficam fora do ar em
+# produção (API_DOCS_ENABLED=False) para não entregar esse mapa a qualquer um.
+if getattr(settings, "API_DOCS_ENABLED", False):
+    urlpatterns += [
+        path("api/schema/", SpectacularAPIView.as_view(), name="schema"),
+        path(
+            "api/docs/",
+            SpectacularSwaggerView.as_view(url_name="schema"),
+            name="swagger-ui",
+        ),
+        path(
+            "api/redoc/",
+            SpectacularRedocView.as_view(url_name="schema"),
+            name="redoc",
+        ),
+    ]
 
 if legacy_billing_route_enabled():
     urlpatterns.append(path("api/billing/", include("apps.billing.api.legacy.urls")))

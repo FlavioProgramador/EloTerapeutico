@@ -110,11 +110,14 @@ test("cadastro usa BFF, cookies HttpOnly e não persiste tokens", async ({
   await page.goto("/register");
   const uniqueEmail = `register-e2e-${Date.now()}@example.test`;
 
+  // Etapa 1: conta.
   await page.getByLabel("Nome completo").fill("Usuário Cadastro E2E");
   await page.getByLabel("E-mail").fill(uniqueEmail);
-  await page.getByLabel("Telefone").fill("21999991234");
   await page.getByLabel("Senha", { exact: true }).fill("SenhaE2E123!");
-  await page.getByLabel("Confirmar senha").fill("SenhaE2E123!");
+  await page.getByRole("button", { name: "Continuar" }).click();
+
+  // Etapa 2: consultório e aceites.
+  await page.getByLabel("Celular").fill("21999991234");
 
   const checkboxes = page.locator('input[type="checkbox"]');
   await checkboxes.nth(0).check();

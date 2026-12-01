@@ -10,6 +10,7 @@ from rest_framework import serializers
 
 from apps.core.validators import validate_cpf, validate_phone
 from apps.patients.models import Patient
+from apps.patients.services.cpf import cpf_in_use, organization_for_serializer
 from apps.users.models import User
 
 
@@ -162,11 +163,12 @@ class PatientCreateUpdateSerializer(serializers.ModelSerializer):
             return value
         validate_cpf(value)
         clean_cpf = re.sub(r"\D", "", value)
-        queryset = Patient.all_objects.filter(cpf=clean_cpf)
-        if self.instance:
-            queryset = queryset.exclude(id=self.instance.id)
-        if queryset.exists():
-            raise serializers.ValidationError("Um paciente com este CPF já está cadastrado.")
+        if cpf_in_use(
+            clean_cpf,
+            organization=organization_for_serializer(self),
+            exclude_pk=self.instance.pk if self.instance else None,
+        ):
+            raise serializers.ValidationError("Um paciente com este CPF já está cadastrado nesta organização.")
         return clean_cpf
 
     def validate_guardian_cpf(self, value):

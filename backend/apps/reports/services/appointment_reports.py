@@ -39,7 +39,7 @@ def serialize_appointment(appointment: Appointment) -> dict[str, Any]:
     }
 
 
-def appointments_report(user, params, organization=None) -> dict[str, Any]:
+def appointments_report(user, params, organization=None, table_limit=None) -> dict[str, Any]:
     start, end = resolve_period(params)
     organization = resolve_report_organization(user=user, organization=organization)
     queryset = appointments_for_period(
@@ -119,11 +119,16 @@ def appointments_report(user, params, organization=None) -> dict[str, Any]:
         {"label": f"{start_h:02d}h-{end_h:02d}h", "value": 0}
         for start_h, end_h in buckets
     ]
+    # Mesmas faixas, separadas por dia da semana (0 = segunda), para o mapa de
+    # ocupação da agenda. Usa o mesmo laço, sem consulta extra.
+    weekday_hours = [[0] * len(buckets) for _ in range(7)]
     for appointment in queryset:
-        hour = timezone.localtime(appointment.start_time).hour
+        local_start = timezone.localtime(appointment.start_time)
+        hour = local_start.hour
         for index, (start_h, end_h) in enumerate(buckets):
             if start_h <= hour < end_h:
                 busy_hours[index]["value"] += 1
+                weekday_hours[local_start.weekday()][index] += 1
                 break
 
     monthly = {
@@ -151,7 +156,9 @@ def appointments_report(user, params, organization=None) -> dict[str, Any]:
         elif item["status"] == Appointment.Status.MISSED:
             monthly[key]["missed"] = item["count"]
 
-    paginated = page_queryset(queryset.order_by("-start_time"), params)
+    paginated = page_queryset(
+        queryset.order_by("-start_time"), params, limit=table_limit
+    )
     return {
         "period": {"start_date": start.isoformat(), "end_date": end.isoformat()},
         "kpis": {
@@ -165,6 +172,11 @@ def appointments_report(user, params, organization=None) -> dict[str, Any]:
             "by_room": by_room,
             "by_insurance": by_insurance,
             "busy_hours": busy_hours,
+            "weekday_hours": [
+                {"weekday": weekday, "label": busy_hours[index]["label"], "value": value}
+                for weekday, row in enumerate(weekday_hours)
+                for index, value in enumerate(row)
+            ],
             "monthly_evolution": list(monthly.values()),
         },
         "table": {

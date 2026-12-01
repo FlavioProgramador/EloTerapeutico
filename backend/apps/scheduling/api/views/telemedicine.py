@@ -13,6 +13,9 @@ from rest_framework.views import APIView
 from apps.audit.models import AuditLog
 from apps.audit.services import log_access
 from apps.communications.services import CommunicationBlocked
+from apps.core.public_errors import public_message
+from apps.core.ratelimit import client_ip_key
+from apps.organizations.services.tenant_context import ensure_request_organization
 from apps.scheduling.api.v1.serializers import (
     AppointmentReminderSerializer,
     TelemedicineConsentSerializer,
@@ -39,6 +42,7 @@ from apps.scheduling.integrations.communications import (
 from apps.scheduling.integrations.telemedicine import (
     TelemedicineWebhookVerificationError,
 )
+from apps.scheduling.models import AppointmentReminder
 from apps.scheduling.selectors.resources import (
     appointment_reminders_queryset,
     telemedicine_rooms_queryset,
@@ -59,6 +63,8 @@ from apps.scheduling.services.telemedicine_public import (
     leave_patient_telemedicine,
 )
 from apps.scheduling.services.telemedicine_rooms import (
+    mark_telemedicine_no_shows,
+    telemedicine_availability,
     validate_professional_access,
 )
 
@@ -94,12 +100,20 @@ def _telemedicine_error_response(exc: Exception) -> Response:
         code = status.HTTP_409_CONFLICT
     else:
         code = status.HTTP_410_GONE
-    return _no_store(Response({"detail": str(exc)}, status=code))
+    return _no_store(Response({"detail": public_message(exc)}, status=code))
 
 
 class TelemedicineRoomViewSet(ScopedAgendaMixin, viewsets.ReadOnlyModelViewSet):
     serializer_class = TelemedicineRoomSerializer
     ordering = ["appointment__start_time"]
+
+    def list(self, request, *args, **kwargs):
+        # Sem depender do Celery: ao abrir o painel, salas cujo prazo de entrada
+        # passou sem o paciente viram "Paciente não compareceu".
+        organization = getattr(request, "organization", None)
+        if organization is not None:
+            mark_telemedicine_no_shows(organization=organization)
+        return super().list(request, *args, **kwargs)
 
     def get_queryset(self):
         queryset = self.scope_queryset(
@@ -147,6 +161,13 @@ class TelemedicineRoomViewSet(ScopedAgendaMixin, viewsets.ReadOnlyModelViewSet):
             )
         )
 
+    @action(detail=False, methods=["get"], url_path="availability")
+    def availability(self, request):
+        """Se o atendimento online pode ser usado agora, com o motivo quando não pode."""
+
+        organization, _ = ensure_request_organization(request=request, required=True)
+        return _no_store(Response(telemedicine_availability(organization=organization, user=request.user)))
+
     @action(detail=True, methods=["post"], url_path="create-invitation")
     def create_invitation(self, request, pk=None):
         return self._create_invitation_response(request, self.get_object())
@@ -169,7 +190,7 @@ class TelemedicineRoomViewSet(ScopedAgendaMixin, viewsets.ReadOnlyModelViewSet):
         except TelemedicineUnavailableError as exc:
             return _telemedicine_error_response(exc)
         except (CommunicationBlocked, PermissionDenied, ValidationError) as exc:
-            detail = getattr(exc, "message", None) or str(exc)
+            detail = public_message(exc)
             return Response(
                 {"detail": detail},
                 status=status.HTTP_409_CONFLICT,
@@ -281,10 +302,17 @@ class AppointmentReminderViewSet(ScopedAgendaMixin, viewsets.ReadOnlyModelViewSe
     serializer_class = AppointmentReminderSerializer
 
     def get_queryset(self):
-        return self.scope_queryset(
+        queryset = self.scope_queryset(
             appointment_reminders_queryset(),
             therapist_field="appointment__therapist",
         )
+        status_filter = self.request.query_params.get("status")
+        if status_filter in AppointmentReminder.Status.values:
+            queryset = queryset.filter(status=status_filter)
+        appointment_id = self.request.query_params.get("appointment")
+        if appointment_id and appointment_id.isdigit():
+            queryset = queryset.filter(appointment_id=int(appointment_id))
+        return queryset
 
     @action(detail=True, methods=["post"])
     def cancel(self, request, pk=None):
@@ -302,7 +330,7 @@ class AppointmentReminderViewSet(ScopedAgendaMixin, viewsets.ReadOnlyModelViewSe
 
 
 @method_decorator(
-    ratelimit(key="ip", rate="20/m", block=True, method="POST"),
+    ratelimit(key=client_ip_key, rate="20/m", block=True, method="POST"),
     name="post",
 )
 class TelemedicinePublicExchangeView(APIView):
@@ -313,16 +341,14 @@ class TelemedicinePublicExchangeView(APIView):
         serializer = TelemedicineInvitationTokenSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         try:
-            context = exchange_patient_invitation(
-                raw_token=serializer.validated_data["token"]
-            )
+            context = exchange_patient_invitation(raw_token=serializer.validated_data["token"])
         except TelemedicineUnavailableError as exc:
             return _telemedicine_error_response(exc)
         return _no_store(Response(context))
 
 
 @method_decorator(
-    ratelimit(key="ip", rate="10/m", block=True, method="POST"),
+    ratelimit(key=client_ip_key, rate="10/m", block=True, method="POST"),
     name="post",
 )
 class TelemedicinePublicConsentView(APIView):
@@ -336,9 +362,7 @@ class TelemedicinePublicConsentView(APIView):
             consent = record_telemedicine_consent(
                 raw_token=serializer.validated_data["token"],
                 accepted=serializer.validated_data["accepted"],
-                responsible_guardian_name=serializer.validated_data.get(
-                    "responsible_guardian_name", ""
-                ),
+                responsible_guardian_name=serializer.validated_data.get("responsible_guardian_name", ""),
             )
         except TelemedicineUnavailableError as exc:
             return _telemedicine_error_response(exc)
@@ -354,7 +378,7 @@ class TelemedicinePublicConsentView(APIView):
 
 
 @method_decorator(
-    ratelimit(key="ip", rate="10/m", block=True, method="POST"),
+    ratelimit(key=client_ip_key, rate="10/m", block=True, method="POST"),
     name="post",
 )
 class TelemedicinePublicJoinView(APIView):
@@ -365,16 +389,14 @@ class TelemedicinePublicJoinView(APIView):
         serializer = TelemedicineInvitationTokenSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         try:
-            credentials = issue_patient_join_credentials(
-                raw_token=serializer.validated_data["token"]
-            )
+            credentials = issue_patient_join_credentials(raw_token=serializer.validated_data["token"])
         except TelemedicineUnavailableError as exc:
             return _telemedicine_error_response(exc)
         return _no_store(Response(credentials))
 
 
 @method_decorator(
-    ratelimit(key="ip", rate="20/m", block=True, method="POST"),
+    ratelimit(key=client_ip_key, rate="20/m", block=True, method="POST"),
     name="post",
 )
 class TelemedicinePublicLeaveView(APIView):

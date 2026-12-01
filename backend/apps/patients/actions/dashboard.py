@@ -15,6 +15,7 @@ from apps.audit.services import log_access
 from apps.patients.api.serializers.dashboard_serializers import PatientDashboardSerializer
 from apps.patients.api.serializers.form_serializers import PatientFormSerializer
 from apps.patients.api.serializers.legacy_serializers import PatientDetailSerializer
+from apps.patients.services.cpf import cpf_in_use
 
 from ..models import Patient
 from ..services.access_control import can_access_clinical_record
@@ -124,7 +125,10 @@ class PatientDashboardActions(PatientInviteActions, PatientFormActions):
         for line, row in enumerate(rows, start=2):
             raw_cpf = _csv_cell(row, "cpf")
             clean_cpf = re.sub(r"\D", "", raw_cpf)
-            if clean_cpf and (clean_cpf in seen_cpfs or Patient.all_objects.filter(cpf=clean_cpf).exists()):
+            if clean_cpf and (
+                clean_cpf in seen_cpfs
+                or cpf_in_use(clean_cpf, organization=getattr(request, "organization", None))
+            ):
                 duplicates.append({"line": line, "cpf": raw_cpf})
                 continue
             if clean_cpf:

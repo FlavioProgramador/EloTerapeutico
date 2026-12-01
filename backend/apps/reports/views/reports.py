@@ -10,7 +10,9 @@ from apps.reports.permissions import CanViewReports
 from apps.reports.services import (
     appointments_report,
     financial_report,
+    indicators_report,
     online_scheduling_report,
+    overview_report,
     patients_report,
 )
 
@@ -60,3 +62,36 @@ class FinancialReportView(BaseReportView):
 class OnlineSchedulingReportView(BaseReportView):
     def get(self, request):
         return self.build_response(request, online_scheduling_report)
+
+
+class IndicatorsReportView(BaseReportView):
+    """Painel de indicadores: mês escolhido x anterior, por profissional e tendência."""
+
+    def get(self, request):
+        return self.build_response(request, indicators_report)
+
+
+class OverviewReportView(APIView):
+    """Visão geral do painel inicial.
+
+    Qualquer membro ativo abre o painel; cada seção (agenda, financeiro,
+    formulários, plano) é incluída só para papéis com a capacidade correspondente.
+    """
+
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        organization, membership = ensure_request_organization(request=request, required=True)
+        if membership is None or not membership.is_active:
+            return Response(
+                {"detail": "Você não possui acesso a esta organização."},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+        return Response(
+            overview_report(
+                request.user,
+                request.query_params,
+                organization=organization,
+                membership=membership,
+            )
+        )

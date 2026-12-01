@@ -1,8 +1,10 @@
 from __future__ import annotations
 
+from django.conf import settings
 from rest_framework import serializers
 
 from apps.communications.models import InAppNotification, NotificationPreference
+from apps.communications.services.notifications import LOCKED_CATEGORY_CHANNELS
 
 
 class InAppNotificationSerializer(serializers.ModelSerializer):
@@ -39,6 +41,18 @@ class InAppNotificationSerializer(serializers.ModelSerializer):
 
 
 class NotificationPreferenceSerializer(serializers.ModelSerializer):
+    email_available = serializers.SerializerMethodField()
+    locked_channels = serializers.SerializerMethodField()
+
+    def get_email_available(self, obj) -> bool:
+        return bool(getattr(settings, "EMAIL_BACKEND", "")) and bool(obj.user.email)
+
+    def get_locked_channels(self, obj) -> dict[str, list[str]]:
+        return {
+            category: sorted(channels)
+            for category, channels in LOCKED_CATEGORY_CHANNELS.items()
+        }
+
     class Meta:
         model = NotificationPreference
         fields = [
@@ -52,9 +66,16 @@ class NotificationPreferenceSerializer(serializers.ModelSerializer):
             "timezone",
             "category_preferences",
             "daily_digest_enabled",
+            "email_available",
+            "locked_channels",
             "updated_at",
         ]
-        read_only_fields = ["push_enabled", "updated_at"]
+        read_only_fields = [
+            "push_enabled",
+            "email_available",
+            "locked_channels",
+            "updated_at",
+        ]
 
     def validate(self, attrs):
         enabled = attrs.get(
@@ -110,4 +131,6 @@ class NotificationPreferenceSerializer(serializers.ModelSerializer):
                 "whatsapp": False,
                 "push": False,
             }
+            for locked in LOCKED_CATEGORY_CHANNELS.get(category, ()):
+                clean[category][locked] = True
         return clean

@@ -16,8 +16,12 @@ export function useCheckoutWizard() {
   const router = useRouter();
   const { isAuthenticated, isLoading: authLoading } = useAuth();
   const selectedPlanSlug = searchParams.get("plan") || "profissional";
+  // O cadastro devolve "billing_cycle"; a página de planos usa "interval".
   const requestedInterval: BillingInterval =
-    searchParams.get("interval") === "YEARLY" ? "YEARLY" : "MONTHLY";
+    (searchParams.get("interval") || searchParams.get("billing_cycle") || "")
+      .toUpperCase() === "YEARLY"
+      ? "YEARLY"
+      : "MONTHLY";
   const idempotencyKeyRef = useRef("");
 
   const plansQuery = useQuery({
@@ -39,9 +43,8 @@ export function useCheckoutWizard() {
 
   useEffect(() => {
     if (!authLoading && !isAuthenticated) {
-      router.push(
-        `/register?next=/checkout?plan=${encodeURIComponent(selectedPlanSlug)}&interval=${selection.interval}`,
-      );
+      const checkoutPath = `/checkout?plan=${encodeURIComponent(selectedPlanSlug)}&interval=${selection.interval}`;
+      router.push(`/login?next=${encodeURIComponent(checkoutPath)}`);
     }
   }, [
     authLoading,

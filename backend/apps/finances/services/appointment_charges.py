@@ -40,7 +40,15 @@ def generate_appointment_charges(
     appointment_ids,
     due_date,
     organization=None,
+    value_source="session",
+    payment_link="",
+    notes="",
 ):
+    """Cria uma cobrança por sessão, sem duplicar sessões já cobradas.
+
+    ``value_source="patient"`` usa o valor de referência da ficha do paciente em
+    vez do valor gravado na sessão.
+    """
     normalized_ids = [int(value) for value in appointment_ids]
     if not normalized_ids or len(normalized_ids) != len(set(normalized_ids)):
         raise IneligibleAppointmentChargeError(
@@ -64,10 +72,19 @@ def generate_appointment_charges(
         if transaction_for_appointment(appointment=appointment):
             skipped.append(appointment.pk)
             continue
-        if not appointment.session_value or appointment.session_value <= 0:
-            raise IneligibleAppointmentChargeError(
-                f"A sessão {appointment.pk} não possui valor configurado."
+        if value_source == "patient":
+            amount = appointment.patient.session_value
+            missing_value_message = (
+                f"O paciente {appointment.patient.full_name} não tem valor de sessão na ficha."
             )
+        else:
+            amount = appointment.session_value
+            missing_value_message = f"A sessão {appointment.pk} não possui valor configurado."
+        if not amount or amount <= 0:
+            raise IneligibleAppointmentChargeError(missing_value_message)
+        description = f"Sessão de {appointment.start_time:%d/%m/%Y}"
+        if notes:
+            description = f"{description} — {notes}"
         try:
             with transaction.atomic():
                 charge = FinancialTransaction.objects.create(
@@ -78,9 +95,10 @@ def generate_appointment_charges(
                     transaction_type=FinancialTransaction.TransactionType.INCOME,
                     category=FinancialTransaction.Category.SESSION,
                     source=FinancialTransaction.Source.APPOINTMENT,
-                    amount=appointment.session_value,
+                    amount=amount,
                     due_date=due_date,
-                    description=f"Sessão de {appointment.start_time:%d/%m/%Y}",
+                    description=description,
+                    payment_link=payment_link or "",
                 )
         except IntegrityError:
             skipped.append(appointment.pk)
@@ -126,3 +144,63 @@ def create_transaction_for_package(*, package):
         category=FinancialTransaction.Category.SUBSCRIPTION,
         payment_status=FinancialTransaction.PaymentStatus.PENDING,
     )
+
+
+def _policy_amount(session_value, percent: int):
+    from decimal import ROUND_HALF_UP, Decimal
+
+    return (Decimal(session_value or 0) * Decimal(percent) / Decimal(100)).quantize(
+        Decimal("0.01"), rounding=ROUND_HALF_UP
+    )
+
+
+@transaction.atomic
+def apply_attendance_policy_for_appointment(*, appointment, event: str):
+    """Ajusta a cobrança da sessão conforme a política de faltas e cancelamentos.
+
+    ``event`` é ``"missed"`` (falta sem aviso) ou ``"cancelled"``. A política vem
+    das Configurações do terapeuta da sessão. Sessões de pacote seguem o pacote,
+    e cobranças já pagas ou parcialmente pagas nunca são alteradas.
+    """
+
+    from datetime import timedelta
+
+    from django.utils import timezone
+
+    from apps.users.models import PracticeSettings
+
+    if appointment.package_id:
+        if event == "cancelled":
+            return cancel_transaction_for_appointment(appointment=appointment)
+        return transaction_for_appointment(appointment=appointment)
+
+    practice = PracticeSettings.objects.filter(user_id=appointment.therapist_id).first()
+    if event == "missed":
+        charge_it = practice.charge_no_show if practice else True
+        percent = practice.no_show_fee_percent if practice else 100
+        label = "Falta"
+    elif event == "cancelled":
+        notice = timedelta(hours=practice.cancellation_notice_hours) if practice else timedelta(0)
+        is_late = appointment.start_time - timezone.now() < notice
+        charge_it = bool(practice and practice.charge_late_cancellation and is_late)
+        percent = practice.late_cancellation_fee_percent if practice else 0
+        label = "Cancelamento tardio"
+    else:
+        raise ValueError(f"Evento de política desconhecido: {event}")
+
+    amount = _policy_amount(appointment.session_value, percent)
+    if not charge_it or amount <= 0:
+        return cancel_transaction_for_appointment(appointment=appointment)
+
+    charge = transaction_for_appointment(appointment=appointment)
+    if charge is None:
+        charge = create_transaction_for_appointment(appointment=appointment)
+    if charge.payment_status != FinancialTransaction.PaymentStatus.PENDING or charge.paid_amount:
+        return charge
+    description = f"{label} — sessão de {appointment.start_time:%d/%m/%Y}"
+    if percent < 100:
+        description = f"{description} ({percent}%)"
+    charge.amount = amount
+    charge.description = description[:255]
+    charge.save(update_fields=["amount", "description", "updated_at"])
+    return charge

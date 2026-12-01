@@ -1,9 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { isAxiosError } from "axios";
 import { toast } from "sonner";
 
+import { extractApiErrorMessage } from "@/lib/auth-flow";
 import {
   financeiroDashboardService,
   type CreateMonthlySubscription,
+  type GenerateChargesOptions,
   type MonthlySubscription,
 } from "../services/financeiro-dashboard.service";
 
@@ -30,17 +33,30 @@ export function useGenerateCharges() {
     mutationFn: ({
       appointmentIds,
       dueDate,
+      options,
     }: {
       appointmentIds: number[];
       dueDate: string;
-    }) => financeiroDashboardService.generateCharges(appointmentIds, dueDate),
+      options?: GenerateChargesOptions;
+    }) =>
+      financeiroDashboardService.generateCharges(
+        appointmentIds,
+        dueDate,
+        options,
+      ),
     onSuccess: (result) => {
       queryClient.invalidateQueries({ queryKey: ["transactions"] });
       queryClient.invalidateQueries({ queryKey: DASHBOARD_KEY });
       queryClient.invalidateQueries({ queryKey: ["unbilledAppointments"] });
       toast.success(`${result.created_count} cobrança(s) gerada(s).`);
     },
-    onError: () => toast.error("Não foi possível gerar as cobranças."),
+    onError: (error: unknown) =>
+      toast.error(
+        extractApiErrorMessage(
+          isAxiosError(error) ? error.response?.data : null,
+          "Não foi possível gerar as cobranças.",
+        ),
+      ),
   });
 }
 

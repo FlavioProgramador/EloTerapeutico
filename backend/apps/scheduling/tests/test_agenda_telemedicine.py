@@ -332,3 +332,44 @@ def test_fake_webhook_is_idempotent_and_tracks_presence():
         left_at__isnull=True,
     ).count() == 1
     assert TelemedicineConsent.objects.filter(room=room).count() == 1
+
+
+AVAILABILITY_URL = "/api/v1/scheduling/telemedicine/availability/"
+
+
+def test_availability_reports_ready_when_everything_is_configured():
+    therapist, organization, *_ = create_context(suffix="pronto")
+    response = authenticated_client(therapist=therapist, organization=organization).get(AVAILABILITY_URL)
+    assert response.status_code == 200
+    assert response.data == {"available": True, "reason": None, "message": ""}
+
+
+@pytest.mark.parametrize(
+    ("setup", "reason"),
+    [
+        ("server", "server_disabled"),
+        ("provider", "provider_not_configured"),
+        ("organization", "organization_disabled"),
+        ("plan", "plan"),
+    ],
+)
+def test_availability_explains_why_it_is_off(monkeypatch, setup, reason):
+    therapist, organization, _, _, room = create_context(suffix=f"motivo-{setup}", telemedicine_plan=setup != "plan")
+    if setup == "server":
+        monkeypatch.setenv("TELEMEDICINE_ENABLED", "False")
+    if setup == "provider":
+        monkeypatch.setenv("TELEMEDICINE_PROVIDER", "livekit")
+        monkeypatch.delenv("LIVEKIT_URL", raising=False)
+    if setup == "organization":
+        OrganizationSettings.objects.filter(organization=organization).update(allow_telemedicine=False)
+    client = authenticated_client(therapist=therapist, organization=organization)
+
+    availability = client.get(AVAILABILITY_URL)
+    assert availability.data["available"] is False
+    assert availability.data["reason"] == reason
+    assert availability.data["message"]
+
+    # A ação da sala devolve a mesma explicação, não uma mensagem genérica.
+    action = client.post(f"/api/v1/scheduling/telemedicine/{room.pk}/create-invitation/")
+    assert action.status_code in {403, 503}
+    assert action.data["detail"] == availability.data["message"]

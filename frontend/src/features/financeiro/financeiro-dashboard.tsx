@@ -1,18 +1,30 @@
 "use client";
 
+import { useState } from "react";
+
+import type { FinancialTransaction } from "@/types";
+
 import { FinanceiroBillingModal } from "./components/financeiro-billing-modal";
 import { FinanceiroNewBillingModal } from "./components/financeiro-new-billing-modal";
 import { FinanceiroHeader } from "./components/financeiro-header";
 import { FinanceiroMarkPaidModal } from "./components/financeiro-mark-paid-modal";
 import { FinanceiroSubscriptionModal } from "./components/financeiro-subscription-modal";
 import { FinanceiroSubscriptionsPanel } from "./components/financeiro-subscriptions-panel";
-import { FinanceiroSummaryCards } from "./components/financeiro-summary-cards";
+import { FinanceiroOverview } from "./components/financeiro-overview";
+import { FinanceiroTabs } from "./components/financeiro-tabs";
 import { FinanceiroTransactionModal } from "./components/financeiro-transaction-modal";
 import { FinanceiroTransactionsPanel } from "./components/financeiro-transactions-panel";
 import { useFinanceiroPage } from "./hooks/use-financeiro-page";
+import { OnlinePaymentsCard } from "./components/online-payments-card";
+import { PaymentLinkModal } from "./components/payment-link-modal";
+import { CarneLeaoModal } from "./components/carne-leao-modal";
+import { useDownloadReceipt } from "./hooks/use-receipts";
 
 export function FinanceiroDashboard() {
   const page = useFinanceiroPage();
+  const [linkFor, setLinkFor] = useState<FinancialTransaction | null>(null);
+  const [carneLeaoOpen, setCarneLeaoOpen] = useState(false);
+  const receipt = useDownloadReceipt();
   const newLaunch = () =>
     page.setModal(
       page.tab === "subscriptions" ? "subscription" : "transaction",
@@ -21,47 +33,72 @@ export function FinanceiroDashboard() {
   return (
     <div className="space-y-5">
       <FinanceiroHeader
-        tab={page.tab}
         hidden={page.hidden}
         preset={page.preset}
         startDate={page.startDate}
         endDate={page.endDate}
-        onTab={page.setTab}
         onToggleHidden={page.toggleHidden}
         onPreset={page.changePreset}
         onStartDate={page.setStartDate}
         onEndDate={page.setEndDate}
         onNewLaunch={newLaunch}
       />
-      <FinanceiroSummaryCards
+      <FinanceiroOverview
         summary={page.summary.data}
         isLoading={page.summary.isLoading}
         hidden={page.hidden}
+        startDate={page.startDate}
+        endDate={page.endDate}
+        onShowOverdue={(kind) => {
+          page.setTab(kind);
+          page.setStatusFilter("overdue");
+          // Leva até a lista, que fica abaixo dos gráficos.
+          window.requestAnimationFrame(() =>
+            document
+              .getElementById("financeiro-lancamentos")
+              ?.scrollIntoView({ behavior: "smooth", block: "start" }),
+          );
+        }}
       />
 
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div
+        id="financeiro-lancamentos"
+        className="flex scroll-mt-4 flex-wrap items-center justify-between gap-3 pt-1"
+      >
+        <FinanceiroTabs
+          value={page.tab}
+          onChange={page.setTab}
+          counts={
+            page.tab === "subscriptions"
+              ? { subscriptions: page.subscriptions.data?.length }
+              : { [page.tab]: page.transactions.isLoading ? undefined : page.visibleTransactions.length }
+          }
+        />
         {page.tab === "subscriptions" ? (
-          <select
-            className="h-10 rounded-lg border border-input bg-card px-3 text-sm"
+          <FilterPills
+            label="Situação das mensalidades"
             value={page.subscriptionStatus}
-            onChange={(event) => page.setSubscriptionStatus(event.target.value)}
-          >
-            <option value="active">Ativas</option>
-            <option value="paused">Pausadas</option>
-            <option value="ended">Encerradas</option>
-            <option value="cancelled">Canceladas</option>
-          </select>
+            onChange={page.setSubscriptionStatus}
+            options={[
+              ["active", "Ativas"],
+              ["paused", "Pausadas"],
+              ["ended", "Encerradas"],
+              ["cancelled", "Canceladas"],
+            ]}
+          />
         ) : (
-          <select
-            className="h-10 rounded-lg border border-input bg-card px-3 text-sm"
+          <FilterPills
+            label="Status dos lançamentos"
             value={page.statusFilter}
-            onChange={(event) => page.setStatusFilter(event.target.value)}
-          >
-            <option value="all">Todos os status</option>
-            <option value="pending">Pendentes</option>
-            <option value="paid">Pagos</option>
-            <option value="cancelled">Cancelados</option>
-          </select>
+            onChange={page.setStatusFilter}
+            options={[
+              ["all", "Todos"],
+              ["pending", "Pendentes"],
+              ["overdue", "Vencidos"],
+              ["paid", "Pagos"],
+              ["cancelled", "Cancelados"],
+            ]}
+          />
         )}
       </div>
 
@@ -77,6 +114,8 @@ export function FinanceiroDashboard() {
           actionPending={page.updateSubscription.isPending}
         />
       ) : (
+        <div className="grid gap-3">
+        {page.tab === "income" && <OnlinePaymentsCard />}
         <FinanceiroTransactionsPanel
           mode={page.tab}
           transactions={page.visibleTransactions}
@@ -98,6 +137,24 @@ export function FinanceiroDashboard() {
           onCancel={(id) => page.cancel.mutate(id)}
           onDelete={(id) => page.remove.mutate(id)}
           onRefund={(id) => page.refund.mutate(id)}
+          onPaymentLink={(id) => {
+            const tx = page.visibleTransactions.find((t) => t.id === id);
+            if (tx) setLinkFor(tx);
+          }}
+          onReceipt={(id) => receipt.mutate(id)}
+          onCarneLeao={page.tab === "income" ? () => setCarneLeaoOpen(true) : undefined}
+          onEdit={(id) => {
+            const tx = page.visibleTransactions.find((t) => t.id === id);
+            if (!tx) return;
+            if (tx.status === "refunded") {
+              import("sonner").then(({ toast }) =>
+                toast.info("Transações estornadas não podem ser editadas."),
+              );
+              return;
+            }
+            page.setEditingTransaction(tx);
+            page.setModal("transaction");
+          }}
           actionPending={
             page.markPaid.isPending ||
             page.cancel.isPending ||
@@ -105,13 +162,20 @@ export function FinanceiroDashboard() {
             page.refund.isPending
           }
         />
+        </div>
       )}
+      <PaymentLinkModal transaction={linkFor} onClose={() => setLinkFor(null)} />
+      <CarneLeaoModal open={carneLeaoOpen} onClose={() => setCarneLeaoOpen(false)} />
 
       <FinanceiroTransactionModal
         open={page.modal === "transaction"}
         mode={page.tab === "expense" ? "expense" : "income"}
         patients={page.patients}
-        onClose={() => page.setModal(null)}
+        transaction={page.editingTransaction}
+        onClose={() => {
+          page.setModal(null);
+          page.setEditingTransaction(null);
+        }}
       />
       <FinanceiroSubscriptionModal
         open={page.modal === "subscription"}
@@ -139,6 +203,39 @@ export function FinanceiroDashboard() {
         }}
         isPending={page.markPaid.isPending}
       />
+    </div>
+  );
+}
+
+function FilterPills({
+  label,
+  value,
+  onChange,
+  options,
+}: {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  options: Array<[string, string]>;
+}) {
+  return (
+    <div role="radiogroup" aria-label={label} className="inline-flex gap-0.5 rounded-full border border-border bg-secondary/50 p-[3px]">
+      {options.map(([option, text]) => (
+        <button
+          key={option}
+          type="button"
+          role="radio"
+          aria-checked={value === option}
+          onClick={() => onChange(option)}
+          className={
+            value === option
+              ? "rounded-full bg-card px-3 py-1.5 text-[12.5px] text-foreground shadow-[0_1px_2px_rgba(0,0,0,0.12)]"
+              : "rounded-full px-3 py-1.5 text-[12.5px] text-muted-foreground transition hover:text-foreground"
+          }
+        >
+          {text}
+        </button>
+      ))}
     </div>
   );
 }

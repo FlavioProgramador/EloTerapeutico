@@ -99,7 +99,64 @@ def _expire_finished_subscription(subscription: Subscription, now) -> Subscripti
 
 
 def get_entitlement(user, *, now=None) -> EntitlementDecision:
+    """Acesso da própria assinatura ou, na falta dela, o da equipe que a pessoa integra.
+
+    Recepcionista, financeiro e demais membros convidados não assinam: usam a
+    assinatura do proprietário da organização. Se ela vencer, a equipe perde o
+    acesso junto.
+    """
+
     now = now or timezone.now()
+    own = _own_entitlement(user, now=now)
+    if own.allowed:
+        return own
+    team = _team_entitlement(user, now=now)
+    return team or own
+
+
+def _team_entitlement(user, *, now) -> EntitlementDecision | None:
+    if not user or not getattr(user, "is_authenticated", False):
+        return None
+    from apps.organizations.models import Organization, OrganizationMembership
+
+    memberships = (
+        OrganizationMembership.objects.select_related("organization")
+        .filter(
+            user=user,
+            status=OrganizationMembership.Status.ACTIVE,
+            organization__status=Organization.Status.ACTIVE,
+        )
+        .exclude(role=OrganizationMembership.Role.OWNER)
+        .order_by("-is_default", "created_at")
+    )
+    for membership in memberships:
+        owner = (
+            OrganizationMembership.objects.select_related("user")
+            .filter(
+                organization=membership.organization,
+                role=OrganizationMembership.Role.OWNER,
+                status=OrganizationMembership.Status.ACTIVE,
+            )
+            .order_by("created_at")
+            .first()
+        )
+        if owner is None or owner.user_id == user.pk:
+            continue
+        decision = _own_entitlement(owner.user, now=now)
+        if decision.allowed:
+            return EntitlementDecision(
+                allowed=True,
+                code="TEAM_ACCESS",
+                message=f"Acesso pela assinatura de {membership.organization.name}.",
+                redirect_to="/dashboard",
+                subscription=decision.subscription,
+                trial_days_remaining=decision.trial_days_remaining,
+                onboarding_required=False,
+            )
+    return None
+
+
+def _own_entitlement(user, *, now) -> EntitlementDecision:
 
     if has_admin_bypass(user):
         return EntitlementDecision(
@@ -196,6 +253,19 @@ def get_entitlement(user, *, now=None) -> EntitlementDecision:
             "/billing/expired",
         ),
     }
+    metadata = subscription.metadata or {}
+    if (
+        subscription.status == Subscription.Status.CANCELED
+        and metadata.get("provisioning_status") == "FAILED"
+        and subscription.started_at is None
+    ):
+        # A cobrança inicial não chegou a ser criada no gateway: a assinatura
+        # nunca existiu de fato, então "cancelada" confunde quem acabou de assinar.
+        code_map[Subscription.Status.CANCELED] = (
+            "SUBSCRIPTION_CANCELED",
+            "Não foi possível gerar a cobrança do plano escolhido. Escolha o plano e tente novamente.",
+            "/billing/expired",
+        )
     code, message, redirect_to = code_map.get(
         subscription.status,
         (

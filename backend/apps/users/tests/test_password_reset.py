@@ -224,3 +224,35 @@ class TestPasswordResetAPI:
         assert res2.data["error"]["code"] == "INVALID"
         assert "token" in res2.data["error"]["details"]
         assert res2.data["error"]["details"]["token"] == ["O link de redefinição é inválido ou expirou."]
+
+
+@pytest.mark.django_db
+def test_reset_request_never_looks_up_the_account_inside_the_request(api_client, therapist_user):
+    """A view só enfileira; a busca da conta e o envio ficam no worker."""
+    from unittest import mock
+
+    from apps.users import tasks
+
+    url = reverse("auth-password-reset")
+    with mock.patch.object(tasks.send_password_reset, "apply_async") as enqueue:
+        for email in (therapist_user.email, "ninguem@example.com"):
+            response = api_client.post(url, {"email": email}, format="json")
+            assert response.status_code == 200
+    assert [call.kwargs["args"] for call in enqueue.call_args_list] == [
+        [therapist_user.email],
+        ["ninguem@example.com"],
+    ]
+    assert len(mail.outbox) == 0
+
+
+@pytest.mark.django_db
+def test_reset_request_sends_inline_when_broker_is_down(api_client, therapist_user):
+    from unittest import mock
+
+    from apps.users import tasks
+
+    mail.outbox = []
+    with mock.patch.object(tasks.send_password_reset, "apply_async", side_effect=ConnectionError("broker")):
+        response = api_client.post(reverse("auth-password-reset"), {"email": therapist_user.email}, format="json")
+    assert response.status_code == 200
+    assert len(mail.outbox) == 1
