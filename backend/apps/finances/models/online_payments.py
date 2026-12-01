@@ -95,6 +95,8 @@ class OnlinePayment(models.Model):
     applied_at = models.DateTimeField(null=True, blank=True)
     # Quanto o Mercado Pago já devolveu ao pagador (estornos parciais ou total).
     refunded_amount = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+    # Quanto o pagador pagou além do que faltava na cobrança (a clínica precisa devolver).
+    excess_amount = models.DecimalField(max_digits=12, decimal_places=2, default=0)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 

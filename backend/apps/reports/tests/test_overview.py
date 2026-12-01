@@ -215,3 +215,110 @@ def test_appointments_report_has_weekday_occupancy_grid(clinic):
         bucket["value"] for bucket in response.json()["charts"]["busy_hours"]
     )
     assert {cell["weekday"] for cell in grid} == set(range(7))
+
+
+# --- Cobrança parcial ------------------------------------------------------------------
+
+
+def _charge(clinic, amount, *, days_ago, **extra):
+    charge = FinancialTransaction.objects.create(
+        organization=clinic["organization"],
+        therapist=clinic["therapist"],
+        patient=clinic["own_patient"],
+        transaction_type=FinancialTransaction.TransactionType.INCOME,
+        amount=Decimal(amount),
+        **extra,
+    )
+    FinancialTransaction.objects.filter(pk=charge.pk).update(created_at=timezone.now() - timedelta(days=days_ago))
+    return charge
+
+
+def _receive(charge, amount, *, days_ago=0, method="pix"):
+    from apps.finances.services.payments import register_payment
+
+    register_payment(
+        financial_transaction=charge,
+        payment_method=method,
+        amount=Decimal(amount),
+        paid_at=timezone.now() - timedelta(days=days_ago),
+    )
+
+
+def _finances(clinic, days=7):
+    data = _get(clinic, clinic["therapist"], days=days).json()["finances"]
+    today = timezone.localdate()
+    by_date = {item["date"]: item for item in data["daily"]}
+    return data, lambda ago: by_date[(today - timedelta(days=ago)).isoformat()]
+
+
+def test_charge_partly_paid_before_the_period_stays_in_the_balance(clinic):
+    charge = _charge(clinic, "200.00", days_ago=90)
+    _receive(charge, "80.00", days_ago=80)
+    data, day = _finances(clinic)
+    assert {item["pending"] for item in data["daily"]} == {"120.00"}
+    assert {item["income"] for item in data["daily"]} == {"0.00"}
+
+
+def test_parts_count_on_their_own_days(clinic):
+    charge = _charge(clinic, "200.00", days_ago=10)
+    _receive(charge, "50.00", days_ago=5)
+    _receive(charge, "150.00", days_ago=1)
+    data, day = _finances(clinic)
+    assert [day(5)["income"], day(4)["income"], day(1)["income"]] == ["50.00", "0.00", "150.00"]
+    assert [day(6)["pending"], day(5)["pending"], day(2)["pending"], day(1)["pending"]] == [
+        "200.00", "150.00", "150.00", "0.00",
+    ]  # fmt: skip
+
+
+def test_methods_show_what_was_received_not_the_full_charge(clinic):
+    charge = _charge(clinic, "200.00", days_ago=0)
+    _receive(charge, "80.00", method="cash")
+    data, _ = _finances(clinic)
+    assert data["payment_methods"] == [{"method": "cash", "label": "Dinheiro", "amount": "80.00", "count": 1}]
+    _receive(charge, "120.00", method="pix")
+    data, _ = _finances(clinic)
+    assert {(item["method"], item["amount"]) for item in data["payment_methods"]} == {("cash", "80.00"), ("pix", "120.00")}
+
+
+@pytest.mark.parametrize(("status", "paid", "income", "pending"), [("partial", "80.00", "80.00", "120.00"), ("paid", "200.00", "200.00", "0.00")])
+def test_payments_from_before_the_receipts_still_count(clinic, status, paid, income, pending):
+    _charge(
+        clinic, "200.00", days_ago=10, payment_status=status, paid_amount=Decimal(paid),
+        paid_at=timezone.now() - timedelta(days=2), payment_method="pix",
+    )  # fmt: skip
+    _, day = _finances(clinic)
+    assert day(2)["income"] == income and day(0)["pending"] == pending
+
+
+@pytest.mark.parametrize("status", ["cancelled", "refunded"])
+def test_cancelled_and_refunded_do_not_count(clinic, status):
+    charge = _charge(clinic, "200.00", days_ago=10)
+    _receive(charge, "200.00", days_ago=2)
+    FinancialTransaction.objects.filter(pk=charge.pk).update(payment_status=status)
+    data, _ = _finances(clinic)
+    assert {(item["income"], item["pending"]) for item in data["daily"]} == {("0.00", "0.00")}
+    assert data["payment_methods"] == []
+
+
+def test_settled_long_ago_does_not_weigh_on_the_period(clinic):
+    charge = _charge(clinic, "200.00", days_ago=200)
+    _receive(charge, "200.00", days_ago=190)
+    data, _ = _finances(clinic)
+    assert {(item["income"], item["pending"]) for item in data["daily"]} == {("0.00", "0.00")}
+
+
+def test_overview_reads_receipts_in_constant_queries(clinic, django_assert_max_num_queries):
+    from apps.organizations.models import OrganizationMembership
+    from apps.reports.services.overview import _finances_section
+
+    for _ in range(12):
+        charge = _charge(clinic, "100.00", days_ago=4)
+        _receive(charge, "40.00", days_ago=3)
+    membership = OrganizationMembership.objects.get(organization=clinic["organization"], user=clinic["owner"])
+    today = timezone.localdate()
+    with django_assert_max_num_queries(4):
+        section = _finances_section(
+            user=clinic["owner"], organization=clinic["organization"], membership=membership,
+            first_day=today - timedelta(days=13), today=today,
+        )  # fmt: skip
+    assert section["daily"][-1]["pending"] == "720.00"

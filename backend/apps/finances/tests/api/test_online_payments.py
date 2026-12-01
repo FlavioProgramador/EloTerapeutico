@@ -409,3 +409,110 @@ def test_refund_of_charge_with_other_payments_only_warns(clinic, owner, charge, 
     assert charge.payment_status == FinancialTransaction.PaymentStatus.PAID
     notice = _notices("financial.online_payment_refunded").first()
     assert "não foi alterada" in notice.message
+
+
+# --- Pago a mais -----------------------------------------------------------------------
+
+
+def _opened_checkout(clinic, owner, charge):
+    """Link aberto pelo valor cheio: o checkout de R$ 150,00 já está com o paciente."""
+
+    fake = FakeSDK()
+    _connect(clinic, owner, fake)
+    token = _issue_link(clinic, charge)
+    with mock.patch("apps.finances.services.online_payments._sdk", return_value=fake):
+        APIClient().post(f"{PUBLIC}{token}/pay/")
+    return fake, token, OnlinePayment.objects.get(financial_transaction=charge)
+
+
+def _pay(fake, token, attempt, capture):
+    fake.payments.append(_approved(str(attempt.external_reference)))
+    with mock.patch("apps.finances.services.online_payments._sdk", return_value=fake):
+        with capture(execute=True):
+            APIClient().post(f"{PUBLIC}{token}/payment-status/")
+
+
+def _cash(charge, amount):
+    from apps.finances.services.payments import register_payment
+
+    return register_payment(financial_transaction=charge, payment_method="cash", amount=Decimal(amount))
+
+
+@pytest.mark.parametrize(("cash", "excess"), [("50.00", "50.00"), ("150.00", "150.00")])
+def test_paying_more_than_what_was_left_is_recorded_and_warned(
+    clinic, owner, charge, django_capture_on_commit_callbacks, cash, excess
+):
+    fake, token, attempt = _opened_checkout(clinic, owner, charge)
+    _cash(charge, cash)
+    _pay(fake, token, attempt, django_capture_on_commit_callbacks)
+
+    attempt.refresh_from_db()
+    charge.refresh_from_db()
+    assert attempt.excess_amount == Decimal(excess)
+    assert charge.paid_amount == Decimal("150.00") and charge.payment_status == FinancialTransaction.PaymentStatus.PAID
+    notices = _notices("financial.online_payment_excess")
+    assert {n.recipient_id for n in notices} == {clinic["therapist"].pk, owner.pk}
+    shown = "R$ " + excess.replace(".", ",")
+    assert all(shown in n.message and clinic["patient"].full_name not in n.message for n in notices)
+
+    # Conferir de novo não repete a baixa nem o aviso.
+    _reconcile(fake, django_capture_on_commit_callbacks)
+    charge.refresh_from_db()
+    assert charge.paid_amount == Decimal("150.00") and _notices("financial.online_payment_excess").count() == 2
+
+
+def test_cancelled_charge_paid_online_is_all_excess(clinic, owner, charge, django_capture_on_commit_callbacks):
+    fake, token, attempt = _opened_checkout(clinic, owner, charge)
+    from apps.finances.services.online_payments import apply_provider_payment
+
+    FinancialTransaction.objects.filter(pk=charge.pk).update(payment_status="cancelled")
+    with django_capture_on_commit_callbacks(execute=True):
+        apply_provider_payment(PaymentGatewayAccount.objects.get(), _approved(str(attempt.external_reference)))
+    attempt.refresh_from_db()
+    charge.refresh_from_db()
+    assert attempt.excess_amount == Decimal("150.00") and charge.payment_status == "cancelled"
+    assert charge.paid_amount == 0 and not charge.receipts.exists()
+
+
+def test_exact_payment_has_no_excess(clinic, owner, charge, django_capture_on_commit_callbacks):
+    _, attempt = _paid_online(clinic, owner, charge)
+    attempt.refresh_from_db()
+    assert attempt.excess_amount == 0 and not _notices("financial.online_payment_excess").exists()
+
+
+def test_full_refund_does_not_undo_the_cash_received(clinic, owner, charge, django_capture_on_commit_callbacks):
+    """R$ 50 em dinheiro + R$ 150 online: estornar o online não apaga os R$ 50."""
+
+    fake, token, attempt = _opened_checkout(clinic, owner, charge)
+    _cash(charge, "50.00")
+    _pay(fake, token, attempt, django_capture_on_commit_callbacks)
+    fake.payments[0].update(status="refunded", transaction_amount_refunded=150.0)
+    _reconcile(fake, django_capture_on_commit_callbacks)
+    charge.refresh_from_db()
+    assert charge.payment_status == FinancialTransaction.PaymentStatus.PAID
+    assert "não foi alterada" in _notices("financial.online_payment_refunded").first().message
+
+
+# --- Cada recebimento ------------------------------------------------------------------
+
+
+def test_each_payment_keeps_its_own_day_and_method(charge):
+    from apps.finances.services.payments import register_payment
+
+    first, second = timezone.now() - timedelta(days=5), timezone.now() - timedelta(days=1)
+    register_payment(financial_transaction=charge, payment_method="cash", amount=Decimal("50"), paid_at=first)
+    register_payment(financial_transaction=charge, payment_method="pix", amount=Decimal("100"), paid_at=second)
+    assert list(charge.receipts.values_list("amount", "payment_method", "paid_at")) == [
+        (Decimal("50.00"), "cash", first),
+        (Decimal("100.00"), "pix", second),
+    ]
+
+
+def test_payment_made_before_the_table_gets_its_own_line(charge):
+    old = timezone.now() - timedelta(days=9)
+    FinancialTransaction.objects.filter(pk=charge.pk).update(
+        payment_status="partial", paid_amount=Decimal("40"), paid_at=old, payment_method="cash"
+    )
+    _cash(charge, "110.00")
+    assert list(charge.receipts.values_list("amount", "paid_at"))[0] == (Decimal("40.00"), old)
+    assert sum(item.amount for item in charge.receipts.all()) == Decimal("150.00")
