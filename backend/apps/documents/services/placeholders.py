@@ -45,9 +45,9 @@ PLACEHOLDER_DEFINITIONS = (
         "Número de registro cadastrado.",
     ),
     PlaceholderDefinition("profissional.especialidade", "Especialidade", "Profissional", "Especialidade cadastrada."),
-    PlaceholderDefinition("clinica.nome", "Nome da clínica", "Clínica", "Nome configurado para emissão de documentos."),
-    PlaceholderDefinition("clinica.endereco", "Endereço da clínica", "Clínica", "Endereço configurado no ambiente."),
-    PlaceholderDefinition("clinica.telefone", "Telefone da clínica", "Clínica", "Telefone configurado no ambiente."),
+    PlaceholderDefinition("clinica.nome", "Nome da clínica", "Clínica", "Nome em Configurações, Clínica."),
+    PlaceholderDefinition("clinica.endereco", "Endereço da clínica", "Clínica", "Endereço em Configurações, Clínica."),
+    PlaceholderDefinition("clinica.telefone", "Telefone da clínica", "Clínica", "Telefone em Configurações, Clínica."),
     PlaceholderDefinition(
         "documento.data_emissao",
         "Data de emissão",
@@ -104,6 +104,23 @@ def _format_date(value: date | None) -> str:
     return value.strftime("%d/%m/%Y") if value else ""
 
 
+def _clinic_context(organization) -> dict[str, str]:
+    """Dados da clínica do documento; a configuração do ambiente só cobre o que faltar."""
+
+    name = address = phone = ""
+    if organization is not None:
+        from apps.organizations.selectors.clinic import get_clinic_profile
+        from apps.users.services.settings import format_address
+
+        name, phone = organization.name, organization.phone
+        address = format_address(get_clinic_profile(organization).address)
+    return {
+        "clinica.nome": name or getattr(settings, "DOCUMENT_CLINIC_NAME", "Elo Terapêutico"),
+        "clinica.endereco": address or getattr(settings, "DOCUMENT_CLINIC_ADDRESS", ""),
+        "clinica.telefone": phone or getattr(settings, "DOCUMENT_CLINIC_PHONE", ""),
+    }
+
+
 def build_document_context(*, patient, professional, document_number: str, local_emissao: str = "") -> dict[str, str]:
     """Monta apenas os valores explicitamente autorizados pela whitelist."""
 
@@ -119,9 +136,7 @@ def build_document_context(*, patient, professional, document_number: str, local
         "profissional.nome": professional.full_name,
         "profissional.registro_profissional": professional.crp_number or "",
         "profissional.especialidade": professional.specialty or "",
-        "clinica.nome": getattr(settings, "DOCUMENT_CLINIC_NAME", "Elo Terapêutico"),
-        "clinica.endereco": getattr(settings, "DOCUMENT_CLINIC_ADDRESS", ""),
-        "clinica.telefone": getattr(settings, "DOCUMENT_CLINIC_PHONE", ""),
+        **_clinic_context(patient.organization),
         "documento.data_emissao": _format_date(today),
         "documento.local_emissao": local_emissao.strip(),
         "documento.numero": document_number,
@@ -190,7 +205,7 @@ def render_safe_markdown(content: str, context: dict[str, Any]) -> str:
     return output
 
 
-def sample_document_context() -> dict[str, str]:
+def sample_document_context(organization=None) -> dict[str, str]:
     return {
         "paciente.nome": "Nome do paciente",
         "paciente.nome_completo": "Nome completo do paciente",
@@ -202,9 +217,7 @@ def sample_document_context() -> dict[str, str]:
         "profissional.nome": "Nome do profissional",
         "profissional.registro_profissional": "00/000000",
         "profissional.especialidade": "Especialidade",
-        "clinica.nome": getattr(settings, "DOCUMENT_CLINIC_NAME", "Elo Terapêutico"),
-        "clinica.endereco": getattr(settings, "DOCUMENT_CLINIC_ADDRESS", ""),
-        "clinica.telefone": getattr(settings, "DOCUMENT_CLINIC_PHONE", ""),
+        **_clinic_context(organization),
         "documento.data_emissao": _format_date(timezone.localdate()),
         "documento.local_emissao": "Cidade/UF",
         "documento.numero": "DOC-AAAA-000000",

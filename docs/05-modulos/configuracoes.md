@@ -128,6 +128,19 @@ Conflito de profissional, paciente ou sala, e feriado com alerta, respondem 400 
 
 Testes: `apps/organizations/tests/test_catalogs.py`.
 
+## Documentos
+
+Configurações, Documentos: logo, cores, cabeçalho, fonte e rodapé dos PDFs, com a folha desenhada na hora e um PDF de exemplo pelo gerador real.
+
+- `documents.DocumentBranding` (um por organização). Sem identidade salva, tudo sai no layout padrão.
+- Vale para documentos e recibos gerados a partir de então; PDFs já gerados não mudam. Modelos com "Incluir identificação da clínica" desligado continuam no padrão. Relatórios e a exportação do prontuário não usam a identidade.
+- `services/branding.py` aceita só campos conhecidos: cores `#RRGGBB`, listas fechadas de opções e textos com variáveis permitidas. Todo texto é escapado no HTML, e a logo entra embutida, reduzida e sem metadados.
+- Cabeçalho e rodapé se repetem em todas as páginas; a margem é calculada pela altura deles. Os testes de layout rodam onde o WeasyPrint existe (CI e produção); no Windows são pulados e o PDF local sai simplificado.
+- `documents.view` lê; `organization.manage_settings` altera.
+- Nos modelos, `{{clinica.*}}` usa os dados da organização. `DOCUMENT_CLINIC_*` só cobre o que faltar.
+
+Testes: `apps/documents/tests/test_branding.py`.
+
 ## Repasses
 
 Regras em Configurações, Repasse; fechamentos em Financeiro, Repasses.

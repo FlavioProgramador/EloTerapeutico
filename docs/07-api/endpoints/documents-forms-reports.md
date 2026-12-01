@@ -9,6 +9,8 @@
 
 Autenticação é exigida, exceto quando view declarar diferente. Owner e permissão de biblioteca controlam escopo.
 
+Identidade visual: `branding/` (GET, PUT, DELETE volta ao padrão), `branding/logo/` (GET, POST, DELETE) e `branding/preview/` (POST, devolve um PDF de exemplo sem salvar).
+
 ## Formulários — `/api/v1/forms/`
 
 - lista/criação e `{id}/`;

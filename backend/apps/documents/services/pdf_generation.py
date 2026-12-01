@@ -12,7 +12,9 @@ from django.utils import timezone
 from apps.documents.exceptions import DocumentDomainError
 from apps.documents.infrastructure.pdf.renderer import HTML, render_html_to_pdf
 from apps.documents.models import GeneratedDocument
+from apps.documents.selectors.branding import active_branding
 from apps.documents.services.access import ensure_document_access
+from apps.documents.services.branded_layout import Identity, branded_html
 from apps.documents.services.placeholders import render_safe_markdown
 
 
@@ -38,6 +40,19 @@ def build_document_html(document: GeneratedDocument) -> str:
         signature = (
             '<div class="signature"><div class="signature-line"></div>'
             f"<strong>{professional_name}</strong><br>{registration}</div>"
+        )
+    # Modelos que dispensam a identificação da clínica continuam no layout padrão.
+    branding = (
+        active_branding(document.organization) if document.include_clinic_identification_snapshot else None
+    )
+    if branding is not None:
+        return branded_html(
+            identity=Identity.load(branding),
+            number=f"Documento {document.document_number}",
+            body=document.rendered_content,
+            signature=signature,
+            header=header,
+            footer=footer,
         )
     return f"""<!doctype html>
 <html lang="pt-BR">
