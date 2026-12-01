@@ -7,6 +7,7 @@ from typing import Any
 
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
+from django.utils import timezone
 
 from apps.organizations.models import (
     ClinicHoliday,
@@ -189,3 +190,23 @@ def add_national_holidays(*, actor, organization, year: int, request=None) -> in
         actor=actor, organization=organization, request=request, operation="national_holidays_added", fields=["date"]
     )
     return len(created)
+
+
+@transaction.atomic
+def update_clinic_setup(
+    *, actor, organization, dismissed: bool | None, does_not_issue_invoices: bool | None, request=None
+) -> ClinicProfile:
+    """Dispensa (ou traz de volta) o "Configure sua clínica" e guarda "Não emito nota"."""
+
+    profile = ensure_clinic_profile(organization)
+    fields: list[str] = []
+    if dismissed is not None:
+        profile.setup_dismissed_at = timezone.now() if dismissed else None
+        fields.append("setup_dismissed_at")
+    if does_not_issue_invoices is not None:
+        profile.does_not_issue_invoices = does_not_issue_invoices
+        fields.append("does_not_issue_invoices")
+    if fields:
+        profile.save(update_fields=[*fields, "updated_at"])
+        _audit(actor=actor, organization=organization, request=request, operation="clinic_setup_updated", fields=fields)
+    return profile

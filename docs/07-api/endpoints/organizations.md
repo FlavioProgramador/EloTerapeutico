@@ -44,6 +44,7 @@ Tokens são retornados apenas no fluxo de entrega necessário e persistidos some
 | Método | Rota |
 |---|---|
 | GET/PATCH | `/organizations/{id}/clinic/` |
+| GET/PATCH | `/organizations/{id}/clinic/setup/` |
 | GET/PATCH | `/organizations/{id}/clinic/bank/` |
 | GET/POST/DELETE | `/organizations/{id}/clinic/logo/` |
 | GET/PATCH | `/organizations/{id}/clinic/professional/` |

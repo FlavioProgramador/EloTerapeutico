@@ -15,21 +15,12 @@ import {
   type PublicOffer,
 } from "@/features/communications/public/waitlist-offer";
 import { OnlinePayment, type PublicPayment } from "@/features/communications/public/online-payment";
-import { fieldControlClass } from "@/lib/form-styles";
-import { cn } from "@/lib/utils";
+import { PublicForm } from "@/features/communications/public/public-form";
+import type { PublicField } from "@/features/communications/public/public-form-rules";
 
 const API_URL =
   // Pelo BFF, como as demais páginas públicas: o navegador não fala direto com a API.
   "/api/backend/";
-type PublicField = {
-  id: number;
-  type: string;
-  label: string;
-  placeholder?: string;
-  help_text?: string;
-  required: boolean;
-  config?: { options?: string[]; min?: number; max?: number; step?: number };
-};
 type State = {
   status: "loading" | "valid" | "invalid" | "success" | "error";
   purpose?:
@@ -48,122 +39,9 @@ type State = {
   offer?: PublicOffer;
   payment?: PublicPayment;
 };
-const inputClass = cn("mt-2", fieldControlClass);
-
-function Field({
-  field,
-  value,
-  onChange,
-}: {
-  field: PublicField;
-  value: unknown;
-  onChange: (value: unknown) => void;
-}) {
-  const options = field.config?.options ?? [];
-  if (field.type === "long_text")
-    return (
-      <textarea
-        className={cn(inputClass, "min-h-28")}
-        required={field.required}
-        placeholder={field.placeholder}
-        value={String(value ?? "")}
-        onChange={(event) => onChange(event.target.value)}
-      />
-    );
-  if (field.type === "select")
-    return (
-      <select
-        className={inputClass}
-        required={field.required}
-        value={String(value ?? "")}
-        onChange={(event) => onChange(event.target.value)}
-      >
-        <option value="">Selecione...</option>
-        {options.map((option) => (
-          <option key={option}>{option}</option>
-        ))}
-      </select>
-    );
-  if (field.type === "checkbox") {
-    const selected = Array.isArray(value) ? value.map(String) : [];
-    return (
-      <div className="mt-2 grid gap-2">
-        {options.map((option) => (
-          <label
-            key={option}
-            className="flex items-center gap-2 rounded-lg border p-3 text-sm"
-          >
-            <input
-              type="checkbox"
-              checked={selected.includes(option)}
-              onChange={(event) =>
-                onChange(
-                  event.target.checked
-                    ? [...selected, option]
-                    : selected.filter((item) => item !== option),
-                )
-              }
-            />
-            {option}
-          </label>
-        ))}
-      </div>
-    );
-  }
-  if (field.type === "radio")
-    return (
-      <div className="mt-2 grid gap-2">
-        {options.map((option) => (
-          <label
-            key={option}
-            className="flex items-center gap-2 rounded-lg border p-3 text-sm"
-          >
-            <input
-              type="radio"
-              name={`field-${field.id}`}
-              checked={value === option}
-              onChange={() => onChange(option)}
-              required={field.required}
-            />
-            {option}
-          </label>
-        ))}
-      </div>
-    );
-  if (field.type === "scale")
-    return (
-      <input
-        type="range"
-        className="mt-3 w-full"
-        min={field.config?.min ?? 1}
-        max={field.config?.max ?? 10}
-        step={field.config?.step ?? 1}
-        value={Number(value ?? field.config?.min ?? 1)}
-        onChange={(event) => onChange(Number(event.target.value))}
-      />
-    );
-  return (
-    <input
-      className={inputClass}
-      type={
-        field.type === "date"
-          ? "date"
-          : field.type === "number"
-            ? "number"
-            : "text"
-      }
-      required={field.required}
-      placeholder={field.placeholder}
-      value={String(value ?? "")}
-      onChange={(event) => onChange(event.target.value)}
-    />
-  );
-}
-
 export default function PublicCommunicationActionPage() {
   const { token } = useParams<{ token: string }>();
   const [state, setState] = useState<State>({ status: "loading" });
-  const [answers, setAnswers] = useState<Record<string, unknown>>({});
   const [submitting, setSubmitting] = useState(false);
   const [actionError, setActionError] = useState("");
   useEffect(() => {
@@ -249,36 +127,23 @@ export default function PublicCommunicationActionPage() {
       setSubmitting(false);
     }
   }
-  async function post(action: string, body: unknown = {}) {
-    setSubmitting(true);
+  /** Falha de envio volta como mensagem: as respostas continuam na tela. */
+  async function submitForm(answers: Record<string, unknown>): Promise<string | null> {
     try {
       const response = await fetch(
-        `${API_URL}public/communications/actions/${encodeURIComponent(token)}/${action}`,
+        `${API_URL}public/communications/actions/${encodeURIComponent(token)}/form-submit`,
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(body),
+          body: JSON.stringify({ answers }),
         },
       );
       const data = await response.json();
       if (!response.ok || data.status !== "success") throw new Error();
-      setState({
-        status: "success",
-        clinic_name: data.clinic_name,
-        message:
-          action === "form-submit"
-            ? "Formulário enviado com segurança."
-            : "Sua solicitação foi registrada com segurança.",
-      });
+      setState({ status: "success", clinic_name: data.clinic_name, message: "Formulário enviado com segurança." });
+      return null;
     } catch {
-      setState((current) => ({
-        ...current,
-        status: "error",
-        message:
-          "Não foi possível concluir esta ação. O link pode ter expirado ou já ter sido usado.",
-      }));
-    } finally {
-      setSubmitting(false);
+      return "Não foi possível enviar. Verifique sua conexão e tente de novo. Se continuar, peça um novo link à clínica.";
     }
   }
   const Icon = appointment || state.offer
@@ -331,55 +196,7 @@ export default function PublicCommunicationActionPage() {
         {state.status === "valid" &&
           state.purpose === "form_access" &&
           state.form && (
-            <form
-              className="mt-5"
-              onSubmit={(event) => {
-                event.preventDefault();
-                post("form-submit", { answers });
-              }}
-            >
-              <h1 className="text-2xl font-bold">{state.form.name}</h1>
-              {state.form.description && (
-                <p className="mt-2 text-sm text-muted-foreground">
-                  {state.form.description}
-                </p>
-              )}
-              <div className="mt-7 grid gap-6">
-                {state.form.fields.map((field) => (
-                  <label key={field.id} className="block text-sm font-semibold">
-                    {field.label}
-                    {field.required && (
-                      <span className="text-destructive"> *</span>
-                    )}
-                    {field.help_text && (
-                      <span className="mt-1 block text-xs font-normal text-muted-foreground">
-                        {field.help_text}
-                      </span>
-                    )}
-                    <Field
-                      field={field}
-                      value={answers[String(field.id)]}
-                      onChange={(value) =>
-                        setAnswers((current) => ({
-                          ...current,
-                          [String(field.id)]: value,
-                        }))
-                      }
-                    />
-                  </label>
-                ))}
-              </div>
-              <button
-                type="submit"
-                disabled={submitting}
-                className="mt-8 inline-flex h-11 w-full items-center justify-center rounded-xl bg-primary px-5 text-sm font-bold text-primary-foreground"
-              >
-                {submitting && (
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                )}
-                Enviar formulário
-              </button>
-            </form>
+            <PublicForm form={state.form} onSubmit={submitForm} />
           )}
         {state.status === "valid" &&
           state.purpose === "document_access" &&

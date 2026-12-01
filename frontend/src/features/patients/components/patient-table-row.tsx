@@ -22,6 +22,8 @@ interface RowProps {
   onRestore: () => void;
   onRemove: () => void;
   onRegistrationLink: () => void;
+  onSendForm: () => void;
+  onExport: () => void;
 }
 
 function ReminderSwitch({
@@ -71,6 +73,8 @@ function ActionMenu(props: RowProps) {
       onRestore={props.onRestore}
       onRemove={props.onRemove}
       onRegistrationLink={props.onRegistrationLink}
+      onSendForm={props.onSendForm}
+      onExport={props.onExport}
     />
   );
 }

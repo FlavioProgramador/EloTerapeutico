@@ -181,3 +181,9 @@ class ClinicHolidaySerializer(serializers.ModelSerializer):
     class Meta:
         model = ClinicHoliday
         fields = ["id", "name", "date", "repeats_yearly", "alert_on_booking", "is_closed"]
+
+
+class ClinicSetupSerializer(serializers.Serializer):
+    # Nulo: campo ausente no pedido (formulários HTML mandariam False).
+    dismissed = serializers.BooleanField(required=False, allow_null=True, default=None)
+    does_not_issue_invoices = serializers.BooleanField(required=False, allow_null=True, default=None)

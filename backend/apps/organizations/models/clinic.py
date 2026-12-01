@@ -51,6 +51,10 @@ class ClinicProfile(models.Model):
     day_end = models.TimeField(default=datetime.time(21, 0))
     alert_conflicts = models.BooleanField(default=True)
 
+    # "Configure sua clínica": o cartão da visão geral, dispensado para toda a gestão.
+    setup_dismissed_at = models.DateTimeField(null=True, blank=True)
+    does_not_issue_invoices = models.BooleanField(default=False)
+
     # Sensíveis: criptografados e nunca registrados em logs ou auditoria.
     pix_key_type = models.CharField(max_length=10, choices=PixKeyType.choices, blank=True)
     pix_key = EncryptedTextField(blank=True)

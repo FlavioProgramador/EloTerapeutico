@@ -9,6 +9,7 @@ from .clinic_views import (
     ClinicLogoView,
     ClinicNationalHolidaysView,
     ClinicProfessionalView,
+    ClinicSetupView,
     ClinicView,
 )
 from .views import (
@@ -70,6 +71,7 @@ urlpatterns = [
         name="professional-profile",
     ),
     path("<uuid:organization_id>/clinic/", ClinicView.as_view(), name="clinic"),
+    path("<uuid:organization_id>/clinic/setup/", ClinicSetupView.as_view(), name="clinic-setup"),
     path("<uuid:organization_id>/clinic/bank/", ClinicBankView.as_view(), name="clinic-bank"),
     path("<uuid:organization_id>/clinic/logo/", ClinicLogoView.as_view(), name="clinic-logo"),
     path(

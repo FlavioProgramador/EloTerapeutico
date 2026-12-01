@@ -16,6 +16,7 @@ Autenticação é exigida, exceto quando view declarar diferente. Owner e permis
 - `{form_id}/submissions/`;
 - `templates/` e `templates/{id}/`;
 - `from-template/{template_id}/`;
+- `patients/{patient_id}/` (listar e enviar), `patients/{patient_id}/{submission_id}/` (respostas), `/link/`, `/email/` e `/cancel/`;
 - `submissions/{id}/` e `/submit/`.
 
 Respostas usam JSON, mas tipos e obrigatoriedade são definidos pelos campos.

@@ -3,6 +3,8 @@
 import {
   CalendarPlus,
   ClipboardList,
+  ClipboardPen,
+  FileDown,
   Link2,
   MessageCircle,
   MoreHorizontal,
@@ -34,6 +36,8 @@ interface Props {
   onRestore: () => void;
   onRemove: () => void;
   onRegistrationLink: () => void;
+  onSendForm: () => void;
+  onExport: () => void;
 }
 
 function getWhatsappUrl(value?: string) {
@@ -52,6 +56,8 @@ export function PatientActionsMenu({
   onRestore,
   onRemove,
   onRegistrationLink,
+  onSendForm,
+  onExport,
 }: Props) {
   const router = useRouter();
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -69,7 +75,7 @@ export function PatientActionsMenu({
     if (!trigger) return;
     const rect = trigger.getBoundingClientRect();
     const width = 232;
-    const estimatedHeight = 350;
+    const estimatedHeight = 430;
     const margin = 8;
     const left = Math.min(
       Math.max(margin, rect.right - width),
@@ -220,6 +226,11 @@ export function PatientActionsMenu({
             <Link2 className="h-4 w-4" /> Enviar link de cadastro
           </button>
         )}
+        {canManage && canAccessRecords && (
+          <button type="button" role="menuitem" className={itemClass} onClick={() => run(onSendForm)}>
+            <ClipboardPen className="h-4 w-4" /> Enviar formulário
+          </button>
+        )}
         {canManage && (
           <button
             type="button"
@@ -243,6 +254,11 @@ export function PatientActionsMenu({
               <UserRoundX className="h-4 w-4" />
             )}
             {restorable ? "Reativar Paciente" : "Inativar Paciente"}
+          </button>
+        )}
+        {canManage && (
+          <button type="button" role="menuitem" className={itemClass} onClick={() => run(onExport)}>
+            <FileDown className="h-4 w-4" /> Exportar dados
           </button>
         )}
       </div>

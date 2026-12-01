@@ -54,3 +54,14 @@ Owner limita o escopo. Respostas podem conter dados sensíveis e devem ser trata
 - templates globais exigem governança administrativa.
 
 [Voltar aos módulos](../README.md)
+
+## Envio ao paciente
+
+Pelo menu do paciente ou pela aba Formulários do prontuário, quem gere o paciente e tem acesso ao prontuário escolhe um formulário ou modelo pronto e recebe um link pessoal.
+
+- O link usa o token público das Comunicações: vale 7 dias, só o hash fica no banco e para de funcionar quando o formulário é respondido ou o envio é cancelado.
+- Enviar de novo um formulário ainda pendente reaproveita o envio. Um modelo pronto vira formulário da clínica no primeiro envio.
+- WhatsApp: abre a conversa com a mensagem pronta, sem o nome do formulário. E-mail: passa pelo canal, preferências e limites de Comunicações.
+- Se a automação "Envio de formulário" estiver ativa, o sistema avisa para não mandar em dobro.
+- As respostas abrem só para quem acessa o prontuário, e a leitura é auditada.
+- Na página pública, uma falha de envio não apaga o que o paciente escreveu.
