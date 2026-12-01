@@ -3,7 +3,6 @@ import type { OrganizationMembership, MembershipRole } from "@/features/organiza
 import type {
   AuthSessionItem,
   OrganizationAttendanceSettings,
-  PaymentDetails,
   PracticeSettings,
   SettingsProfile,
   TeamInvitation,
@@ -41,21 +40,6 @@ export const settingsService = {
   },
   async updatePractice(payload: PracticePayload) {
     const { data } = await api.patch<PracticeSettings>("auth/settings/", payload);
-    return data;
-  },
-  async uploadLogo(file: File) {
-    const { data } = await api.post<PracticeSettings>("auth/settings/logo/", imageForm(file));
-    return data;
-  },
-  async removeLogo() {
-    await api.delete("auth/settings/logo/");
-  },
-  async payment() {
-    const { data } = await api.get<PaymentDetails>("auth/settings/payment/");
-    return data;
-  },
-  async updatePayment(payload: Partial<PaymentDetails>) {
-    const { data } = await api.patch<PaymentDetails>("auth/settings/payment/", payload);
     return data;
   },
   async organizationSettings(organizationId: string) {

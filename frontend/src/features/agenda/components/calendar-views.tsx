@@ -42,6 +42,8 @@ export interface CalendarDisplay {
   weekStartsOn: 0 | 1;
   startHour: number;
   endHour: number;
+  /** Intervalo clicável da grade, em minutos. */
+  gridMinutes?: number;
   compact: boolean;
 }
 
@@ -351,8 +353,10 @@ function TimeColumn({
   onSelectAppointment,
   wide,
   hourHeight,
+  gridMinutes = 60,
 }: {
   hourHeight: number;
+  gridMinutes?: number;
   date: Date;
   hours: number[];
   appointments: AgendaAppointment[];
@@ -362,6 +366,12 @@ function TimeColumn({
   wide?: boolean;
 }) {
   const first = hours[0];
+  const slots = hours.flatMap((hour) =>
+    Array.from({ length: 60 / gridMinutes }, (_, index) => {
+      const minute = index * gridMinutes;
+      return { hour, minute, label: `${String(hour).padStart(2, "0")}:${String(minute).padStart(2, "0")}` };
+    }),
+  );
   const isToday = isSameDay(date, new Date());
   const items = appointments.filter((item) => isSameDay(item.start_time, date)).sort(byStart);
   const dayBlocks = blocks.filter((item) => isSameDay(item.start_time, date));
@@ -372,16 +382,21 @@ function TimeColumn({
 
   return (
     <div className={cn("relative border-l border-border", isToday && "bg-primary-soft/35")} style={{ height: hours.length * hourHeight }}>
-      {hours.map((hour) => (
+      {slots.map(({ hour, minute, label }) => (
         <button
-          key={hour}
+          key={label}
+          // Pelo teclado, uma parada por hora; os intervalos ficam para o clique.
+          tabIndex={minute === 0 ? 0 : -1}
           type="button"
-          aria-label={`Marcar consulta em ${date.toLocaleDateString("pt-BR")} às ${String(hour).padStart(2, "0")}:00`}
-          onClick={() => onNewAppointment(date, `${String(hour).padStart(2, "0")}:00`)}
-          className="group absolute inset-x-0 border-t border-border/70 transition hover:bg-secondary/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
-          style={{ top: (hour - first) * hourHeight, height: hourHeight }}
+          aria-label={`Marcar consulta em ${date.toLocaleDateString("pt-BR")} às ${label}`}
+          onClick={() => onNewAppointment(date, label)}
+          className={cn(
+            "group absolute inset-x-0 border-t transition hover:bg-secondary/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+            minute === 0 ? "border-border/70" : "border-border/30",
+          )}
+          style={{ top: (hour - first + minute / 60) * hourHeight, height: (gridMinutes / 60) * hourHeight }}
         >
-          <Plus aria-hidden="true" className="absolute right-2 top-2 size-3.5 text-muted-foreground opacity-0 transition group-hover:opacity-100" />
+          <Plus aria-hidden="true" className="absolute right-2 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground opacity-0 transition group-hover:opacity-100" />
         </button>
       ))}
       {dayBlocks.map((item) => {
@@ -495,6 +510,7 @@ export function WeekView({
             date={date}
             hours={hours}
             hourHeight={hourHeight}
+            gridMinutes={display.gridMinutes}
             appointments={appointments}
             blocks={blocks}
             onNewAppointment={onNewAppointment}
@@ -531,6 +547,7 @@ export function DayView({
           date={currentDate}
           hours={hours}
           hourHeight={hourHeight}
+          gridMinutes={display.gridMinutes}
           appointments={appointments}
           blocks={blocks}
           onNewAppointment={onNewAppointment}

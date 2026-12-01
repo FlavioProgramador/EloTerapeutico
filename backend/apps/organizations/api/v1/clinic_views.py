@@ -1,0 +1,236 @@
+"""API da clínica: dados, banco, logo, registro profissional e feriados."""
+
+from __future__ import annotations
+
+import re
+
+from django.core.exceptions import ValidationError as DjangoValidationError
+from django.http import Http404
+from django.shortcuts import get_object_or_404
+from django.utils import timezone
+from drf_spectacular.utils import extend_schema
+from rest_framework import status
+from rest_framework.exceptions import PermissionDenied, ValidationError
+from rest_framework.parsers import MultiPartParser
+from rest_framework.response import Response
+from rest_framework.views import APIView
+
+from apps.organizations.models import ClinicHoliday, OrganizationMembership, ProfessionalProfile
+from apps.organizations.permissions import has_capability, require_capability
+from apps.organizations.selectors.clinic import get_clinic_profile
+from apps.organizations.services.clinic import (
+    add_national_holidays,
+    delete_holiday,
+    ensure_clinic_profile,
+    save_holiday,
+    update_clinic,
+    update_clinic_bank,
+    update_clinic_professional,
+)
+from apps.users.models import PracticeSettings
+
+from .clinic_serializers import (
+    ClinicBankSerializer,
+    ClinicHolidaySerializer,
+    ClinicProfessionalSerializer,
+    ClinicSerializer,
+)
+from .views import _get_context
+
+PRACTICING_ROLES = (
+    OrganizationMembership.Role.OWNER,
+    OrganizationMembership.Role.ADMIN,
+    OrganizationMembership.Role.THERAPIST,
+)
+
+
+def can_manage_bank(membership) -> bool:
+    """Conta da clínica: gestão ou financeiro. Terapeuta da equipe não vê."""
+
+    return has_capability(membership, "finances.manage") and membership.role != OrganizationMembership.Role.THERAPIST
+
+
+def _clinic_response(organization, membership) -> Response:
+    return Response(
+        {
+            **ClinicSerializer(get_clinic_profile(organization)).data,
+            "can_manage": has_capability(membership, "organization.manage_settings"),
+            "can_manage_bank": can_manage_bank(membership),
+            "can_practice": membership.role in PRACTICING_ROLES,
+        }
+    )
+
+
+@extend_schema(tags=["organizations"], request=ClinicSerializer, responses=ClinicSerializer)
+class ClinicView(APIView):
+    def get(self, request, organization_id):
+        organization, membership = _get_context(request, organization_id)
+        require_capability(membership, "organization.view")
+        return _clinic_response(organization, membership)
+
+    def patch(self, request, organization_id):
+        organization, membership = _get_context(request, organization_id)
+        require_capability(membership, "organization.manage_settings")
+        serializer = ClinicSerializer(get_clinic_profile(organization), data=request.data, partial=True)
+        serializer.is_valid(raise_exception=True)
+        profile = update_clinic(
+            actor=request.user, organization=organization, data=serializer.flat_data(), request=request
+        )
+        return _clinic_response(profile.organization, membership)
+
+
+@extend_schema(tags=["organizations"], request=ClinicBankSerializer, responses=ClinicBankSerializer)
+class ClinicBankView(APIView):
+    def _organization(self, request, organization_id):
+        organization, membership = _get_context(request, organization_id)
+        if not can_manage_bank(membership):
+            raise PermissionDenied("Seu papel não permite ver os dados bancários da clínica.")
+        return organization
+
+    @staticmethod
+    def _respond(profile) -> Response:
+        return Response(ClinicBankSerializer(profile).data, headers={"Cache-Control": "no-store"})
+
+    def get(self, request, organization_id):
+        return self._respond(get_clinic_profile(self._organization(request, organization_id)))
+
+    def patch(self, request, organization_id):
+        organization = self._organization(request, organization_id)
+        serializer = ClinicBankSerializer(get_clinic_profile(organization), data=request.data, partial=True)
+        serializer.is_valid(raise_exception=True)
+        profile = update_clinic_bank(
+            actor=request.user, organization=organization, data=dict(serializer.validated_data), request=request
+        )
+        return self._respond(profile)
+
+
+@extend_schema(tags=["organizations"], responses=ClinicSerializer)
+class ClinicLogoView(APIView):
+    parser_classes = [MultiPartParser]
+
+    def get(self, request, organization_id):
+        from apps.users.api.settings_views import _image_response
+
+        organization, membership = _get_context(request, organization_id)
+        require_capability(membership, "organization.view")
+        return _image_response(get_clinic_profile(organization).logo)
+
+    def post(self, request, organization_id):
+        from apps.users.api.settings_views import _store_image, _upload_from
+
+        organization, membership = _get_context(request, organization_id)
+        require_capability(membership, "organization.manage_settings")
+        profile = ensure_clinic_profile(organization)
+        try:
+            _store_image(profile.logo, _upload_from(request), prefix=f"clinic-{profile.pk}")
+        except DjangoValidationError as exc:
+            raise ValidationError({"file": exc.messages}) from exc
+        return _clinic_response(organization, membership)
+
+    def delete(self, request, organization_id):
+        from apps.users.api.settings_views import _delete_stored_file
+
+        organization, membership = _get_context(request, organization_id)
+        require_capability(membership, "organization.manage_settings")
+        profile = get_clinic_profile(organization)
+        if not profile.logo:
+            raise Http404
+        storage, name = profile.logo.storage, profile.logo.name
+        profile.logo = None
+        profile.save(update_fields=["logo", "updated_at"])
+        _delete_stored_file(storage, name)
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+@extend_schema(tags=["organizations"], request=ClinicProfessionalSerializer, responses=ClinicProfessionalSerializer)
+class ClinicProfessionalView(APIView):
+    """Registro profissional do próprio usuário (conselho, número, UF e CPF)."""
+
+    def _membership(self, request, organization_id):
+        _, membership = _get_context(request, organization_id)
+        if membership.role not in PRACTICING_ROLES:
+            raise PermissionDenied("O registro profissional é de quem atende.")
+        return membership
+
+    @staticmethod
+    def _respond(membership) -> Response:
+        user = membership.user
+        profile = ProfessionalProfile.objects.filter(membership=membership).first()
+        document = PracticeSettings.objects.filter(user=user).values_list("document", flat=True).first() or ""
+        return Response(
+            {
+                "council_type": user.council_type or "",
+                "crp_number": user.crp_number or "",
+                "council_region": profile.council_region if profile else "",
+                "cpf": document if len(re.sub(r"\D", "", document)) == 11 else "",
+            },
+            headers={"Cache-Control": "no-store"},
+        )
+
+    def get(self, request, organization_id):
+        return self._respond(self._membership(request, organization_id))
+
+    def patch(self, request, organization_id):
+        membership = self._membership(request, organization_id)
+        serializer = ClinicProfessionalSerializer(data=request.data, partial=True)
+        serializer.is_valid(raise_exception=True)
+        update_clinic_professional(membership=membership, data=dict(serializer.validated_data), request=request)
+        return self._respond(membership)
+
+
+def _save_holiday(request, organization, holiday, status_code) -> Response:
+    serializer = ClinicHolidaySerializer(holiday, data=request.data, partial=holiday is not None)
+    serializer.is_valid(raise_exception=True)
+    try:
+        saved = save_holiday(
+            actor=request.user,
+            organization=organization,
+            data=dict(serializer.validated_data),
+            holiday=holiday,
+            request=request,
+        )
+    except DjangoValidationError as exc:
+        raise ValidationError(exc.message_dict) from exc
+    return Response(ClinicHolidaySerializer(saved).data, status=status_code)
+
+
+@extend_schema(tags=["organizations"], request=ClinicHolidaySerializer, responses=ClinicHolidaySerializer(many=True))
+class ClinicHolidaysView(APIView):
+    def get(self, request, organization_id):
+        organization, membership = _get_context(request, organization_id)
+        require_capability(membership, "organization.view")
+        rows = ClinicHoliday.objects.filter(organization=organization)
+        return Response(ClinicHolidaySerializer(rows, many=True).data)
+
+    def post(self, request, organization_id):
+        organization, membership = _get_context(request, organization_id)
+        require_capability(membership, "organization.manage_settings")
+        return _save_holiday(request, organization, None, status.HTTP_201_CREATED)
+
+
+@extend_schema(tags=["organizations"], request=ClinicHolidaySerializer, responses=ClinicHolidaySerializer)
+class ClinicHolidayDetailView(APIView):
+    def _holiday(self, request, organization_id, holiday_id):
+        organization, membership = _get_context(request, organization_id)
+        require_capability(membership, "organization.manage_settings")
+        return organization, get_object_or_404(ClinicHoliday, pk=holiday_id, organization=organization)
+
+    def patch(self, request, organization_id, holiday_id):
+        organization, holiday = self._holiday(request, organization_id, holiday_id)
+        return _save_holiday(request, organization, holiday, status.HTTP_200_OK)
+
+    def delete(self, request, organization_id, holiday_id):
+        organization, holiday = self._holiday(request, organization_id, holiday_id)
+        delete_holiday(actor=request.user, organization=organization, holiday=holiday, request=request)
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+@extend_schema(tags=["organizations"], request=None)
+class ClinicNationalHolidaysView(APIView):
+    def post(self, request, organization_id):
+        organization, membership = _get_context(request, organization_id)
+        require_capability(membership, "organization.manage_settings")
+        created = add_national_holidays(
+            actor=request.user, organization=organization, year=timezone.localdate().year, request=request
+        )
+        return Response({"created": created})

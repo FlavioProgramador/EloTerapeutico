@@ -4,9 +4,12 @@ import * as React from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
   Building2,
+  CalendarClock,
+  CalendarOff,
   HandCoins,
   LayoutGrid,
   Palette,
+  Search,
   ShieldCheck,
   ShieldHalf,
   UserRound,
@@ -17,16 +20,20 @@ import {
 import { cn } from "@/lib/utils";
 
 import { UnsavedChangesProvider, useUnsavedChanges } from "./components/unsaved-changes";
+import { AgendaSection } from "./sections/agenda-section";
 import { AttendanceSection } from "./sections/attendance-section";
+import { ClinicSection } from "./sections/clinic-section";
+import { HolidaysSection } from "./sections/holidays-section";
 import { AppearanceSection, PrivacySection, ShortcutsSection } from "./sections/other-sections";
-import { PracticeSection } from "./sections/practice-section";
 import { ProfileSection } from "./sections/profile-section";
 import { SecuritySection } from "./sections/security-section";
 import { TeamSection } from "./sections/team-section";
 
 export type SettingsSectionId =
   | "perfil"
-  | "consultorio"
+  | "clinica"
+  | "agenda"
+  | "feriados"
   | "atendimento"
   | "equipe"
   | "seguranca"
@@ -39,6 +46,8 @@ interface SectionDef {
   label: string;
   description: string;
   icon: LucideIcon;
+  /** Termos extras para a busca do menu. */
+  keywords?: string;
   render: () => React.ReactNode;
 }
 
@@ -53,10 +62,12 @@ const GROUPS: Array<{ title: string; sections: SectionDef[] }> = [
     ],
   },
   {
-    title: "Consultório",
+    title: "Clínica",
     sections: [
-      { id: "consultorio", label: "Dados do consultório", description: "Nome, CPF ou CNPJ, endereço, logo e fuso horário.", icon: Building2, render: () => <PracticeSection /> },
-      { id: "atendimento", label: "Atendimento e cobrança", description: "Valor padrão, políticas de falta e cancelamento e recebimentos.", icon: HandCoins, render: () => <AttendanceSection /> },
+      { id: "clinica", label: "Clínica", description: "Dados, fiscal, horários, banco e registro profissional.", icon: Building2, keywords: "nome cnpj cpf endereço logo telefone pix banco conta crp conselho regime cnae funcionamento", render: () => <ClinicSection /> },
+      { id: "agenda", label: "Agenda", description: "Intervalo, início e fim da grade, fuso e conflitos.", icon: CalendarClock, keywords: "horário intervalo fuso conflito sobreposição", render: () => <AgendaSection /> },
+      { id: "feriados", label: "Feriados", description: "Dias em que a clínica fecha ou pede atenção ao agendar.", icon: CalendarOff, keywords: "folga recesso nacional", render: () => <HolidaysSection /> },
+      { id: "atendimento", label: "Atendimento e cobrança", description: "Valor padrão, modalidade e políticas de falta e cancelamento.", icon: HandCoins, render: () => <AttendanceSection /> },
       { id: "equipe", label: "Equipe", description: "Convites, papéis e acesso de cada pessoa.", icon: Users, render: () => <TeamSection /> },
       { id: "mais", label: "Outras configurações", description: "Assinatura, agenda, notificações e comunicações.", icon: LayoutGrid, render: () => <ShortcutsSection /> },
     ],
@@ -71,9 +82,11 @@ const ALIASES: Record<string, SettingsSectionId> = {
   security: "seguranca",
   privacy: "privacidade",
   appearance: "aparencia",
-  practice: "consultorio",
-  organizacao: "consultorio",
-  organization: "consultorio",
+  practice: "clinica",
+  consultorio: "clinica",
+  organizacao: "clinica",
+  organization: "clinica",
+  holidays: "feriados",
   attendance: "atendimento",
   team: "equipe",
   integrations: "mais",
@@ -83,6 +96,10 @@ export function resolveSection(value: string | null): SettingsSectionId {
   if (!value) return "perfil";
   if (ALL_SECTIONS.some((section) => section.id === value)) return value as SettingsSectionId;
   return ALIASES[value] ?? "perfil";
+}
+
+function normalize(value: string) {
+  return value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
 }
 
 export function SettingsPageContent() {
@@ -100,6 +117,14 @@ function SettingsShell() {
   const active = resolveSection(searchParams.get("tab"));
   const { confirmLeave } = useUnsavedChanges();
   const current = ALL_SECTIONS.find((section) => section.id === active) ?? ALL_SECTIONS[0];
+  const [search, setSearch] = React.useState("");
+  const term = normalize(search);
+  const groups = GROUPS.map((group) => ({
+    ...group,
+    sections: group.sections.filter((section) =>
+      normalize(`${section.label} ${section.description} ${section.keywords ?? ""}`).includes(term),
+    ),
+  })).filter((group) => group.sections.length);
   const headingRef = React.useRef<HTMLHeadingElement>(null);
 
   async function go(id: SettingsSectionId) {
@@ -139,7 +164,19 @@ function SettingsShell() {
           </div>
           {/* Desktop: grupos com ícones. */}
           <div className="hidden space-y-5 rounded-2xl border border-border bg-card p-2.5 lg:block">
-            {GROUPS.map((group) => (
+            <label className="relative block">
+              <span className="sr-only">Buscar configuração</span>
+              <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+              <input
+                type="search"
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+                placeholder="Buscar"
+                className="h-9 w-full rounded-xl border border-border bg-background/40 pl-9 pr-3 text-[13px] outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              />
+            </label>
+            {groups.length === 0 ? <p className="px-2.5 pb-1 text-xs text-muted-foreground">Nada encontrado.</p> : null}
+            {groups.map((group) => (
               <div key={group.title}>
                 <p className="px-2.5 pb-1.5 pt-1 text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">{group.title}</p>
                 <ul className="space-y-0.5">

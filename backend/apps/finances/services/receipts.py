@@ -18,6 +18,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from apps.finances.models import FinancialTransaction
+from apps.organizations.selectors.clinic import get_clinic_profile
 
 UNITS = ["", "um", "dois", "três", "quatro", "cinco", "seis", "sete", "oito", "nove"]
 TEENS = ["dez", "onze", "doze", "treze", "quatorze", "quinze", "dezesseis", "dezessete", "dezoito", "dezenove"]
@@ -150,7 +151,8 @@ def _receipt_html(*, financial_transaction, number: str) -> str:
     amount = Decimal(financial_transaction.paid_amount)
     amount_text = f"R$ {amount:,.2f}".replace(",", "_").replace(".", ",").replace("_", ".")
     practice = getattr(therapist, "practice_settings", None)
-    address = getattr(practice, "address", None) or {}
+    clinic = get_clinic_profile(financial_transaction.organization)
+    address = clinic.address or getattr(practice, "address", None) or {}
     city = address.get("city") or address.get("cidade") or ""
     e = html.escape
     payer_line = f"{e(payer.name)}" + (f", CPF {e(format_cpf(payer.cpf))}" if payer.cpf else "")

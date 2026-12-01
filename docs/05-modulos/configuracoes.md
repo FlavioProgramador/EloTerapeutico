@@ -93,6 +93,20 @@ frontend/src/features/settings/
 
 Componentes visuais não acessam Axios diretamente. Estado remoto e invalidação são controlados pelo TanStack Query.
 
+## Clínica, agenda e feriados
+
+Dados que valem para toda a equipe ficam em `organizations.ClinicProfile` (um por organização) e `organizations.ClinicHoliday`. Nome, razão social, documento, contato e fuso continuam em `Organization`.
+
+- A migration `organizations.0003_copy_clinic_data` copia os dados do proprietário e não apaga `PracticeSettings`. A logo copiada aponta para o mesmo arquivo, que só é excluído quando ninguém mais o usa.
+- Leitura: `organization.view`. Escrita: `organization.manage_settings`. Banco: `finances.manage`, exceto terapeuta; criptografado, `no-store` e fora da auditoria.
+- O registro profissional é do próprio usuário. O CPF fica em `PracticeSettings.document` e alimenta recibos e Carnê-Leão; não se confunde com o documento da clínica.
+- Mudar a UF define o fuso; escolher o fuso à mão prevalece.
+- O funcionamento da clínica é o expediente de quem não configurou o próprio. O intervalo e os limites da grade valem para todos.
+
+### Alertas ao agendar
+
+Conflito de profissional, paciente ou sala, e feriado com alerta, respondem 400 com `confirmation`. O cliente mostra o texto e reenvia com `confirm_alerts: true`. Com `alert_conflicts` desligado, conflitos são salvos sem perguntar. Bloqueio de agenda nunca é liberado. `allow_overbooking` libera só o profissional. Em séries, todas as datas são conferidas quanto a feriados; conflitos das ocorrências seguintes seguem `recurrence_conflict_strategy`. Feriado fechado some da agenda online e dos horários sugeridos. Lia, lista de espera e pedidos online não confirmam alertas sozinhos. Testes: `apps/organizations/tests/test_clinic.py`.
+
 ## Limitações
 
 - clínica, equipe e convites ficam em [organizações](organizacoes/README.md) (`/dashboard/configuracoes/equipe`);

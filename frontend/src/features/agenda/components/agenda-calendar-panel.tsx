@@ -76,8 +76,9 @@ export function AgendaCalendarPanel({
   const display: CalendarDisplay = prefs
     ? {
         weekStartsOn: prefs.week_starts_on,
-        startHour: prefs.day_start_hour,
-        endHour: prefs.day_end_hour,
+        startHour: settings?.clinic?.day_start_hour ?? prefs.day_start_hour,
+        endHour: settings?.clinic?.day_end_hour ?? prefs.day_end_hour,
+        gridMinutes: settings?.clinic?.grid_minutes ?? 60,
         compact: prefs.compact,
       }
     : DEFAULT_DISPLAY;

@@ -60,6 +60,7 @@ def _validate_locked_conflicts(
     end,
     room,
     exclude_id=None,
+    allowed: frozenset[str] = frozenset(),
 ) -> None:
     conflicts = Appointment.conflict_details(
         therapist=therapist,
@@ -70,7 +71,7 @@ def _validate_locked_conflicts(
         participants=participants,
         exclude_id=exclude_id,
     )
-    _raise_conflict_error(conflicts)
+    _raise_conflict_error({key: value and key not in allowed for key, value in conflicts.items()})
 
 
 def _validate_tenant_relations(*, organization, therapist, patient, participants, room, package):
@@ -101,6 +102,7 @@ def create_appointment(*, actor, validated_data: dict) -> Appointment:
     if organization is None:
         raise ValidationError({"organization": "Organização ativa obrigatória."})
 
+    allowed = validated_data.pop("allowed_conflicts", frozenset())
     participants = validated_data.pop("participants", [])
     remind = validated_data.pop("send_whatsapp_reminder", False)
     frequency = validated_data.pop("recurrence_frequency", None)
@@ -143,6 +145,7 @@ def create_appointment(*, actor, validated_data: dict) -> Appointment:
         start=validated_data["start_time"],
         end=validated_data["end_time"],
         room=validated_data.get("room"),
+        allowed=allowed,
     )
 
     recurrence = None
@@ -207,6 +210,7 @@ def update_appointment(
         organization=appointment.organization,
     )
     validated_data.pop("organization", None)
+    allowed = validated_data.pop("allowed_conflicts", frozenset())
     participants = validated_data.pop("participants", None)
     effective_participants = participants if participants is not None else list(appointment.participants.all())
     therapist = validated_data.get("therapist", appointment.therapist)
@@ -234,6 +238,7 @@ def update_appointment(
         end=validated_data.get("end_time", appointment.end_time),
         room=room,
         exclude_id=appointment.pk,
+        allowed=allowed,
     )
 
     previous_start = appointment.start_time

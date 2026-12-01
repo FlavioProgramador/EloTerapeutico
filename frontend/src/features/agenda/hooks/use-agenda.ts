@@ -1,5 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
+
+import { useConfirm } from "@/components/ui/confirm-dialog";
+
+import { needsConfirmation } from "../lib/booking-alerts";
 import { agendaService } from "../services/agenda.service";
 import type {
   AgendaSettings,
@@ -170,10 +174,22 @@ export function useAvailableSlots(
 
 export function useCreateAppointment() {
   const invalidate = useInvalidateAgenda();
+  const confirm = useConfirm();
   return useMutation({
-    mutationFn: (payload: CreateAppointmentPayload) =>
-      agendaService.appointments.create(payload),
-    onSuccess: async () => {
+    mutationFn: async (payload: CreateAppointmentPayload) => {
+      try {
+        return await agendaService.appointments.create(payload);
+      } catch (error) {
+        const alert = needsConfirmation(error);
+        if (!alert) throw error;
+        const ok = await confirm({ title: "Agendar mesmo assim?", description: alert, confirmLabel: "Agendar mesmo assim" });
+        if (!ok) return null;
+        return agendaService.appointments.create({ ...payload, confirm_alerts: true });
+      }
+    },
+    onSuccess: async (created) => {
+      // Nulo: a pessoa viu o alerta e preferiu não agendar.
+      if (!created) return;
       await invalidate();
       toast.success("Consulta agendada com sucesso.");
     },

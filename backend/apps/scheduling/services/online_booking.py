@@ -23,6 +23,7 @@ from django.db.models import Q
 from django.utils import timezone
 
 from apps.organizations.models import Organization, OrganizationMembership
+from apps.organizations.selectors.clinic import closed_days
 from apps.patients.models import Patient
 from apps.scheduling.models import (
     Appointment,
@@ -63,7 +64,12 @@ def profile_timezone_for(therapist) -> ZoneInfo:
 
 
 def profile_timezone(profile: OnlineBookingProfile) -> ZoneInfo:
-    return profile_timezone_for(profile.therapist)
+    """Fuso da clínica; o do terapeuta só vale se o da clínica for inválido."""
+
+    try:
+        return ZoneInfo(profile.organization.timezone)
+    except Exception:
+        return profile_timezone_for(profile.therapist)
 
 
 def can_offer_booking(*, organization, user) -> bool:
@@ -171,9 +177,15 @@ def available_slots(
     range_end = datetime.combine(last_day + timedelta(days=1), datetime.min.time(), tzinfo=tz)
     busy = _busy_intervals(profile, range_start, range_end)
 
+    closed = closed_days(
+        profile.organization, [first_day + timedelta(days=offset) for offset in range((last_day - first_day).days + 1)]
+    )
     slots: list[Slot] = []
     day = first_day
     while day <= last_day:
+        if day in closed:
+            day += timedelta(days=1)
+            continue
         for window in windows.get(day.weekday(), []):
             cursor = datetime.combine(day, window.start_time, tzinfo=tz)
             window_end = datetime.combine(day, window.end_time, tzinfo=tz)

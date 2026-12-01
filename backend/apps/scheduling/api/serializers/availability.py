@@ -110,4 +110,5 @@ class CheckAvailabilitySerializer(serializers.Serializer):
             duration=validated_data["duration"],
             patient_id=validated_data.get("patient_id"),
             room_id=validated_data.get("room_id"),
+            organization=getattr(self.context["request"], "organization", None),
         )

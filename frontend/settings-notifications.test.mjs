@@ -9,7 +9,9 @@ async function source(path) {
 test("configurações usam services e BFF sem Web Storage", async () => {
   const sectionFiles = [
     "profile-section.tsx",
-    "practice-section.tsx",
+    "agenda-section.tsx",
+    "clinic-section.tsx",
+    "holidays-section.tsx",
     "attendance-section.tsx",
     "team-section.tsx",
     "security-section.tsx",
@@ -19,14 +21,13 @@ test("configurações usam services e BFF sem Web Storage", async () => {
   const sections = (
     await Promise.all(sectionFiles.map((file) => source(`./src/features/settings/sections/${file}`)))
   ).join("\n");
-  const service = await source("./src/features/settings/settings.service.ts");
-
+  const service = await (await Promise.all(["settings.service.ts", "clinic.ts"].map((file) => source(`./src/features/settings/${file}`)))).join(" ");
   assert.match(sections, /usePracticeSettings/);
-  assert.match(sections, /usePaymentDetails/);
+  assert.match(sections, /useClinicBank/);
   assert.doesNotMatch(page + sections, /\bapi\.|axios|\bfetch\(/);
   assert.doesNotMatch(page + sections + service, /localStorage|sessionStorage/);
   assert.match(service, /auth\/settings\//);
-  assert.match(service, /auth\/settings\/payment\//);
+  assert.match(service, /clinic\/bank\//);
   assert.match(service, /auth\/working-hours\//);
   assert.match(service, /auth\/sessions\//);
   // Preferências de notificação ficam na tela de Notificações; aqui só o atalho.
@@ -36,11 +37,11 @@ test("configurações usam services e BFF sem Web Storage", async () => {
 });
 
 test("configurações protegem dados financeiros e confirmam ações destrutivas", async () => {
-  const attendance = await source("./src/features/settings/sections/attendance-section.tsx");
+  const clinic = await source("./src/features/settings/sections/clinic-section.tsx");
   const team = await source("./src/features/settings/sections/team-section.tsx");
-  const usage = await source("./src/features/settings/use-settings.ts");
+  const usage = await source("./src/features/settings/clinic.ts");
 
-  assert.match(attendance, /canFinance \? <PaymentCard \/> : null/);
+  assert.match(clinic, /if \(data\.can_manage_bank\) \{\s+blocks\.push\(\{\s+id: "banco"/);
   assert.match(usage, /gcTime: 0/);
   assert.match(team, /useConfirm/);
   assert.match(team, /tone: "danger"/);

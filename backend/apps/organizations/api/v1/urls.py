@@ -2,6 +2,15 @@
 
 from django.urls import path
 
+from .clinic_views import (
+    ClinicBankView,
+    ClinicHolidayDetailView,
+    ClinicHolidaysView,
+    ClinicLogoView,
+    ClinicNationalHolidaysView,
+    ClinicProfessionalView,
+    ClinicView,
+)
 from .views import (
     InvitationAcceptView,
     InvitationPreviewView,
@@ -59,6 +68,25 @@ urlpatterns = [
         "<uuid:organization_id>/professional-profile/",
         ProfessionalProfileView.as_view(),
         name="professional-profile",
+    ),
+    path("<uuid:organization_id>/clinic/", ClinicView.as_view(), name="clinic"),
+    path("<uuid:organization_id>/clinic/bank/", ClinicBankView.as_view(), name="clinic-bank"),
+    path("<uuid:organization_id>/clinic/logo/", ClinicLogoView.as_view(), name="clinic-logo"),
+    path(
+        "<uuid:organization_id>/clinic/professional/",
+        ClinicProfessionalView.as_view(),
+        name="clinic-professional",
+    ),
+    path("<uuid:organization_id>/holidays/", ClinicHolidaysView.as_view(), name="holidays"),
+    path(
+        "<uuid:organization_id>/holidays/national/",
+        ClinicNationalHolidaysView.as_view(),
+        name="holidays-national",
+    ),
+    path(
+        "<uuid:organization_id>/holidays/<int:holiday_id>/",
+        ClinicHolidayDetailView.as_view(),
+        name="holiday-detail",
     ),
     path(
         "<uuid:organization_id>/onboarding/",
