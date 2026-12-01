@@ -40,6 +40,8 @@ O retorno usa `FRONTEND_URL`, então ela precisa ser a URL pública do site. Pas
 | Variável | Obrigatória | Padrão | Uso |
 | --- | --- | --- | --- |
 | `PRIVACY_CONTACT_EMAIL` | Recomendada | vazio (usa `DEFAULT_FROM_EMAIL`) | Recebe o aviso de novos pedidos de exclusão de conta |
+| `SUPPORT_EMAIL` | Opcional | `suporte@eloterapeutico.com.br` | E-mail exibido na página de Suporte |
+| `SUPPORT_WHATSAPP` | Opcional | vazio | WhatsApp da página de Suporte, com 55 e só números; vazio esconde o botão |
 
 ## SQL Explorer administrativo
 

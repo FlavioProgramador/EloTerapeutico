@@ -239,6 +239,7 @@ LOCAL_APPS = [
     "apps.billing",
     "apps.communications",
     "apps.assistant.apps.AssistantConfig",
+    "apps.support.apps.SupportConfig",
     "apps.audit.apps.AuditConfig",
 ]
 INSTALLED_APPS = DJANGO_APPS + THIRD_PARTY_APPS + LOCAL_APPS
@@ -439,6 +440,9 @@ MICROSOFT_OAUTH_TENANT = env("MICROSOFT_OAUTH_TENANT", default="common")
 OAUTH_FLOW_MAX_AGE_SECONDS = env.int("OAUTH_FLOW_MAX_AGE_SECONDS", default=600)
 OAUTH_PENDING_MAX_AGE_SECONDS = env.int("OAUTH_PENDING_MAX_AGE_SECONDS", default=900)
 
+# Contato da página de Suporte; o WhatsApp (só números, com 55) é opcional.
+SUPPORT_EMAIL = env("SUPPORT_EMAIL", default="suporte@eloterapeutico.com.br")
+SUPPORT_WHATSAPP = env("SUPPORT_WHATSAPP", default="")
 # Quem recebe os pedidos de exclusão de conta e outros direitos do titular (LGPD).
 PRIVACY_CONTACT_EMAIL = env("PRIVACY_CONTACT_EMAIL", default="")
 DOCUMENT_CLINIC_NAME = env("DOCUMENT_CLINIC_NAME", default="Elo Terapêutico")

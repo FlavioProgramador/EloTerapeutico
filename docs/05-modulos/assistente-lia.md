@@ -77,7 +77,7 @@ mesma permissão da tela e só aparece se a chave do módulo estiver ligada.
 | `listar_cobrancas` | cobranças abertas, vencidas ou pagas | `finances.view` |
 | `historico_paciente` | sessões, próxima sessão, valores em aberto e formulários pendentes (sem dado clínico) | `patients.view` |
 | `pacientes_sem_retorno` | ativos sem sessão há N dias | `patients.view` |
-| `ajuda_sistema` | guia de uso do Elo (`services/help.py`) | — |
+| `ajuda_sistema` | artigos do Suporte (`apps/support/content.py`) | — |
 
 O resultado volta para a Lia com pacientes como `[Pn]`. Código:
 `apps/assistant/services/tools.py`.
