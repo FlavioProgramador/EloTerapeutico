@@ -24,7 +24,7 @@ test("a escala vira pontos sem perder o mínimo nem o máximo", () => {
 test("o menu só oferece formulário a quem gere e acessa o prontuário", () => {
   const menu = read("./src/features/patients/components/patient-actions-menu.tsx");
   assert.match(menu, /canManage && canAccessRecords && \([\s\S]{0,200}onSendForm/);
-  assert.match(menu, /canManage && \([\s\S]{0,200}onExport/);
+  assert.match(menu, /canManage && can\(activeMembership, \"patients\.export\"\) && \([\s\S]{0,200}onExport/);
 });
 
 test("o arquivo exportado não leva o nome do paciente e o prontuário começa desmarcado", () => {

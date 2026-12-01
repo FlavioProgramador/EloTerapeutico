@@ -39,6 +39,8 @@ export interface OrganizationMembership {
   joined_at: string | null;
   /** Só no vínculo da clínica ativa: o que a pessoa pode fazer nela. */
   capabilities?: string[];
+  /** Idem: sobre quais registros, por área (toda a clínica, só o próprio ou nada). */
+  scopes?: Record<string, "all" | "own" | "none">;
 }
 
 export interface OrganizationContextPayload {

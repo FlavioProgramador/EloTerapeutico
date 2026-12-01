@@ -101,4 +101,4 @@ Tudo em `backend/apps/organizations/permissions/`:
 
 `test_role_single_source.py` falha se outro arquivo comparar o cargo. O papel antigo da conta (`User.role`) ainda aparece em alguns módulos, listados e contados no mesmo teste.
 
-A interface não tem matriz própria: `organizations/context/` e `organizations/{id}/activate/` entregam `capabilities` no vínculo ativo.
+A interface não tem matriz própria: `organizations/context/` e `organizations/{id}/activate/` entregam `capabilities` e `scopes` (alcance por área) no vínculo ativo.

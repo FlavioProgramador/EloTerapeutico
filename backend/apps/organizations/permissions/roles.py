@@ -55,6 +55,12 @@ def scope_for(membership: OrganizationMembership | None, area: str) -> str:
     return scopes.get(membership.role, NONE)
 
 
+def effective_scopes(membership: OrganizationMembership | None) -> dict[str, str]:
+    """O alcance desta pessoa em cada área, como a interface recebe."""
+
+    return {area: scope_for(membership, area) for area in sorted(ROLE_SCOPES)}
+
+
 def is_limited(membership: OrganizationMembership | None, area: str) -> bool:
     """Não alcança a clínica toda: quem chama deve filtrar pelo próprio profissional.
 

@@ -6,7 +6,7 @@ import { useSearchParams } from "next/navigation";
 import { useAuth } from "@/contexts/auth";
 import { useOrganization } from "@/contexts/organization";
 import { SendFormModal } from "@/features/forms/components/send-form-modal";
-import { can } from "@/features/organizations/capabilities";
+import { can, canManagePatient, canOpenRecord, isOwnOnly } from "@/features/organizations/capabilities";
 import { usePatientReferenceData } from "../hooks/use-patient-reference-data";
 import { usePatientReferenceFilters } from "../hooks/use-patient-reference-filters";
 import type { RegistrationLinkPatient } from "../types/registration.types";
@@ -43,12 +43,8 @@ export function PatientBrowserReference() {
 
   const patients = (data.list.data?.results ?? []) as PatientListItem[];
   const filterCount = countPatientFilters(state.filters, state.birthdaysOnly);
-  const canManage = (patient: PatientListItem) =>
-    user?.role === "admin" ||
-    (user?.role === "therapist" && patient.therapist === user.id);
-  const canAccessRecords = (patient: PatientListItem) =>
-    user?.role === "admin" ||
-    (user?.role === "therapist" && patient.therapist === user.id);
+  const canManage = (patient: PatientListItem) => canManagePatient(activeMembership, patient, user?.id);
+  const canAccessRecords = (patient: PatientListItem) => canOpenRecord(activeMembership, patient, user?.id);
   const goToNew = () => setDrawer({ open: true });
   const clearAll = () => {
     state.setSearch("");
@@ -84,12 +80,12 @@ export function PatientBrowserReference() {
         search={state.search}
         filters={state.filters}
         draftFilters={state.draftFilters}
-        userRole={user?.role}
+        ownOnly={isOwnOnly(activeMembership, "patients")}
         filtersOpen={state.filtersOpen}
         birthdaysOnly={state.birthdaysOnly}
         pendingOnly={state.pendingOnly}
         onTogglePending={
-          user?.role === "therapist" || user?.role === "admin"
+          can(activeMembership, "records.view")
             ? () => {
                 state.setPendingOnly((value) => !value);
                 state.setPage(1);

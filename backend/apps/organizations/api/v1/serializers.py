@@ -12,7 +12,7 @@ from apps.organizations.models import (
     OrganizationSettings,
     ProfessionalProfile,
 )
-from apps.organizations.permissions import effective_capabilities
+from apps.organizations.permissions import effective_capabilities, effective_scopes
 from apps.scheduling.telemedicine_config import get_telemedicine_config
 
 
@@ -88,13 +88,17 @@ class ActiveMembershipSerializer(MembershipSerializer):
     """Vínculo da própria pessoa, com as permissões efetivas que a interface consulta."""
 
     capabilities = serializers.SerializerMethodField()
+    scopes = serializers.SerializerMethodField()
 
     class Meta(MembershipSerializer.Meta):
-        fields = [*MembershipSerializer.Meta.fields, "capabilities"]
+        fields = [*MembershipSerializer.Meta.fields, "capabilities", "scopes"]
         read_only_fields = fields
 
     def get_capabilities(self, obj) -> list[str]:
         return effective_capabilities(obj)
+
+    def get_scopes(self, obj) -> dict[str, str]:
+        return effective_scopes(obj)
 
 
 class MembershipCreateSerializer(serializers.Serializer):
