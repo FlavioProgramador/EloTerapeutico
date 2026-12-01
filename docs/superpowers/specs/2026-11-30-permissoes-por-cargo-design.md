@@ -20,6 +20,7 @@ Pedido: gerenciar o que cada cargo pode fazer, com permissões mais claras, e de
 | Total recebido do paciente | Sai para quem não vê o financeiro | Omitir |
 | Comunicações | Somente leitura tem a permissão na matriz, mas é barrado | Retirar da matriz: o servidor já negava |
 | Lia | O servidor aceita qualquer cargo; só o botão é escondido | Permissão própria, no servidor |
+| Respostas de formulários e documentos emitidos | Somente leitura recebia os de todos os pacientes; a prévia de modelo mostrava CPF | Só Proprietário, Administrador e Terapeuta |
 | Prontuário | Recepção, Financeiro e Somente leitura são barrados | Correto, manter |
 
 Dois itens da sondagem inicial não eram falhas: o resumo da Visão geral (`reports/overview`) filtra cada bloco por permissão, e os pagamentos do plano são sempre da própria pessoa.

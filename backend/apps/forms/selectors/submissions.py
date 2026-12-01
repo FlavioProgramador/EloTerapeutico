@@ -4,7 +4,7 @@ from django.db.models import Q, QuerySet
 
 from apps.forms.models import FormSubmission, TherapeuticForm
 from apps.organizations.models import OrganizationMembership
-from apps.organizations.permissions import ALL, OWN, scope_for
+from apps.organizations.permissions import ALL, OWN, has_capability, scope_for
 
 
 def _base_queryset():
@@ -18,11 +18,10 @@ def _base_queryset():
     ).prefetch_related("answers", "answers__field")
 
 
-def submissions_for_form(*, form: TherapeuticForm) -> QuerySet[FormSubmission]:
-    return _base_queryset().filter(
-        form=form,
-        organization=form.organization,
-    )
+def submissions_for_form(*, form: TherapeuticForm, user) -> QuerySet[FormSubmission]:
+    """Ser dono do formulário não dá acesso às respostas de pacientes de colegas."""
+
+    return submissions_for_user(user=user, organization=form.organization).filter(form=form)
 
 
 def submissions_for_owner(*, owner, organization=None) -> QuerySet[FormSubmission]:
@@ -37,7 +36,7 @@ def submissions_for_user(*, user, organization) -> QuerySet[FormSubmission]:
         status=OrganizationMembership.Status.ACTIVE,
     ).first()
     queryset = _base_queryset().filter(organization=organization)
-    if membership is None:
+    if not has_capability(membership, "forms.view_answers"):
         return queryset.none()
     scope = scope_for(membership, "forms")
     if scope == OWN:

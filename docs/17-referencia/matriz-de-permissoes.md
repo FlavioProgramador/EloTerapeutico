@@ -30,6 +30,7 @@ A autorização utiliza capacidades da membership ativa. O papel global legado d
 - Receptionist não acessa evolução, anamnese, plano terapêutico ou documento clínico interno.
 - Finance não acessa conteúdo clínico.
 - Viewer não executa escrita ou exportação sensível.
+- Viewer vê modelos de documentos e formulários, nunca respostas nem documentos emitidos de pacientes.
 - Membership suspensa ou revogada não concede capacidade.
 - Organização suspensa ou arquivada não aceita escrita operacional.
 
@@ -59,8 +60,10 @@ finances.view
 finances.manage
 documents.view
 documents.manage
+documents.view_issued
 forms.view
 forms.manage
+forms.view_answers
 communications.view
 communications.manage
 reports.view

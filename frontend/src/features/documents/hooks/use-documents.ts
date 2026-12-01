@@ -36,10 +36,11 @@ export function useDocumentLibrary(filters?: DocumentFilters) {
   });
 }
 
-export function useGeneratedDocuments(filters?: DocumentFilters) {
+export function useGeneratedDocuments(filters?: DocumentFilters, enabled = true) {
   return useQuery({
     queryKey: keys.generated(filters),
     queryFn: () => documentsService.listGenerated(filters),
+    enabled,
   });
 }
 

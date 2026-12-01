@@ -39,7 +39,7 @@ def ensure_template_access(*, actor, template: DocumentTemplate, organization=No
 
 def ensure_document_access(*, actor, document: GeneratedDocument) -> None:
     membership = _membership(actor=actor, organization=document.organization)
-    if not has_capability(membership, "documents.view"):
+    if not has_capability(membership, "documents.view_issued"):
         raise DocumentDomainError("Documento não autorizado.")
     if (
         is_limited(membership, "documents")

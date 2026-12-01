@@ -25,6 +25,8 @@ import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
 import { SegmentedTabs } from "@/components/ui/segmented-tabs";
 import { Modal } from "@/components/ui/modal";
+import { useOrganization } from "@/contexts/organization";
+import { can } from "@/features/organizations/capabilities";
 import { usePatients } from "@/features/patients/hooks/use-patients";
 import { extractApiError, formatDate } from "@/lib/utils";
 import { documentsService } from "../services/documents.service";
@@ -173,7 +175,10 @@ export function DocumentsWorkspace() {
   const confirm = useConfirm();
   const router = useRouter();
   const searchParams = useSearchParams();
-  const tab = (searchParams.get("tab") as Tab) || "templates";
+  const { activeMembership } = useOrganization();
+  const seesIssued = can(activeMembership, "documents.view_issued");
+  const requestedTab = (searchParams.get("tab") as Tab) || "templates";
+  const tab: Tab = requestedTab === "generated" && !seesIssued ? "templates" : requestedTab;
   const libraryOpen = searchParams.get("library") === "true";
   const initialPatientId =
     Number(searchParams.get("patient") || 0) || undefined;
@@ -223,7 +228,7 @@ export function DocumentsWorkspace() {
     patient: initialPatientId,
     page,
     page_size: 20,
-  });
+  }, seesIssued);
   const evolutionQuery = useEvolutionTemplates({
     search: search || undefined,
     status: statusFilter || undefined,
@@ -367,7 +372,7 @@ export function DocumentsWorkspace() {
         ariaLabel="Seções de documentos"
         value={libraryOpen ? ("library" as Tab) : tab}
         onChange={(value) => navigate(value)}
-        items={tabs.map((item) => ({ id: item.value, label: item.label, icon: item.icon }))}
+        items={tabs.filter((item) => seesIssued || item.value !== "generated").map((item) => ({ id: item.value, label: item.label, icon: item.icon }))}
       />
 
       <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
