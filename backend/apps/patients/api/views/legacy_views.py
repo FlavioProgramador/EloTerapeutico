@@ -15,6 +15,7 @@ from rest_framework.response import Response
 from apps.audit.integrations import AuditLogMixin
 from apps.audit.models import AuditLog
 from apps.billing.services.features import enforce_patient_limit
+from apps.organizations.permissions import has_capability
 from apps.patients.api.filters import PatientFilter
 from apps.patients.api.serializers.legacy_serializers import (
     PatientCreateUpdateSerializer,
@@ -146,12 +147,26 @@ class PatientViewSet(AuditLogMixin, viewsets.ModelViewSet):
         except ImportError:
             pass
 
-        total_paid = 0
+        # Sem acesso ao financeiro, o total recebido não sai; o terapeuta da equipe soma só o próprio.
+        membership = getattr(request, "organization_membership", None)
+        total_paid = None
+        if not has_capability(membership, "finances.view"):
+            return Response(
+                {
+                    "appointment_count": appointment_count,
+                    "last_session_date": last_session_date,
+                    "total_paid": None,
+                },
+                status=status.HTTP_200_OK,
+            )
         try:
-            from apps.finances.models import FinancialTransaction
+            from apps.finances.selectors import transactions_accessible_to
 
             total_paid = (
-                FinancialTransaction.objects.filter(
+                transactions_accessible_to(
+                    request.user, organization=patient.organization, membership=membership
+                )
+                .filter(
                     patient=patient,
                     transaction_type="income",
                     payment_status="paid",
@@ -165,7 +180,7 @@ class PatientViewSet(AuditLogMixin, viewsets.ModelViewSet):
             {
                 "appointment_count": appointment_count,
                 "last_session_date": last_session_date,
-                "total_paid": float(total_paid),
+                "total_paid": float(total_paid or 0),
             },
             status=status.HTTP_200_OK,
         )

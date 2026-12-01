@@ -32,6 +32,7 @@ from apps.assistant.services.providers import (
     provider_config,
 )
 from apps.core.public_errors import public_message
+from apps.organizations.permissions import has_capability
 from apps.organizations.services.tenant_context import ensure_request_organization
 
 
@@ -42,15 +43,33 @@ def _tenant(request):
     return organization, membership
 
 
+def _may_use(request) -> bool:
+    """Sem clínica ainda (cadastro recente) a Lia responde, mas não consulta dado nenhum."""
+
+    organization, membership = _tenant(request)
+    return organization is None or has_capability(membership, "assistant.use")
+
+
+class CanUseAssistant(IsAuthenticated):
+    message = "Seu papel nesta clínica não inclui a Lia."
+
+    def has_permission(self, request, view) -> bool:
+        return super().has_permission(request, view) and _may_use(request)
+
+
 class AssistantStatusView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request):
         _, membership = _tenant(request)
+        may_use = _may_use(request)
+        data = status_for(request.user)
         return Response(
             {
-                **status_for(request.user),
-                "sources": available_sources(membership),
+                **data,
+                "allowed": data["allowed"] and may_use,
+                "role_allowed": may_use,
+                "sources": available_sources(membership) if may_use else [],
                 "streaming": bool(getattr(settings, "ASSISTANT_STREAMING", True)),
                 "tools": bool(getattr(settings, "ASSISTANT_TOOLS_ENABLED", True)),
             }
@@ -69,7 +88,7 @@ class AssistantChatView(APIView):
     """Gera um rascunho. Com ``message`` a conversa é salva no histórico
     (criptografada); com ``messages`` (formato antigo) nada é salvo."""
 
-    permission_classes = [IsAuthenticated]
+    permission_classes = [CanUseAssistant]
 
     def post(self, request):
         if getattr(request, "limited", False):
@@ -127,7 +146,7 @@ class AssistantChatView(APIView):
 
 
 class AssistantConversationListView(APIView):
-    permission_classes = [IsAuthenticated]
+    permission_classes = [CanUseAssistant]
 
     def get(self, request):
         organization, _ = _tenant(request)
@@ -136,7 +155,7 @@ class AssistantConversationListView(APIView):
 
 
 class AssistantConversationDetailView(APIView):
-    permission_classes = [IsAuthenticated]
+    permission_classes = [CanUseAssistant]
 
     def get(self, request, conversation_id):
         organization, membership = _tenant(request)
@@ -200,7 +219,7 @@ class AssistantStreamView(APIView):
     """A mesma conversa do chat, com a resposta chegando em pedaços
     (Server-Sent Events): status das consultas, texto, nomes e o fim."""
 
-    permission_classes = [IsAuthenticated]
+    permission_classes = [CanUseAssistant]
 
     def post(self, request):
         blocked = _blocked(request)
@@ -247,7 +266,7 @@ class AssistantStreamView(APIView):
 class AssistantBriefingView(APIView):
     """Resumo do dia e alertas (sem IA)."""
 
-    permission_classes = [IsAuthenticated]
+    permission_classes = [CanUseAssistant]
 
     def get(self, request):
         organization, membership = _tenant(request)
@@ -258,7 +277,7 @@ class AssistantActionView(APIView):
     """Registra o desfecho de uma proposta (confirmada, descartada, falhou).
     A ação em si foi feita pela rota da tela, com as permissões dela."""
 
-    permission_classes = [IsAuthenticated]
+    permission_classes = [CanUseAssistant]
 
     def post(self, request, conversation_id, message_id, action_id):
         organization, _ = _tenant(request)

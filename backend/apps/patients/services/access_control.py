@@ -12,6 +12,13 @@ FULL_TENANT_PATIENT_ROLES = {
     OrganizationMembership.Role.VIEWER,
 }
 
+# Quem atende: só estes podem ser donos de um cadastro.
+PRACTICING_ROLES = {
+    OrganizationMembership.Role.OWNER,
+    OrganizationMembership.Role.ADMIN,
+    OrganizationMembership.Role.THERAPIST,
+}
+
 
 def _resolve_membership(user, *, organization_id, membership=None):
     """Resolve a membership quando adapters legados ainda não passam o contexto."""

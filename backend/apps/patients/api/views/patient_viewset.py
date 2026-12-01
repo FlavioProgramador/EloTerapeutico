@@ -16,6 +16,7 @@ from apps.billing.services.features import enforce_patient_limit
 from apps.organizations.models import OrganizationMembership
 from apps.organizations.permissions import has_capability
 from apps.organizations.services.tenant_context import ensure_request_organization
+from apps.patients.api.serializers.administrative import AdministrativePatientSerializer
 from apps.patients.api.serializers.legacy_serializers import (
     PatientCreateUpdateSerializer,
     PatientDetailSerializer,
@@ -29,33 +30,6 @@ from apps.patients.services.lifecycle import deactivate as deactivate_patient
 from apps.patients.services.lifecycle import restore as restore_patient
 
 from .legacy_views import PatientViewSet as LegacyPatientViewSet
-
-
-class AdministrativePatientSerializer(serializers.ModelSerializer):
-    """Dados mínimos para recepção, financeiro e perfis somente leitura."""
-
-    therapist_name = serializers.CharField(source="therapist.full_name", read_only=True)
-    # A tela usa o nome de tratamento e o rótulo da situação.
-    display_name = serializers.CharField(read_only=True)
-    status_display = serializers.CharField(source="get_status_display", read_only=True)
-
-    class Meta:
-        model = Patient
-        fields = [
-            "id",
-            "full_name",
-            "display_name",
-            "email",
-            "phone",
-            "whatsapp",
-            "status",
-            "status_display",
-            "therapist_name",
-            "is_active",
-            # O financeiro gera cobranças a partir do valor da ficha.
-            "session_value",
-        ]
-        read_only_fields = fields
 
 
 class TenantPatientCreateUpdateSerializer(PatientCreateUpdateSerializer):
@@ -128,14 +102,18 @@ class OrganizationPatientPermission(IsAuthenticated):
             request=request,
             required=True,
         )
+        if getattr(view, "action", "") == "export_csv":
+            # Levar a base inteira em planilha é mais do que consultar a lista.
+            return has_capability(membership, "patients.export")
         if request.method in {"GET", "HEAD", "OPTIONS"}:
             return has_capability(membership, "patients.view")
+        if getattr(view, "action", "") == "export_data":
+            return has_capability(membership, "patients.export")
         if getattr(view, "action", "") in {
             "deactivate",
             "restore",
             "registration_link",
             "registration_link_email",
-            "export_data",
             "registration_submission_review",
         }:
             return has_capability(membership, "patients.update")

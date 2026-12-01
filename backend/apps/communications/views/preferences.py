@@ -22,7 +22,7 @@ class CommunicationPreferenceMixin:
     ]
 
     def get_patients(self, request):
-        """Só os pacientes que a pessoa pode abrir."""
+        """Só os pacientes que a pessoa pode abrir: o terapeuta da equipe não vê os dos colegas."""
 
         organization, membership = ensure_request_organization(request=request, required=True)
         return patients_accessible_to(request.user, organization=organization, membership=membership)

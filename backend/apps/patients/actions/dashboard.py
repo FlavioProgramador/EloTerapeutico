@@ -12,13 +12,15 @@ from rest_framework.response import Response
 
 from apps.audit.models import AuditLog
 from apps.audit.services import log_access
+from apps.patients.api.serializers.administrative import AdministrativePatientSerializer
 from apps.patients.api.serializers.dashboard_serializers import PatientDashboardSerializer
 from apps.patients.api.serializers.form_serializers import PatientFormSerializer
 from apps.patients.api.serializers.legacy_serializers import PatientDetailSerializer
+from apps.patients.services.access_control import can_access_clinical_record
 from apps.patients.services.cpf import cpf_in_use
+from apps.records.selectors.evolutions import evolutions_visible_to
 
 from ..models import Patient
-from ..services.access_control import can_access_clinical_record
 from .forms import PatientFormActions
 from .invites import PatientInviteActions
 
@@ -35,8 +37,6 @@ class PatientDashboardActions(PatientInviteActions, PatientFormActions):
         """Cargo administrativo recebe só o cadastro mínimo, em qualquer rota."""
 
         if self._is_administrative_member():
-            from apps.patients.api.views.patient_viewset import AdministrativePatientSerializer
-
             serializer = AdministrativePatientSerializer
         return serializer(patient, context={"request": self.request}).data
 
@@ -199,16 +199,13 @@ class PatientDashboardActions(PatientInviteActions, PatientFormActions):
     def dashboard(self, request, pk=None):
         patient = self.get_object()
         # Quem decide é o cargo na clínica; o papel do usuário vale para qualquer uma.
-        membership = getattr(request, "organization_membership", None)
+        membership = request.organization_membership
         can_access_records = can_access_clinical_record(request.user, patient, membership=membership)
 
         latest_evolution = None
         documents = []
         if can_access_records:
-            evolutions = patient.evolutions.all()
-            if not request.user.has_perm("records.view_confidential_evolution"):
-                evolutions = evolutions.filter(Q(is_confidential=False) | Q(created_by=request.user))
-            latest_evolution = evolutions.order_by(
+            latest_evolution = evolutions_visible_to(request.user, patient.evolutions).order_by(
                 "-session_date",
                 "-created_at",
             ).first()

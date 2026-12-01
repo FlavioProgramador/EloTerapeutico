@@ -99,11 +99,13 @@ class OnlineBookingProfileView(APIView):
 
     def _payload(self, request, profile):
         organization = request.organization
-        data = OnlineBookingProfileSerializer(profile).data if profile else {
-            **OnlineBookingProfileSerializer(OnlineBookingProfile()).data,
-            "public_id": None,
-            "windows": [],
-        }
+        if profile:
+            data = dict(OnlineBookingProfileSerializer(profile).data)
+        else:
+            # Perfil ainda não salvo não tem relação: ler as faixas daria erro.
+            empty = OnlineBookingProfileSerializer(OnlineBookingProfile())
+            empty.fields.pop("windows")
+            data = {**empty.data, "public_id": None, "windows": []}
         data["can_offer"] = can_offer_booking(organization=organization, user=request.user)
         data["public_path"] = public_path(organization)
         return data

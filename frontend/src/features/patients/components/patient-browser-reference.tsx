@@ -4,7 +4,9 @@ import { useState } from "react";
 import { useSearchParams } from "next/navigation";
 
 import { useAuth } from "@/contexts/auth";
+import { useOrganization } from "@/contexts/organization";
 import { SendFormModal } from "@/features/forms/components/send-form-modal";
+import { roleCan } from "@/features/organizations/capabilities";
 import { usePatientReferenceData } from "../hooks/use-patient-reference-data";
 import { usePatientReferenceFilters } from "../hooks/use-patient-reference-filters";
 import type { RegistrationLinkPatient } from "../types/registration.types";
@@ -23,6 +25,7 @@ import { useConfirm } from "@/components/ui/confirm-dialog";
 export function PatientBrowserReference() {
   const confirm = useConfirm();
   const { user } = useAuth();
+  const { activeMembership } = useOrganization();
   const searchParams = useSearchParams();
   // "?novo=1" (atalho da visão geral) já abre o cadastro.
   const [drawer, setDrawer] = useState<{
@@ -108,7 +111,7 @@ export function PatientBrowserReference() {
           state.setFiltersOpen(false);
         }}
         onClearFilters={state.clearFilters}
-        onExport={data.exportCsv}
+        onExport={roleCan(activeMembership?.role, "patients.export") ? data.exportCsv : undefined}
       />
 
       {data.list.isLoading && !data.list.data ? (

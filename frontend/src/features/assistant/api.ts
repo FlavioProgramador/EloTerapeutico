@@ -13,6 +13,8 @@ export interface AssistantStatus {
   name: string;
   configured: boolean;
   allowed: boolean;
+  /** O cargo nesta clínica inclui a Lia (o plano é outra coisa). */
+  role_allowed?: boolean;
   provider: string | null;
   tasks: AssistantTask[];
   /** Dados do consultório que esta pessoa pode deixar a Lia consultar. */
