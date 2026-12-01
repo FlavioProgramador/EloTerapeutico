@@ -1,6 +1,6 @@
 # Suporte
 
-Página `/dashboard/suporte`, com Ajuda, Novidades e Ideias. Backend em `apps/support`.
+Página própria `/suporte`, fora do painel, com Ajuda, Novidades e Ideias. Exige login. Não é um item do menu: abre em outra aba pelo ícone de interrogação, no topo (ou no rodapé do menu, no celular). Backend em `apps/support`.
 
 ## Ajuda e novidades
 

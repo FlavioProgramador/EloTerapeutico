@@ -12,7 +12,7 @@ import {
   CreditCard,
   FileText,
   House,
-  LifeBuoy,
+  CircleHelp,
   LogOut,
   MessageSquare,
   Settings,
@@ -76,7 +76,6 @@ const GROUPS: Array<{ label: string; items: NavItem[] }> = [
     items: [
       { name: "Assinatura", href: "/dashboard/assinatura", icon: CreditCard, capability: "organization.manage_billing" },
       { name: "Configurações", href: "/dashboard/configuracoes", icon: Settings },
-      { name: "Suporte", href: "/dashboard/suporte", icon: LifeBuoy },
     ],
   },
 ];
@@ -312,6 +311,16 @@ export function Sidebar({ className, mobileOpen = false, onMobileClose }: Sideba
                 <span className="block truncate text-xs text-sidebar-muted">{roleLabel}</span>
               </span>
             )}
+            {/* No celular o topo não tem espaço para o ícone. */}
+            <a
+              href="/suporte"
+              target="_blank"
+              rel="noopener"
+              className="grid h-8 w-8 shrink-0 place-items-center rounded-lg text-sidebar-muted transition hover:bg-sidebar-surface hover:text-sidebar-foreground sm:hidden"
+              aria-label="Suporte (abre em outra página)"
+            >
+              <CircleHelp className="h-4 w-4" />
+            </a>
             <button
               type="button"
               onClick={logout}

@@ -42,7 +42,7 @@ test("aba e WhatsApp inválidos caem no padrão seguro", () => {
 test("todo artigo aponta para uma tela que existe", () => {
   const content = readFileSync(new URL("../backend/apps/support/content.py", import.meta.url), "utf8");
   const settings = readFileSync(new URL("./src/features/settings/settings-page.tsx", import.meta.url), "utf8");
-  const hrefs = [...content.matchAll(/"(\/dashboard[^"]*)"/g)].map((match) => match[1]);
+  const hrefs = [...content.matchAll(/"(\/(?:dashboard|suporte)[^"]*)"/g)].map((match) => match[1]);
   assert.ok(hrefs.length > 25);
   for (const href of hrefs) {
     const url = new URL(href, "http://elo.test");
@@ -50,6 +50,14 @@ test("todo artigo aponta para uma tela que existe", () => {
     const tab = url.searchParams.get("tab");
     if (tab) assert.ok(settings.includes(`{ id: "${tab}"`), href);
   }
+});
+
+test("o suporte é uma página própria, protegida e fora do menu", () => {
+  const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
+  assert.ok(!existsSync(new URL("./src/app/dashboard/suporte", import.meta.url)));
+  assert.match(read("./src/proxy.ts"), /isSupportRoute/);
+  assert.doesNotMatch(read("./src/components/navigation/sidebar.tsx"), /name: "Suporte"/);
+  assert.match(read("./src/components/navigation/header.tsx"), /href="\/suporte"\s+target="_blank"/);
 });
 
 test("os exemplos da caixa de busca têm resposta", () => {

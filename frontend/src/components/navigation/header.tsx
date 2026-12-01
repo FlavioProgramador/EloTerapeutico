@@ -4,7 +4,7 @@ import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useTheme } from "next-themes";
-import { ChevronRight, Menu, Moon, Plus, Search, Sun } from "lucide-react";
+import { ChevronRight, CircleHelp, Menu, Moon, Plus, Search, Sun } from "lucide-react";
 
 import { useOrganization } from "@/contexts/organization";
 import { NotificationBell } from "@/features/communications/notification-bell";
@@ -30,7 +30,6 @@ const TITLES: Array<[prefix: string, title: string]> = [
   ["/dashboard/notificacoes", "Notificações"],
   ["/dashboard/assinatura", "Assinatura"],
   ["/dashboard/configuracoes", "Configurações"],
-  ["/dashboard/suporte", "Suporte"],
 ];
 
 function pageTitle(pathname: string, view: string | null) {
@@ -144,6 +143,17 @@ export function Header({ className, onOpenMenu, menuOpen = false }: HeaderProps)
           <span className="max-sm:hidden">Lia</span>
         </Link>
       )}
+
+      <a
+        href="/suporte"
+        target="_blank"
+        rel="noopener"
+        className="hidden h-10 w-10 shrink-0 place-items-center rounded-full border border-border bg-card text-foreground transition hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:grid"
+        aria-label="Suporte (abre em outra página)"
+        title="Suporte"
+      >
+        <CircleHelp className="h-[17px] w-[17px]" />
+      </a>
 
       <button
         type="button"

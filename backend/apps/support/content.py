@@ -457,10 +457,11 @@ ARTICLES: tuple[Article, ...] = (
         "configuracoes",
         "Pedir uma funcionalidade",
         ("sugestao", "ideia", "funcionalidade", "votar", "melhoria"),
-        "Em Suporte, Ideias, veja o que outras pessoas pediram, vote e envie a sua. As ideias passam por uma revisão e "
-        "aparecem sem o seu nome e sem o da clínica. Não inclua dados de pacientes.",
+        "Abra o Suporte no ícone de interrogação e entre em Ideias: veja o que outras pessoas pediram, vote e envie a "
+        "sua. As ideias passam por uma revisão e aparecem sem o seu nome e sem o da clínica. Não inclua dados de "
+        "pacientes.",
         (),
-        "/dashboard/suporte?aba=ideias",
+        "/suporte?aba=ideias",
     ),
 )
 

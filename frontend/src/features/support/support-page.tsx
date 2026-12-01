@@ -2,9 +2,12 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { usePathname, useSearchParams } from "next/navigation";
-import { LifeBuoy, Lightbulb, Mail, MessageCircle, Sparkles } from "lucide-react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { ArrowRight, LifeBuoy, Lightbulb, Mail, MessageCircle, Sparkles } from "lucide-react";
 
+import { LogoMark } from "@/components/brand/logo-mark";
+import { useAuth } from "@/contexts/auth";
+import { SectionSkeleton } from "@/features/settings/components/settings-ui";
 import { cn } from "@/lib/utils";
 
 import { HelpTab } from "./help-tab";
@@ -19,38 +22,76 @@ const TABS: Array<{ id: SupportTab; label: string; icon: typeof LifeBuoy }> = [
   { id: "ideias", label: "Ideias", icon: Lightbulb },
 ];
 
+const HEADINGS: Record<SupportTab, { title: string; text: string }> = {
+  ajuda: { title: "Como podemos ajudar?", text: "Busque o que precisa resolver ou escolha um tema." },
+  novidades: { title: "O que mudou no Elo", text: "Da mais recente para a mais antiga." },
+  ideias: { title: "Ideias e pedidos", text: "Peça o que falta e vote no que ajudaria você." },
+};
+
 export function SupportPage() {
+  const { isAuthenticated, isLoading } = useAuth();
+  const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
   const tab = resolveTab(params.get("aba"));
 
-  return (
-    <div className="mx-auto grid max-w-5xl grid-cols-[minmax(0,1fr)] gap-6 pb-10">
-      <header className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Suporte</h1>
-          <p className="mt-1.5 text-sm text-muted-foreground">Tire uma dúvida, veja o que mudou e peça o que falta.</p>
-        </div>
-        <nav aria-label="Seções do suporte" className="inline-flex gap-0.5 rounded-full border border-border bg-secondary/50 p-[3px]">
-          {TABS.map(({ id, label, icon: Icon }) => (
-            <Link
-              key={id}
-              href={id === "ajuda" ? pathname : `${pathname}?aba=${id}`}
-              scroll={false}
-              aria-current={tab === id ? "page" : undefined}
-              className={cn(
-                "inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[13px] transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                tab === id ? "bg-card font-medium text-foreground shadow-[0_1px_2px_rgba(0,0,0,0.12)]" : "text-muted-foreground hover:text-foreground",
-              )}
-            >
-              <Icon className="size-4" aria-hidden="true" /> {label}
-            </Link>
-          ))}
-        </nav>
-      </header>
+  // O proxy barra quem não tem sessão; aqui, quem tem uma que expirou.
+  React.useEffect(() => {
+    if (!isLoading && !isAuthenticated) router.replace("/login?next=/suporte");
+  }, [isAuthenticated, isLoading, router]);
 
-      {tab === "ajuda" ? <HelpTab /> : tab === "novidades" ? <NewsTab /> : <IdeasTab />}
-      <Contact />
+  if (isLoading || !isAuthenticated) {
+    return (
+      <div className="mx-auto max-w-5xl p-6">
+        <SectionSkeleton />
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen bg-background text-foreground">
+      <header className="sticky top-0 z-20 border-b border-border bg-background/85 backdrop-blur-md">
+        <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 md:px-6">
+          <Link href={pathname} className="flex items-center gap-2.5 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+            <span className="grid size-9 place-items-center rounded-[10px] bg-foreground text-background">
+              <LogoMark className="h-3.5 w-[22px]" />
+            </span>
+            <span className="text-[15px] font-semibold tracking-tight">
+              Elo <span className="font-normal text-muted-foreground">Suporte</span>
+            </span>
+          </Link>
+          <nav aria-label="Seções do suporte" className="order-last flex w-full gap-1 sm:order-none sm:ml-4 sm:w-auto">
+            {TABS.map(({ id, label, icon: Icon }) => (
+              <Link
+                key={id}
+                href={id === "ajuda" ? pathname : `${pathname}?aba=${id}`}
+                aria-current={tab === id ? "page" : undefined}
+                className={cn(
+                  "inline-flex flex-1 items-center justify-center gap-1.5 rounded-full px-3 py-2 text-[13px] transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:flex-none sm:px-3.5",
+                  tab === id ? "bg-secondary font-medium text-foreground" : "text-muted-foreground hover:text-foreground",
+                )}
+              >
+                <Icon className="size-4" aria-hidden="true" /> {label}
+              </Link>
+            ))}
+          </nav>
+          <Link
+            href="/dashboard"
+            className="ml-auto inline-flex items-center gap-1.5 rounded-lg text-[13px] text-muted-foreground transition hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            Voltar ao sistema <ArrowRight className="size-4" aria-hidden="true" />
+          </Link>
+        </div>
+      </header>
+      <main className="mx-auto grid max-w-5xl grid-cols-[minmax(0,1fr)] gap-6 px-4 py-8 md:px-6 md:py-10">
+        {/* Dentro de um artigo ou tema, o título é o dele. */}
+        <div className={cn(tab === "ajuda" && (params.get("artigo") || params.get("tema")) && "sr-only")}>
+          <h1 className="text-[clamp(26px,4vw,36px)] font-semibold leading-tight tracking-tight">{HEADINGS[tab].title}</h1>
+          <p className="mt-1.5 text-muted-foreground">{HEADINGS[tab].text}</p>
+        </div>
+        {tab === "ajuda" ? <HelpTab /> : tab === "novidades" ? <NewsTab /> : <IdeasTab />}
+        <Contact />
+      </main>
     </div>
   );
 }

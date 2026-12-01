@@ -58,7 +58,7 @@ def test_content_is_consistent():
     assert len(names) == len(set(names))
     assert {article.category for article in ARTICLES} == slugs
     for article in ARTICLES:
-        assert article.href.startswith("/dashboard"), article.slug
+        assert article.href.startswith(("/dashboard", "/suporte")), article.slug
         assert all(keyword == fold(keyword) for keyword in article.keywords), article.slug
         assert not has_personal_data(article.plain), article.slug
     assert len({item.slug for item in NEWS}) == len(NEWS)

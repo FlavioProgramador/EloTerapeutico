@@ -41,8 +41,9 @@ export function proxy(request: NextRequest) {
   const isCheckoutRoute =
     pathname.startsWith("/checkout") || pathname.startsWith("/billing");
   const isOnboardingRoute = pathname.startsWith("/onboarding");
+  const isSupportRoute = pathname === "/suporte" || pathname.startsWith("/suporte/");
   const isProtectedRoute =
-    isDashboardRoute || isCheckoutRoute || isOnboardingRoute;
+    isDashboardRoute || isCheckoutRoute || isOnboardingRoute || isSupportRoute;
 
   if (!hasSession && isProtectedRoute) {
     const loginUrl = new URL("/login", request.url);

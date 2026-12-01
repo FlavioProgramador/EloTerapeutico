@@ -10,7 +10,7 @@ export const metadata: Metadata = {
 
 export default function Page() {
   return (
-    <Suspense fallback={<Skeleton className="mx-auto h-[32rem] w-full max-w-5xl rounded-2xl" />}>
+    <Suspense fallback={<Skeleton className="mx-auto h-[32rem] w-full max-w-5xl" />}>
       <SupportPage />
     </Suspense>
   );
