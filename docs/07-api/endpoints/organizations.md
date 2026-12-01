@@ -12,7 +12,7 @@ Todas as rotas autenticadas aceitam `X-Organization-ID`. O header não concede a
 | POST | `/organizations/` | Cria organização e membership owner |
 | GET | `/organizations/{id}/` | Detalha organização permitida |
 | PATCH | `/organizations/{id}/` | Atualiza dados institucionais |
-| GET | `/organizations/context/` | Retorna organização/membership ativa (com `capabilities`, as permissões efetivas) e opções |
+| GET | `/organizations/context/` | Retorna organização/membership ativa (com `capabilities` e `scopes`, as permissões e o alcance efetivos) e opções |
 | POST | `/organizations/{id}/activate/` | Valida e ativa o contexto solicitado |
 
 ## Membros

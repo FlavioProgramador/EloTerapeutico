@@ -1,7 +1,6 @@
 import { Cake, Download, Search, SlidersHorizontal, TriangleAlert } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
-import type { User } from "@/contexts/auth";
 import { PatientFilterPanel } from "./patient-filter-panel";
 import type { PatientListFilters } from "./patient-list-config";
 
@@ -9,7 +8,7 @@ interface Props {
   search: string;
   filters: PatientListFilters;
   draftFilters: PatientListFilters;
-  userRole?: User["role"];
+  ownOnly?: boolean;
   filtersOpen: boolean;
   birthdaysOnly: boolean;
   /** Só para quem pode ver prontuário; `undefined` esconde o botão. */
@@ -96,7 +95,7 @@ export function PatientToolbarReference(props: Props) {
       {props.filtersOpen && (
         <PatientFilterPanel
           filters={props.draftFilters}
-          userRole={props.userRole}
+          ownOnly={props.ownOnly}
           onChange={props.onDraftFiltersChange}
           onApply={props.onApplyFilters}
           onClear={props.onClearFilters}

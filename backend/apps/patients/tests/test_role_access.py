@@ -95,3 +95,98 @@ def test_preferences_follow_the_patients_one_can_open(clinic):
     assert colleague.get(url).status_code == 404
     assert colleague.patch(url, {"allow_email": False}, format="json").status_code == 404
     assert colleague.get(f"{API}/communications/preferences/").json() == []
+
+
+# --- Quem gere o cadastro: o cargo na clínica, não o papel da conta --------------------
+
+
+@pytest.fixture
+def colleague(clinic):
+    """Outro terapeuta da clínica, com um paciente dele."""
+
+    user = make_user("colega.acesso")
+    client = client_as(clinic, Role.THERAPIST, user)
+    patient = Patient.objects.create(organization=clinic["organization"], therapist=user, full_name="Paciente do Colega")
+    return {"user": user, "client": client, "patient": patient}
+
+
+def edit(client, patient, **data):
+    return client.patch(f"{API}/patients/{patient.pk}/", data, format="json")
+
+
+@pytest.mark.parametrize("role", [Role.OWNER, Role.ADMIN])
+@pytest.mark.parametrize("sends_therapist", [True, False])
+def test_management_edits_the_patient_of_a_colleague_without_taking_it(clinic, colleague, role, sends_therapist):
+    client = client_as(clinic, role, clinic["owner"] if role == Role.OWNER else None)
+    extra = {"therapist": colleague["user"].pk} if sends_therapist else {}
+    response = edit(client, colleague["patient"], full_name="Nome Corrigido", **extra)
+    assert response.status_code == 200, response.content
+    colleague["patient"].refresh_from_db()
+    assert colleague["patient"].full_name == "Nome Corrigido"
+    assert colleague["patient"].therapist == colleague["user"]
+
+
+def test_therapist_edits_only_the_own_patients(clinic, colleague):
+    assert edit(colleague["client"], clinic["patient"], full_name="Invasão").status_code in {403, 404}
+    assert edit(colleague["client"], colleague["patient"], full_name="Meu Paciente").status_code == 200
+    response = edit(colleague["client"], colleague["patient"], therapist=clinic["owner"].pk)
+    assert response.status_code == 400
+    colleague["patient"].refresh_from_db()
+    assert colleague["patient"].therapist == colleague["user"]
+
+
+def test_management_moves_the_patient_only_inside_the_clinic(clinic, colleague):
+    owner = client_as(clinic, Role.OWNER, clinic["owner"])
+    assert edit(owner, clinic["patient"], therapist=colleague["user"].pk).status_code == 200
+    clinic["patient"].refresh_from_db()
+    assert clinic["patient"].therapist == colleague["user"]
+
+    stranger = make_user("fora.acesso")
+    desk = make_user("balcao.acesso")
+    client_as(clinic, Role.RECEPTIONIST, desk)
+    for target in (stranger, desk):  # de outra clínica e quem não atende
+        assert edit(owner, clinic["patient"], therapist=target.pk).status_code == 400
+    OrganizationMembership.objects.filter(user=colleague["user"]).update(status="revoked")
+    assert edit(owner, colleague["patient"], full_name="Segue editável").status_code == 200
+
+
+NEW = {"full_name": "Paciente Novo Fictício", "birth_date": "1990-01-01", "phone": "11900000000"}
+
+
+@pytest.mark.parametrize("role", [Role.OWNER, Role.ADMIN, Role.RECEPTIONIST])
+def test_new_patient_goes_to_the_chosen_professional_of_the_clinic(clinic, colleague, role):
+    client = client_as(clinic, role, clinic["owner"] if role == Role.OWNER else None)
+    response = client.post(f"{API}/patients/", {**NEW, "therapist": colleague["user"].pk}, format="json")
+    assert response.status_code == 201, response.content
+    assert Patient.objects.get(full_name=NEW["full_name"]).therapist == colleague["user"]
+    stranger = make_user("fora.novo")
+    response = client.post(f"{API}/patients/", {**NEW, "full_name": "Outro", "therapist": stranger.pk}, format="json")
+    assert response.status_code == 400
+    assert not Patient.objects.filter(full_name="Outro").exists()
+
+
+def test_professional_list_follows_the_role(clinic, colleague):
+    url = f"{API}/patients/professionals/"
+    both = {clinic["owner"].pk, colleague["user"].pk}
+    owner = client_as(clinic, Role.OWNER, clinic["owner"])
+    desk = client_as(clinic, Role.RECEPTIONIST)
+    for client in (owner, desk):
+        assert {item["id"] for item in client.get(url).json()} == both
+    assert {item["id"] for item in colleague["client"].get(url).json()} == {colleague["user"].pk}
+
+
+@pytest.mark.parametrize("role", list(Role))
+def test_reminder_is_changed_only_by_who_treats_the_patient(clinic, role):
+    client = client_as(clinic, role, clinic["owner"] if role == Role.OWNER else None)
+    response = client.patch(f"{API}/patients/{clinic['patient'].pk}/reminders/", {"enabled": False}, format="json")
+    assert (response.status_code == 200) is (role in {Role.OWNER, Role.ADMIN})
+    clinic["patient"].refresh_from_db()
+    assert clinic["patient"].reminders_enabled is not (role in {Role.OWNER, Role.ADMIN})
+
+
+@pytest.mark.parametrize("role", list(Role))
+def test_screen_receives_the_scopes_of_the_role(clinic, role):
+    client = client_as(clinic, role, clinic["owner"] if role == Role.OWNER else None)
+    data = client.post(f"{API}/organizations/{clinic['organization'].pk}/activate/", {}, format="json").json()
+    expected = "all" if role in {Role.OWNER, Role.ADMIN} else "own" if role == Role.THERAPIST else "none"
+    assert data["membership"]["scopes"]["patients.manage"] == expected

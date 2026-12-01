@@ -19,6 +19,8 @@ import { Badge, getPatientStatusVariant } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { SensitiveValue } from "@/components/ui/sensitive-value";
 import { useAuth } from "@/contexts/auth";
+import { useOrganization } from "@/contexts/organization";
+import { can, canManagePatient, canOpenRecord } from "@/features/organizations/capabilities";
 import { PatientFormDrawer } from "@/features/patients/components/patient-form-drawer";
 import { PatientRegistrationCard } from "@/features/patients/components/patient-registration-card";
 import {
@@ -68,6 +70,7 @@ export default function PatientDetailPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { user } = useAuth();
+  const { activeMembership } = useOrganization();
   const patientId = Number(params.id);
   const [editOpen, setEditOpen] = useState(false);
   const patientQuery = usePatient(patientId);
@@ -100,10 +103,8 @@ export default function PatientDetailPage() {
     );
   }
 
-  const canManage =
-    user?.role === "admin" ||
-    (user?.role === "therapist" && patient.therapist === user.id);
-  const canAccessRecords = canManage;
+  const canManage = canManagePatient(activeMembership, patient, user?.id);
+  const canAccessRecords = canOpenRecord(activeMembership, patient, user?.id);
   const address = addressLabel(patient.address);
   const createdAt = patient.created_at
     ? new Date(patient.created_at).toLocaleDateString("pt-BR")
@@ -165,16 +166,18 @@ export default function PatientDetailPage() {
               Ver prontuário
             </Button>
           )}
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={() =>
-              router.push(`/dashboard/agenda?patient=${patient.id}`)
-            }
-            leftIcon={<CalendarPlus className="h-4 w-4" />}
-          >
-            Agendar consulta
-          </Button>
+          {can(activeMembership, "scheduling.manage") && (
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() =>
+                router.push(`/dashboard/agenda?patient=${patient.id}`)
+              }
+              leftIcon={<CalendarPlus className="h-4 w-4" />}
+            >
+              Agendar consulta
+            </Button>
+          )}
           {canManage && (
             <Button
               size="sm"
@@ -185,7 +188,7 @@ export default function PatientDetailPage() {
               Editar cadastro
             </Button>
           )}
-          {canManage && (
+          {canManage && can(activeMembership, "patients.archive") && (
             <Button
               size="sm"
               variant="destructive"

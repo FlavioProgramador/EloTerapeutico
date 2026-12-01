@@ -24,7 +24,9 @@ from apps.communications.tests.test_system_notifications import (
     make_patient,
     make_user,
 )
+from apps.documents.models import DocumentTemplate, GeneratedDocument
 from apps.finances.models import FinancialTransaction
+from apps.forms.models import FormAnswer, FormField, FormSubmission, TherapeuticForm
 from apps.organizations.authentication import TenantSubscriptionJWTAuthentication
 from apps.organizations.models import OrganizationMembership
 from apps.organizations.services.tenant_context import resolve_request_organization
@@ -38,6 +40,7 @@ from apps.records.models import (
     TreatmentGoal,
 )
 from apps.scheduling.models import Appointment
+from apps.users.models import User
 
 pytestmark = pytest.mark.django_db
 
@@ -46,6 +49,9 @@ CONFIDENTIAL = "MARCA-CONFIDENCIAL"
 MONEY = "MARCA-FINANCEIRO"
 NAME = "MARCA-PACIENTE"
 PERSONAL = "MARCA-PESSOAL"
+ANSWER = "MARCA-RESPOSTA"
+ISSUED = "MARCA-EMITIDO"
+MARKS = (RECORD, CONFIDENTIAL, MONEY, NAME, ANSWER, ISSUED)
 Role = OrganizationMembership.Role
 # Ações de escrita disfarçadas de leitura ou que saem para serviços externos.
 SKIP = re.compile(r"oauth|public/|logout|schema|stream")
@@ -105,7 +111,55 @@ def clinic():
         description=MONEY,
     )
     ids = {item.pk for item in (patient, appointment, secret, evolution, anamnesis, goal, document, response, charge)}
-    return {"owner": owner, "organization": organization, "patient": patient, "ids": sorted(ids)}
+    template = DocumentTemplate.objects.create(
+        organization=organization,
+        owner=owner,
+        name="Modelo",
+        category="outro",
+        document_type="declaration",
+        content="CPF {{paciente.cpf}} nascimento {{paciente.data_nascimento}}",
+        created_by=owner,
+    )
+    issued = GeneratedDocument.objects.create(
+        organization=organization,
+        owner=owner,
+        professional=owner,
+        patient=patient,
+        template=template,
+        title=ISSUED,
+        document_type="declaration",
+        category="outro",
+        document_number="N1",
+        template_name_snapshot="Modelo",
+        professional_name_snapshot=owner.full_name,
+        rendered_content=ISSUED,
+    )
+    form = TherapeuticForm.objects.create(
+        organization=organization, owner=owner, name="Formulário", created_by=owner, updated_by=owner
+    )
+    field = FormField.objects.create(form=form, type="text", label="Pergunta", order=0)
+    submission = FormSubmission.objects.create(
+        organization=organization,
+        owner=owner,
+        professional=owner,
+        patient=patient,
+        form=form,
+        status="submitted",
+        submitted_at=start,
+        score_band=ANSWER,
+    )
+    FormAnswer.objects.create(submission=submission, field=field, value=ANSWER)
+    ids |= {form.pk, submission.pk}
+    uuids = [str(template.public_id), str(issued.public_id)]
+    return {
+        "owner": owner,
+        "organization": organization,
+        "patient": patient,
+        "ids": sorted(ids),
+        "uuids": uuids,
+        "template": template,
+        "form": form,
+    }
 
 
 def routes(patterns=None, prefix=""):
@@ -130,6 +184,8 @@ def addresses(clinic):
                 options.append([str(clinic["organization"].pk)])
             elif name == "patient_id":
                 options.append([str(clinic["patient"].pk)])
+            elif kind == "uuid" or name == "public_id":
+                options.append(clinic["uuids"])
             elif kind in {"int", ""}:
                 options.append([str(pk) for pk in clinic["ids"]])
             else:
@@ -187,14 +243,14 @@ def _clinic_context(monkeypatch):
 def test_scan_really_finds_the_marks(clinic):
     """Sem isto, uma varredura quebrada passaria em silêncio."""
 
-    found = leaks(client_for(clinic["owner"], clinic["organization"]), clinic, RECORD, CONFIDENTIAL, MONEY)
-    for mark in (RECORD, CONFIDENTIAL, MONEY):
+    found = leaks(client_for(clinic["owner"], clinic["organization"]), clinic, *MARKS)
+    for mark in (RECORD, CONFIDENTIAL, MONEY, ANSWER, ISSUED):
         assert sum(mark in item for item in found) >= 2, (mark, found)
 
 
 @pytest.mark.parametrize("role", [Role.RECEPTIONIST, Role.FINANCE, Role.VIEWER])
 def test_records_never_reach_administrative_roles(clinic, role):
-    assert leaks(member(clinic, role, "adm"), clinic, RECORD, CONFIDENTIAL, PERSONAL) == []
+    assert leaks(member(clinic, role, "adm"), clinic, RECORD, CONFIDENTIAL, PERSONAL, ANSWER, ISSUED) == []
 
 
 @pytest.mark.parametrize("role", [Role.RECEPTIONIST, Role.VIEWER])
@@ -203,7 +259,7 @@ def test_finances_only_for_who_can_see_them(clinic, role):
 
 
 def test_therapist_does_not_see_the_patients_of_others(clinic):
-    assert leaks(member(clinic, Role.THERAPIST, "outro"), clinic, RECORD, CONFIDENTIAL, MONEY, NAME) == []
+    assert leaks(member(clinic, Role.THERAPIST, "outro"), clinic, *MARKS) == []
 
 
 def test_confidential_is_only_for_the_author(clinic):
@@ -215,10 +271,40 @@ def test_other_clinics_see_nothing(clinic, role):
     stranger = make_user("fora.varredura@example.test", "Pessoa de fora")
     other = make_organization(stranger, "outra-varredura")
     OrganizationMembership.objects.filter(organization=other).update(role=role)
-    assert leaks(client_for(stranger, other), clinic, RECORD, CONFIDENTIAL, MONEY, NAME) == []
+    assert leaks(client_for(stranger, other), clinic, *MARKS) == []
 
 
 def test_revoked_member_sees_nothing(clinic):
     client = member(clinic, Role.ADMIN, "revogado")
     OrganizationMembership.objects.filter(user__email="revogado.varredura@example.test").update(status="revoked")
-    assert leaks(client, clinic, RECORD, CONFIDENTIAL, MONEY, NAME) == []
+    assert leaks(client, clinic, *MARKS) == []
+
+
+@pytest.mark.parametrize("role", [Role.RECEPTIONIST, Role.FINANCE, Role.VIEWER])
+def test_preview_never_fills_the_patient_for_administrative_roles(clinic, role):
+    """Prévia é POST, fora da varredura: com paciente, mostraria CPF e nascimento."""
+
+    client = member(clinic, role, "previa")
+    url = f"/api/v1/documents/templates/{clinic['template'].public_id}/preview/"
+    response = client.post(url, {"patient_id": clinic["patient"].pk}, format="json")
+    assert response.status_code == 403
+    assert "529.982" not in response.content.decode()
+    # O modelo em si, com dados de exemplo, continua aberto a quem vê documentos.
+    assert client.post(url, {}, format="json").status_code == (200 if role == Role.VIEWER else 403)
+
+
+def test_owner_of_the_template_sees_the_patient_in_the_preview(clinic):
+    client = client_for(clinic["owner"], clinic["organization"])
+    url = f"/api/v1/documents/templates/{clinic['template'].public_id}/preview/"
+    assert "529.982" in client.post(url, {"patient_id": clinic["patient"].pk}, format="json").content.decode()
+
+
+def test_owning_the_form_does_not_show_the_answers_of_a_colleague(clinic):
+    client = member(clinic, Role.THERAPIST, "dono-form")
+    therapist = User.objects.get(email="dono-form.varredura@example.test")
+    TherapeuticForm.objects.filter(pk=clinic["form"].pk).update(owner=therapist)
+    url = f"/api/v1/forms/{clinic['form'].pk}/submissions/"
+    assert client.get(url).json()["count"] == 0
+    assert client_for(clinic["owner"], clinic["organization"]).get(url).json()["count"] == 1
+    FormSubmission.objects.update(professional=therapist)
+    assert client.get(url).json()["count"] == 1

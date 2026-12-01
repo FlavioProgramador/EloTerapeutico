@@ -143,7 +143,7 @@ def test_matrix_uses_only_known_capabilities():
 
 
 def test_viewer_never_changes_anything():
-    assert all(item.endswith(".view") for item in ROLE_CAPABILITIES[Role.VIEWER])
+    assert all(item.endswith((".view", "_view")) for item in ROLE_CAPABILITIES[Role.VIEWER])
 
 
 @pytest.mark.parametrize("role", [Role.RECEPTIONIST, Role.FINANCE, Role.VIEWER])

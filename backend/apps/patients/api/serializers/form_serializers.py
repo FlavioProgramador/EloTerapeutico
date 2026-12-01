@@ -5,6 +5,9 @@ from pathlib import Path
 from rest_framework import serializers
 
 from apps.core.validators import validate_cpf as validate_cpf_value
+from apps.organizations.models import OrganizationMembership
+from apps.organizations.permissions import is_limited, practices, practicing_q
+from apps.organizations.services.tenant_context import ensure_request_organization
 from apps.patients.api.serializers.legacy_serializers import PatientCreateUpdateSerializer
 from apps.patients.api.serializers.patient_professionals import serialize_patient_professionals
 from apps.patients.models import Patient
@@ -125,12 +128,21 @@ class PatientFormSerializer(PatientCreateUpdateSerializer):
         therapist = attrs.get("therapist", current_therapist)
 
         if user and user.is_authenticated:
-            if user.is_therapist:
+            # Quem decide é o cargo na clínica; o papel da conta vale para qualquer uma.
+            organization, membership = ensure_request_organization(request=request, required=True)
+            if is_limited(membership, "patients"):
                 if therapist and therapist != user:
                     raise serializers.ValidationError({"therapist": "Não é permitido selecionar outro profissional."})
                 attrs["therapist"] = user
-            elif not therapist:
-                raise serializers.ValidationError({"therapist": "Selecione o terapeuta responsável."})
+            else:
+                if not therapist and practices(membership):
+                    therapist = attrs["therapist"] = user
+                if not therapist:
+                    raise serializers.ValidationError({"therapist": "Selecione o terapeuta responsável."})
+                if therapist != current_therapist and not organization.memberships.filter(
+                    practicing_q(), user=therapist, status=OrganizationMembership.Status.ACTIVE
+                ).exists():
+                    raise serializers.ValidationError({"therapist": "O profissional não pertence à clínica."})
 
         birth_date = attrs.get(
             "birth_date",

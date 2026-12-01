@@ -4,6 +4,9 @@ import * as React from "react";
 import { DoorOpen, HeartHandshake, Stethoscope, Tags, Truck, Video } from "lucide-react";
 import { toast } from "sonner";
 
+import { useOrganization } from "@/contexts/organization";
+import { canManageSection } from "@/features/organizations/capabilities";
+
 import { Button } from "@/components/ui/button";
 import { BareCurrencyInput } from "@/components/ui/currency-input";
 import { SwitchRow } from "@/components/ui/form-kit";
@@ -24,7 +27,6 @@ import {
   type ServiceType,
   type Supplier,
 } from "../catalogs";
-import { useClinic } from "../clinic";
 import { BankFields, validateBank } from "../components/bank-fields";
 import { CatalogList, ColorPicker, EditorActions } from "../components/catalog-list";
 import { Field, SectionError, SectionSkeleton, useFormState } from "../components/settings-ui";
@@ -70,7 +72,7 @@ const nameError = (name: string): FieldErrors => (name.trim() ? {} : { name: "In
 /* ── Tipos de atendimento ─────────────────────────────────────────────────── */
 
 export function ServiceTypesSection() {
-  const clinic = useClinic();
+  const { activeMembership } = useOrganization();
   const query = useCatalog("serviceTypes");
   const { save, remove } = useCatalogMutations("serviceTypes");
   return (
@@ -82,7 +84,7 @@ export function ServiceTypesSection() {
       emptyTitle="Nenhum tipo ativo"
       emptyDescription="Cadastre os atendimentos que a clínica oferece."
       query={query}
-      canManage={clinic.data?.can_manage ?? false}
+      canManage={canManageSection(activeMembership, "service_types")}
       leading={() => (
         <Badge>
           <Stethoscope className="size-[18px]" />
@@ -142,7 +144,7 @@ function ServiceTypeEditor({ item, onClose }: { item?: ServiceType; onClose: () 
 /* ── Convênios ────────────────────────────────────────────────────────────── */
 
 export function InsurancesSection() {
-  const clinic = useClinic();
+  const { activeMembership } = useOrganization();
   const query = useCatalog("insurances");
   const { save, remove } = useCatalogMutations("insurances");
   return (
@@ -154,7 +156,7 @@ export function InsurancesSection() {
       emptyTitle="Nenhum convênio ativo"
       emptyDescription="Adicione um convênio para usar nos pacientes."
       query={query}
-      canManage={clinic.data?.can_manage ?? false}
+      canManage={canManageSection(activeMembership, "insurances")}
       leading={() => (
         <Badge>
           <HeartHandshake className="size-[18px]" />
@@ -223,7 +225,7 @@ function InsuranceEditor({ item, onClose }: { item?: HealthInsurance; onClose: (
 /* ── Salas ────────────────────────────────────────────────────────────────── */
 
 export function RoomsSection() {
-  const clinic = useClinic();
+  const { activeMembership } = useOrganization();
   const query = useCatalog("rooms");
   const { save, remove } = useCatalogMutations("rooms");
   return (
@@ -235,7 +237,7 @@ export function RoomsSection() {
       emptyTitle="Nenhuma sala cadastrada"
       emptyDescription="Cadastre as salas para evitar duas sessões no mesmo lugar."
       query={query}
-      canManage={clinic.data?.can_manage ?? false}
+      canManage={canManageSection(activeMembership, "rooms")}
       leading={(item) => <Swatch color={item.color}>{item.is_virtual ? <Video className="size-[18px]" /> : <DoorOpen className="size-[18px]" />}</Swatch>}
       details={(item) =>
         [item.is_virtual ? "Virtual" : null, item.therapist ? `Só ${item.therapist_name}` : "Toda a equipe", item.location || null]
@@ -293,7 +295,7 @@ function RoomEditor({ item, onClose }: { item?: ClinicRoom; onClose: () => void 
 /* ── Categorias de despesa ────────────────────────────────────────────────── */
 
 export function ExpenseCategoriesSection() {
-  const clinic = useClinic();
+  const { activeMembership } = useOrganization();
   const query = useCatalog("categories");
   const { save, remove } = useCatalogMutations("categories");
   return (
@@ -305,7 +307,7 @@ export function ExpenseCategoriesSection() {
       emptyTitle="Nenhuma categoria ativa"
       emptyDescription="Crie categorias para separar as despesas."
       query={query}
-      canManage={clinic.data?.can_manage_bank ?? false}
+      canManage={canManageSection(activeMembership, "expense_categories")}
       leading={(item) => (
         <Swatch color={item.color}>
           <Tags className="size-[18px]" />
@@ -351,7 +353,7 @@ function CategoryEditor({ item, onClose }: { item?: ExpenseCategory; onClose: ()
 /* ── Fornecedores ─────────────────────────────────────────────────────────── */
 
 export function SuppliersSection() {
-  const clinic = useClinic();
+  const { activeMembership } = useOrganization();
   const query = useCatalog("suppliers");
   const { save, remove } = useCatalogMutations("suppliers");
   return (
@@ -363,7 +365,7 @@ export function SuppliersSection() {
       emptyTitle="Nenhum fornecedor"
       emptyDescription="Cadastre quem você paga com frequência e escolha na hora de lançar a despesa."
       query={query}
-      canManage={clinic.data?.can_manage_bank ?? false}
+      canManage={canManageSection(activeMembership, "suppliers")}
       leading={() => (
         <Badge>
           <Truck className="size-[18px]" />
@@ -380,6 +382,8 @@ export function SuppliersSection() {
 }
 
 function SupplierEditor({ item, onClose }: { item?: Supplier; onClose: () => void }) {
+  const { activeMembership } = useOrganization();
+  const withBank = canManageSection(activeMembership, "bank");
   const categories = useCatalog("categories");
   const { save } = useCatalogMutations("suppliers");
   // Fornecedor novo: depois de salvar os dados, a janela segue para o banco.
@@ -397,7 +401,7 @@ function SupplierEditor({ item, onClose }: { item?: Supplier; onClose: () => voi
   });
   const set = (key: keyof typeof form, value: string) => setForm((current) => ({ ...current, [key]: value }));
   const { errors, run } = useEditorSave(() => {
-    if (item) onClose();
+    if (item || !withBank) onClose();
   }, "Fornecedor salvo.");
 
   function submit(event: React.FormEvent) {
@@ -411,7 +415,7 @@ function SupplierEditor({ item, onClose }: { item?: Supplier; onClose: () => voi
         id: supplier?.id,
         data: { ...form, name: form.name.trim(), category: form.category ? Number(form.category) : null },
       });
-      if (!item) {
+      if (!item && withBank) {
         setCreated(saved);
         setTab("banco");
       }
@@ -420,7 +424,7 @@ function SupplierEditor({ item, onClose }: { item?: Supplier; onClose: () => voi
 
   return (
     <Modal isOpen onClose={onClose} title={item ? "Editar fornecedor" : "Novo fornecedor"} className="max-w-2xl">
-      {supplier ? (
+      {supplier && withBank ? (
         <div role="tablist" aria-label="Fornecedor" className="mb-5 inline-flex rounded-full border border-border p-1">
           {(["dados", "banco"] as const).map((id) => (
             <button

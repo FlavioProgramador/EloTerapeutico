@@ -7,6 +7,8 @@ from rest_framework.exceptions import PermissionDenied
 
 from apps.organizations.models import OrganizationMembership
 
+from .sections import SECTION_CAPABILITIES, section_capabilities_of
+
 CAPABILITIES = {
     "organization.view",
     "organization.update",
@@ -31,16 +33,19 @@ CAPABILITIES = {
     "finances.manage",
     "documents.view",
     "documents.manage",
+    # Modelo é material da clínica; documento emitido e resposta são do paciente.
+    "documents.view_issued",
     "forms.view",
     "forms.manage",
+    "forms.view_answers",
     "communications.view",
     "communications.manage",
     "reports.view",
     "reports.export",
     "assistant.use",
-}
+} | SECTION_CAPABILITIES
 
-ROLE_CAPABILITIES: dict[str, frozenset[str]] = {
+_AREA_CAPABILITIES: dict[str, frozenset[str]] = {
     OrganizationMembership.Role.OWNER: frozenset(CAPABILITIES),
     OrganizationMembership.Role.ADMIN: frozenset(
         CAPABILITIES
@@ -66,8 +71,10 @@ ROLE_CAPABILITIES: dict[str, frozenset[str]] = {
             "finances.manage",
             "documents.view",
             "documents.manage",
+            "documents.view_issued",
             "forms.view",
             "forms.manage",
+            "forms.view_answers",
             "communications.view",
             "communications.manage",
             "reports.view",
@@ -107,6 +114,11 @@ ROLE_CAPABILITIES: dict[str, frozenset[str]] = {
             "reports.view",
         }
     ),
+}
+
+ROLE_CAPABILITIES: dict[str, frozenset[str]] = {
+    role: granted | section_capabilities_of(role)
+    for role, granted in _AREA_CAPABILITIES.items()
 }
 
 

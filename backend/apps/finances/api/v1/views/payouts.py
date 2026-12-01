@@ -175,8 +175,21 @@ class PayoutReopenView(PayoutView):
         return self.detail_response(pk)
 
 
+class PayoutRulesPermission(BasePermission):
+    message = "Seu papel não permite acessar as regras de repasse."
+
+    def has_permission(self, request, view) -> bool:
+        if not request.user or not request.user.is_authenticated:
+            return False
+        _, membership = ensure_request_organization(request=request, required=True)
+        action = "view" if request.method in {"GET", "HEAD", "OPTIONS"} else "manage"
+        return has_capability(membership, f"settings.payout_{action}")
+
+
 class PayoutRulesBase(PayoutView):
     """Regras revelam quanto cada colega recebe: o terapeuta da equipe não lê."""
+
+    permission_classes = [PayoutRulesPermission]
 
     def initial(self, request, *args, **kwargs):
         super().initial(request, *args, **kwargs)
@@ -211,7 +224,7 @@ class PayoutRulesView(PayoutRulesBase):
         rules = selectors.rules_for(organization)
         return Response(
             {
-                "can_manage": can_manage_bank(membership),
+                "can_manage": has_capability(membership, "settings.payout_manage"),
                 "rules": PayoutRuleSerializer(rules, many=True, context={"request": request}).data,
                 "professionals": [
                     {"id": user.pk, "name": user.full_name} for user in selectors.professionals(organization)

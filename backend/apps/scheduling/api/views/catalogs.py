@@ -61,6 +61,7 @@ class ServiceTypeViewSet(CatalogViewSet):
     queryset = ServiceType.objects.all()
     serializer_class = ServiceTypeSerializer
     view_capabilities = ("scheduling.view", "finances.view")
+    manage_capability = "settings.service_types_manage"
 
 
 @extend_schema(tags=["scheduling"])
@@ -68,6 +69,7 @@ class HealthInsuranceViewSet(CatalogViewSet):
     queryset = HealthInsurance.objects.prefetch_related("prices")
     serializer_class = HealthInsuranceSerializer
     view_capabilities = ("scheduling.view", "patients.view", "finances.view")
+    manage_capability = "settings.insurances_manage"
 
     def is_in_use(self, instance) -> bool:
         return insurance_in_use(instance)

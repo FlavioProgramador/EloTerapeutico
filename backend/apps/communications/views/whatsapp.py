@@ -42,14 +42,14 @@ class WhatsAppSettingsView(APIView):
         data = service.overview(organization=request.organization, user=request.user)
         for item in data["messages"]:
             item["variables"] = service.allowed_variables(service.MESSAGES[item["key"]])
-        data["can_manage"] = has_capability(request.organization_membership, "organization.manage_settings")
+        data["can_manage"] = has_capability(request.organization_membership, "settings.whatsapp_manage")
         return Response(data)
 
     def get(self, request):
         return self.respond(request)
 
     def patch(self, request):
-        require_capability(request.organization_membership, "organization.manage_settings")
+        require_capability(request.organization_membership, "settings.whatsapp_manage")
         # ``partial``: um booleano ausente não pode virar False.
         serializer = WhatsAppUpdateSerializer(data=request.data, partial=True)
         serializer.is_valid(raise_exception=True)

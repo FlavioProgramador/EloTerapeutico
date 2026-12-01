@@ -6,6 +6,8 @@ import { useEffect, useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
 
 import { useAuth } from "@/contexts/auth";
+import { useOrganization } from "@/contexts/organization";
+import { can } from "@/features/organizations/capabilities";
 import { EMPTY_PATIENT_FORM } from "../components/patient-form-defaults";
 import { recordToPatientForm } from "../components/patient-form-hydration";
 import {
@@ -23,6 +25,9 @@ export function usePatientFormState(
 ) {
   const confirm = useConfirm();
   const { user } = useAuth();
+  const { activeMembership } = useOrganization();
+  // Quem atende já vem como responsável; quem gere a clínica pode trocar.
+  const practices = can(activeMembership, "records.create");
   const patientQuery = usePatient(open ? patientId : undefined);
   const professionalsQuery = usePatientProfessionals();
   const [preview, setPreview] = useState<string | null>(null);
@@ -53,10 +58,10 @@ export function usePatientFormState(
     } else if (!patientId) {
       form.reset({
         ...EMPTY_PATIENT_FORM,
-        therapist: user?.role === "therapist" ? String(user.id) : "",
+        therapist: user && practices ? String(user.id) : "",
       });
     }
-  }, [form, open, patientId, patientQuery.data, user]);
+  }, [practices, form, open, patientId, patientQuery.data, user]);
 
   useEffect(() => {
     return () => {

@@ -1,6 +1,8 @@
 "use client";
 
 import { InsuranceOptions } from "./insurance-options";
+import { useOrganization } from "@/contexts/organization";
+import { isOwnOnly } from "@/features/organizations/capabilities";
 import { useState, useMemo, useId } from "react";
 import { usePatientFormState } from "../hooks/use-patient-form-state";
 import { usePatientFormSubmit } from "../hooks/use-patient-form-submit";
@@ -149,6 +151,8 @@ export function PatientFormDrawer(props: Props) {
   const watchNotes = watch("notes") || "";
   const watchPayerType = watch("payer_type");
   const watchTherapist = watch("therapist");
+  const { activeMembership } = useOrganization();
+  const ownOnly = isOwnOnly(activeMembership, "patients");
 
   const today = useMemo(() => new Date().toISOString().split("T")[0], []);
 
@@ -161,9 +165,9 @@ export function PatientFormDrawer(props: Props) {
 
   const therapistName = useMemo(() => {
     if (selectedProfessional) return selectedProfessional.full_name;
-    if (state.user?.role === "therapist") return state.user.full_name;
+    if (ownOnly && state.user) return state.user.full_name;
     return "";
-  }, [selectedProfessional, state.user]);
+  }, [ownOnly, selectedProfessional, state.user]);
 
   const close = () => {
     if (!submit.pending) state.close();
@@ -502,7 +506,7 @@ export function PatientFormDrawer(props: Props) {
               <span className="text-xs font-semibold text-foreground/80">
                 Profissionais Responsáveis
               </span>
-              {watchTherapist || state.user?.role === "therapist" ? (
+              {watchTherapist || ownOnly ? (
                 <div className="flex items-center justify-between rounded-lg border border-border/80 bg-secondary/15 p-3">
                   <div className="flex items-center gap-3">
                     <div className="grid h-8 w-8 place-items-center rounded-full bg-primary/10 text-xs font-bold text-primary">
@@ -519,7 +523,7 @@ export function PatientFormDrawer(props: Props) {
                       </div>
                     </div>
                   </div>
-                  {state.user?.role !== "therapist" && (
+                  {!ownOnly && (
                     <button
                       type="button"
                       onClick={() => {

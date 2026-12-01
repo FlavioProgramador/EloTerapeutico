@@ -346,7 +346,7 @@ class InvitationAcceptView(APIView):
 class OrganizationSettingsView(APIView):
     def get(self, request, organization_id):
         organization, membership = _get_context(request, organization_id)
-        require_capability(membership, "organization.manage_settings")
+        require_capability(membership, "settings.attendance_manage")
         context = get_onboarding_context(
             organization=organization,
             user=request.user,
@@ -355,7 +355,7 @@ class OrganizationSettingsView(APIView):
 
     def patch(self, request, organization_id):
         organization, membership = _get_context(request, organization_id)
-        require_capability(membership, "organization.manage_settings")
+        require_capability(membership, "settings.attendance_manage")
         serializer = OrganizationSettingsSerializer(data=request.data, partial=True)
         serializer.is_valid(raise_exception=True)
         result = update_onboarding(

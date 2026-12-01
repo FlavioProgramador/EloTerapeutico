@@ -371,7 +371,7 @@ def overview_report(user, params, *, organization, membership) -> dict[str, Any]
 
     can_schedule = has_capability(membership, "scheduling.view")
     can_finance = has_capability(membership, "finances.view")
-    can_forms = has_capability(membership, "forms.view")
+    can_forms = has_capability(membership, "forms.view_answers")
 
     context = {"user": user, "organization": organization, "membership": membership}
     return {

@@ -2,6 +2,7 @@
 """Serializers de pré-visualização de templates."""
 
 from rest_framework import serializers
+from rest_framework.exceptions import PermissionDenied
 
 from apps.documents.models import DocumentTemplate
 from apps.documents.selectors import get_accessible_patient
@@ -10,6 +11,7 @@ from apps.documents.services.placeholders import (
     render_safe_markdown,
     sample_document_context,
 )
+from apps.organizations.permissions import has_capability
 
 
 class TemplatePreviewRequestSerializer(serializers.Serializer):
@@ -20,9 +22,12 @@ class TemplatePreviewRequestSerializer(serializers.Serializer):
         request = self.context["request"]
         patient_id = self.validated_data.get("patient_id")
         from apps.organizations.services.tenant_context import ensure_request_organization
-        organization, _ = ensure_request_organization(request=request, required=False)
+        organization, membership = ensure_request_organization(request=request, required=False)
         if not patient_id:
             return sample_document_context(organization)
+        # Preencher com um paciente mostra CPF e nascimento: é o documento dele, não o modelo.
+        if not has_capability(membership, "documents.view_issued"):
+            raise PermissionDenied("Seu papel não permite ver documentos de pacientes.")
         patient = get_accessible_patient(
             owner=request.user,
             patient_id=patient_id,

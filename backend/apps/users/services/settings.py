@@ -79,7 +79,7 @@ def can_manage_organization(request) -> bool:
 
 def can_manage_organization_settings(request) -> bool:
     membership = _active_membership(request)
-    return membership is not None and has_capability(membership, "organization.manage_settings")
+    return membership is not None and has_capability(membership, "settings.attendance_manage")
 
 
 def require_finance_permission(request) -> None:

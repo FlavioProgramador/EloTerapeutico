@@ -26,14 +26,14 @@ from apps.users.api.settings_views import _image_response, _upload_from
 
 
 class BookingPagePermission(BasePermission):
-    """Ver exige a agenda; alterar, a gestão da organização."""
+    """Seção Agendamento online das Configurações."""
 
     def has_permission(self, request, view) -> bool:
         if not request.user or not request.user.is_authenticated:
             return False
         _, membership = ensure_request_organization(request=request, required=True)
         read_only = request.method in {"GET", "HEAD", "OPTIONS"}
-        return has_capability(membership, "scheduling.view" if read_only else "organization.manage_settings")
+        return has_capability(membership, "settings.online_booking_view" if read_only else "settings.online_booking_manage")
 
 
 class BookingPageSerializer(serializers.ModelSerializer):
@@ -97,7 +97,7 @@ class BookingPageBase(APIView):
                 "image_version": version,
                 "otp_ready": otp_ready(organization),
                 "professionals": service.professionals(organization),
-                "can_manage": has_capability(request.organization_membership, "organization.manage_settings"),
+                "can_manage": has_capability(request.organization_membership, "settings.online_booking_manage"),
             }
         )
 

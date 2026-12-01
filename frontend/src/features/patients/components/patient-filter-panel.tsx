@@ -1,7 +1,6 @@
 import { X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
-import type { User } from "@/contexts/auth";
 import {
   PATIENT_FILTER_SELECTS,
   type PatientListFilters,
@@ -11,7 +10,7 @@ import { cn } from "@/lib/utils";
 
 interface Props {
   filters: PatientListFilters;
-  userRole?: User["role"];
+  ownOnly?: boolean;
   onChange: (filters: PatientListFilters) => void;
   onApply: () => void;
   onClear: () => void;
@@ -29,7 +28,7 @@ const INPUTS = [
 
 export function PatientFilterPanel({
   filters,
-  userRole,
+  ownOnly,
   onChange,
   onApply,
   onClear,
@@ -87,7 +86,7 @@ export function PatientFilterPanel({
           </label>
         ))}
 
-        {userRole !== "therapist" && (
+        {!ownOnly && (
           <label className="space-y-1 text-xs font-semibold text-muted-foreground">
             Profissional (ID)
             <input

@@ -30,9 +30,12 @@ import {
   type LucideIcon,
 } from "lucide-react";
 
+import { useOrganization } from "@/contexts/organization";
+import { can, isOwner, type Capability } from "@/features/organizations/capabilities";
 import { fieldSelectClass } from "@/lib/form-styles";
 import { cn } from "@/lib/utils";
 
+import { ReadOnlyNotice, SectionSkeleton } from "./components/settings-ui";
 import { UnsavedChangesProvider, useUnsavedChanges } from "./components/unsaved-changes";
 import { ClosureSection, SubscriptionSection } from "./sections/account-sections";
 import { AgendaSection } from "./sections/agenda-section";
@@ -89,6 +92,9 @@ interface SectionDef {
   icon: LucideIcon;
   /** Termos extras para a busca do menu. */
   keywords?: string;
+  /** Permissão para abrir. Sem ela, a seção é da própria pessoa. */
+  needs?: Capability;
+  ownerOnly?: boolean;
   render: () => React.ReactNode;
 }
 
@@ -105,37 +111,37 @@ const GROUPS: Array<{ title: string; sections: SectionDef[] }> = [
   {
     title: "Clínica",
     sections: [
-      { id: "clinica", label: "Clínica", description: "Dados, fiscal, horários, banco e registro profissional.", icon: Building2, keywords: "nome cnpj cpf endereço logo telefone pix banco conta crp conselho regime cnae funcionamento", render: () => <ClinicSection /> },
-      { id: "agenda", label: "Agenda", description: "Intervalo, início e fim da grade, fuso e conflitos.", icon: CalendarClock, keywords: "horário intervalo fuso conflito sobreposição", render: () => <AgendaSection /> },
-      { id: "feriados", label: "Feriados", description: "Dias em que a clínica fecha ou pede atenção ao agendar.", icon: CalendarOff, keywords: "folga recesso nacional", render: () => <HolidaysSection /> },
-      { id: "atendimento", label: "Atendimento e cobrança", description: "Valor padrão, modalidade e políticas de falta e cancelamento.", icon: HandCoins, render: () => <AttendanceSection /> },
-      { id: "documentos", label: "Documentos", description: "Logo, cores, cabeçalho e rodapé dos PDFs.", icon: FileText, keywords: "identidade visual logo papel timbrado cabeçalho rodapé cor fonte recibo", render: () => <DocumentsSection /> },
-      { id: "equipe", label: "Equipe", description: "Convites, papéis e acesso de cada pessoa.", icon: Users, render: () => <TeamSection /> },
+      { id: "clinica", needs: "settings.clinic_view", label: "Clínica", description: "Dados, fiscal, horários, banco e registro profissional.", icon: Building2, keywords: "nome cnpj cpf endereço logo telefone pix banco conta crp conselho regime cnae funcionamento", render: () => <ClinicSection /> },
+      { id: "agenda", needs: "settings.schedule_view", label: "Agenda", description: "Intervalo, início e fim da grade, fuso e conflitos.", icon: CalendarClock, keywords: "horário intervalo fuso conflito sobreposição", render: () => <AgendaSection /> },
+      { id: "feriados", needs: "settings.holidays_view", label: "Feriados", description: "Dias em que a clínica fecha ou pede atenção ao agendar.", icon: CalendarOff, keywords: "folga recesso nacional", render: () => <HolidaysSection /> },
+      { id: "atendimento", needs: "settings.attendance_view", label: "Atendimento e cobrança", description: "Valor padrão, modalidade e políticas de falta e cancelamento.", icon: HandCoins, render: () => <AttendanceSection /> },
+      { id: "documentos", needs: "settings.documents_view", label: "Documentos", description: "Logo, cores, cabeçalho e rodapé dos PDFs.", icon: FileText, keywords: "identidade visual logo papel timbrado cabeçalho rodapé cor fonte recibo", render: () => <DocumentsSection /> },
+      { id: "equipe", needs: "organization.manage_members", label: "Equipe", description: "Convites, papéis e acesso de cada pessoa.", icon: Users, render: () => <TeamSection /> },
     ],
   },
   {
     title: "Atendimento",
     sections: [
-      { id: "tipos", label: "Tipos de atendimento", description: "Duração e valor que já vêm ao agendar.", icon: Stethoscope, keywords: "avaliação retorno psicoterapia duração valor", render: () => <ServiceTypesSection /> },
-      { id: "convenios", label: "Convênios", description: "Planos aceitos e quanto cada um paga.", icon: HeartHandshake, keywords: "plano saúde unimed valor", render: () => <InsurancesSection /> },
-      { id: "salas", label: "Salas", description: "Salas físicas e virtuais, com cor na agenda.", icon: DoorOpen, keywords: "consultório virtual cor", render: () => <RoomsSection /> },
+      { id: "tipos", needs: "settings.service_types_view", label: "Tipos de atendimento", description: "Duração e valor que já vêm ao agendar.", icon: Stethoscope, keywords: "avaliação retorno psicoterapia duração valor", render: () => <ServiceTypesSection /> },
+      { id: "convenios", needs: "settings.insurances_view", label: "Convênios", description: "Planos aceitos e quanto cada um paga.", icon: HeartHandshake, keywords: "plano saúde unimed valor", render: () => <InsurancesSection /> },
+      { id: "salas", needs: "settings.rooms_view", label: "Salas", description: "Salas físicas e virtuais, com cor na agenda.", icon: DoorOpen, keywords: "consultório virtual cor", render: () => <RoomsSection /> },
     ],
   },
   {
     title: "Financeiro",
     sections: [
-      { id: "categorias", label: "Categorias de despesa", description: "Como as despesas são agrupadas.", icon: Tags, keywords: "água luz aluguel imposto", render: () => <ExpenseCategoriesSection /> },
-      { id: "fornecedores", label: "Fornecedores", description: "Quem a clínica paga, com dados bancários.", icon: Truck, keywords: "pix banco pagar", render: () => <SuppliersSection /> },
-      { id: "repasse", label: "Repasse", description: "Quanto cada profissional recebe por sessão.", icon: Percent, keywords: "comissão porcentagem percentual profissional fechamento", render: () => <PayoutSection /> },
-      { id: "nota-fiscal", label: "Nota fiscal", description: "Dados da empresa e do serviço, e o que falta para emitir.", icon: ReceiptText, keywords: "nfs-e nfse imposto iss prefeitura cnpj ibge", render: () => <InvoiceSection /> },
+      { id: "categorias", needs: "settings.expense_categories_view", label: "Categorias de despesa", description: "Como as despesas são agrupadas.", icon: Tags, keywords: "água luz aluguel imposto", render: () => <ExpenseCategoriesSection /> },
+      { id: "fornecedores", needs: "settings.suppliers_view", label: "Fornecedores", description: "Quem a clínica paga, com dados bancários.", icon: Truck, keywords: "pix banco pagar", render: () => <SuppliersSection /> },
+      { id: "repasse", needs: "settings.payout_view", label: "Repasse", description: "Quanto cada profissional recebe por sessão.", icon: Percent, keywords: "comissão porcentagem percentual profissional fechamento", render: () => <PayoutSection /> },
+      { id: "nota-fiscal", needs: "settings.invoice_view", label: "Nota fiscal", description: "Dados da empresa e do serviço, e o que falta para emitir.", icon: ReceiptText, keywords: "nfs-e nfse imposto iss prefeitura cnpj ibge", render: () => <InvoiceSection /> },
       { id: "receita-saude", label: "Receita Saúde", description: "Recibos de pessoa física pelo Carnê-Leão.", icon: HeartPulse, keywords: "carnê-leão carne leao recibo cpf imposto renda", render: () => <ReceitaSaudeSection /> },
     ],
   },
   {
     title: "Comunicação",
     sections: [
-      { id: "whatsapp", label: "WhatsApp", description: "Lembretes, aniversário, cobrança e avisos.", icon: MessageCircle, keywords: "mensagem lembrete aniversário cobrança cancelamento meta api", render: () => <WhatsAppSection /> },
-      { id: "agendamento", label: "Agendamento online", description: "Página pública, regras, marca e política.", icon: Globe, keywords: "link público slug endereço cpf código banner cor política", render: () => <BookingSection /> },
+      { id: "whatsapp", needs: "settings.whatsapp_view", label: "WhatsApp", description: "Lembretes, aniversário, cobrança e avisos.", icon: MessageCircle, keywords: "mensagem lembrete aniversário cobrança cancelamento meta api", render: () => <WhatsAppSection /> },
+      { id: "agendamento", needs: "settings.online_booking_view", label: "Agendamento online", description: "Página pública, regras, marca e política.", icon: Globe, keywords: "link público slug endereço cpf código banner cor política", render: () => <BookingSection /> },
     ],
   },
   {
@@ -143,7 +149,7 @@ const GROUPS: Array<{ title: string; sections: SectionDef[] }> = [
     sections: [
       { id: "assinatura", label: "Assinatura", description: "Plano, renovação e faturas do Elo.", icon: CreditCard, keywords: "plano mensalidade fatura pagamento cancelar", render: () => <SubscriptionSection /> },
       { id: "mais", label: "Outras configurações", description: "Agenda, notificações e comunicações.", icon: LayoutGrid, render: () => <ShortcutsSection /> },
-      { id: "encerrar", label: "Encerrar conta", description: "Leve seus dados e peça o encerramento da clínica.", icon: DoorClosed, keywords: "excluir apagar cancelar conta sair exportar", render: () => <ClosureSection /> },
+      { id: "encerrar", ownerOnly: true, label: "Encerrar conta", description: "Leve seus dados e peça o encerramento da clínica.", icon: DoorClosed, keywords: "excluir apagar cancelar conta sair exportar", render: () => <ClosureSection /> },
     ],
   },
 ];
@@ -195,7 +201,14 @@ function SettingsShell() {
   const current = ALL_SECTIONS.find((section) => section.id === active) ?? ALL_SECTIONS[0];
   const [search, setSearch] = React.useState("");
   const term = normalize(search);
-  const groups = GROUPS.map((group) => ({
+  const { activeMembership, isLoading } = useOrganization();
+  const allowed = (section: SectionDef) =>
+    (!section.needs || can(activeMembership, section.needs)) &&
+    (!section.ownerOnly || isOwner(activeMembership));
+  const available = GROUPS.map((group) => ({ ...group, sections: group.sections.filter(allowed) })).filter(
+    (group) => group.sections.length,
+  );
+  const groups = available.map((group) => ({
     ...group,
     sections: group.sections.filter((section) =>
       normalize(`${section.label} ${section.description} ${section.keywords ?? ""}`).includes(term),
@@ -227,7 +240,8 @@ function SettingsShell() {
               onChange={(event) => void go(event.target.value as SettingsSectionId)}
               className={fieldSelectClass}
             >
-              {GROUPS.map((group) => (
+              {allowed(current) ? null : <option value={active}>{current.label}</option>}
+              {available.map((group) => (
                 <optgroup key={group.title} label={group.title}>
                   {group.sections.map((section) => (
                     <option key={section.id} value={section.id}>
@@ -289,7 +303,13 @@ function SettingsShell() {
             </h2>
             <p className="text-sm text-muted-foreground">{current.description}</p>
           </div>
-          <React.Fragment key={current.id}>{current.render()}</React.Fragment>
+          {(current.needs || current.ownerOnly) && isLoading ? (
+            <SectionSkeleton />
+          ) : allowed(current) ? (
+            <React.Fragment key={current.id}>{current.render()}</React.Fragment>
+          ) : (
+            <ReadOnlyNotice>Seu papel nesta clínica não dá acesso a esta seção. Peça ao proprietário, se precisar dela.</ReadOnlyNotice>
+          )}
         </section>
       </div>
     </div>

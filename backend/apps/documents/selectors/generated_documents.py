@@ -6,7 +6,7 @@ from django.db.models import QuerySet
 
 from apps.documents.models import GeneratedDocument
 from apps.organizations.models import OrganizationMembership
-from apps.organizations.permissions import ALL, OWN, scope_for
+from apps.organizations.permissions import ALL, OWN, has_capability, scope_for
 
 
 def _owner_organization(owner):
@@ -44,7 +44,7 @@ def generated_documents_for_user(*, user, organization) -> QuerySet[GeneratedDoc
     queryset = GeneratedDocument.objects.filter(
         organization=organization
     ).select_related("patient", "professional", "template", "owner")
-    if membership is None:
+    if not has_capability(membership, "documents.view_issued"):
         return queryset.none()
     scope = scope_for(membership, "documents")
     if scope == OWN:

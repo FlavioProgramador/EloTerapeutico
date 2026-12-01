@@ -11,6 +11,7 @@ from .roles import (
     NONE,
     OWN,
     ROLE_SCOPES,
+    effective_scopes,
     front_desk_q,
     is_limited,
     is_management,
@@ -22,6 +23,7 @@ from .roles import (
     scope_for,
     scope_q,
 )
+from .sections import SECTION_CAPABILITIES, SECTION_ROLES
 
 __all__ = [
     "ALL",
@@ -30,8 +32,11 @@ __all__ = [
     "OWN",
     "ROLE_CAPABILITIES",
     "ROLE_SCOPES",
+    "SECTION_CAPABILITIES",
+    "SECTION_ROLES",
     "capability_q",
     "effective_capabilities",
+    "effective_scopes",
     "front_desk_q",
     "has_capability",
     "is_limited",

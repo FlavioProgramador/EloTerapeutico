@@ -69,7 +69,7 @@ class PaymentGatewayView(APIView):
         return Response(self._payload(gateway_account_for(organization)))
 
     def put(self, request):
-        organization = self._context(request, "organization.manage_settings")
+        organization = self._context(request, "settings.online_payments_manage")
         serializer = GatewayConnectSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         data = serializer.validated_data
@@ -92,7 +92,7 @@ class PaymentGatewayView(APIView):
         return Response(self._payload(account))
 
     def delete(self, request):
-        organization = self._context(request, "organization.manage_settings")
+        organization = self._context(request, "settings.online_payments_manage")
         disconnect(organization=organization)
         account = gateway_account_for(organization)
         if account is not None:

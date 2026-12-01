@@ -10,7 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Modal } from "@/components/ui/modal";
 import { useOrganization } from "@/contexts/organization";
 import { getPublicErrorMessage } from "@/lib/errors/public-error";
-import { can } from "@/features/organizations/capabilities";
+import { canManageSection } from "@/features/organizations/capabilities";
 
 import {
   useConnectPaymentGateway,
@@ -26,7 +26,7 @@ export function OnlinePaymentsCard() {
   const { activeMembership } = useOrganization();
   const gateway = usePaymentGateway();
   const [open, setOpen] = useState(false);
-  const canManage = can(activeMembership, "organization.manage_settings");
+  const canManage = canManageSection(activeMembership, "online_payments");
 
   if (gateway.isLoading) {
     return <div className="h-[68px] animate-pulse rounded-2xl bg-muted" aria-busy="true" aria-label="Carregando recebimento online" />;
