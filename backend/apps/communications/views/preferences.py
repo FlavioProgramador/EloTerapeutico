@@ -5,7 +5,7 @@ from rest_framework.views import APIView
 
 from apps.audit.models import AuditLog
 from apps.organizations.services.tenant_context import ensure_request_organization
-from apps.patients.models import Patient
+from apps.patients.selectors.patients import patients_accessible_to
 
 from ..models import CommunicationPreference
 from ..permissions import CanAccessCommunications, CanSendCommunication
@@ -21,6 +21,12 @@ class CommunicationPreferenceMixin:
         CanSendCommunication,
     ]
 
+    def get_patients(self, request):
+        """Só os pacientes que a pessoa pode abrir."""
+
+        organization, membership = ensure_request_organization(request=request, required=True)
+        return patients_accessible_to(request.user, organization=organization, membership=membership)
+
     def get_organization(self, request):
         organization, _ = ensure_request_organization(
             request=request,
@@ -33,6 +39,7 @@ class CommunicationPreferenceListView(CommunicationPreferenceMixin, APIView):
     def get(self, request):
         queryset = CommunicationPreference.objects.filter(
             organization=self.get_organization(request),
+            patient__in=self.get_patients(request).order_by().values("pk"),
         ).select_related("organization", "patient", "owner")
         return Response(
             CommunicationPreferenceSerializer(queryset, many=True).data
@@ -42,12 +49,7 @@ class CommunicationPreferenceListView(CommunicationPreferenceMixin, APIView):
 class PatientCommunicationPreferenceView(CommunicationPreferenceMixin, APIView):
     def get_preference(self, request, patient_id):
         organization = self.get_organization(request)
-        patient = get_object_or_404(
-            Patient,
-            pk=patient_id,
-            organization=organization,
-            deleted_at__isnull=True,
-        )
+        patient = get_object_or_404(self.get_patients(request), pk=patient_id)
         return get_or_create_preference(
             request.user,
             patient,
