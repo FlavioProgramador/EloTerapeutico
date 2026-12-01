@@ -97,6 +97,7 @@ def create_communication(
     metadata: Mapping[str, object] | None = None,
     draft: bool = False,
     controlled_destination: str | None = None,
+    booking_request=None,
 ):
     if not idempotency_key:
         raise ValidationError("Idempotency key é obrigatória.")
@@ -257,6 +258,7 @@ def create_communication(
         channel,
         recipient_type,
         controlled_destination=controlled_destination,
+        booking_request=booking_request,
         category=category,
         organization=organization,
     )

@@ -42,6 +42,8 @@ O fuso é o de `PracticeSettings.timezone` do terapeuta.
   - paciente novo vira pré-cadastro, com origem "Agendamento online".
 - **Recusar** libera o horário e aceita um recado opcional.
 - **Avisos à pessoa:** ela recebe e-mail de confirmação ou de recusa quando o canal de e-mail está ativo.
+  - Com ficha, o e-mail vai para o endereço do cadastro, nunca para o digitado na página, e respeita as preferências do paciente.
+  - Sem ficha (recusa de pessoa nova), vai para o e-mail do pedido. Nenhum paciente é criado.
 - **Avisos à equipe:** terapeuta e recepção (dono, admin e recepcionista) recebem aviso no sino, sem nome do paciente.
 - **Quem vê os pedidos:** o terapeuta vê só os pedidos dele; dono, admin e recepção veem os da organização.
 

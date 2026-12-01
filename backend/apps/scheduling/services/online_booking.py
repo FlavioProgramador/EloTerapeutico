@@ -390,6 +390,15 @@ def _notify_team(booking: OnlineBookingRequest, *, confirmed: bool) -> None:
     notify_online_booking(booking=booking, confirmed=confirmed)
 
 
+def _greeting(full_name: str) -> str:
+    """O nome vem de uma página aberta: só entra no e-mail se parecer nome (nada de link ou marcação)."""
+
+    words = full_name.split()
+    first_name = words[0] if words else ""
+    is_name = len(first_name) <= 30 and re.sub(r"['’-]", "", first_name).isalpha()
+    return f"Olá, {first_name}." if is_name else "Olá."
+
+
 def _email_patient(booking: OnlineBookingRequest, *, confirmed: bool) -> None:
     """E-mail ao paciente. Sem canal de e-mail ativo, a equipe combina por telefone."""
 
@@ -397,18 +406,19 @@ def _email_patient(booking: OnlineBookingRequest, *, confirmed: bool) -> None:
     from apps.communications.services.creation import create_communication
 
     patient = booking.patient
-    # Vai para o e-mail do cadastro (quando o pedido bateu com um paciente, é o que a clínica já tem).
-    if patient is None or not (patient.email or "").strip():
+    # Com ficha, vai para o e-mail do cadastro, nunca para o digitado: quem preenche a página
+    # pode não ser o paciente. Sem ficha (recusa de pessoa nova), só há o e-mail do pedido.
+    if patient is not None and not (patient.email or "").strip():
         return
     tz = profile_timezone(booking.profile) if booking.profile else ZoneInfo(settings.TIME_ZONE)
     when = booking.start_time.astimezone(tz)
-    first_name = booking.full_name.split(" ")[0]
+    greeting = _greeting(booking.full_name)
     clinic = booking.organization.name or "a clínica"
     if confirmed:
         subject = "Sessão confirmada"
         mode = "online" if booking.modality == Appointment.Modality.ONLINE else "presencial"
         body = (
-            f"Olá, {first_name}.\n\nSua sessão ({mode}) com {booking.therapist.full_name} está confirmada "
+            f"{greeting}\n\nSua sessão ({mode}) com {booking.therapist.full_name} está confirmada "
             f"para {when:%d/%m/%Y} às {when:%H:%M}.\n\n"
             "Se precisar remarcar, responda o lembrete que chega antes da sessão ou fale com "
             f"{clinic}."
@@ -417,7 +427,7 @@ def _email_patient(booking: OnlineBookingRequest, *, confirmed: bool) -> None:
         subject = "Pedido de horário não confirmado"
         reason = f"\n\nRecado da clínica: {booking.decline_reason}" if booking.decline_reason else ""
         body = (
-            f"Olá, {first_name}.\n\nNão foi possível confirmar o horário de {when:%d/%m/%Y} às {when:%H:%M}."
+            f"{greeting}\n\nNão foi possível confirmar o horário de {when:%d/%m/%Y} às {when:%H:%M}."
             f"{reason}\n\nVocê pode escolher outro horário na página de agendamento ou falar com {clinic}."
         )
     try:
@@ -429,6 +439,7 @@ def _email_patient(booking: OnlineBookingRequest, *, confirmed: bool) -> None:
                 category=Communication.Category.PATIENT_MESSAGE,
                 organization=booking.organization,
                 patient=patient,
+                booking_request=booking if patient is None else None,
                 subject=subject,
                 body=body,
                 idempotency_key=f"online-booking:{booking.pk}:{booking.status}",
