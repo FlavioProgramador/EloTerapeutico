@@ -12,6 +12,7 @@ import {
   CreditCard,
   FileText,
   House,
+  LifeBuoy,
   LogOut,
   MessageSquare,
   Settings,
@@ -75,6 +76,7 @@ const GROUPS: Array<{ label: string; items: NavItem[] }> = [
     items: [
       { name: "Assinatura", href: "/dashboard/assinatura", icon: CreditCard, capability: "organization.manage_billing" },
       { name: "Configurações", href: "/dashboard/configuracoes", icon: Settings },
+      { name: "Suporte", href: "/dashboard/suporte", icon: LifeBuoy },
     ],
   },
 ];

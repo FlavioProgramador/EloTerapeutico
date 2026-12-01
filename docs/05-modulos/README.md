@@ -32,6 +32,7 @@ Cada página reúne finalidade, situação, entidades, regras, API, interface, p
 | Auditoria | [auditoria](auditoria/README.md) | 🟡 |
 | Administração | [administracao](administracao/README.md) | ✅ com revisão operacional pendente |
 | Configurações | [configuracoes](configuracoes.md) | 🟡 |
+| Suporte | [suporte](suporte.md) | 🟡 |
 | Notificações | [notificacoes](notificacoes.md) | ✅ dentro de Comunicações |
 
 ## Superfícies de produto

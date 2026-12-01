@@ -35,6 +35,7 @@ A API principal usa o prefixo `/api/v1/` e é documentada por `drf-spectacular`.
 | Agendamento online (página pública) | `/api/v1/public/booking/` |
 | Feed de calendário (link secreto iCal) | `/api/v1/public/calendar/` |
 | Lia (assistente de IA) | `/api/v1/assistant/` |
+| Suporte | `/api/v1/support/` |
 
 Uma rota legada de Billing pode ser registrada em `/api/billing/` quando a feature de compatibilidade estiver habilitada. Não use a rota legada em novos consumidores.
 

@@ -30,6 +30,7 @@ const TITLES: Array<[prefix: string, title: string]> = [
   ["/dashboard/notificacoes", "Notificações"],
   ["/dashboard/assinatura", "Assinatura"],
   ["/dashboard/configuracoes", "Configurações"],
+  ["/dashboard/suporte", "Suporte"],
 ];
 
 function pageTitle(pathname: string, view: string | null) {
