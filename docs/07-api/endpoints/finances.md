@@ -35,5 +35,10 @@ O nome visual continua “Financeiro”, mas consumidores HTTP devem usar `finan
 | GET/POST | `/finances/payout-rules/` | regras, profissionais e configuração |
 | PATCH/DELETE | `/finances/payout-rules/{id}/` | altera ou remove uma regra |
 | PATCH | `/finances/payout-rules/settings/` | fechamento automático (`auto_draft`, `draft_day`) |
+| GET | `/finances/invoices/?month=AAAA-MM` | recebidos do mês e o documento fiscal de cada cobrança |
+| GET/PATCH | `/finances/invoices/settings/` | dados do serviço, ativação e checklist |
+| GET | `/finances/invoices/export/?month=AAAA-MM` | planilha da contabilidade (com CPF) |
+| PUT/DELETE | `/finances/invoices/{id da cobrança}/` | registra ou desfaz a nota (ou desfaz o recibo) |
+| GET/POST | `/finances/invoices/{id da cobrança}/file/` | PDF da nota |
 
 Escrita exige gestão financeira e nunca é permitida ao terapeuta da equipe.

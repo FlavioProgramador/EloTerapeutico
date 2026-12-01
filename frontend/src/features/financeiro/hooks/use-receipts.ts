@@ -1,21 +1,11 @@
 "use client";
 
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 
 import { api } from "@/lib/api";
 import { getPublicErrorMessage } from "@/lib/errors/public-error";
-
-function saveBlob(blob: Blob, filename: string) {
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = filename;
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
+import { saveBlob } from "@/lib/save-blob";
 
 /** Recibo em PDF da cobrança paga (o mesmo número a cada download). */
 export function useDownloadReceipt() {
@@ -52,6 +42,10 @@ export interface CarneLeaoPreview {
   total: string;
   blocking: string[];
   skipped: Array<{ transaction_id: number; patient: string; amount: string; problem: string }>;
+  /** Cobranças do arquivo, para confirmar depois da importação. */
+  transactions: number[];
+  with_invoice: number;
+  confirmed: number;
   can_download: boolean;
 }
 
@@ -75,5 +69,20 @@ export function useDownloadCarneLeao() {
     },
     onSuccess: () => toast.success("Arquivo do Carnê-Leão baixado."),
     onError: (error) => toast.error(getPublicErrorMessage(error, "Não foi possível gerar o arquivo.")),
+  });
+}
+
+/** A pessoa já importou no Carnê-Leão: as cobranças passam a ter recibo. */
+export function useConfirmCarneLeao() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: async (payload: { month: string; transactions: number[] }) =>
+      (await api.post<{ confirmed: number }>("finances/carne-leao/confirm/", payload)).data,
+    onSuccess: ({ confirmed }) => {
+      toast.success(confirmed === 1 ? "1 recibo registrado." : `${confirmed} recibos registrados.`);
+      void client.invalidateQueries({ queryKey: ["financeiro", "carne-leao"] });
+      void client.invalidateQueries({ queryKey: ["financeiro", "invoices"] });
+    },
+    onError: (error) => toast.error(getPublicErrorMessage(error, "Não foi possível registrar.")),
   });
 }

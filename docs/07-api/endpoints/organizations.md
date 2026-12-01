@@ -77,4 +77,8 @@ O perfil profissional pertence à membership, permitindo dados diferentes em cad
 - `ONBOARDING_INCOMPLETE`
 - `CROSS_TENANT_RELATIONSHIP`
 
+## Encerramento
+
+`/organizations/{id}/closure/`, só para o proprietário: GET (situação), POST (`name`, `password`, `reason`) e DELETE (desistir).
+
 Respostas não devem revelar se uma organização ou recurso de outro tenant existe.

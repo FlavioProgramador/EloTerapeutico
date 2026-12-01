@@ -3,7 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { useTheme } from "next-themes";
-import { ArrowUpRight, Bell, CalendarClock, CreditCard, MessageSquare, Monitor, Moon, Plug, Sun } from "lucide-react";
+import { ArrowUpRight, Bell, CalendarClock, MessageSquare, Monitor, Moon, Plug, Sun } from "lucide-react";
 
 import { toast } from "sonner";
 
@@ -86,12 +86,6 @@ export function AppearanceSection() {
 }
 
 const SHORTCUTS = [
-  {
-    href: "/dashboard/assinatura",
-    title: "Assinatura e plano",
-    description: "Plano atual, forma de pagamento, faturas e cancelamento.",
-    icon: CreditCard,
-  },
   {
     href: "/dashboard/agenda",
     title: "Agenda",

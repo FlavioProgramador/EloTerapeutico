@@ -28,18 +28,9 @@ import { Field, ReadOnlyNotice, SaveBar, SectionError, SectionSkeleton, useFormS
 import { useReportDirty, useUnsavedChanges } from "../components/unsaved-changes";
 import { fieldErrorsFrom, type FieldErrors } from "../field-errors";
 import type { AddressValue, PaymentDetails } from "../types";
-import { STATES } from "./brazil";
+import { STATES, TAX_REGIMES } from "./brazil";
 
 const WEEKDAYS = ["Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado", "Domingo"];
-
-const TAX_REGIMES: Array<[TaxRegime, string]> = [
-  ["", "Selecione"],
-  ["individual", "Pessoa física (autônomo)"],
-  ["mei", "MEI"],
-  ["simples", "Simples Nacional"],
-  ["presumed", "Lucro presumido"],
-  ["real", "Lucro real"],
-];
 
 type BlockId = "dados" | "fiscal" | "horarios" | "banco" | "profissional";
 

@@ -180,6 +180,30 @@ Regras em Configurações, Repasse; fechamentos em Financeiro, Repasses.
 
 Testes: `apps/finances/tests/services/test_payouts.py`.
 
+## Nota fiscal e Receita Saúde
+
+O Elo organiza e não emite. Não guarda certificado nem senha.
+
+- Um documento por cobrança: `FiscalDocument` é um para um com a cobrança (nota ou recibo do Receita Saúde).
+- Configurações, Nota fiscal: dados da empresa (os mesmos de Clínica) e do serviço. Só ativa com o checklist completo. Alterar exige `organization.manage_settings`.
+- Financeiro, Notas fiscais: recebidos do mês no fuso da clínica. Registrar nota e baixar a planilha é da gestão financeira; o terapeuta da equipe vê só as próprias cobranças, sem CPF.
+- Uma nota pode cobrir várias cobranças, por isso o número se repete. Cobrança com documento não pode ser excluída; estorno ou valor alterado depois aparece como "Conferir".
+- PDF de até 5 MB, conferido e verificado contra malware. Sem verificador ativo o PDF é recusado e resta o link (só https).
+- Configurações, Receita Saúde: escolha de cada profissional. Só ele confirma e desfaz os próprios recibos.
+
+Testes: `apps/finances/tests/api/test_fiscal.py`.
+
+## Encerrar conta
+
+`organizations.services.closure`. Só o proprietário, com a senha e o nome da clínica (conta sem senha confirma só o nome).
+
+- Oferece antes a exportação de pacientes, financeiro e dados da conta.
+- 30 dias para desistir. Nada é apagado e a clínica segue funcionando. A conclusão é manual, no Django Admin, depois do prazo.
+- Cancela a renovação ao fim do período, exceto se a pessoa tem outra clínica em uso. Desistir retoma só a renovação que o pedido cancelou.
+- O aviso vai para `PRIVACY_CONTACT_EMAIL`, sem nome nem motivo.
+
+Testes: `apps/organizations/tests/test_closure.py`.
+
 ## Configure sua clínica
 
 O cartão da Visão geral mostra seis passos, calculados em `organizations.selectors.setup` a partir dos dados da organização. Só quem tem `organization.manage_settings` vê.
@@ -191,7 +215,7 @@ O cartão da Visão geral mostra seis passos, calculados em `organizations.selec
 | Clínica | logo, telefone e endereço (rua e cidade) preenchidos |
 | Dados bancários | há PIX ou conta |
 | Documentos | há um modelo próprio, não arquivado |
-| Nota fiscal | CPF ou CNPJ, regime e inscrição municipal preenchidos, ou "Não emito nota" |
+| Nota fiscal | nota ativada, ou CPF ou CNPJ, regime e inscrição municipal preenchidos, ou "Não emito nota" |
 
 - A resposta traz só o progresso; nunca os dados bancários ou fiscais.
 - Dispensar vale para toda a gestão. Os passos voltam em Configurações, Outras configurações.

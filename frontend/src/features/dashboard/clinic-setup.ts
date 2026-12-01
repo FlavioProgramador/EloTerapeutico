@@ -95,7 +95,7 @@ export function stepText(step: SetupStep): StepText {
       return {
         title: "Prepare a nota fiscal",
         action: "Preencher dados fiscais",
-        href: "/dashboard/configuracoes?tab=clinica",
+        href: "/dashboard/configuracoes?tab=nota-fiscal",
         note: step.skipped
           ? "Você informou que não emite nota."
           : step.done

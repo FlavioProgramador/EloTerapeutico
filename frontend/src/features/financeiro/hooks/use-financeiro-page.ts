@@ -94,7 +94,7 @@ export function useFinanceiroPage() {
   const initial = currentMonthRange();
   const searchParams = useSearchParams();
   const [tab, setTab] = useState<FinanceiroTab>(() =>
-    searchParams.get("aba") === "repasses" ? "payouts" : "income",
+    ({ repasses: "payouts", notas: "invoices" } as const)[searchParams.get("aba") ?? ""] ?? "income",
   );
   const [modal, setModal] = useState<FinanceiroModal>(null);
   const [markPaidTransaction, setMarkPaidTransaction] =
@@ -137,7 +137,7 @@ export function useFinanceiroPage() {
     return todayISO(date);
   })();
   const transactions = useTransactions({
-    transaction_type: tab === "subscriptions" || tab === "payouts" ? undefined : tab,
+    transaction_type: tab === "subscriptions" || tab === "payouts" || tab === "invoices" ? undefined : tab,
     payment_status:
       statusFilter === "all" ? undefined : overdueMode ? "pending" : statusFilter,
     due_date_lte: overdueMode ? yesterday : undefined,
