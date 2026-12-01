@@ -13,6 +13,7 @@ from rest_framework.views import APIView
 
 from apps.audit.models import AuditLog
 from apps.audit.services import log_access
+from apps.finances.selectors.fiscal import receita_saude_settings
 from apps.finances.services.carne_leao import OCCUPATIONS, build_month, render_file
 from apps.finances.services.receipts import issue_receipt
 from apps.organizations.permissions import has_capability
@@ -59,7 +60,10 @@ class _CarneLeaoBase(APIView):
         if not has_capability(membership, "finances.view"):
             raise PermissionDenied("Sem acesso ao financeiro.")
         year, month = _period(request)
-        occupation = request.query_params.get("occupation", "255")
+        occupation = (
+            request.query_params.get("occupation")
+            or receita_saude_settings(organization=organization, therapist=request.user).occupation
+        )
         # Sempre do próprio profissional: o CPF do arquivo tem de ser o do login no Carnê-Leão.
         return build_month(organization=organization, therapist=request.user, year=year, month=month, occupation=occupation)
 
@@ -75,6 +79,9 @@ class CarneLeaoPreviewView(_CarneLeaoBase):
                 "total": str(export.total),
                 "blocking": export.blocking,
                 "skipped": export.skipped,
+                "transactions": export.transactions,
+                "with_invoice": export.with_invoice,
+                "confirmed": export.confirmed,
                 "can_download": export.can_download,
             }
         )

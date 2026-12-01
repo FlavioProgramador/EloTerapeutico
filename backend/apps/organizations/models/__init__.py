@@ -1,6 +1,7 @@
 """Modelos públicos do domínio de organizações."""
 
 from .clinic import ClinicHoliday, ClinicProfile
+from .closure import OrganizationClosureRequest
 from .invitations import OrganizationInvitation
 from .memberships import OrganizationMembership
 from .organizations import Organization
@@ -11,6 +12,7 @@ __all__ = [
     "ClinicHoliday",
     "ClinicProfile",
     "Organization",
+    "OrganizationClosureRequest",
     "OrganizationInvitation",
     "OrganizationMembership",
     "OrganizationSettings",

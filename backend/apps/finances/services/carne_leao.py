@@ -21,7 +21,8 @@ from decimal import Decimal
 
 from django.utils import timezone
 
-from apps.finances.models import FinancialTransaction
+from apps.finances.models import FinancialTransaction, FiscalDocument
+from apps.finances.selectors.fiscal import receita_saude_settings
 from apps.finances.services.receipts import digits, payer_and_beneficiary, professional_cpf
 
 INCOME_CODE = "R01.001.001"
@@ -45,6 +46,10 @@ class MonthExport:
     total: Decimal = Decimal("0")
     blocking: list[str] = field(default_factory=list)
     skipped: list[dict[str, object]] = field(default_factory=list)
+    # Cobranças das linhas, na mesma ordem.
+    transactions: list[int] = field(default_factory=list)
+    with_invoice: int = 0
+    confirmed: int = 0
 
     @property
     def can_download(self) -> bool:
@@ -73,7 +78,7 @@ def paid_in_month(*, organization, therapist, year: int, month: int):
             paid_amount__gt=0,
             patient__isnull=False,
         )
-        .select_related("patient", "appointment")
+        .select_related("patient", "appointment", "fiscal_document")
         .order_by("paid_at", "pk")
     )
 
@@ -84,17 +89,29 @@ def build_month(*, organization, therapist, year: int, month: int, occupation: s
     export = MonthExport(year=year, month=month)
     if occupation not in OCCUPATIONS:
         export.blocking.append("Escolha a ocupação aceita no Receita Saúde.")
+    if not receita_saude_settings(organization=organization, therapist=therapist).enabled:
+        export.blocking.append("O Receita Saúde está desligado em Configurações → Receita Saúde.")
     own_cpf = professional_cpf(therapist)
     if not check_cpf(own_cpf):
         export.blocking.append(
-            "Informe seu CPF em Configurações → Consultório (CPF ou CNPJ): é o CPF do login no Carnê-Leão."
+            "Informe seu CPF em Configurações → Receita Saúde: é o CPF do login no Carnê-Leão."
         )
     registration = _clean(getattr(therapist, "crp_number", "") or "", 15)
 
     for charge in paid_in_month(organization=organization, therapist=therapist, year=year, month=month):
+        document = getattr(charge, "fiscal_document", None)
+        # Uma cobrança tem nota ou recibo, nunca os dois; e o recibo não se repete.
+        if document is not None and document.kind == FiscalDocument.Kind.INVOICE:
+            export.with_invoice += 1
+            continue
+        if document is not None and document.amount == charge.paid_amount:
+            export.confirmed += 1
+            continue
         payer, beneficiary = payer_and_beneficiary(charge.patient)
         problem = ""
-        if not check_cpf(payer.cpf):
+        if document is not None:
+            problem = "O valor mudou depois do recibo. Corrija o recibo no Carnê-Leão."
+        elif not check_cpf(payer.cpf):
             problem = "CPF de quem pagou ausente ou inválido (responsável financeiro ou paciente)."
         elif not check_cpf(beneficiary.cpf):
             problem = "CPF do paciente ausente ou inválido."
@@ -124,6 +141,7 @@ def build_month(*, organization, therapist, year: int, month: int, occupation: s
                 registration,
             ]
         )
+        export.transactions.append(charge.pk)
         export.total += Decimal(charge.paid_amount)
     if len(export.lines) > MAX_LINES:
         export.blocking.append(f"O Carnê-Leão aceita até {MAX_LINES} linhas por arquivo.")

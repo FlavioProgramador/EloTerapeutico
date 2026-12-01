@@ -7,6 +7,7 @@ const tabs: Array<{ id: FinanceiroTab; label: string }> = [
   { id: "expense", label: "A pagar" },
   { id: "subscriptions", label: "Mensalidades" },
   { id: "payouts", label: "Repasses" },
+  { id: "invoices", label: "Notas fiscais" },
 ];
 
 interface Props {

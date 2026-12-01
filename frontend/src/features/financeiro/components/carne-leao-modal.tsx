@@ -2,17 +2,19 @@
 
 import { useState } from "react";
 import { createPortal } from "react-dom";
+import { toast } from "sonner";
 import { AlertTriangle, CheckCircle2, Download, ExternalLink } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
+import { useReceitaSaude, useUpdateReceitaSaude } from "@/features/settings/fiscal";
+import { getPublicErrorMessage } from "@/lib/errors/public-error";
 import { fieldControlClass } from "@/lib/form-styles";
 import { cn } from "@/lib/utils";
 
-import { useCarneLeaoPreview, useDownloadCarneLeao } from "../hooks/use-receipts";
+import { useCarneLeaoPreview, useConfirmCarneLeao, useDownloadCarneLeao } from "../hooks/use-receipts";
 
 const money = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
-const OCCUPATION_KEY = "elo.carne-leao.occupation";
 
 function previousMonth() {
   const now = new Date();
@@ -20,19 +22,16 @@ function previousMonth() {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
 }
 
-function storedOccupation() {
-  try {
-    return window.localStorage.getItem(OCCUPATION_KEY) || "255";
-  } catch {
-    return "255";
-  }
-}
-
 /** Arquivo do mês para "Importar Escrituração" no Carnê-Leão Web, que emite os recibos do Receita Saúde. */
 export function CarneLeaoModal({ open, onClose }: { open: boolean; onClose: () => void }) {
   const [month, setMonth] = useState(previousMonth);
-  const [occupation, setOccupation] = useState(storedOccupation);
-  const preview = useCarneLeaoPreview(month, occupation, open);
+  // Cobranças do último arquivo baixado: só elas podem ser confirmadas.
+  const [downloaded, setDownloaded] = useState<{ month: string; transactions: number[] } | null>(null);
+  const receita = useReceitaSaude(open);
+  const update = useUpdateReceitaSaude();
+  const occupation = receita.data?.occupation ?? "";
+  const preview = useCarneLeaoPreview(month, occupation, open && Boolean(occupation));
+  const confirm = useConfirmCarneLeao();
   const download = useDownloadCarneLeao();
   if (!open) return null;
 
@@ -60,17 +59,16 @@ export function CarneLeaoModal({ open, onClose }: { open: boolean; onClose: () =
             Sua ocupação
             <select
               value={occupation}
-              onChange={(event) => {
-                setOccupation(event.target.value);
-                try {
-                  window.localStorage.setItem(OCCUPATION_KEY, event.target.value);
-                } catch {
-                  // preferência só deste navegador
-                }
-              }}
+              disabled={!occupation || update.isPending}
+              onChange={(event) =>
+                update.mutate(
+                  { occupation: event.target.value },
+                  { onError: (error) => toast.error(getPublicErrorMessage(error, "Não foi possível salvar.")) },
+                )
+              }
               className={cn("mt-1.5", fieldControlClass)}
             >
-              {(data?.occupations ?? [{ code: "255", label: "Psicólogo" }]).map((item) => (
+              {(receita.data?.occupations ?? [{ code: "255", label: "Psicólogo" }]).map((item) => (
                 <option key={item.code} value={item.code}>
                   {item.code} · {item.label}
                 </option>
@@ -79,7 +77,11 @@ export function CarneLeaoModal({ open, onClose }: { open: boolean; onClose: () =
           </label>
         </div>
 
-        {preview.isLoading ? (
+        {receita.isError ? (
+          <p role="alert" className="rounded-xl bg-danger-soft px-3.5 py-2.5 text-danger">
+            {getPublicErrorMessage(receita.error, "Não foi possível abrir o Receita Saúde.")}
+          </p>
+        ) : preview.isLoading || receita.isLoading ? (
           <div className="h-24 animate-pulse rounded-xl bg-muted" aria-busy="true" aria-label="Conferindo o mês" />
         ) : preview.isError || !data ? (
           <p role="alert" className="rounded-xl bg-danger-soft px-3.5 py-2.5 text-danger">
@@ -99,6 +101,18 @@ export function CarneLeaoModal({ open, onClose }: { open: boolean; onClose: () =
                 Cada linha vira um recibo do Receita Saúde em seu nome ao importar. Só entram pagamentos que você
                 recebeu como profissional.
               </p>
+              {data.with_invoice || data.confirmed ? (
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Fora do arquivo:{" "}
+                  {[
+                    data.confirmed ? `${data.confirmed} já com recibo` : "",
+                    data.with_invoice ? `${data.with_invoice} com nota fiscal` : "",
+                  ]
+                    .filter(Boolean)
+                    .join(" e ")}
+                  .
+                </p>
+              ) : null}
             </div>
 
             {data.blocking.length ? (
@@ -122,7 +136,7 @@ export function CarneLeaoModal({ open, onClose }: { open: boolean; onClose: () =
                     </li>
                   ))}
                 </ul>
-                <p className="mt-1.5 text-xs">Complete o CPF no cadastro do paciente e confira de novo.</p>
+                <p className="mt-1.5 text-xs">Resolva o que falta e confira de novo.</p>
               </div>
             ) : null}
           </>
@@ -136,6 +150,22 @@ export function CarneLeaoModal({ open, onClose }: { open: boolean; onClose: () =
           <li>Confira a análise da Receita antes de confirmar: a importação soma aos lançamentos que já existem.</li>
         </ol>
 
+        {downloaded && downloaded.month === month && downloaded.transactions.length ? (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-primary/30 bg-primary/5 px-4 py-3">
+            <p className="min-w-0 flex-1 basis-60 text-xs">
+              Depois de importar, confirme aqui. As cobranças ficam com recibo e não entram no próximo arquivo.
+            </p>
+            <Button
+              size="sm"
+              variant="outline"
+              isLoading={confirm.isPending}
+              onClick={() => confirm.mutate(downloaded, { onSuccess: () => setDownloaded(null) })}
+            >
+              Já importei
+            </Button>
+          </div>
+        ) : null}
+
         <div className="flex flex-wrap items-center justify-between gap-2">
           <a
             href="https://www.gov.br/receitafederal/pt-br/assuntos/meu-imposto-de-renda/pagamento/carne-leao"
@@ -146,7 +176,12 @@ export function CarneLeaoModal({ open, onClose }: { open: boolean; onClose: () =
             <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" /> Carnê-Leão na Receita
           </a>
           <Button
-            onClick={() => download.mutate({ month, occupation })}
+            onClick={() =>
+              download.mutate(
+                { month, occupation },
+                { onSuccess: () => setDownloaded({ month, transactions: data?.transactions ?? [] }) },
+              )
+            }
             disabled={!data?.can_download}
             isLoading={download.isPending}
             leftIcon={<Download className="h-4 w-4" />}

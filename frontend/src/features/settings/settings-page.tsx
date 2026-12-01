@@ -4,6 +4,10 @@ import * as React from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
   Building2,
+  CreditCard,
+  DoorClosed,
+  HeartPulse,
+  ReceiptText,
   CalendarClock,
   CalendarOff,
   DoorOpen,
@@ -30,6 +34,7 @@ import { fieldSelectClass } from "@/lib/form-styles";
 import { cn } from "@/lib/utils";
 
 import { UnsavedChangesProvider, useUnsavedChanges } from "./components/unsaved-changes";
+import { ClosureSection, SubscriptionSection } from "./sections/account-sections";
 import { AgendaSection } from "./sections/agenda-section";
 import { BookingSection } from "./sections/booking-section";
 import { AttendanceSection } from "./sections/attendance-section";
@@ -42,9 +47,11 @@ import {
   SuppliersSection,
 } from "./sections/catalog-sections";
 import { DocumentsSection } from "./sections/documents-section";
+import { InvoiceSection } from "./sections/invoice-section";
 import { HolidaysSection } from "./sections/holidays-section";
 import { AppearanceSection, PrivacySection, ShortcutsSection } from "./sections/other-sections";
 import { PayoutSection } from "./sections/payout-section";
+import { ReceitaSaudeSection } from "./sections/receita-saude-section";
 import { ProfileSection } from "./sections/profile-section";
 import { SecuritySection } from "./sections/security-section";
 import { WhatsAppSection } from "./sections/whatsapp-section";
@@ -61,6 +68,10 @@ export type SettingsSectionId =
   | "categorias"
   | "fornecedores"
   | "repasse"
+  | "nota-fiscal"
+  | "receita-saude"
+  | "assinatura"
+  | "encerrar"
   | "documentos"
   | "whatsapp"
   | "agendamento"
@@ -116,6 +127,8 @@ const GROUPS: Array<{ title: string; sections: SectionDef[] }> = [
       { id: "categorias", label: "Categorias de despesa", description: "Como as despesas são agrupadas.", icon: Tags, keywords: "água luz aluguel imposto", render: () => <ExpenseCategoriesSection /> },
       { id: "fornecedores", label: "Fornecedores", description: "Quem a clínica paga, com dados bancários.", icon: Truck, keywords: "pix banco pagar", render: () => <SuppliersSection /> },
       { id: "repasse", label: "Repasse", description: "Quanto cada profissional recebe por sessão.", icon: Percent, keywords: "comissão porcentagem percentual profissional fechamento", render: () => <PayoutSection /> },
+      { id: "nota-fiscal", label: "Nota fiscal", description: "Dados da empresa e do serviço, e o que falta para emitir.", icon: ReceiptText, keywords: "nfs-e nfse imposto iss prefeitura cnpj ibge", render: () => <InvoiceSection /> },
+      { id: "receita-saude", label: "Receita Saúde", description: "Recibos de pessoa física pelo Carnê-Leão.", icon: HeartPulse, keywords: "carnê-leão carne leao recibo cpf imposto renda", render: () => <ReceitaSaudeSection /> },
     ],
   },
   {
@@ -128,7 +141,9 @@ const GROUPS: Array<{ title: string; sections: SectionDef[] }> = [
   {
     title: "Mais",
     sections: [
-      { id: "mais", label: "Outras configurações", description: "Assinatura, agenda, notificações e comunicações.", icon: LayoutGrid, render: () => <ShortcutsSection /> },
+      { id: "assinatura", label: "Assinatura", description: "Plano, renovação e faturas do Elo.", icon: CreditCard, keywords: "plano mensalidade fatura pagamento cancelar", render: () => <SubscriptionSection /> },
+      { id: "mais", label: "Outras configurações", description: "Agenda, notificações e comunicações.", icon: LayoutGrid, render: () => <ShortcutsSection /> },
+      { id: "encerrar", label: "Encerrar conta", description: "Leve seus dados e peça o encerramento da clínica.", icon: DoorClosed, keywords: "excluir apagar cancelar conta sair exportar", render: () => <ClosureSection /> },
     ],
   },
 ];
@@ -149,6 +164,8 @@ const ALIASES: Record<string, SettingsSectionId> = {
   attendance: "atendimento",
   team: "equipe",
   integrations: "mais",
+  billing: "assinatura",
+  nfse: "nota-fiscal",
 };
 
 export function resolveSection(value: string | null): SettingsSectionId {

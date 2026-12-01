@@ -5,7 +5,7 @@ import { cn } from "@/lib/utils";
 
 import { formatDate } from "../financeiro-formatters";
 
-export type FinanceiroTab = "income" | "expense" | "subscriptions" | "payouts";
+export type FinanceiroTab = "income" | "expense" | "subscriptions" | "payouts" | "invoices";
 
 interface Props {
   hidden: boolean;

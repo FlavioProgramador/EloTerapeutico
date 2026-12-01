@@ -1,3 +1,14 @@
+import type { TaxRegime } from "../clinic";
+
+export const TAX_REGIMES: Array<[TaxRegime, string]> = [
+  ["", "Selecione"],
+  ["individual", "Pessoa física (autônomo)"],
+  ["mei", "MEI"],
+  ["simples", "Simples Nacional"],
+  ["presumed", "Lucro presumido"],
+  ["real", "Lucro real"],
+];
+
 export const BRAZIL_TIMEZONES: Array<[string, string]> = [
   ["America/Sao_Paulo", "Brasília (SP, RJ, MG, Sul, GO, DF, BA, NE)"],
   ["America/Manaus", "Amazonas (Manaus)"],

@@ -160,7 +160,8 @@ function preferredPrice(
   );
 }
 
-export function BillingShell({ mode }: { mode: Mode }) {
+/** `embedded`: dentro de Configurações, onde o título da seção já aparece. */
+export function BillingShell({ mode, embedded = false }: { mode: Mode; embedded?: boolean }) {
   const confirm = useConfirm();
   const [plans, setPlans] = useState<Plan[]>([]);
   const [subscription, setSubscription] = useState<Subscription | null>(null);
@@ -547,10 +548,12 @@ export function BillingShell({ mode }: { mode: Mode }) {
       order?.billing_interval === "YEARLY" && order.status === "PAID";
     return (
       <section className="space-y-8">
-        <Header
-          title="Minha assinatura"
-          description="Gerencie o período de acesso, renovação, plano e cobranças."
-        />
+        {!embedded && (
+          <Header
+            title="Minha assinatura"
+            description="Gerencie o período de acesso, renovação, plano e cobranças."
+          />
+        )}
         {error && <Alert>{error}</Alert>}
         {success && <Success>{success}</Success>}
 

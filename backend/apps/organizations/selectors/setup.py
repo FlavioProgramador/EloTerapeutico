@@ -12,6 +12,7 @@ SESSIONS_GOAL = 3
 
 def clinic_setup(organization) -> dict[str, Any]:
     from apps.documents.models import DocumentTemplate
+    from apps.finances.models import FiscalSettings
     from apps.patients.models import Patient
     from apps.scheduling.models import Appointment
 
@@ -52,6 +53,7 @@ def clinic_setup(organization) -> dict[str, Any]:
         {
             "id": "invoice",
             "done": skipped
+            or FiscalSettings.objects.filter(organization=organization, enabled=True).exists()
             or bool(organization.document and profile.tax_regime and profile.municipal_registration),
             "skipped": skipped,
         },

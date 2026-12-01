@@ -10,7 +10,7 @@ from apps.finances.exceptions import (
     FinancialOwnershipError,
     InvalidPaymentTransitionError,
 )
-from apps.finances.models import FinancialTransaction
+from apps.finances.models import FinancialTransaction, FiscalDocument
 from apps.organizations.models import OrganizationMembership
 
 FINANCE_ROLES = {
@@ -226,4 +226,8 @@ def delete_financial_transaction(*, actor, financial_transaction, organization=N
     )
     if current.organization_id != resolved.pk:
         raise FinancialOwnershipError("Esta transação pertence a outra organização.")
+    if FiscalDocument.objects.filter(transaction=current).exists():
+        raise InvalidPaymentTransitionError(
+            "Esta cobrança tem documento fiscal registrado. Desfaça o registro antes de excluir."
+        )
     current.delete()

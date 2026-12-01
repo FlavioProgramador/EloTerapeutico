@@ -16,6 +16,7 @@ import { FinanceiroTransactionModal } from "./components/financeiro-transaction-
 import { FinanceiroTransactionsPanel } from "./components/financeiro-transactions-panel";
 import { useFinanceiroPage } from "./hooks/use-financeiro-page";
 import { OnlinePaymentsCard } from "./components/online-payments-card";
+import { InvoicesPanel } from "./components/invoices-panel";
 import { PayoutsPanel } from "./components/payouts-panel";
 import { PaymentLinkModal } from "./components/payment-link-modal";
 import { CarneLeaoModal } from "./components/carne-leao-modal";
@@ -70,14 +71,14 @@ export function FinanceiroDashboard() {
           value={page.tab}
           onChange={page.setTab}
           counts={
-            page.tab === "payouts"
+            page.tab === "payouts" || page.tab === "invoices"
               ? undefined
               : page.tab === "subscriptions"
               ? { subscriptions: page.subscriptions.data?.length }
               : { [page.tab]: page.transactions.isLoading ? undefined : page.visibleTransactions.length }
           }
         />
-        {page.tab === "payouts" ? null : page.tab === "subscriptions" ? (
+        {page.tab === "payouts" || page.tab === "invoices" ? null : page.tab === "subscriptions" ? (
           <FilterPills
             label="Situação das mensalidades"
             value={page.subscriptionStatus}
@@ -107,6 +108,8 @@ export function FinanceiroDashboard() {
 
       {page.tab === "payouts" ? (
         <PayoutsPanel hidden={page.hidden} />
+      ) : page.tab === "invoices" ? (
+        <InvoicesPanel hidden={page.hidden} />
       ) : page.tab === "subscriptions" ? (
         <FinanceiroSubscriptionsPanel
           subscriptions={page.subscriptions.data ?? []}

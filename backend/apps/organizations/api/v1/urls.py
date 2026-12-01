@@ -12,6 +12,7 @@ from .clinic_views import (
     ClinicSetupView,
     ClinicView,
 )
+from .closure_views import OrganizationClosureView
 from .views import (
     InvitationAcceptView,
     InvitationPreviewView,
@@ -70,6 +71,7 @@ urlpatterns = [
         ProfessionalProfileView.as_view(),
         name="professional-profile",
     ),
+    path("<uuid:organization_id>/closure/", OrganizationClosureView.as_view(), name="closure"),
     path("<uuid:organization_id>/clinic/", ClinicView.as_view(), name="clinic"),
     path("<uuid:organization_id>/clinic/setup/", ClinicSetupView.as_view(), name="clinic-setup"),
     path("<uuid:organization_id>/clinic/bank/", ClinicBankView.as_view(), name="clinic-bank"),
