@@ -32,6 +32,7 @@ import {
 } from "./overview/series";
 import { FrontDeskHome } from "./front-desk-home";
 import { greeting, longDate, percent, sentenceCase, shortTime } from "./overview/format";
+import { cardsGrid, lastCardSpan, metricSpan, metricsGrid } from "./overview/layout";
 import type { DashboardOverview, OverviewDays } from "./overview/types";
 import { useDashboardOverview } from "./overview/use-overview";
 
@@ -267,6 +268,9 @@ function ClinicHome() {
     });
   }
 
+  // Agenda e financeiro só para quem os vê; "Precisa de atenção" é de todos.
+  const cards = 1 + Number(Boolean(data.agenda)) + Number(Boolean(data.finances));
+
   const rise = (delay: number) =>
     reduce
       ? {}
@@ -284,12 +288,12 @@ function ClinicHome() {
       {activeMembership && can(activeMembership, "organization.manage_settings") && <ClinicSetupCard />}
 
       {metric && (
-        <section aria-label="Indicadores do período" className="grid grid-cols-2 gap-3 sm:gap-3.5 xl:grid-cols-4">
+        <section aria-label="Indicadores do período" className={cn("grid gap-3 sm:gap-3.5", metricsGrid(metrics.length))}>
           {metrics.map((id, index) => {
             const definition = METRICS[id];
             const values = periodTotals(data, id);
             return (
-              <motion.div key={id} className="min-w-0" {...rise(0.05 + index * 0.05)}>
+              <motion.div key={id} className={cn("min-w-0", metricSpan(index, metrics.length))} {...rise(0.05 + index * 0.05)}>
                 <KpiCard
                   label={definition.label}
                   value={values.current}
@@ -340,7 +344,7 @@ function ClinicHome() {
         )}
       </div>
 
-      <div className="grid gap-3.5 md:grid-cols-2 xl:grid-cols-3">
+      <div className={cn("grid gap-3.5", cardsGrid(cards))}>
         {data.agenda && (
           <motion.div className="grid min-w-0" {...rise(0.28)}>
             <MonthProgress marked={data.agenda.month.marked} done={data.agenda.month.done} />
@@ -351,7 +355,7 @@ function ClinicHome() {
             <PaymentDonut methods={data.finances.payment_methods} formatMoney={formatMoney} hidden={!showValues} />
           </motion.div>
         )}
-        <motion.div className="grid min-w-0 md:max-xl:col-span-full" {...rise(0.4)}>
+        <motion.div className={cn("grid min-w-0", lastCardSpan(cards))} {...rise(0.4)}>
           <AttentionList items={attention} />
         </motion.div>
       </div>
