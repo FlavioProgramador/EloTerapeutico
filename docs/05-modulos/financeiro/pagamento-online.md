@@ -5,7 +5,7 @@ O paciente paga uma cobrança por Pix ou cartão num link enviado pela clínica.
 ## Como funciona
 
 1. **Conectar a conta.** Em Financeiro → A receber, a dona ou admin da organização cola o Access Token da própria aplicação Mercado Pago (`APP_USR-…`). O backend valida o token em `GET /users/me` antes de salvar. O token fica criptografado (`EncryptedTextField`) e nunca volta pela API.
-2. **Gerar o link.** No menu de uma receita pendente com paciente, use "Link de pagamento". O sistema cria um link público (`PublicCommunicationActionToken`, propósito `payment`, válido por 30 dias). A tela oferece WhatsApp e cópia do link, e envia por e-mail quando o canal de e-mail está configurado.
+2. **Gerar o link.** No menu de uma receita pendente com paciente, use "Link de pagamento". O sistema cria um link público (`PublicCommunicationActionToken`, propósito `payment`, válido por 30 dias). A tela oferece WhatsApp, cópia do link e **Pagar**, que abre o checkout do Mercado Pago em outra aba (útil quando o paciente está presente), e envia por e-mail quando o canal de e-mail está configurado.
 3. **Pagar.** A página `/comunicacoes/acao/<token>` mostra o valor em aberto. "Pagar com Mercado Pago" cria uma preferência com o valor calculado no servidor e redireciona para o `init_point`.
 4. **Dar baixa.** A cobrança só é baixada depois de o pagamento aprovado ser lido na API do Mercado Pago, por um destes três caminhos:
    - **Webhook:** `POST /api/v1/public/payments/mercadopago/<webhook_key>/`. Quando a organização cadastra a assinatura secreta, o `x-signature` é validado. Com `BACKEND_PUBLIC_URL` em HTTPS, cada preferência também leva essa URL em `notification_url` (com `source_news=webhooks`), então o aviso chega mesmo sem cadastro no painel.

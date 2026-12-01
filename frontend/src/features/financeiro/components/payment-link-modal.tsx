@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Check, CheckCircle2, Copy, Mail, MessageCircle, RefreshCw } from "lucide-react";
+import { Check, CheckCircle2, Copy, CreditCard, Mail, MessageCircle, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
 import { useQueryClient } from "@tanstack/react-query";
 
@@ -13,6 +13,7 @@ import { QUERY_KEYS } from "@/constants";
 
 import {
   checkOnlinePayment,
+  checkoutUrlFor,
   useIssuePaymentLink,
   useSyncOnlinePayment,
   type PaymentLinkResult,
@@ -41,6 +42,7 @@ function PaymentLink({ transaction, onClose }: { transaction: FinancialTransacti
   const [result, setResult] = useState<PaymentLinkResult | null>(null);
   const [failed, setFailed] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [opening, setOpening] = useState(false);
   const started = useRef(false);
   const { mutateAsync: issueLink } = issue;
 
@@ -93,6 +95,26 @@ function PaymentLink({ transaction, onClose }: { transaction: FinancialTransacti
       window.setTimeout(() => setCopied(false), 2000);
     } catch {
       toast.error("Não foi possível copiar. Selecione o link e copie manualmente.");
+    }
+  }
+
+  async function pay() {
+    if (!result) return;
+    // A aba abre já no clique: depois da resposta o navegador bloquearia o pop-up.
+    const tab = window.open("about:blank", "_blank");
+    if (!tab) {
+      toast.error("O navegador bloqueou a nova aba. Libere os pop-ups deste site ou copie o link.");
+      return;
+    }
+    tab.opener = null;
+    setOpening(true);
+    try {
+      tab.location.replace(await checkoutUrlFor(result.link));
+    } catch {
+      tab.close();
+      toast.error("Não foi possível abrir o pagamento agora. Tente de novo em instantes.");
+    } finally {
+      setOpening(false);
     }
   }
 
@@ -171,6 +193,15 @@ function PaymentLink({ transaction, onClose }: { transaction: FinancialTransacti
             >
               {copied ? <Check className="h-3.5 w-3.5" aria-hidden="true" /> : <Copy className="h-3.5 w-3.5" aria-hidden="true" />}
               {copied ? "Copiado" : "Copiar link"}
+            </button>
+            <button
+              type="button"
+              onClick={() => void pay()}
+              disabled={opening}
+              className="inline-flex h-9 items-center gap-1.5 rounded-full bg-primary px-3.5 text-xs font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-60"
+            >
+              <CreditCard className="h-3.5 w-3.5" aria-hidden="true" /> {opening ? "Abrindo…" : "Pagar"}
+              <span className="sr-only"> (abre o Mercado Pago em outra aba)</span>
             </button>
           </div>
           <div className="flex items-center justify-between gap-3 border-t border-border pt-3">
