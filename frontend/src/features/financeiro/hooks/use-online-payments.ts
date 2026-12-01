@@ -7,6 +7,8 @@ import { QUERY_KEYS } from "@/constants";
 import { api } from "@/lib/api";
 import { getPublicErrorMessage } from "@/lib/errors/public-error";
 
+import { isMercadoPagoUrl, tokenFromLink } from "../payment-checkout";
+
 /** Conta Mercado Pago da organização. O Access Token nunca volta do servidor. */
 export interface PaymentGateway {
   provider: "mercadopago";
@@ -67,6 +69,21 @@ export function useIssuePaymentLink() {
       (await api.post<PaymentLinkResult>(`finances/${transactionId}/payment-link/`)).data,
     onError: (error) => toast.error(getPublicErrorMessage(error, "Não foi possível gerar o link de pagamento.")),
   });
+}
+
+/** Checkout do Mercado Pago a partir do link já gerado (o mesmo que o paciente abre). */
+export async function checkoutUrlFor(link: string): Promise<string> {
+  const token = tokenFromLink(link);
+  if (!token) throw new Error("invalid_link");
+  // Pelo BFF, como a página pública do paciente.
+  const response = await fetch(`/api/backend/public/communications/actions/${encodeURIComponent(token)}/pay`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: "{}",
+  });
+  const data = (await response.json()) as { checkout_url?: string };
+  if (!response.ok || !data.checkout_url || !isMercadoPagoUrl(data.checkout_url)) throw new Error("checkout_unavailable");
+  return data.checkout_url;
 }
 
 /** Conferência silenciosa (sem aviso de erro), usada enquanto o modal do link está aberto. */
