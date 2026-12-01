@@ -41,7 +41,7 @@ except (ImportError, OSError):
 from apps.audit.models import AuditLog
 from apps.audit.services import log_access
 from apps.patients.models import Patient
-from apps.patients.services.access_control import can_access_patient
+from apps.patients.services.access_control import can_access_clinical_record
 from apps.records.api.serializers.clinical_serializers import (
     ClinicalAnamnesisSerializer,
     ClinicalDocumentSerializer,
@@ -78,7 +78,7 @@ class ClinicalPatientMixin:
             Patient.objects.filter(patient_access_q(user)).select_related("therapist"),
             pk=patient_id,
         )
-        if not can_access_patient(user, patient, allow_secretary=False):
+        if not can_access_clinical_record(user, patient):
             self.permission_denied(
                 self.request,
                 message="Você não tem permissão para acessar este prontuário.",

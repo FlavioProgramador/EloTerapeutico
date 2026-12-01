@@ -173,15 +173,22 @@ class PatientViewSet(LegacyPatientViewSet):
             include_deleted=include_deleted,
         ).order_by("full_name")
 
-    def get_serializer_class(self):
-        if self.action in {"create", "update", "partial_update"}:
-            return TenantPatientCreateUpdateSerializer
-        membership = getattr(self.request, "organization_membership", None)
-        if membership and membership.role in {
+    ADMINISTRATIVE_ROLES = frozenset(
+        {
             OrganizationMembership.Role.RECEPTIONIST,
             OrganizationMembership.Role.FINANCE,
             OrganizationMembership.Role.VIEWER,
-        }:
+        }
+    )
+
+    def _is_administrative_member(self) -> bool:
+        membership = getattr(self.request, "organization_membership", None)
+        return bool(membership and membership.role in self.ADMINISTRATIVE_ROLES)
+
+    def get_serializer_class(self):
+        if self.action in {"create", "update", "partial_update"}:
+            return TenantPatientCreateUpdateSerializer
+        if self._is_administrative_member():
             return AdministrativePatientSerializer
         if self.action == "list":
             return PatientListSerializer

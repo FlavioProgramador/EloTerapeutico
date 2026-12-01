@@ -19,7 +19,7 @@ serializers simplesmente lêem e escrevem texto puro — a criptografia
 from django.contrib.auth import get_user_model
 from rest_framework import serializers
 
-from apps.patients.services.access_control import can_access_patient
+from apps.patients.services.access_control import can_access_clinical_record
 from apps.records.models import Anamnesis, Evolution, EvolutionAddendum
 
 User = get_user_model()
@@ -92,7 +92,7 @@ class AnamnesisSerializer(serializers.ModelSerializer):
                 {"patient_id": "Não é permitido alterar o paciente de uma anamnese existente."}
             )
 
-        if request and patient and not can_access_patient(request.user, patient):
+        if request and patient and not can_access_clinical_record(request.user, patient):
             raise serializers.ValidationError(
                 {"patient_id": "Você não tem permissão para criar anamnese para este paciente."}
             )
@@ -242,7 +242,7 @@ class EvolutionCreateSerializer(serializers.ModelSerializer):
         session_date = attrs.get("session_date")
 
         # Verificação 1: o usuário tem acesso ao paciente
-        if request and patient and not can_access_patient(request.user, patient):
+        if request and patient and not can_access_clinical_record(request.user, patient):
             raise serializers.ValidationError(
                 {"patient": ("Você não tem permissão para registrar evoluções para este paciente.")}
             )

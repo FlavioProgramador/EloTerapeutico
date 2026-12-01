@@ -13,7 +13,11 @@ from rest_framework.response import Response
 from apps.audit.integrations import AuditLogMixin
 from apps.audit.models import AuditLog
 from apps.audit.services import log_access
-from apps.patients.services.access_control import can_access_patient, patient_access_q
+from apps.patients.services.access_control import (
+    can_access_clinical_record,
+    clinical_record_access_q,
+    patient_access_q,
+)
 from apps.records.api.serializers.legacy_serializers import (
     AnamnesisSerializer,
     EvolutionAddendumSerializer,
@@ -36,7 +40,6 @@ class AnamnesisView(generics.GenericAPIView):
 
     def _get_patient(self, patient_id):
         from apps.patients.models import Patient
-        from apps.patients.services.access_control import patient_access_q
 
         # Obter o paciente ou retornar 404 (garantindo restrição por tenant/permissão mínima)
         user = self.request.user
@@ -46,7 +49,7 @@ class AnamnesisView(generics.GenericAPIView):
         )
 
         # Validar permissão: apenas o terapeuta responsável, admin ou vinculado
-        if not can_access_patient(user, patient):
+        if not can_access_clinical_record(user, patient):
             self.permission_denied(
                 self.request,
                 message="Você não tem permissão para acessar o prontuário deste paciente.",
@@ -140,14 +143,13 @@ class EvolutionViewSet(AuditLogMixin, viewsets.ModelViewSet):
         from apps.patients.models import Patient
 
         if not patient_id:
-            # Caso não informe o paciente, admin vê tudo (já filtrado por confidencialidade);
-            # terapeuta só vê as que ele tem acesso pelo vínculo com pacientes.
-            if user.is_admin_role:
-                return queryset
-            return queryset.filter(patient__in=Patient.objects.filter(patient_access_q(user)))
+            # Sem paciente informado, lista apenas evoluções de pacientes cujo
+            # prontuário o usuário pode ler. O papel global legado ADMIN não
+            # amplia o escopo para outros tenants.
+            return queryset.filter(patient__in=Patient.objects.filter(clinical_record_access_q(user)))
 
         # Garante que o paciente existe e o usuário tem acesso a ele
-        patient = get_object_or_404(Patient.objects.filter(patient_access_q(user)), id=patient_id)
+        patient = get_object_or_404(Patient.objects.filter(clinical_record_access_q(user)), id=patient_id)
 
         return queryset.filter(patient=patient)
 
