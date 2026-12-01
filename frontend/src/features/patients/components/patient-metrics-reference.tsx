@@ -7,7 +7,7 @@ import { Cake, UsersRound } from "lucide-react";
 
 import { StatCard } from "@/components/ui/stat-card";
 import { useOrganization } from "@/contexts/organization";
-import { roleCan } from "@/features/organizations/capabilities";
+import { can } from "@/features/organizations/capabilities";
 import { reportsService } from "@/features/reports/report-service";
 import type { PatientsReport } from "@/features/reports/types";
 import { api } from "@/lib/api";
@@ -66,7 +66,7 @@ function usePatientsReport() {
         page_size: 5,
       }) as Promise<PatientsReport>,
     // Sem permissão de relatórios (ex.: recepção) nem pedimos: mostramos os números simples.
-    enabled: roleCan(activeMembership?.role, "reports.view"),
+    enabled: can(activeMembership, "reports.view"),
     retry: false,
     staleTime: 60_000,
   });

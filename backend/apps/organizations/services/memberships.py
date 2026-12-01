@@ -7,14 +7,15 @@ from django.utils import timezone
 
 from apps.organizations.exceptions import LastOwnerRemovalError, OrganizationPermissionError, OrganizationRuleError
 from apps.organizations.models import OrganizationMembership, ProfessionalProfile
+from apps.organizations.permissions import is_owner, owner_q, practices
 
 from .audit import audit_organization_action
 
 
 def _active_owner_count(organization) -> int:
     return OrganizationMembership.objects.filter(
+        owner_q(),
         organization=organization,
-        role=OrganizationMembership.Role.OWNER,
         status=OrganizationMembership.Status.ACTIVE,
     ).count()
 
@@ -27,7 +28,7 @@ def update_membership(
     new_role = data.get("role", locked.role)
     new_status = data.get("status", locked.status)
     removes_owner = (
-        locked.role == OrganizationMembership.Role.OWNER
+        is_owner(locked)
         and locked.status == OrganizationMembership.Status.ACTIVE
         and (
             new_role != OrganizationMembership.Role.OWNER
@@ -46,11 +47,7 @@ def update_membership(
     locked.save(
         update_fields=["role", "status", "joined_at", "is_default", "updated_at"]
     )
-    if new_role in {
-        OrganizationMembership.Role.OWNER,
-        OrganizationMembership.Role.ADMIN,
-        OrganizationMembership.Role.THERAPIST,
-    }:
+    if practices(locked):
         ProfessionalProfile.objects.get_or_create(
             membership=locked,
             defaults={"display_name": locked.user.full_name},
@@ -71,7 +68,7 @@ def remove_membership(
 ) -> OrganizationMembership:
     locked = OrganizationMembership.objects.select_for_update().get(pk=membership.pk)
     if (
-        locked.role == OrganizationMembership.Role.OWNER
+        is_owner(locked)
         and locked.status == OrganizationMembership.Status.ACTIVE
         and _active_owner_count(locked.organization) <= 1
     ):
@@ -95,7 +92,7 @@ def transfer_ownership(
 ) -> OrganizationMembership:
     if current_membership.user_id == target.user_id:
         raise OrganizationRuleError("Selecione outro membro para receber a propriedade.")
-    if current_membership.role != OrganizationMembership.Role.OWNER:
+    if not is_owner(current_membership):
         raise OrganizationPermissionError("Somente um proprietário pode transferir a propriedade.")
     if target.organization_id != current_membership.organization_id or not target.is_active:
         raise OrganizationRuleError("O membro de destino não está ativo nesta organização.")

@@ -25,7 +25,7 @@ from django.utils import timezone
 
 from apps.finances.models import FinancialTransaction
 from apps.organizations.models import OrganizationMembership
-from apps.organizations.permissions import has_capability
+from apps.organizations.permissions import has_capability, is_limited
 from apps.scheduling.models import Appointment
 from apps.users.models import WorkingHours
 
@@ -184,7 +184,7 @@ def _scope(*, user, organization) -> Scope:
     ).first()
     if membership is None:
         return Scope(organization=organization, therapist_ids=[], can_finance=False)
-    own_only = membership.role == OrganizationMembership.Role.THERAPIST
+    own_only = is_limited(membership, "reports")
     return Scope(
         organization=organization,
         therapist_ids=[user.pk] if own_only else None,

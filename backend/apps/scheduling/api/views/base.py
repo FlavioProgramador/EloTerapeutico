@@ -1,5 +1,5 @@
 from apps.core.api.pagination import StandardResultsPagination
-from apps.organizations.models import OrganizationMembership
+from apps.organizations.permissions import is_limited
 from apps.scheduling.api.v1.permissions import SchedulingAccessPermission
 
 
@@ -13,7 +13,7 @@ class ScopedAgendaMixin:
         if organization is None or membership is None:
             return queryset.none()
         queryset = queryset.filter(organization=organization)
-        if membership.role == OrganizationMembership.Role.THERAPIST and not organization_only:
+        if is_limited(membership, "scheduling") and not organization_only:
             return queryset.filter(**{therapist_field: self.request.user})
         return queryset
 

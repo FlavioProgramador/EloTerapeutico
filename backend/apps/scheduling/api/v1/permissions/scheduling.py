@@ -3,7 +3,7 @@
 from rest_framework.permissions import SAFE_METHODS, IsAuthenticated
 
 from apps.organizations.models import OrganizationMembership
-from apps.organizations.permissions import has_capability
+from apps.organizations.permissions import has_capability, is_limited
 from apps.organizations.services.tenant_context import ensure_request_organization
 
 
@@ -29,7 +29,7 @@ class SchedulingAccessPermission(IsAuthenticated):
             or organization_id != membership.organization_id
         ):
             return False
-        if membership.role != OrganizationMembership.Role.THERAPIST:
+        if not is_limited(membership, "scheduling"):
             return True
         therapist_id = getattr(obj, "therapist_id", None)
         if therapist_id is None and hasattr(obj, "appointment"):

@@ -14,6 +14,7 @@ from apps.organizations.models import (
     OrganizationSettings,
     ProfessionalProfile,
 )
+from apps.organizations.permissions import is_professional, owner_q
 from apps.scheduling.telemedicine_config import get_telemedicine_config
 
 from .audit import audit_organization_action
@@ -23,8 +24,8 @@ def _organization_billing_user(*, organization: Organization, fallback_actor):
     owner = (
         OrganizationMembership.objects.select_related("user")
         .filter(
+            owner_q(),
             organization=organization,
-            role=OrganizationMembership.Role.OWNER,
             status=OrganizationMembership.Status.ACTIVE,
         )
         .order_by("created_at")
@@ -184,7 +185,7 @@ def complete_onboarding(
         missing.append("organization.timezone")
     if settings_obj is None:
         missing.append("settings")
-    if membership.role in {"owner", "therapist"} and profile is None:
+    if is_professional(membership) and profile is None:
         missing.append("professional_profile")
     if profile is not None and not profile.display_name.strip():
         missing.append("professional_profile.display_name")

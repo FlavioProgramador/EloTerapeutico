@@ -5,6 +5,7 @@ from django.utils import timezone
 from rest_framework import serializers
 
 from apps.organizations.models import OrganizationMembership
+from apps.organizations.permissions import is_limited, practicing_q
 from apps.patients.models import Patient
 from apps.scheduling.models import Appointment, AppointmentRecurrence, PatientPackage, Room
 from apps.scheduling.services import create_patient_package
@@ -84,17 +85,13 @@ class PatientPackageSerializer(serializers.ModelSerializer):
             return
         patients = Patient.objects.filter(organization=organization, is_active=True)
         therapist_ids = OrganizationMembership.objects.filter(
+            practicing_q(),
             organization=organization,
             status=OrganizationMembership.Status.ACTIVE,
-            role__in=[
-                OrganizationMembership.Role.OWNER,
-                OrganizationMembership.Role.ADMIN,
-                OrganizationMembership.Role.THERAPIST,
-            ],
         ).values_list("user_id", flat=True)
         therapists = User.objects.filter(pk__in=therapist_ids, is_active=True)
         rooms = Room.objects.filter(organization=organization, is_active=True)
-        if membership and membership.role == OrganizationMembership.Role.THERAPIST:
+        if membership and is_limited(membership, "scheduling"):
             patients = patients.filter(therapist=request.user)
             therapists = therapists.filter(pk=request.user.pk)
             rooms = rooms_for(request.user, rooms)
@@ -108,7 +105,7 @@ class PatientPackageSerializer(serializers.ModelSerializer):
         membership = getattr(request, "organization_membership", None)
         patient = attrs.get("patient", getattr(self.instance, "patient", None))
         therapist = attrs.get("therapist", getattr(self.instance, "therapist", None))
-        if membership and membership.role == OrganizationMembership.Role.THERAPIST:
+        if membership and is_limited(membership, "scheduling"):
             therapist = request.user
             attrs["therapist"] = therapist
         if organization is None:

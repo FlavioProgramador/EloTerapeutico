@@ -15,8 +15,8 @@ from rest_framework.parsers import MultiPartParser
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from apps.organizations.models import ClinicHoliday, OrganizationMembership, ProfessionalProfile
-from apps.organizations.permissions import has_capability, require_capability
+from apps.organizations.models import ClinicHoliday, ProfessionalProfile
+from apps.organizations.permissions import has_capability, is_limited, practices, require_capability
 from apps.organizations.selectors.clinic import get_clinic_profile
 from apps.organizations.selectors.setup import clinic_setup
 from apps.organizations.services.clinic import (
@@ -40,17 +40,11 @@ from .clinic_serializers import (
 )
 from .views import _get_context
 
-PRACTICING_ROLES = (
-    OrganizationMembership.Role.OWNER,
-    OrganizationMembership.Role.ADMIN,
-    OrganizationMembership.Role.THERAPIST,
-)
-
 
 def can_manage_bank(membership) -> bool:
     """Conta da clínica: gestão ou financeiro. Terapeuta da equipe não vê."""
 
-    return has_capability(membership, "finances.manage") and membership.role != OrganizationMembership.Role.THERAPIST
+    return has_capability(membership, "finances.manage") and not is_limited(membership, "finances")
 
 
 def _clinic_response(organization, membership) -> Response:
@@ -59,7 +53,7 @@ def _clinic_response(organization, membership) -> Response:
             **ClinicSerializer(get_clinic_profile(organization)).data,
             "can_manage": has_capability(membership, "organization.manage_settings"),
             "can_manage_bank": can_manage_bank(membership),
-            "can_practice": membership.role in PRACTICING_ROLES,
+            "can_practice": practices(membership),
         }
     )
 
@@ -151,7 +145,7 @@ class ClinicProfessionalView(APIView):
 
     def _membership(self, request, organization_id):
         _, membership = _get_context(request, organization_id)
-        if membership.role not in PRACTICING_ROLES:
+        if not practices(membership):
             raise PermissionDenied("O registro profissional é de quem atende.")
         return membership
 

@@ -2,8 +2,7 @@
 
 from rest_framework.permissions import BasePermission
 
-from apps.organizations.models import OrganizationMembership
-from apps.organizations.permissions import has_capability
+from apps.organizations.permissions import has_capability, is_limited
 from apps.organizations.services.tenant_context import ensure_request_organization
 
 
@@ -26,7 +25,7 @@ class FinancesPermission(BasePermission):
         if getattr(obj, "organization_id", None) != organization.pk:
             return False
         if (
-            membership.role == OrganizationMembership.Role.THERAPIST
+            is_limited(membership, "finances")
             and getattr(obj, "therapist_id", None) != request.user.pk
         ):
             return False

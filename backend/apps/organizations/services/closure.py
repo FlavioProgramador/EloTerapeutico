@@ -12,6 +12,7 @@ from django.db import IntegrityError, transaction
 from django.utils import timezone
 
 from apps.organizations.models import Organization, OrganizationClosureRequest, OrganizationMembership
+from apps.organizations.permissions import owner_q
 
 from .audit import audit_organization_action
 
@@ -36,8 +37,8 @@ def _owns_another_clinic(owner, organization) -> bool:
     ).values("organization")
     return (
         OrganizationMembership.objects.filter(
+            owner_q(),
             user=owner,
-            role=OrganizationMembership.Role.OWNER,
             status=OrganizationMembership.Status.ACTIVE,
             organization__status=Organization.Status.ACTIVE,
         )

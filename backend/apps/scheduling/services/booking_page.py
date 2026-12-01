@@ -14,6 +14,7 @@ from django.utils import timezone
 from django.utils.crypto import constant_time_compare, salted_hmac
 
 from apps.organizations.models import Organization, OrganizationMembership
+from apps.organizations.permissions import practicing_q
 from apps.organizations.selectors.clinic import get_clinic_profile
 from apps.organizations.services.audit import audit_organization_action
 from apps.scheduling.models import BookingVerification, ClinicBookingPage, OnlineBookingProfile
@@ -146,11 +147,9 @@ def public_image(organization, kind: str):
 
 
 def professionals(organization) -> list[dict[str, Any]]:
-    from .online_booking import THERAPIST_ROLES
-
     members = (
         OrganizationMembership.objects.filter(
-            organization=organization, status=OrganizationMembership.Status.ACTIVE, role__in=THERAPIST_ROLES
+            practicing_q(), organization=organization, status=OrganizationMembership.Status.ACTIVE
         )
         .select_related("user")
         .order_by("user__full_name")

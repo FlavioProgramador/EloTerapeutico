@@ -11,7 +11,7 @@ from apps.documents.models import DocumentTemplate
 from apps.documents.selectors import find_imported_template, template_name_exists
 from apps.documents.services.access import ensure_template_access
 from apps.organizations.models import OrganizationMembership
-from apps.organizations.permissions import has_capability
+from apps.organizations.permissions import has_capability, is_limited
 
 
 @dataclass(frozen=True)
@@ -60,7 +60,7 @@ def _ensure_owned_template(
     if template.is_library_template or template.organization_id != membership.organization_id:
         raise DocumentDomainError("Template não autorizado.")
     if (
-        membership.role == OrganizationMembership.Role.THERAPIST
+        is_limited(membership, "documents")
         and template.owner_id != actor.id
     ):
         raise DocumentDomainError("Template pertence a outro profissional.")

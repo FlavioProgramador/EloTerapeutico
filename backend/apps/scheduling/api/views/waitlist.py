@@ -13,6 +13,7 @@ from rest_framework.response import Response
 
 from apps.core.api.pagination import StandardResultsPagination
 from apps.organizations.models import OrganizationMembership
+from apps.organizations.permissions import is_limited
 from apps.patients.models import Patient
 from apps.scheduling.api.v1.permissions import SchedulingAccessPermission
 from apps.scheduling.models import Appointment, WaitlistEntry
@@ -80,7 +81,7 @@ class WaitlistEntrySerializer(serializers.ModelSerializer):
             organization=organization, user=therapist, status=OrganizationMembership.Status.ACTIVE
         ).exists():
             raise ValidationError({"therapist": "O profissional não pertence à organização."})
-        if membership.role == OrganizationMembership.Role.THERAPIST:
+        if is_limited(membership, "scheduling"):
             if patient.therapist_id != request.user.pk:
                 raise ValidationError({"patient": "Paciente não encontrado nesta organização."})
             if therapist is not None and therapist.pk != request.user.pk:
@@ -136,7 +137,7 @@ class WaitlistEntryViewSet(
 
     def _therapist(self, therapist_id):
         membership = self.request.organization_membership
-        if membership.role == OrganizationMembership.Role.THERAPIST:
+        if is_limited(membership, "scheduling"):
             return self.request.user
         member = (
             OrganizationMembership.objects.select_related("user")

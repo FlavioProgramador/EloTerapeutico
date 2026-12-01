@@ -15,6 +15,7 @@ import pytest
 from django.core.cache import cache
 from django.urls import URLResolver, get_resolver
 from django.utils import timezone
+from rest_framework.request import ForcedAuthentication
 
 from apps.communications.tests.test_system_notifications import (
     add_member,
@@ -24,7 +25,9 @@ from apps.communications.tests.test_system_notifications import (
     make_user,
 )
 from apps.finances.models import FinancialTransaction
+from apps.organizations.authentication import TenantSubscriptionJWTAuthentication
 from apps.organizations.models import OrganizationMembership
+from apps.organizations.services.tenant_context import resolve_request_organization
 from apps.records.models import (
     Anamnesis,
     AnamnesisProfile,
@@ -167,6 +170,18 @@ def member(clinic, role, slug):
 @pytest.fixture(autouse=True)
 def _no_limits():
     cache.clear()
+
+
+@pytest.fixture(autouse=True)
+def _clinic_context(monkeypatch):
+    """``force_authenticate`` pula a autenticação que define a clínica ativa; aqui ela vale."""
+
+    def authenticate(self, request):
+        required = not request.path.startswith(TenantSubscriptionJWTAuthentication.OPTIONAL_TENANT_PREFIXES)
+        resolve_request_organization(request=request, user=self.force_user, required=required)
+        return self.force_user, self.force_token
+
+    monkeypatch.setattr(ForcedAuthentication, "authenticate", authenticate)
 
 
 def test_scan_really_finds_the_marks(clinic):

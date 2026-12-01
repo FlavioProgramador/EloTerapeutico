@@ -8,7 +8,7 @@ from rest_framework.exceptions import PermissionDenied
 from apps.forms.exceptions import FinalizedSubmissionError, InvalidFormAnswerError
 from apps.forms.models import FormAnswer, FormSubmission, TherapeuticForm
 from apps.organizations.models import OrganizationMembership
-from apps.organizations.permissions import has_capability
+from apps.organizations.permissions import has_capability, is_limited
 
 
 def _ensure_access(*, actor, organization, submission=None):
@@ -22,7 +22,7 @@ def _ensure_access(*, actor, organization, submission=None):
     if membership is None or not has_capability(membership, "forms.manage"):
         raise PermissionDenied("Você não pode gerenciar submissões nesta organização.")
     if (
-        membership.role == OrganizationMembership.Role.THERAPIST
+        is_limited(membership, "forms")
         and submission is not None
         and submission.owner_id != actor.pk
         and submission.professional_id != actor.pk

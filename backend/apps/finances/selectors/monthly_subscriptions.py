@@ -2,12 +2,7 @@
 
 from apps.finances.models import MonthlySubscription
 from apps.organizations.models import OrganizationMembership
-
-FULL_FINANCE_ROLES = {
-    OrganizationMembership.Role.OWNER,
-    OrganizationMembership.Role.ADMIN,
-    OrganizationMembership.Role.FINANCE,
-}
+from apps.organizations.permissions import ALL, OWN, scope_for, scope_q
 
 
 def monthly_subscriptions_accessible_to(user, *, organization=None, status=None):
@@ -29,16 +24,17 @@ def monthly_subscriptions_accessible_to(user, *, organization=None, status=None)
             queryset = queryset.none()
         else:
             queryset = queryset.filter(organization=organization)
-            if membership.role == OrganizationMembership.Role.THERAPIST:
+            scope = scope_for(membership, "finances")
+            if scope == OWN:
                 queryset = queryset.filter(therapist=user)
-            elif membership.role not in FULL_FINANCE_ROLES:
+            elif scope != ALL:
                 queryset = queryset.none()
     else:
         full_scope_orgs = memberships.filter(
-            role__in=FULL_FINANCE_ROLES,
+            scope_q("finances", ALL),
         ).values_list("organization_id", flat=True)
         therapist_orgs = memberships.filter(
-            role=OrganizationMembership.Role.THERAPIST,
+            scope_q("finances", OWN),
         ).values_list("organization_id", flat=True)
         from django.db.models import Q
 

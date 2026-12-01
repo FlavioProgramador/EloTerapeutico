@@ -7,7 +7,7 @@ from rest_framework.exceptions import PermissionDenied
 
 from apps.forms.models import FormField, TherapeuticForm
 from apps.organizations.models import OrganizationMembership
-from apps.organizations.permissions import has_capability
+from apps.organizations.permissions import has_capability, is_limited
 
 
 def _membership(*, actor, organization=None):
@@ -35,7 +35,7 @@ def _ensure_form_access(*, actor, form, organization=None):
     if form.organization_id != membership.organization_id:
         raise PermissionDenied("O formulário pertence a outra organização.")
     if (
-        membership.role == OrganizationMembership.Role.THERAPIST
+        is_limited(membership, "forms")
         and form.owner_id != actor.pk
     ):
         raise PermissionDenied("O formulário pertence a outro profissional.")

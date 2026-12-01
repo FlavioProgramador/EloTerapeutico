@@ -1,3 +1,47 @@
-from .capabilities import CAPABILITIES, ROLE_CAPABILITIES, has_capability, require_capability
+from .capabilities import (
+    CAPABILITIES,
+    ROLE_CAPABILITIES,
+    capability_q,
+    effective_capabilities,
+    has_capability,
+    require_capability,
+)
+from .roles import (
+    ALL,
+    NONE,
+    OWN,
+    ROLE_SCOPES,
+    front_desk_q,
+    is_limited,
+    is_management,
+    is_owner,
+    is_professional,
+    owner_q,
+    practices,
+    practicing_q,
+    scope_for,
+    scope_q,
+)
 
-__all__ = ["CAPABILITIES", "ROLE_CAPABILITIES", "has_capability", "require_capability"]
+__all__ = [
+    "ALL",
+    "CAPABILITIES",
+    "NONE",
+    "OWN",
+    "ROLE_CAPABILITIES",
+    "ROLE_SCOPES",
+    "capability_q",
+    "effective_capabilities",
+    "front_desk_q",
+    "has_capability",
+    "is_limited",
+    "is_management",
+    "is_owner",
+    "is_professional",
+    "owner_q",
+    "practices",
+    "practicing_q",
+    "require_capability",
+    "scope_for",
+    "scope_q",
+]

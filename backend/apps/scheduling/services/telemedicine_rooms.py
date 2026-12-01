@@ -8,7 +8,7 @@ from django.utils import timezone
 
 from apps.billing.models import Subscription
 from apps.organizations.models import OrganizationMembership
-from apps.organizations.permissions import has_capability
+from apps.organizations.permissions import has_capability, is_management
 from apps.scheduling.exceptions import (
     TelemedicineAccessDeniedError,
     TelemedicineDisabledError,
@@ -243,14 +243,7 @@ def validate_professional_access(*, actor, room: TelemedicineRoom) -> None:
         .select_related("organization", "user")
         .first()
     )
-    allowed_role = bool(
-        membership
-        and membership.role
-        in {
-            OrganizationMembership.Role.OWNER,
-            OrganizationMembership.Role.ADMIN,
-        }
-    )
+    allowed_role = is_management(membership)
     responsible_therapist = actor.pk == room.appointment.therapist_id
     if not (
         membership

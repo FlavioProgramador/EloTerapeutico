@@ -6,7 +6,7 @@ import { useSearchParams } from "next/navigation";
 import { useAuth } from "@/contexts/auth";
 import { useOrganization } from "@/contexts/organization";
 import { SendFormModal } from "@/features/forms/components/send-form-modal";
-import { roleCan } from "@/features/organizations/capabilities";
+import { can } from "@/features/organizations/capabilities";
 import { usePatientReferenceData } from "../hooks/use-patient-reference-data";
 import { usePatientReferenceFilters } from "../hooks/use-patient-reference-filters";
 import type { RegistrationLinkPatient } from "../types/registration.types";
@@ -111,7 +111,7 @@ export function PatientBrowserReference() {
           state.setFiltersOpen(false);
         }}
         onClearFilters={state.clearFilters}
-        onExport={roleCan(activeMembership?.role, "patients.export") ? data.exportCsv : undefined}
+        onExport={can(activeMembership, "patients.export") ? data.exportCsv : undefined}
       />
 
       {data.list.isLoading && !data.list.data ? (

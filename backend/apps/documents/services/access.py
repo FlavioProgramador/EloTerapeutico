@@ -3,7 +3,7 @@
 from apps.documents.exceptions import DocumentDomainError
 from apps.documents.models import DocumentTemplate, GeneratedDocument
 from apps.organizations.models import OrganizationMembership
-from apps.organizations.permissions import has_capability
+from apps.organizations.permissions import has_capability, is_limited
 from apps.patients.models import Patient
 from apps.patients.services.access_control import can_access_patient
 
@@ -42,7 +42,7 @@ def ensure_document_access(*, actor, document: GeneratedDocument) -> None:
     if not has_capability(membership, "documents.view"):
         raise DocumentDomainError("Documento não autorizado.")
     if (
-        membership.role == OrganizationMembership.Role.THERAPIST
+        is_limited(membership, "documents")
         and document.professional_id != actor.id
     ):
         raise DocumentDomainError("Documento pertence a outro profissional.")

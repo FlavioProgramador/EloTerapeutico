@@ -26,6 +26,7 @@ from typing import Any
 from django.utils import timezone
 
 from apps.organizations.models import OrganizationMembership
+from apps.organizations.permissions import is_limited
 from apps.organizations.permissions.capabilities import has_capability
 
 from .context import WEEKDAYS, PatientTokens, _money, available_sources
@@ -131,7 +132,7 @@ def _appointments(ctx: ToolContext):
     from apps.scheduling.models import Appointment
 
     queryset = Appointment.objects.filter(organization=ctx.organization)
-    if ctx.membership.role == OrganizationMembership.Role.THERAPIST:
+    if is_limited(ctx.membership, "scheduling"):
         queryset = queryset.filter(therapist=ctx.user)
     return queryset
 
@@ -407,7 +408,7 @@ def propor_agendamento(ctx: ToolContext, args: dict) -> str:
     if start < timezone.now():
         raise ToolError("Esse horário já passou. Confirme a data com o terapeuta.")
     therapist: Any = (
-        ctx.user if ctx.membership.role == OrganizationMembership.Role.THERAPIST else (patient.therapist or ctx.user)
+        ctx.user if is_limited(ctx.membership, "scheduling") else (patient.therapist or ctx.user)
     )
     try:
         minutes = int(args.get("duracao_minutos") or getattr(therapist, "default_session_duration", 0) or 50)

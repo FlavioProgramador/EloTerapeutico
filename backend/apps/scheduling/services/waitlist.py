@@ -17,6 +17,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from apps.organizations.models import OrganizationMembership
+from apps.organizations.permissions import front_desk_q, is_limited
 from apps.scheduling.models import Appointment, WaitlistEntry, WaitlistOffer
 from apps.scheduling.selectors.conflicts import get_appointment_conflicts
 
@@ -34,7 +35,7 @@ def entries_visible_to(*, organization, membership, user):
     """Terapeuta vê só os pedidos dele ou dos pacientes dele; a recepção vê todos."""
 
     queryset = WaitlistEntry.objects.filter(organization=organization).select_related("patient", "therapist")
-    if membership.role == OrganizationMembership.Role.THERAPIST:
+    if is_limited(membership, "scheduling"):
         from django.db.models import Q
 
         queryset = queryset.filter(Q(therapist=user) | Q(therapist__isnull=True, patient__therapist=user))
@@ -279,13 +280,9 @@ def _notify_team(*, offer: WaitlistOffer, accepted: bool) -> None:
     local = timezone.localtime(offer.start_time)
     recipients = {offer.therapist_id: offer.therapist}
     desk = OrganizationMembership.objects.select_related("user").filter(
+        front_desk_q(),
         organization=offer.organization,
         status=OrganizationMembership.Status.ACTIVE,
-        role__in=[
-            OrganizationMembership.Role.OWNER,
-            OrganizationMembership.Role.ADMIN,
-            OrganizationMembership.Role.RECEPTIONIST,
-        ],
     )
     for membership in desk:
         recipients.setdefault(membership.user_id, membership.user)

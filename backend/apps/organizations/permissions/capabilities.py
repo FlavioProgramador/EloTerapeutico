@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from django.db.models import Q
 from rest_framework.exceptions import PermissionDenied
 
 from apps.organizations.models import OrganizationMembership
@@ -115,6 +116,18 @@ def has_capability(membership: OrganizationMembership | None, capability: str) -
     return capability in ROLE_CAPABILITIES.get(membership.role, frozenset())
 
 
+def effective_capabilities(membership: OrganizationMembership | None) -> list[str]:
+    """O que esta pessoa pode nesta clínica, como a interface recebe."""
+
+    return sorted(capability for capability in CAPABILITIES if has_capability(membership, capability))
+
+
 def require_capability(membership: OrganizationMembership | None, capability: str) -> None:
     if not has_capability(membership, capability):
         raise PermissionDenied("Você não possui permissão para executar esta ação.")
+
+
+def capability_q(capability: str) -> Q:
+    """Vínculos cujo cargo tem a permissão, para consultas que cruzam clínicas."""
+
+    return Q(role__in=[role for role, granted in ROLE_CAPABILITIES.items() if capability in granted])

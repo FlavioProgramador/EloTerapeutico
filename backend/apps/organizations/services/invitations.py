@@ -20,6 +20,7 @@ from apps.organizations.exceptions import (
 )
 from apps.organizations.integrations.communications import enqueue_invitation_email
 from apps.organizations.models import OrganizationInvitation, OrganizationMembership
+from apps.organizations.permissions import is_owner
 from apps.organizations.selectors import get_invitation_by_hash
 
 from .audit import audit_organization_action
@@ -40,7 +41,7 @@ def create_invitation(
             user=actor,
             status=OrganizationMembership.Status.ACTIVE,
         )
-        if actor_membership.role != OrganizationMembership.Role.OWNER:
+        if not is_owner(actor_membership):
             raise OrganizationPermissionError("Somente um proprietário pode convidar outro proprietário.")
     if OrganizationMembership.objects.filter(
         organization=organization,

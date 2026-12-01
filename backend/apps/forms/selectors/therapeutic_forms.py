@@ -4,6 +4,7 @@ from django.db.models import Count, Q, QuerySet
 
 from apps.forms.models import TherapeuticForm
 from apps.organizations.models import OrganizationMembership
+from apps.organizations.permissions import ALL, OWN, scope_for
 
 ALLOWED_ORDERING = {
     "name",
@@ -43,15 +44,10 @@ def forms_for_user(*, user, organization) -> QuerySet[TherapeuticForm]:
     queryset = _base_queryset().filter(organization=organization)
     if membership is None:
         return queryset.none()
-    if membership.role == OrganizationMembership.Role.THERAPIST:
+    scope = scope_for(membership, "forms")
+    if scope == OWN:
         return queryset.filter(owner=user)
-    if membership.role in {
-        OrganizationMembership.Role.OWNER,
-        OrganizationMembership.Role.ADMIN,
-        OrganizationMembership.Role.VIEWER,
-    }:
-        return queryset
-    return queryset.none()
+    return queryset if scope == ALL else queryset.none()
 
 
 def filtered_forms_for_owner(*, owner, params, organization=None) -> QuerySet[TherapeuticForm]:

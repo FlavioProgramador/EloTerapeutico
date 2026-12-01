@@ -4,6 +4,7 @@ from apps.forms.exceptions import FinalizedSubmissionError, InvalidFormAnswerErr
 from apps.forms.models import FormAnswer, FormSubmission
 from apps.forms.services import create_submission, update_submission
 from apps.organizations.models import OrganizationMembership
+from apps.organizations.permissions import practicing_q
 from apps.patients.models import Patient
 from apps.scheduling.models import Appointment
 from apps.users.models import User
@@ -111,13 +112,9 @@ class FormSubmissionSerializer(serializers.ModelSerializer):
         )
         member_ids = (
             OrganizationMembership.objects.filter(
+                practicing_q(),
                 organization=organization,
                 status=OrganizationMembership.Status.ACTIVE,
-                role__in=[
-                    OrganizationMembership.Role.OWNER,
-                    OrganizationMembership.Role.ADMIN,
-                    OrganizationMembership.Role.THERAPIST,
-                ],
             ).values_list("user_id", flat=True)
             if organization is not None
             else []

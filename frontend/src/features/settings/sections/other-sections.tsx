@@ -12,7 +12,7 @@ import { ChoiceCards } from "@/components/ui/form-kit";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useOrganization } from "@/contexts/organization";
 import { useClinicSetup, useUpdateClinicSetup } from "@/features/dashboard/clinic-setup";
-import { roleCan } from "@/features/organizations/capabilities";
+import { can } from "@/features/organizations/capabilities";
 import { getPublicErrorMessage } from "@/lib/errors/public-error";
 
 import { PrivacyPanel } from "../components/privacy-panels";
@@ -156,7 +156,7 @@ export function ShortcutsSection() {
 /** "Configure sua clínica" dispensado: dá para trazer de volta. */
 function SetupReminder() {
   const { activeMembership } = useOrganization();
-  const canManage = Boolean(activeMembership && roleCan(activeMembership.role, "organization.manage_settings"));
+  const canManage = Boolean(activeMembership && can(activeMembership, "organization.manage_settings"));
   const setup = useClinicSetup(canManage);
   const update = useUpdateClinicSetup();
   if (!setup.data?.dismissed) return null;

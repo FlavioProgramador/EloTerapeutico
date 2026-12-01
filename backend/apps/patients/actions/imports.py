@@ -6,9 +6,9 @@ from rest_framework.response import Response
 
 from apps.audit.models import AuditLog
 from apps.audit.services import log_access
+from apps.organizations.permissions import practices
 from apps.organizations.services.tenant_context import ensure_request_organization
 
-from ..services.access_control import PRACTICING_ROLES
 from ..services.imports import PatientImportError, import_patients_from_csv
 
 
@@ -16,7 +16,7 @@ class PatientImportActions:
     @action(detail=False, methods=["post"], url_path="import-csv")
     def import_csv(self, request):
         organization, membership = ensure_request_organization(request=request, required=True)
-        if not request.user.is_therapist or membership.role not in PRACTICING_ROLES:
+        if not request.user.is_therapist or not practices(membership):
             return Response(
                 {"detail": "Operação permitida somente para terapeutas."},
                 status=status.HTTP_403_FORBIDDEN,

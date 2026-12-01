@@ -12,6 +12,7 @@ from rest_framework.views import APIView
 
 from apps.organizations.api.catalog import CatalogSerializer, CatalogViewSet
 from apps.organizations.models import OrganizationMembership
+from apps.organizations.permissions import is_limited
 from apps.patients.models import Patient
 from apps.scheduling.api.v1.permissions import SchedulingAccessPermission
 from apps.scheduling.models import HealthInsurance, InsurancePrice, ServiceType
@@ -90,7 +91,7 @@ class BookingSuggestionView(APIView):
             organization_memberships__organization=organization,
             organization_memberships__status=OrganizationMembership.Status.ACTIVE,
         )
-        if membership.role == OrganizationMembership.Role.THERAPIST:
+        if is_limited(membership, "scheduling"):
             # Mesmo recorte do agendamento: só os próprios pacientes e os próprios valores.
             patients = patients.filter(therapist=request.user)
             therapists = therapists.filter(pk=request.user.pk)

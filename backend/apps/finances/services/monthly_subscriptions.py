@@ -10,26 +10,20 @@ from apps.finances.exceptions import (
 )
 from apps.finances.models import FinancialTransaction, MonthlySubscription
 from apps.organizations.models import OrganizationMembership
-
-FINANCE_ROLES = {
-    OrganizationMembership.Role.OWNER,
-    OrganizationMembership.Role.ADMIN,
-    OrganizationMembership.Role.FINANCE,
-    OrganizationMembership.Role.THERAPIST,
-}
+from apps.organizations.permissions import ALL, OWN, is_limited, scope_q
 
 
 def _ensure_finance_access(*, actor, organization, current=None):
     membership = OrganizationMembership.objects.filter(
+        scope_q("finances", ALL, OWN),
         organization=organization,
         user=actor,
         status=OrganizationMembership.Status.ACTIVE,
-        role__in=FINANCE_ROLES,
     ).first()
     if membership is None:
         raise FinancialOwnershipError("Você não possui acesso financeiro nesta organização.")
     if (
-        membership.role == OrganizationMembership.Role.THERAPIST
+        is_limited(membership, "finances")
         and current is not None
         and current.therapist_id != actor.pk
     ):

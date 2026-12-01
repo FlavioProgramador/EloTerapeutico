@@ -8,6 +8,7 @@ from apps.finances.selectors import (
     transactions_accessible_to,
 )
 from apps.organizations.models import OrganizationMembership
+from apps.organizations.permissions import is_limited
 from apps.scheduling.models import PatientPackage
 
 
@@ -60,7 +61,7 @@ def active_packages_for_user(*, user, organization):
     ).select_related("patient", "therapist")
     if membership is None:
         return queryset.none()
-    if membership.role == OrganizationMembership.Role.THERAPIST:
+    if is_limited(membership, "reports"):
         return queryset.filter(therapist=user)
     return queryset
 

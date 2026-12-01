@@ -6,6 +6,7 @@ from django.db.models import QuerySet
 
 from apps.documents.models import GeneratedDocument
 from apps.organizations.models import OrganizationMembership
+from apps.organizations.permissions import ALL, OWN, scope_for
 
 
 def _owner_organization(owner):
@@ -45,15 +46,10 @@ def generated_documents_for_user(*, user, organization) -> QuerySet[GeneratedDoc
     ).select_related("patient", "professional", "template", "owner")
     if membership is None:
         return queryset.none()
-    if membership.role == OrganizationMembership.Role.THERAPIST:
+    scope = scope_for(membership, "documents")
+    if scope == OWN:
         return queryset.filter(professional=user)
-    if membership.role in {
-        OrganizationMembership.Role.OWNER,
-        OrganizationMembership.Role.ADMIN,
-        OrganizationMembership.Role.VIEWER,
-    }:
-        return queryset
-    return queryset.none()
+    return queryset if scope == ALL else queryset.none()
 
 
 def find_by_idempotency_key(

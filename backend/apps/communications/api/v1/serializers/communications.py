@@ -14,7 +14,7 @@ from apps.communications.models import (
 )
 from apps.communications.services import create_communication
 from apps.communications.validators import plain_text_to_safe_html
-from apps.organizations.models import OrganizationMembership
+from apps.organizations.permissions import is_limited
 from apps.patients.models import Patient
 from apps.patients.services.access_control import patient_access_q
 from apps.scheduling.models import Appointment
@@ -213,7 +213,7 @@ class CommunicationCreateSerializer(serializers.Serializer):
                 raise serializers.ValidationError(
                     {"appointment_id": "Consulta não encontrada nesta organização."}
                 )
-            if membership.role == OrganizationMembership.Role.THERAPIST and (
+            if is_limited(membership, "communications") and (
                 appointment.therapist_id != request.user.pk
             ):
                 raise serializers.ValidationError(

@@ -8,6 +8,7 @@ from rest_framework import serializers
 from apps.communications.models import CommunicationTemplate
 from apps.communications.validators import validate_template_text
 from apps.organizations.models import OrganizationMembership
+from apps.organizations.permissions import ALL, OWN, scope_for
 
 
 class CommunicationTemplateSerializer(serializers.ModelSerializer):
@@ -61,12 +62,10 @@ class CommunicationTemplateSerializer(serializers.ModelSerializer):
             return False
         if obj.organization_id != membership.organization_id:
             return False
-        if membership.role == OrganizationMembership.Role.THERAPIST:
+        scope = scope_for(membership, "communications.templates")
+        if scope == OWN:
             return obj.owner_id == request.user.pk
-        return membership.role in {
-            OrganizationMembership.Role.OWNER,
-            OrganizationMembership.Role.ADMIN,
-        }
+        return scope == ALL
 
     def get_active_automation_count(self, obj):
         annotated = getattr(obj, "active_automation_count", None)

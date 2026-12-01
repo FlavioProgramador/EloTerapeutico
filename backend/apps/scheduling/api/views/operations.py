@@ -6,7 +6,7 @@ from rest_framework.response import Response
 
 from apps.audit.models import AuditLog
 from apps.audit.services import log_access
-from apps.organizations.models import OrganizationMembership
+from apps.organizations.permissions import is_limited
 from apps.scheduling.api.v1.filters import PackageFilter, ScheduleBlockFilter
 from apps.scheduling.api.v1.serializers import (
     AppointmentCreateSerializer,
@@ -73,7 +73,8 @@ class RoomViewSet(ScopedAgendaMixin, viewsets.ModelViewSet):
 
     def get_queryset(self):
         rooms = self.scope_queryset(rooms_queryset(), organization_only=True)
-        if getattr(self.request.organization_membership, "role", None) == OrganizationMembership.Role.THERAPIST:
+        membership = self.request.organization_membership
+        if membership is not None and is_limited(membership, "scheduling"):
             rooms = rooms_for(self.request.user, rooms)
             if self.request.method not in SAFE_METHODS:
                 # Sala da clínica só é alterada por quem gere as configurações.

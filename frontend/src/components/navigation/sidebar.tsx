@@ -24,7 +24,7 @@ import {
 import { LogoMark } from "@/components/brand/logo-mark";
 import { useAuth } from "@/contexts/auth";
 import { useOrganization } from "@/contexts/organization";
-import { roleCan, type Capability } from "@/features/organizations/capabilities";
+import { can, type Capability } from "@/features/organizations/capabilities";
 import { useDashboardOverview } from "@/features/dashboard/overview/use-overview";
 import { membershipRoleLabels } from "@/features/organizations/types";
 import { AccountAvatar } from "@/features/settings/components/account-avatar";
@@ -196,7 +196,7 @@ export function Sidebar({ className, mobileOpen = false, onMobileClose }: Sideba
         <div className="-mx-1 flex-1 space-y-5 overflow-y-auto px-1">
           {GROUPS.map((group) => {
             const allowed = group.items.filter(
-              (item) => !item.capability || roleCan(activeMembership?.role, item.capability),
+              (item) => !item.capability || can(activeMembership, item.capability),
             );
             if (!allowed.length) return null;
             return (
@@ -272,7 +272,7 @@ export function Sidebar({ className, mobileOpen = false, onMobileClose }: Sideba
         </div>
 
         <div className="grid gap-2.5">
-          {!collapsed && plan && planRatio !== null && roleCan(activeMembership?.role, "organization.manage_billing") && (
+          {!collapsed && plan && planRatio !== null && can(activeMembership, "organization.manage_billing") && (
             <div className="rounded-xl border border-sidebar-border bg-sidebar-surface p-3">
               <div className="flex items-baseline justify-between gap-2 whitespace-nowrap">
                 <span className="text-[13px] font-medium">Pacientes</span>
