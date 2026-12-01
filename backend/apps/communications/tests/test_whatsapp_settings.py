@@ -473,7 +473,7 @@ def test_manual_mode_prepares_the_message_for_a_person(team):
 # --- Papéis e isolamento --------------------------------------------------------------
 
 
-@pytest.mark.parametrize("who", ["therapist", "receptionist", "viewer"])
+@pytest.mark.parametrize("who", ["therapist", "receptionist"])
 def test_roles_without_management_read_but_do_not_change(team, who):
     response = api(team, who).get(URL)
     assert response.status_code == 200 and response.json()["can_manage"] is False
@@ -481,8 +481,10 @@ def test_roles_without_management_read_but_do_not_change(team, who):
     assert not WhatsAppSettings.objects.exists()
 
 
-def test_finance_role_has_no_access(team):
-    assert api(team, "finance").get(URL).status_code == 403
+@pytest.mark.parametrize("who", ["finance", "viewer"])
+def test_roles_without_messages_have_no_access(team, who):
+    assert api(team, who).get(URL).status_code == 403
+    assert patch(team, who, message={"key": "birthday", "enabled": True}).status_code == 403
 
 
 def test_other_clinic_is_not_affected(team):

@@ -9,6 +9,14 @@ from apps.scheduling.models import Appointment
 from ..models import ClinicalDocument, Evolution
 
 
+def evolutions_visible_to(user, queryset):
+    """Confidenciais só para quem escreveu ou tem a permissão explícita."""
+
+    if user.has_perm("records.view_confidential_evolution"):
+        return queryset.all()
+    return queryset.filter(Q(is_confidential=False) | Q(created_by=user))
+
+
 def evolutions_for_patient(*, patient, user, status: str | None = None):
     active_docs_qs = ClinicalDocument.objects.filter(
         deleted_at__isnull=True,
@@ -40,8 +48,7 @@ def evolutions_for_patient(*, patient, user, status: str | None = None):
         )
         .order_by("-session_date", "-created_at")
     )
-    if not user.has_perm("records.view_confidential_evolution"):
-        queryset = queryset.filter(Q(is_confidential=False) | Q(created_by=user))
+    queryset = evolutions_visible_to(user, queryset)
     if status:
         queryset = queryset.filter(clinical_data__status=status)
     return queryset

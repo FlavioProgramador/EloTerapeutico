@@ -445,6 +445,12 @@ export function LiaWorkspace() {
             title="A Lia ainda não foi ativada"
             description="Ela precisa de uma chave de um serviço de IA (há opções gratuitas, como OpenRouter, Groq e Google Gemini). Quem administra o sistema configura isso no servidor."
           />
+        ) : status.data.role_allowed === false ? (
+          <CenteredState
+            icon={<Lock className="h-4 w-4" />}
+            title="Seu papel não inclui a Lia"
+            description="Nesta clínica, a Lia é usada por quem atende. Se precisar, fale com a pessoa proprietária."
+          />
         ) : !status.data.allowed ? (
           <CenteredState
             icon={<Lock className="h-4 w-4" />}

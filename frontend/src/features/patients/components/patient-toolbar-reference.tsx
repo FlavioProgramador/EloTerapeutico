@@ -23,7 +23,8 @@ interface Props {
   onToggleBirthdays: () => void;
   onApplyFilters: () => void;
   onClearFilters: () => void;
-  onExport: () => void;
+  /** Ausente para quem não pode levar a base em planilha. */
+  onExport?: () => void;
 }
 
 export function PatientToolbarReference(props: Props) {
@@ -77,16 +78,18 @@ export function PatientToolbarReference(props: Props) {
               </span>
             )}
           </Button>
-          <Button
-            className="col-span-2 sm:col-auto"
-            size="sm"
-            variant="outline"
-            onClick={props.onExport}
-            isLoading={props.exporting}
-            leftIcon={<Download className="h-4 w-4" />}
-          >
-            Exportar
-          </Button>
+          {props.onExport ? (
+            <Button
+              className="col-span-2 sm:col-auto"
+              size="sm"
+              variant="outline"
+              onClick={props.onExport}
+              isLoading={props.exporting}
+              leftIcon={<Download className="h-4 w-4" />}
+            >
+              Exportar
+            </Button>
+          ) : null}
         </div>
       </div>
 

@@ -1,6 +1,6 @@
 # Permissões por cargo
 
-Pedido: gerenciar o que cada cargo pode fazer, com permissões mais claras, e definir o acesso às configurações por cargo. Situação: aguardando aprovação.
+Pedido: gerenciar o que cada cargo pode fazer, com permissões mais claras, e definir o acesso às configurações por cargo. Situação: aprovado; etapa 1 feita.
 
 ## Como é hoje
 
@@ -14,11 +14,17 @@ Pedido: gerenciar o que cada cargo pode fazer, com permissões mais claras, e de
 | Onde | O que acontece | Esperado |
 |---|---|---|
 | Exportar pacientes em planilha | Financeiro, Recepção e Somente leitura baixam a base | Permissão própria |
-| Resumo de relatórios | Recepção recebe resposta sem ter `reports.view` | Negar |
-| Comunicações | Somente leitura tem a permissão na matriz, mas é barrado | Matriz e servidor iguais |
+| Resumo do paciente | Recepção, Financeiro e Somente leitura recebem trecho da última evolução e nomes de documentos clínicos: a rota usava o papel da conta | Cargo na clínica |
+| Preferências de mensagem | Terapeuta da equipe vê e altera as de pacientes de colegas | Só os próprios |
+| Cadastro completo (`form`) | Cargos administrativos recebem todos os dados do paciente | Cadastro mínimo |
+| Total recebido do paciente | Sai para quem não vê o financeiro | Omitir |
+| Comunicações | Somente leitura tem a permissão na matriz, mas é barrado | Retirar da matriz: o servidor já negava |
 | Lia | O servidor aceita qualquer cargo; só o botão é escondido | Permissão própria, no servidor |
-| Pagamentos do plano | Qualquer cargo recebe resposta (só os próprios, pois é por usuário) | Só quem gerencia a assinatura |
 | Prontuário | Recepção, Financeiro e Somente leitura são barrados | Correto, manter |
+
+Dois itens da sondagem inicial não eram falhas: o resumo da Visão geral (`reports/overview`) filtra cada bloco por permissão, e os pagamentos do plano são sempre da própria pessoa.
+
+A varredura que achou o resto virou teste permanente: `apps/core/tests/test_role_leaks.py` percorre as rotas de leitura com cada cargo procurando marcas de conteúdo sigiloso, e `test_role_matrix.py` fixa quem passa em cada rota.
 
 ## Desenho
 

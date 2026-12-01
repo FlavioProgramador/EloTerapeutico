@@ -126,9 +126,17 @@ def test_actions_are_only_proposed_and_need_confirmation(post, clinic):
 @override_settings(**SETTINGS)
 @patch("apps.assistant.services.providers.httpx.post")
 def test_reception_gets_no_finance_tools(post, clinic):
-    post.return_value = _message("Ok.")
-    _client(clinic["reception"], clinic["organization"]).post(CHAT, {"task": "livre", "message": "oi", "sources": ALL_SOURCES}, format="json")
-    names = {tool["function"]["name"] for tool in _sent(post, 0)["tools"]}
+    from apps.assistant.services.tools import ToolContext, tools_for
+    from apps.organizations.models import OrganizationMembership
+
+    response = _client(clinic["reception"], clinic["organization"]).post(
+        CHAT, {"task": "livre", "message": "oi", "sources": ALL_SOURCES}, format="json"
+    )
+    assert response.status_code == 403
+    post.assert_not_called()
+    membership = OrganizationMembership.objects.get(user=clinic["reception"], organization=clinic["organization"])
+    context = ToolContext(clinic["reception"], clinic["organization"], membership, PatientTokens(), set(ALL_SOURCES))
+    names = {tool.name for tool in tools_for(context)}
     assert "resumo_financeiro" not in names and "propor_cobranca" not in names
     assert "listar_sessoes" in names
 
@@ -217,8 +225,13 @@ def test_briefing_respects_role(clinic):
     assert owner.status_code == 200
     keys = {alert["key"] for alert in owner.data["alerts"]}
     assert "overdue" in keys  # cobrança vencida do fixture
-    reception = _client(clinic["reception"], clinic["organization"]).get(BRIEFING)
-    assert "overdue" not in {alert["key"] for alert in reception.data["alerts"]}
+    assert _client(clinic["reception"], clinic["organization"]).get(BRIEFING).status_code == 403
+    from apps.assistant.services.briefing import build_briefing
+    from apps.organizations.models import OrganizationMembership
+
+    membership = OrganizationMembership.objects.get(user=clinic["reception"], organization=clinic["organization"])
+    data = build_briefing(user=clinic["reception"], organization=clinic["organization"], membership=membership)
+    assert "overdue" not in {alert["key"] for alert in data["alerts"]}
 
 
 def test_names_typed_by_the_therapist_become_tokens(clinic):
@@ -245,7 +258,7 @@ def test_names_typed_by_the_therapist_become_tokens(clinic):
 def test_tools_for_reception_skip_finances(clinic):
     from apps.organizations.models import OrganizationMembership
 
-    membership = OrganizationMembership.objects.get(user=clinic["reception"])
+    membership = OrganizationMembership.objects.get(user=clinic["reception"], organization=clinic["organization"])
     ctx = ToolContext(
         user=clinic["reception"],
         organization=clinic["organization"],

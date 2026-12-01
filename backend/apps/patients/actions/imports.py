@@ -8,13 +8,15 @@ from apps.audit.models import AuditLog
 from apps.audit.services import log_access
 from apps.organizations.services.tenant_context import ensure_request_organization
 
+from ..services.access_control import PRACTICING_ROLES
 from ..services.imports import PatientImportError, import_patients_from_csv
 
 
 class PatientImportActions:
     @action(detail=False, methods=["post"], url_path="import-csv")
     def import_csv(self, request):
-        if not request.user.is_therapist:
+        organization, membership = ensure_request_organization(request=request, required=True)
+        if not request.user.is_therapist or membership.role not in PRACTICING_ROLES:
             return Response(
                 {"detail": "Operação permitida somente para terapeutas."},
                 status=status.HTTP_403_FORBIDDEN,
@@ -25,7 +27,6 @@ class PatientImportActions:
                 {"detail": "Envie um arquivo CSV."},
                 status=status.HTTP_400_BAD_REQUEST,
             )
-        organization, _ = ensure_request_organization(request=request, required=True)
         try:
             result = import_patients_from_csv(
                 uploaded_file=uploaded,

@@ -18,6 +18,7 @@ CAPABILITIES = {
     "patients.create",
     "patients.update",
     "patients.archive",
+    "patients.export",
     "scheduling.view",
     "scheduling.manage",
     "records.view",
@@ -35,6 +36,7 @@ CAPABILITIES = {
     "communications.manage",
     "reports.view",
     "reports.export",
+    "assistant.use",
 }
 
 ROLE_CAPABILITIES: dict[str, frozenset[str]] = {
@@ -52,6 +54,7 @@ ROLE_CAPABILITIES: dict[str, frozenset[str]] = {
             "patients.view",
             "patients.create",
             "patients.update",
+            "patients.export",
             "scheduling.view",
             "scheduling.manage",
             "records.view",
@@ -68,6 +71,7 @@ ROLE_CAPABILITIES: dict[str, frozenset[str]] = {
             "communications.manage",
             "reports.view",
             "reports.export",
+            "assistant.use",
         }
     ),
     OrganizationMembership.Role.RECEPTIONIST: frozenset(
@@ -99,7 +103,6 @@ ROLE_CAPABILITIES: dict[str, frozenset[str]] = {
             "scheduling.view",
             "documents.view",
             "forms.view",
-            "communications.view",
             "reports.view",
         }
     ),

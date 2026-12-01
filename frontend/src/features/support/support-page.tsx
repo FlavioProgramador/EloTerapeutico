@@ -7,6 +7,8 @@ import { ArrowRight, LifeBuoy, Lightbulb, Mail, MessageCircle, Sparkles } from "
 
 import { LogoMark } from "@/components/brand/logo-mark";
 import { useAuth } from "@/contexts/auth";
+import { useOrganization } from "@/contexts/organization";
+import { roleCan } from "@/features/organizations/capabilities";
 import { SectionSkeleton } from "@/features/settings/components/settings-ui";
 import { cn } from "@/lib/utils";
 
@@ -99,6 +101,7 @@ export function SupportPage() {
 /** Quando nada resolveu: a Lia responde na hora, a equipe responde depois. */
 function Contact() {
   const help = useHelp();
+  const canUseLia = roleCan(useOrganization().activeMembership?.role, "assistant.use");
   const whatsapp = whatsAppLink(help.data?.contact.whatsapp ?? "");
   const email = help.data?.contact.email;
   const link =
@@ -109,12 +112,14 @@ function Contact() {
         <h2 id="support-contact" className="text-base font-semibold">
           Não encontrou o que precisava?
         </h2>
-        <p className="mt-0.5 text-sm text-muted-foreground">A Lia responde na hora. Ao falar com a equipe, não envie dados de pacientes.</p>
+        <p className="mt-0.5 text-sm text-muted-foreground">{canUseLia ? "A Lia responde na hora. " : ""}Ao falar com a equipe, não envie dados de pacientes.</p>
       </div>
       <div className="flex flex-wrap gap-2">
-        <Link href="/dashboard/lia" className={link}>
-          <Sparkles className="size-4" aria-hidden="true" /> Perguntar à Lia
-        </Link>
+        {canUseLia ? (
+          <Link href="/dashboard/lia" className={link}>
+            <Sparkles className="size-4" aria-hidden="true" /> Perguntar à Lia
+          </Link>
+        ) : null}
         {whatsapp ? (
           <a href={whatsapp} target="_blank" rel="noopener noreferrer" className={link}>
             <MessageCircle className="size-4" aria-hidden="true" /> WhatsApp

@@ -131,13 +131,18 @@ def test_reception_cannot_use_finance_source(post, clinic):
     post.return_value = _provider()
     client = _client(clinic, clinic["reception"])
 
-    status_data = client.get("/api/v1/assistant/status/").data
-    assert "financeiro" not in {item["key"] for item in status_data["sources"]}
-
+    # O cargo não usa a Lia: nada chega ao provedor.
+    assert client.get("/api/v1/assistant/status/").data["sources"] == []
     response = client.post(CHAT, {"message": "Resumo", "sources": ["financeiro"]}, format="json")
-    assert response.status_code == 200
-    assert response.data["sources"] == []
-    assert "FINANCEIRO" not in str(post.call_args.kwargs["json"]["messages"])
+    assert response.status_code == 403
+    post.assert_not_called()
+
+    # E, se um dia usar, as fontes continuam limitadas ao que o cargo vê.
+    from apps.assistant.services.context import available_sources
+    from apps.organizations.models import OrganizationMembership
+
+    membership = OrganizationMembership.objects.get(user=clinic["reception"], organization=clinic["organization"])
+    assert "financeiro" not in {item["key"] for item in available_sources(membership)}
 
 
 @override_settings(**SETTINGS)
@@ -203,7 +208,7 @@ def test_all_sources_for_owner_and_reduced_set_for_reception(clinic):
     assert "Paciente Ficticia Zeta" not in text
     assert "[P1]" in text and "mês anterior" in text
 
-    reception = OrganizationMembership.objects.get(user=clinic["reception"])
+    reception = OrganizationMembership.objects.get(user=clinic["reception"], organization=clinic["organization"])
     reception_keys = {item["key"] for item in available_sources(reception)}
     assert "financeiro" not in reception_keys and "relatorios" not in reception_keys
     _, used = build_context(

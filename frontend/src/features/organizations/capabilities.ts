@@ -10,6 +10,8 @@ import type { MembershipRole } from "./types";
 
 export type Capability =
   | "patients.view"
+  | "patients.export"
+  | "assistant.use"
   | "scheduling.view"
   | "records.view"
   | "finances.view"
@@ -22,6 +24,8 @@ export type Capability =
 
 const ALL: readonly Capability[] = [
   "patients.view",
+  "patients.export",
+  "assistant.use",
   "scheduling.view",
   "records.view",
   "finances.view",
@@ -38,6 +42,8 @@ const ROLE_CAPABILITIES: Record<MembershipRole, readonly Capability[]> = {
   admin: ALL,
   therapist: [
     "patients.view",
+    "patients.export",
+    "assistant.use",
     "scheduling.view",
     "records.view",
     "finances.view",
@@ -48,7 +54,7 @@ const ROLE_CAPABILITIES: Record<MembershipRole, readonly Capability[]> = {
   ],
   receptionist: ["patients.view", "scheduling.view", "communications.view"],
   finance: ["patients.view", "finances.view", "reports.view"],
-  viewer: ["patients.view", "scheduling.view", "documents.view", "forms.view", "communications.view", "reports.view"],
+  viewer: ["patients.view", "scheduling.view", "documents.view", "forms.view", "reports.view"],
 };
 
 /** Sem papel conhecido (contexto ainda carregando), não esconde nada. */
