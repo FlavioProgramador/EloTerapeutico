@@ -1,10 +1,12 @@
 from django.utils import timezone
 from rest_framework import status, viewsets
 from rest_framework.decorators import action
+from rest_framework.permissions import SAFE_METHODS
 from rest_framework.response import Response
 
 from apps.audit.models import AuditLog
 from apps.audit.services import log_access
+from apps.organizations.models import OrganizationMembership
 from apps.scheduling.api.v1.filters import PackageFilter, ScheduleBlockFilter
 from apps.scheduling.api.v1.serializers import (
     AppointmentCreateSerializer,
@@ -18,6 +20,7 @@ from apps.scheduling.exceptions import CompletedPackageSessionRemovalError
 from apps.scheduling.selectors.resources import (
     package_sessions_queryset,
     patient_packages_queryset,
+    rooms_for,
     rooms_queryset,
     schedule_blocks_queryset,
 )
@@ -69,7 +72,26 @@ class RoomViewSet(ScopedAgendaMixin, viewsets.ModelViewSet):
     pagination_class = None
 
     def get_queryset(self):
-        return self.scope_queryset(rooms_queryset())
+        rooms = self.scope_queryset(rooms_queryset(), organization_only=True)
+        if getattr(self.request.organization_membership, "role", None) == OrganizationMembership.Role.THERAPIST:
+            rooms = rooms_for(self.request.user, rooms)
+            if self.request.method not in SAFE_METHODS:
+                # Sala da clínica só é alterada por quem gere as configurações.
+                rooms = rooms.filter(therapist=self.request.user)
+        return rooms
+
+    def perform_create(self, serializer):
+        serializer.save()
+
+    def destroy(self, request, *args, **kwargs):
+        room = self.get_object()
+        in_use = room.appointments.exists() or room.recurrences_in_use()
+        if in_use:
+            room.is_active = False
+            room.save(update_fields=["is_active", "updated_at"])
+        else:
+            room.delete()
+        return Response({"deactivated": in_use})
 
 
 class PatientPackageViewSet(ScopedAgendaMixin, viewsets.ModelViewSet):

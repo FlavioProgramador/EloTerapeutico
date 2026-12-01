@@ -77,7 +77,7 @@ def get_appointment_conflicts(
     return AppointmentConflictResult(
         therapist=base.filter(therapist=therapist).exists(),
         patient=has_patient_filter and base.filter(patient_query).distinct().exists(),
-        room=bool(room and base.filter(room=room).exists()),
+        room=bool(room and not room.is_virtual and base.filter(room=room).exists()),
         schedule_block=blocks.exists(),
     )
 

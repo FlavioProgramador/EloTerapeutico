@@ -439,9 +439,19 @@ function TimeColumn({
             ) : (
               <>
                 <b className="block truncate font-medium">{item.patient_name}</b>
-                <span className="font-mono text-xs text-muted-foreground">
-                  {time.format(new Date(item.start_time))}
-                  {wide ? ` · ${item.duration_display} · ${item.modality_display}` : ""}
+                <span className="flex min-w-0 items-center gap-1.5 font-mono text-xs text-muted-foreground">
+                  {item.room_name ? (
+                    <span
+                      title={item.room_name}
+                      className="size-2 shrink-0 rounded-full"
+                      style={{ backgroundColor: item.room_color }}
+                      aria-hidden="true"
+                    />
+                  ) : null}
+                  <span className="truncate">
+                    {time.format(new Date(item.start_time))}
+                    {wide ? [item.duration_display, item.modality_display, item.room_name].filter(Boolean).map((text) => ` · ${text}`).join("") : ""}
+                  </span>
                 </span>
               </>
             )}

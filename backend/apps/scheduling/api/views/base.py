@@ -7,13 +7,13 @@ class ScopedAgendaMixin:
     permission_classes = [SchedulingAccessPermission]
     pagination_class = StandardResultsPagination
 
-    def scope_queryset(self, queryset, therapist_field="therapist"):
+    def scope_queryset(self, queryset, therapist_field="therapist", *, organization_only=False):
         organization = getattr(self.request, "organization", None)
         membership = getattr(self.request, "organization_membership", None)
         if organization is None or membership is None:
             return queryset.none()
         queryset = queryset.filter(organization=organization)
-        if membership.role == OrganizationMembership.Role.THERAPIST:
+        if membership.role == OrganizationMembership.Role.THERAPIST and not organization_only:
             return queryset.filter(**{therapist_field: self.request.user})
         return queryset
 

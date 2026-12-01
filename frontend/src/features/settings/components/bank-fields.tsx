@@ -34,10 +34,12 @@ export function BankFields({
   form,
   set,
   errors,
+  instructionsLabel = "Instruções para o paciente",
 }: {
   form: PaymentDetails;
   set: <K extends keyof PaymentDetails>(key: K, value: PaymentDetails[K]) => void;
   errors: FieldErrors;
+  instructionsLabel?: string;
 }) {
   const pixType = PIX_TYPES.find((item) => item.value === form.pix_key_type);
   return (
@@ -75,7 +77,7 @@ export function BankFields({
             />
           )}
         </Field>
-        <Field label="Instruções para o paciente" hint="Ex.: envie o comprovante pelo WhatsApp do consultório." error={errors.payment_instructions}>
+        <Field label={instructionsLabel} error={errors.payment_instructions}>
           {(props) => (
             <textarea
               {...props}

@@ -165,6 +165,11 @@ export function FinanceiroTransactionsPanel({
                   )}
                   <td className="max-w-72 truncate px-5 py-4">
                     {transaction.description || "Sem descrição"}
+                    {!isIncome ? (
+                      <span className="block truncate text-xs text-muted-foreground">
+                        {[transaction.category_display, transaction.supplier_name].filter(Boolean).join(" · ")}
+                      </span>
+                    ) : null}
                   </td>
                   <td className="px-5 py-4 font-medium tabular-nums">
                     {formatCurrency(transaction.amount, hidden)}

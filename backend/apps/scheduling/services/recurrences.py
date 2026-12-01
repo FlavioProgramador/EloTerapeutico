@@ -12,6 +12,7 @@ from django.utils import timezone
 
 from apps.scheduling.exceptions import InvalidRecurrenceScopeError, RecurrenceConflictError
 from apps.scheduling.models import Appointment, AppointmentRecurrence, AppointmentReminder, PatientPackage, Room
+from apps.scheduling.services.catalogs import default_service_type
 from apps.scheduling.services.resources import create_appointment_resources, reschedule_pending_reminders
 
 
@@ -127,6 +128,7 @@ def generate_recurrence_appointments(
             status=Appointment.Status.SCHEDULED,
             modality=rule.modality,
             appointment_type=rule.appointment_type,
+            service_type=rule.service_type,
             room=rule.room,
             session_value=rule.session_value,
             notes=rule.notes,
@@ -239,6 +241,7 @@ def apply_bulk_recurrence_change(
             timezone_name=recurrence.timezone_name,
             modality=changes.get("modality", recurrence.modality),
             appointment_type=changes.get("appointment_type", recurrence.appointment_type),
+            service_type=recurrence.service_type,
             room_id=changes.get("room", recurrence.room_id),
             session_value=changes.get("session_value", recurrence.session_value),
             notes=changes.get("notes", recurrence.notes),
@@ -260,6 +263,11 @@ def apply_bulk_recurrence_change(
         # "Todas" vale para as sessões que ainda vão acontecer; o histórico fica como está.
         editable = editable.filter(start_time__gte=min(occurrence.start_time, timezone.now()))
 
+    new_service_type = (
+        default_service_type(recurrence.organization, changes["appointment_type"])
+        if "appointment_type" in changes
+        else target_rule.service_type
+    )
     for item in editable:
         local = timezone.localtime(item.start_time)
         new_time = as_time(changes.get("start_time"))
@@ -291,6 +299,8 @@ def apply_bulk_recurrence_change(
         item.room = room
         item.modality = changes.get("modality", target_rule.modality)
         item.appointment_type = changes.get("appointment_type", target_rule.appointment_type)
+        if "appointment_type" in changes:
+            item.service_type = new_service_type
         if "session_value" in changes:
             item.session_value = changes["session_value"]
         if "notes" in changes:
@@ -315,6 +325,7 @@ def apply_bulk_recurrence_change(
     ]:
         if field in changes:
             setattr(target_rule, field, changes[field])
+    target_rule.service_type = new_service_type
     if "start_time" in changes:
         target_rule.start_time = as_time(changes["start_time"])
     if "room" in changes:

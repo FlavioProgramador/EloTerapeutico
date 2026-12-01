@@ -1,5 +1,6 @@
 "use client";
 
+import { InsuranceOptions } from "./insurance-options";
 import { useState, useMemo, useId } from "react";
 import { usePatientFormState } from "../hooks/use-patient-form-state";
 import { usePatientFormSubmit } from "../hooks/use-patient-form-submit";
@@ -431,6 +432,7 @@ export function PatientFormDrawer(props: Props) {
                   id={`${baseId}-insurance-name`}
                   type="text"
                   placeholder="Nome do convênio"
+                  list={`${baseId}-insurances`}
                   aria-describedby={
                     errors.insurance_name
                       ? `${baseId}-insurance-name-error`
@@ -440,6 +442,7 @@ export function PatientFormDrawer(props: Props) {
                   {...register("insurance_name")}
                   className={inputClass}
                 />
+                <InsuranceOptions id={`${baseId}-insurances`} />
               </FormField>
             )}
 

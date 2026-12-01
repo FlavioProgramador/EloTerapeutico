@@ -7,6 +7,7 @@ from apps.scheduling.models import Appointment
 
 def appointment_queryset(*, include_details: bool = False) -> QuerySet[Appointment]:
     queryset = Appointment.objects.select_related(
+        "service_type",
         "patient",
         "therapist",
         "room",

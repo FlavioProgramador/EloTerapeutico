@@ -5,19 +5,36 @@ import type {
   AppointmentFormState,
 } from "./appointment-form.types";
 import { BareCurrencyInput } from "@/components/ui/currency-input";
+import type { BookingSuggestion, ServiceType } from "@/features/settings/catalogs";
 import { toApiMoney, toInputMoney } from "@/lib/money";
 
 interface AppointmentDetailsSectionProps {
   form: AppointmentFormState;
   setForm: AppointmentFormSetter;
   rooms: AgendaRoom[];
+  serviceTypes: ServiceType[];
+  /** De onde veio o valor sugerido. */
+  valueSource?: BookingSuggestion["source"];
 }
+
+const SOURCE_LABELS = {
+  insurance: "Valor do convênio",
+  patient: "Valor do paciente",
+  service_type: "Valor do tipo de atendimento",
+  default: "Valor padrão do profissional",
+} as const;
 
 export function AppointmentDetailsSection({
   form,
   setForm,
   rooms,
+  serviceTypes,
+  valueSource,
 }: AppointmentDetailsSectionProps) {
+  const online = form.modality === "online";
+  const usableRooms = rooms.filter(
+    (room) => room.is_active && (online ? room.is_virtual : form.modality === "hybrid" || !room.is_virtual),
+  );
   return (
     <section className="space-y-3 border-t border-border pt-4">
       <SectionLabel>Detalhes</SectionLabel>
@@ -44,21 +61,24 @@ export function AppointmentDetailsSection({
         </Field>
         <Field label="Tipo">
           <select
-            value={form.appointmentType}
-            onChange={(event) =>
+            value={form.serviceType || String(serviceTypes.find((item) => item.kind === form.appointmentType && item.is_system)?.id ?? "")}
+            onChange={(event) => {
+              const type = serviceTypes.find((item) => String(item.id) === event.target.value);
+              if (!type) return;
               setForm((current) => ({
                 ...current,
-                appointmentType: event.target.value as AppointmentType,
-              }))
-            }
+                serviceType: String(type.id),
+                appointmentType: type.kind as AppointmentType,
+                duration: String(type.duration_minutes),
+              }));
+            }}
             className={fieldClass}
           >
-            <option value="assessment">Avaliação</option>
-            <option value="psychotherapy">Psicoterapia</option>
-            <option value="follow_up">Retorno</option>
-            <option value="guidance">Orientação</option>
-            <option value="group">Sessão em grupo</option>
-            <option value="other">Outro</option>
+            {serviceTypes.map((item) => (
+              <option key={item.id} value={item.id}>
+                {item.name}
+              </option>
+            ))}
           </select>
         </Field>
       </div>
@@ -70,7 +90,8 @@ export function AppointmentDetailsSection({
               setForm((current) => ({
                 ...current,
                 modality: event.target.value as AppointmentModality,
-                room: event.target.value === "online" ? "" : current.room,
+                // Sala física não serve para online, nem virtual para presencial.
+                room: "",
               }))
             }
             className={fieldClass}
@@ -90,10 +111,10 @@ export function AppointmentDetailsSection({
               }))
             }
             className={fieldClass}
-            disabled={form.modality === "online"}
+            disabled={online && usableRooms.length === 0}
           >
             <option value="">Sem sala</option>
-            {rooms.map((room) => (
+            {usableRooms.map((room) => (
               <option key={room.id} value={room.id}>
                 {room.name}
               </option>
@@ -108,10 +129,14 @@ export function AppointmentDetailsSection({
             setForm((current) => ({
               ...current,
               sessionValue: toApiMoney(event.target.value),
+              valueTouched: true,
             }))
           }
           className={fieldClass}
         />
+        {valueSource && !form.valueTouched ? (
+          <span className="mt-1 block text-xs text-muted-foreground">{SOURCE_LABELS[valueSource]}. Você pode alterar.</span>
+        ) : null}
       </Field>
     </section>
   );

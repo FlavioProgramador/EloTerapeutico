@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 
 import { useAuth } from "@/contexts/auth";
 import { usePatientProfessionals } from "@/features/patients/hooks/use-patients";
+import { useBookingSuggestion, useCatalog } from "@/features/settings/catalogs";
 import { backendWeekday } from "../lib/agenda-rules";
 import {
   appointmentStart,
@@ -48,6 +49,24 @@ export function useAppointmentForm({
 
   const { data: professionals = [] } = usePatientProfessionals();
   const { data: rooms = [] } = useRooms();
+  const typesQuery = useCatalog("serviceTypes", open);
+  const serviceTypes = useMemo(
+    () => (typesQuery.data ?? []).filter((item) => item.is_active),
+    [typesQuery.data],
+  );
+  const selectedType =
+    form.serviceType ||
+    String(serviceTypes.find((item) => item.kind === form.appointmentType && item.is_system)?.id ?? "");
+  const suggestionParams = { patient: form.patient, service_type: selectedType, therapist: form.therapist };
+  const suggestion = useBookingSuggestion(suggestionParams, open && Boolean(form.patient && selectedType));
+  const suggestionKey = suggestion.data ? JSON.stringify([suggestionParams, suggestion.data]) : "";
+  const [appliedSuggestion, setAppliedSuggestion] = useState("");
+  // Cada paciente/tipo novo aplica o valor uma vez; o que a pessoa digitou prevalece.
+  if (suggestionKey && suggestionKey !== appliedSuggestion) {
+    setAppliedSuggestion(suggestionKey);
+    const value = suggestion.data?.value;
+    if (!form.valueTouched) setForm({ ...form, sessionValue: value ?? "0.00" });
+  }
   const duration = Number(form.duration || 50);
   const endTime = useMemo(() => calculateAppointmentEndTime(form), [form]);
   const recurrenceDates = useMemo(() => previewRecurrence(form), [form]);
@@ -85,6 +104,7 @@ export function useAppointmentForm({
     );
     setSelectedPatient(null);
     setSubmitted(false);
+    setAppliedSuggestion("");
     // As configurações só preenchem o padrão ao abrir; não reiniciam o formulário depois.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, defaultDate, defaultTime, user?.id]);
@@ -145,7 +165,9 @@ export function useAppointmentForm({
     patientError,
     patientOptedOut,
     professionals,
-    rooms,
+    rooms: rooms.filter((room) => room.therapist === null || String(room.therapist) === form.therapist),
+    serviceTypes,
+    valueSource: suggestion.data?.source,
     slots: slotsQuery.data ?? [],
     loadingSlots: slotsQuery.isFetching,
     slotsError: slotsQuery.isError,

@@ -6,6 +6,11 @@ import {
   Building2,
   CalendarClock,
   CalendarOff,
+  DoorOpen,
+  HeartHandshake,
+  Stethoscope,
+  Tags,
+  Truck,
   HandCoins,
   LayoutGrid,
   Palette,
@@ -17,12 +22,20 @@ import {
   type LucideIcon,
 } from "lucide-react";
 
+import { fieldSelectClass } from "@/lib/form-styles";
 import { cn } from "@/lib/utils";
 
 import { UnsavedChangesProvider, useUnsavedChanges } from "./components/unsaved-changes";
 import { AgendaSection } from "./sections/agenda-section";
 import { AttendanceSection } from "./sections/attendance-section";
 import { ClinicSection } from "./sections/clinic-section";
+import {
+  ExpenseCategoriesSection,
+  InsurancesSection,
+  RoomsSection,
+  ServiceTypesSection,
+  SuppliersSection,
+} from "./sections/catalog-sections";
 import { HolidaysSection } from "./sections/holidays-section";
 import { AppearanceSection, PrivacySection, ShortcutsSection } from "./sections/other-sections";
 import { ProfileSection } from "./sections/profile-section";
@@ -34,6 +47,11 @@ export type SettingsSectionId =
   | "clinica"
   | "agenda"
   | "feriados"
+  | "salas"
+  | "tipos"
+  | "convenios"
+  | "categorias"
+  | "fornecedores"
   | "atendimento"
   | "equipe"
   | "seguranca"
@@ -69,6 +87,26 @@ const GROUPS: Array<{ title: string; sections: SectionDef[] }> = [
       { id: "feriados", label: "Feriados", description: "Dias em que a clínica fecha ou pede atenção ao agendar.", icon: CalendarOff, keywords: "folga recesso nacional", render: () => <HolidaysSection /> },
       { id: "atendimento", label: "Atendimento e cobrança", description: "Valor padrão, modalidade e políticas de falta e cancelamento.", icon: HandCoins, render: () => <AttendanceSection /> },
       { id: "equipe", label: "Equipe", description: "Convites, papéis e acesso de cada pessoa.", icon: Users, render: () => <TeamSection /> },
+    ],
+  },
+  {
+    title: "Atendimento",
+    sections: [
+      { id: "tipos", label: "Tipos de atendimento", description: "Duração e valor que já vêm ao agendar.", icon: Stethoscope, keywords: "avaliação retorno psicoterapia duração valor", render: () => <ServiceTypesSection /> },
+      { id: "convenios", label: "Convênios", description: "Planos aceitos e quanto cada um paga.", icon: HeartHandshake, keywords: "plano saúde unimed valor", render: () => <InsurancesSection /> },
+      { id: "salas", label: "Salas", description: "Salas físicas e virtuais, com cor na agenda.", icon: DoorOpen, keywords: "consultório virtual cor", render: () => <RoomsSection /> },
+    ],
+  },
+  {
+    title: "Financeiro",
+    sections: [
+      { id: "categorias", label: "Categorias de despesa", description: "Como as despesas são agrupadas.", icon: Tags, keywords: "água luz aluguel imposto", render: () => <ExpenseCategoriesSection /> },
+      { id: "fornecedores", label: "Fornecedores", description: "Quem a clínica paga, com dados bancários.", icon: Truck, keywords: "pix banco pagar", render: () => <SuppliersSection /> },
+    ],
+  },
+  {
+    title: "Mais",
+    sections: [
       { id: "mais", label: "Outras configurações", description: "Assinatura, agenda, notificações e comunicações.", icon: LayoutGrid, render: () => <ShortcutsSection /> },
     ],
   },
@@ -143,25 +181,25 @@ function SettingsShell() {
 
       <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[15.5rem_minmax(0,1fr)]">
         <nav aria-label="Seções de configurações" className="min-w-0 lg:sticky lg:top-20 lg:h-fit">
-          {/* Celular e tablet: lista horizontal rolável. */}
-          <div className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1 lg:hidden">
-            {ALL_SECTIONS.map((section) => (
-              <button
-                key={section.id}
-                type="button"
-                aria-current={section.id === active ? "page" : undefined}
-                onClick={() => void go(section.id)}
-                className={cn(
-                  "whitespace-nowrap rounded-full border px-3.5 py-2 text-xs font-medium transition",
-                  section.id === active
-                    ? "border-primary bg-primary/10 text-foreground"
-                    : "border-border bg-card text-muted-foreground hover:text-foreground",
-                )}
-              >
-                {section.label}
-              </button>
-            ))}
-          </div>
+          {/* Celular e tablet: um seletor agrupado no lugar do menu. */}
+          <label className="block lg:hidden">
+            <span className="sr-only">Seção de configurações</span>
+            <select
+              value={active}
+              onChange={(event) => void go(event.target.value as SettingsSectionId)}
+              className={fieldSelectClass}
+            >
+              {GROUPS.map((group) => (
+                <optgroup key={group.title} label={group.title}>
+                  {group.sections.map((section) => (
+                    <option key={section.id} value={section.id}>
+                      {section.label}
+                    </option>
+                  ))}
+                </optgroup>
+              ))}
+            </select>
+          </label>
           {/* Desktop: grupos com ícones. */}
           <div className="hidden space-y-5 rounded-2xl border border-border bg-card p-2.5 lg:block">
             <label className="relative block">

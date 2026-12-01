@@ -7,6 +7,7 @@ from django.utils import timezone
 from apps.organizations.selectors.clinic import closed_days
 from apps.patients.models import Patient
 from apps.scheduling.models import Appointment, Room
+from apps.scheduling.selectors.resources import rooms_for
 from apps.users.models import PracticeSettings
 
 
@@ -26,7 +27,7 @@ def available_slots(
     current = timezone.make_aware(datetime.combine(target_date, window[0]), tz)
     day_end = timezone.make_aware(datetime.combine(target_date, window[1]), tz)
     patient = Patient.objects.filter(pk=patient_id, therapist=therapist, deleted_at__isnull=True).first()
-    room = Room.objects.filter(pk=room_id, therapist=therapist, is_active=True).first()
+    room = rooms_for(therapist, Room.objects.filter(pk=room_id, is_active=True)).first()
     slots: list[dict[str, str]] = []
     practice = PracticeSettings.objects.filter(user=therapist).first()
     interval = practice.appointment_interval_minutes if practice else 0

@@ -43,4 +43,9 @@ Acesso público específico:
 
 Actions de confirmação, conclusão, cancelamento, remarcação, recorrência e telemedicina são declaradas nos ViewSets; gere o schema para nomes e payloads exatos.
 
+## Cadastros
+
+- `service-types/`, `insurances/` e `rooms/`: CRUD; `DELETE` responde `{"deactivated": true}` quando o registro está em uso.
+- `booking-suggestion/?patient=&service_type=&therapist=`: duração e valor sugeridos.
+
 [Voltar à API](../README.md)

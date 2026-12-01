@@ -64,6 +64,8 @@ export function AppointmentModal({
             form={appointmentForm.form}
             setForm={appointmentForm.setForm}
             rooms={appointmentForm.rooms}
+                serviceTypes={appointmentForm.serviceTypes}
+                valueSource={appointmentForm.valueSource}
           />
         </div>
 

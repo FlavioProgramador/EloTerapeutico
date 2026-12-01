@@ -3,6 +3,7 @@ import type { UseFormReturn } from "react-hook-form";
 import type { User } from "@/contexts/auth";
 import type { PatientFormData } from "../schemas/patient.schemas";
 import type { PatientProfessionalOption } from "../types/patient-form.types";
+import { InsuranceOptions } from "./insurance-options";
 import { fieldControlClass } from "@/lib/form-styles";
 
 const inputClass = fieldControlClass;
@@ -30,7 +31,8 @@ export function PatientFormAssignment({ form, user, professionals }: Props) {
         {payerType === "insurance" && (
           <label className="space-y-1 text-xs font-medium sm:col-span-2">
             Nome do convênio
-            <input {...register("insurance_name")} className={inputClass} />
+            <input {...register("insurance_name")} list="patient-insurances" className={inputClass} />
+            <InsuranceOptions id="patient-insurances" />
             {errors.insurance_name?.message && (
               <span className="block text-xs text-destructive">
                 {errors.insurance_name.message}

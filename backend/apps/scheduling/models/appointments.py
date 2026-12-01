@@ -99,6 +99,9 @@ class Appointment(models.Model):
         choices=AppointmentType.choices,
         default=AppointmentType.PSYCHOTHERAPY,
     )
+    service_type = models.ForeignKey(
+        "agenda.ServiceType", null=True, blank=True, on_delete=models.PROTECT, related_name="appointments"
+    )
     room = models.ForeignKey(
         Room,
         null=True,
@@ -219,6 +222,12 @@ class Appointment(models.Model):
         return f"Consulta #{self.pk} em {self.start_time:%d/%m/%Y %H:%M}"
 
     @property
+    def type_label(self) -> str:
+        """Nome do cadastro; sem cadastro, o rótulo do código."""
+
+        return self.service_type.name if self.service_type_id else self.get_appointment_type_display()
+
+    @property
     def duration_display(self) -> str:
         return f"{self.duration_minutes} min"
 
@@ -290,7 +299,9 @@ class Appointment(models.Model):
             raise ValidationError({"package": "O pacote pertence a outra organização."})
         if self.parent_appointment_id and self.organization_id != self.parent_appointment.organization_id:
             raise ValidationError({"parent_appointment": "A consulta-pai pertence a outra organização."})
-        if self.modality == self.Modality.ONLINE and self.room_id:
+        if self.service_type_id and self.organization_id != self.service_type.organization_id:
+            raise ValidationError({"service_type": "O tipo pertence a outra organização."})
+        if self.modality == self.Modality.ONLINE and self.room_id and not self.room.is_virtual:
             raise ValidationError({"room": "Consultas online não utilizam sala física."})
         if self.room_id and not self.room.is_active:
             raise ValidationError({"room": "A sala selecionada está inativa."})

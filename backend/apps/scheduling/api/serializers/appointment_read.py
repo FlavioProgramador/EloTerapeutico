@@ -14,9 +14,10 @@ class AppointmentListSerializer(serializers.ModelSerializer):
     patient_name = serializers.CharField(source="patient.display_name", read_only=True)
     therapist_name = serializers.CharField(source="therapist.full_name", read_only=True)
     room_name = serializers.CharField(source="room.name", read_only=True, allow_null=True)
+    room_color = serializers.CharField(source="room.color", read_only=True, default="")
     status_display = serializers.CharField(source="get_status_display", read_only=True)
     modality_display = serializers.CharField(source="get_modality_display", read_only=True)
-    type_display = serializers.CharField(source="get_appointment_type_display", read_only=True)
+    type_display = serializers.CharField(source="type_label", read_only=True)
     telemedicine_status = serializers.SerializerMethodField()
     evolution_id = serializers.SerializerMethodField()
     evolution_status = serializers.SerializerMethodField()
@@ -43,9 +44,11 @@ class AppointmentListSerializer(serializers.ModelSerializer):
             "modality",
             "modality_display",
             "appointment_type",
+            "service_type",
             "type_display",
             "room",
             "room_name",
+            "room_color",
             "session_value",
             "is_recurring",
             "recurrence",

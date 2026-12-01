@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
+from django.core.validators import RegexValidator
 from django.db import models
 
 
@@ -18,10 +19,18 @@ class Room(models.Model):
         on_delete=models.CASCADE,
         related_name="agenda_rooms",
         verbose_name="Responsável",
+        # Vazio: sala da clínica, usada por toda a equipe.
+        null=True,
+        blank=True,
     )
     name = models.CharField(max_length=120, verbose_name="Nome")
     location = models.CharField(max_length=255, blank=True, verbose_name="Localização")
     capacity = models.PositiveSmallIntegerField(default=1, verbose_name="Capacidade")
+    color = models.CharField(
+        max_length=7, default="#7C6FF0", validators=[RegexValidator(r"^#[0-9A-Fa-f]{6}$")], verbose_name="Cor"
+    )
+    # Sala virtual recebe sessões online e aceita várias ao mesmo tempo.
+    is_virtual = models.BooleanField(default=False, verbose_name="Virtual")
     is_active = models.BooleanField(default=True, verbose_name="Ativa")
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
@@ -50,6 +59,9 @@ class Room(models.Model):
             status=OrganizationMembership.Status.ACTIVE,
         ).exists():
             raise ValidationError({"therapist": "O responsável não pertence à organização."})
+
+    def recurrences_in_use(self) -> bool:
+        return AppointmentRecurrence.objects.filter(room=self).exists()
 
     def __str__(self) -> str:
         return self.name
@@ -92,6 +104,9 @@ class AppointmentRecurrence(models.Model):
     timezone_name = models.CharField(max_length=64, default="America/Sao_Paulo")
     modality = models.CharField(max_length=20, default="in_person")
     appointment_type = models.CharField(max_length=30, default="psychotherapy")
+    service_type = models.ForeignKey(
+        "agenda.ServiceType", null=True, blank=True, on_delete=models.PROTECT, related_name="recurrences"
+    )
     room = models.ForeignKey(
         Room,
         null=True,

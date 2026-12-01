@@ -10,6 +10,10 @@ export interface AppointmentFormState {
   duration: string;
   modality: AppointmentModality;
   appointmentType: AppointmentType;
+  /** Cadastro escolhido; vazio usa o padrão do código. */
+  serviceType: string;
+  /** A pessoa digitou o valor: a sugestão não sobrescreve. */
+  valueTouched: boolean;
   room: string;
   sessionValue: string;
   notes: string;

@@ -4,6 +4,7 @@ from rest_framework import serializers
 from apps.organizations.models import OrganizationMembership
 from apps.patients.models import Patient
 from apps.scheduling.models import Appointment, AppointmentRecurrence, Room
+from apps.scheduling.selectors.resources import rooms_for
 from apps.users.models import User
 
 
@@ -53,7 +54,7 @@ class AppointmentRecurrenceSerializer(serializers.ModelSerializer):
         if membership and membership.role == OrganizationMembership.Role.THERAPIST:
             patients = patients.filter(therapist=request.user)
             therapists = therapists.filter(pk=request.user.pk)
-            rooms = rooms.filter(therapist=request.user)
+            rooms = rooms_for(request.user, rooms)
         self.fields["patient"].queryset = patients
         self.fields["therapist"].queryset = therapists
         self.fields["room"].queryset = rooms

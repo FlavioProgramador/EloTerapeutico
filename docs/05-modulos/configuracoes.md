@@ -107,6 +107,27 @@ Dados que valem para toda a equipe ficam em `organizations.ClinicProfile` (um po
 
 Conflito de profissional, paciente ou sala, e feriado com alerta, respondem 400 com `confirmation`. O cliente mostra o texto e reenvia com `confirm_alerts: true`. Com `alert_conflicts` desligado, conflitos são salvos sem perguntar. Bloqueio de agenda nunca é liberado. `allow_overbooking` libera só o profissional. Em séries, todas as datas são conferidas quanto a feriados; conflitos das ocorrências seguintes seguem `recurrence_conflict_strategy`. Feriado fechado some da agenda online e dos horários sugeridos. Lia, lista de espera e pedidos online não confirmam alertas sozinhos. Testes: `apps/organizations/tests/test_clinic.py`.
 
+## Cadastros
+
+| Cadastro | Modelo | Vê | Altera |
+| --- | --- | --- | --- |
+| Tipos de atendimento | `scheduling.ServiceType` | agenda ou financeiro | `organization.manage_settings` |
+| Convênios e valores | `scheduling.HealthInsurance`, `InsurancePrice` | agenda, pacientes ou financeiro | `organization.manage_settings` |
+| Salas | `scheduling.Room` | agenda | gestão; terapeuta altera só as próprias |
+| Categorias de despesa | `finances.ExpenseCategory` | `finances.view` | financeiro, exceto terapeuta |
+| Fornecedores | `finances.Supplier` | `finances.view` | financeiro, exceto terapeuta |
+
+- Organizações novas recebem os cadastros iniciais por `organizations.receivers`; as existentes, por migration. Nenhum valor vem preenchido.
+- Nome é único na organização. Remover um registro em uso ou do sistema só o desativa.
+- A sessão guarda `service_type` e continua com `appointment_type`; a despesa guarda `expense_category` e continua com `category`. Relatórios e filtros usam os códigos.
+- O paciente guarda o nome do convênio. Renomear o convênio atualiza os pacientes da clínica.
+- `scheduling/booking-suggestion/` sugere o valor nesta ordem: convênio e tipo, paciente, tipo, padrão do profissional. A duração vem do tipo.
+- Sala sem responsável é da clínica. Sala virtual aceita só sessões online ou híbridas e não gera conflito.
+- Banco do fornecedor: rota própria, criptografado, `no-store` e fora da auditoria.
+- Despesas antigas não são reclassificadas. Sessões criadas por pacote usam o cadastro padrão do código.
+
+Testes: `apps/organizations/tests/test_catalogs.py`.
+
 ## Limitações
 
 - clínica, equipe e convites ficam em [organizações](organizacoes/README.md) (`/dashboard/configuracoes/equipe`);
