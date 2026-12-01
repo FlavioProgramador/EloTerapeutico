@@ -12,6 +12,7 @@ from drf_spectacular.utils import extend_schema
 from rest_framework import status
 from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.parsers import MultiPartParser
+from rest_framework.permissions import SAFE_METHODS
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -40,6 +41,8 @@ from .clinic_serializers import (
 )
 from .views import _get_context
 
+SCHEDULE_FIELDS = frozenset({"timezone", "grid_minutes", "day_start", "day_end", "alert_conflicts"})
+
 
 def can_manage_bank(membership) -> bool:
     """Conta da clínica: gestão ou financeiro. Terapeuta da equipe não vê."""
@@ -51,8 +54,9 @@ def _clinic_response(organization, membership) -> Response:
     return Response(
         {
             **ClinicSerializer(get_clinic_profile(organization)).data,
-            "can_manage": has_capability(membership, "organization.manage_settings"),
-            "can_manage_bank": can_manage_bank(membership),
+            "can_manage": has_capability(membership, "settings.clinic_manage"),
+            "can_view_bank": has_capability(membership, "settings.bank_view"),
+            "can_manage_bank": has_capability(membership, "settings.bank_manage"),
             "can_practice": practices(membership),
         }
     )
@@ -67,7 +71,12 @@ class ClinicView(APIView):
 
     def patch(self, request, organization_id):
         organization, membership = _get_context(request, organization_id)
-        require_capability(membership, "organization.manage_settings")
+        # A mesma rota serve a duas seções: cada campo exige a da sua.
+        sent = set(request.data)
+        if sent & SCHEDULE_FIELDS:
+            require_capability(membership, "settings.schedule_manage")
+        if not sent or sent - SCHEDULE_FIELDS:
+            require_capability(membership, "settings.clinic_manage")
         serializer = ClinicSerializer(get_clinic_profile(organization), data=request.data, partial=True)
         serializer.is_valid(raise_exception=True)
         profile = update_clinic(
@@ -80,8 +89,9 @@ class ClinicView(APIView):
 class ClinicBankView(APIView):
     def _organization(self, request, organization_id):
         organization, membership = _get_context(request, organization_id)
-        if not can_manage_bank(membership):
-            raise PermissionDenied("Seu papel não permite ver os dados bancários da clínica.")
+        action = "view" if request.method in SAFE_METHODS else "manage"
+        if not has_capability(membership, f"settings.bank_{action}"):
+            raise PermissionDenied("Seu papel não permite acessar os dados bancários da clínica.")
         return organization
 
     @staticmethod
@@ -116,7 +126,7 @@ class ClinicLogoView(APIView):
         from apps.users.api.settings_views import _store_image, _upload_from
 
         organization, membership = _get_context(request, organization_id)
-        require_capability(membership, "organization.manage_settings")
+        require_capability(membership, "settings.clinic_manage")
         profile = ensure_clinic_profile(organization)
         try:
             _store_image(profile.logo, _upload_from(request), prefix=f"clinic-{profile.pk}")
@@ -128,7 +138,7 @@ class ClinicLogoView(APIView):
         from apps.users.api.settings_views import _delete_stored_file
 
         organization, membership = _get_context(request, organization_id)
-        require_capability(membership, "organization.manage_settings")
+        require_capability(membership, "settings.clinic_manage")
         profile = get_clinic_profile(organization)
         if not profile.logo:
             raise Http404
@@ -201,7 +211,7 @@ class ClinicHolidaysView(APIView):
 
     def post(self, request, organization_id):
         organization, membership = _get_context(request, organization_id)
-        require_capability(membership, "organization.manage_settings")
+        require_capability(membership, "settings.holidays_manage")
         return _save_holiday(request, organization, None, status.HTTP_201_CREATED)
 
 
@@ -209,7 +219,7 @@ class ClinicHolidaysView(APIView):
 class ClinicHolidayDetailView(APIView):
     def _holiday(self, request, organization_id, holiday_id):
         organization, membership = _get_context(request, organization_id)
-        require_capability(membership, "organization.manage_settings")
+        require_capability(membership, "settings.holidays_manage")
         return organization, get_object_or_404(ClinicHoliday, pk=holiday_id, organization=organization)
 
     def patch(self, request, organization_id, holiday_id):
@@ -226,7 +236,7 @@ class ClinicHolidayDetailView(APIView):
 class ClinicNationalHolidaysView(APIView):
     def post(self, request, organization_id):
         organization, membership = _get_context(request, organization_id)
-        require_capability(membership, "organization.manage_settings")
+        require_capability(membership, "settings.holidays_manage")
         created = add_national_holidays(
             actor=request.user, organization=organization, year=timezone.localdate().year, request=request
         )

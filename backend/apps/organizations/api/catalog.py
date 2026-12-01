@@ -17,7 +17,7 @@ from apps.organizations.services.tenant_context import ensure_request_organizati
 
 
 class CatalogPermission(BasePermission):
-    """Leitura por ``view_capabilities`` (qualquer uma); escrita por ``can_manage``."""
+    """Leitura por ``view_capabilities`` (qualquer uma); escrita por ``manage_capability``."""
 
     def has_permission(self, request, view) -> bool:
         if not request.user or not request.user.is_authenticated:
@@ -50,8 +50,10 @@ class CatalogViewSet(viewsets.ModelViewSet):
     pagination_class = None
     view_capabilities: tuple[str, ...] = ("organization.view",)
 
+    manage_capability: str
+
     def can_manage(self, membership) -> bool:
-        return has_capability(membership, "organization.manage_settings")
+        return has_capability(membership, self.manage_capability)
 
     def catalog_queryset(self, organization):
         return super().get_queryset().filter(organization=organization)

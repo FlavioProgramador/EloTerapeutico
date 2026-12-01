@@ -2,14 +2,14 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import test from "node:test";
 
-import { can, isOwner } from "./src/features/organizations/capabilities.ts";
+import { SETTINGS_SECTIONS, can, canManageSection, isOwner } from "./src/features/organizations/capabilities.ts";
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8").replace(/\r/g, "");
 const names = (text) => new Set([...text.matchAll(/"([a-z]+\.[a-z_]+)"/g)].map((match) => match[1]));
 
 test("a interface só pergunta por permissões que o servidor conhece", () => {
   const backend = read("../backend/apps/organizations/permissions/capabilities.py");
-  const known = names(backend.slice(backend.indexOf("CAPABILITIES = {"), backend.indexOf("\n}\n")));
+  const known = names(backend.slice(backend.indexOf("CAPABILITIES = {"), backend.indexOf("\n} |")));
   const asked = names(read("./src/features/organizations/capabilities.ts"));
   assert.ok(asked.size >= 14);
   for (const capability of asked) assert.ok(known.has(capability), capability);
@@ -24,6 +24,22 @@ test("vale a lista do servidor, seja qual for o cargo", () => {
 });
 
 // Aqui o cargo é só texto, gestão da equipe ou escolha da tela inicial.
+test("as seções de Configurações são as mesmas no servidor e na tela", () => {
+  const source = read("../backend/apps/organizations/permissions/sections.py");
+  const backend = [...source.matchAll(/^ {4}"([a-z_]+)": \(/gm)].map((match) => match[1]);
+  assert.deepEqual([...SETTINGS_SECTIONS], backend);
+  const page = read("./src/features/settings/settings-page.tsx");
+  const used = [...page.matchAll(/needs: "settings\.([a-z_]+)_view"/g)].map((match) => match[1]);
+  // Banco fica dentro de Clínica e o recebimento online, no Financeiro.
+  assert.deepEqual(used.sort(), backend.filter((name) => !["bank", "online_payments"].includes(name)).sort());
+});
+
+test("alterar uma seção exige a permissão dela; carregando, não", () => {
+  assert.equal(canManageSection({ capabilities: ["settings.rooms_manage"] }, "rooms"), true);
+  assert.equal(canManageSection({ capabilities: ["settings.rooms_view"] }, "rooms"), false);
+  assert.equal(canManageSection(null, "rooms"), false);
+});
+
 const ALLOWED = [
   "components/navigation/sidebar.tsx",
   "features/dashboard/dashboard-home.tsx",

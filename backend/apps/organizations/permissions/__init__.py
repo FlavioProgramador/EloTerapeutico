@@ -22,6 +22,7 @@ from .roles import (
     scope_for,
     scope_q,
 )
+from .sections import SECTION_CAPABILITIES, SECTION_ROLES
 
 __all__ = [
     "ALL",
@@ -30,6 +31,8 @@ __all__ = [
     "OWN",
     "ROLE_CAPABILITIES",
     "ROLE_SCOPES",
+    "SECTION_CAPABILITIES",
+    "SECTION_ROLES",
     "capability_q",
     "effective_capabilities",
     "front_desk_q",

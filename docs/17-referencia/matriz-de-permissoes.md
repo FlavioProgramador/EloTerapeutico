@@ -70,6 +70,23 @@ assistant.use
 
 Novas capacidades devem ser adicionadas à matriz centralizada e cobertas por testes. Não espalhar comparações diretas de papel em views ou serializers.
 
+## Configurações por seção
+
+Cada seção tem `settings.<seção>_view` e `settings.<seção>_manage`, em `permissions/sections.py`. Padrão:
+
+| Seção | Vê | Altera |
+|---|---|---|
+| Clínica, agenda, feriados, tipos, convênios | todos | Owner, Admin |
+| Dados bancários, repasse | Owner, Admin, Finance | Owner, Admin, Finance |
+| Categorias de despesa, fornecedores | Owner, Admin, Therapist, Finance | Owner, Admin, Finance |
+| Nota fiscal, recebimento online | Owner, Admin, Therapist, Finance | Owner, Admin |
+| Salas, agendamento online | Owner, Admin, Therapist, Receptionist, Viewer | Owner, Admin |
+| Documentos | Owner, Admin, Therapist, Viewer | Owner, Admin |
+| WhatsApp | Owner, Admin, Therapist, Receptionist | Owner, Admin |
+| Atendimento e cobrança | Owner, Admin, Therapist | Owner, Admin |
+
+Clínica, agenda, feriados, salas, tipos, convênios, categorias, fornecedores, recebimento online e WhatsApp alimentam outras telas. Neles, "vê" decide a tela de Configurações; a leitura do dado segue a área que o usa. `organization.manage_settings` sobra só para o guia "Configure sua clínica".
+
 ## Onde fica a regra
 
 Tudo em `backend/apps/organizations/permissions/`:

@@ -26,14 +26,14 @@ from apps.users.api.settings_views import _image_response, _upload_from
 
 
 class BrandingPermission(BasePermission):
-    """Ver exige ``documents.view``; alterar, a gestão da organização."""
+    """Seção Documentos das Configurações."""
 
     def has_permission(self, request, view) -> bool:
         if not request.user or not request.user.is_authenticated:
             return False
         _, membership = ensure_request_organization(request=request, required=True)
         read_only = request.method in {"GET", "HEAD", "OPTIONS"}
-        return has_capability(membership, "documents.view" if read_only else "organization.manage_settings")
+        return has_capability(membership, "settings.documents_view" if read_only else "settings.documents_manage")
 
 
 class BrandingConfigSerializer(serializers.Serializer):
@@ -68,7 +68,7 @@ class BrandingBase(APIView):
                 "variables": service.branding_variables(self.organization),
                 "header_variables": service.HEADER_VARIABLES,
                 "footer_variables": service.FOOTER_VARIABLES,
-                "can_manage": has_capability(membership, "organization.manage_settings"),
+                "can_manage": has_capability(membership, "settings.documents_manage"),
             }
         )
 

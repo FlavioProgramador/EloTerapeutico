@@ -80,14 +80,14 @@ export function ClinicSection() {
       body: <HoursBlock clinic={data} />,
     },
   ];
-  if (data.can_manage_bank) {
+  if (data.can_view_bank) {
     blocks.push({
       id: "banco",
       icon: Landmark,
       title: "Dados bancários",
       summary: data.has_bank ? "Preenchidos e criptografados" : "",
       done: data.has_bank,
-      body: <BankBlock />,
+      body: <BankBlock canManage={data.can_manage_bank} />,
     });
   }
   if (data.can_practice) {
@@ -412,7 +412,7 @@ function HoursBlock({ clinic }: { clinic: Clinic }) {
   );
 }
 
-function BankBlock() {
+function BankBlock({ canManage }: { canManage: boolean }) {
   const query = useClinicBank(true);
   const update = useUpdateClinicBank();
   const [errors, setErrors] = React.useState<FieldErrors>({});
@@ -436,10 +436,10 @@ function BankBlock() {
   }
 
   return (
-    <>
+    <fieldset disabled={!canManage} className="grid gap-4">
       <BankFields form={form} set={set} errors={errors} />
       <SaveBar dirty={dirty} saving={update.isPending} onSave={() => void save()} onDiscard={() => { discard(); setErrors({}); }} />
-    </>
+    </fieldset>
   );
 }
 

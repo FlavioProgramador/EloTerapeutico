@@ -14,7 +14,7 @@ from apps.finances.api.v1.serializers.catalogs import (
 from apps.finances.selectors.catalogs import expense_categories, suppliers
 from apps.finances.services.catalogs import update_supplier_bank
 from apps.organizations.api.catalog import CatalogViewSet
-from apps.organizations.api.v1.clinic_views import can_manage_bank
+from apps.organizations.permissions import has_capability
 
 
 class ExpenseCategoryViewSet(CatalogViewSet):
@@ -23,9 +23,7 @@ class ExpenseCategoryViewSet(CatalogViewSet):
 
     serializer_class = ExpenseCategorySerializer
     view_capabilities = ("finances.view",)
-
-    def can_manage(self, membership) -> bool:
-        return can_manage_bank(membership)
+    manage_capability = "settings.expense_categories_manage"
 
 
 class SupplierViewSet(CatalogViewSet):
@@ -36,14 +34,14 @@ class SupplierViewSet(CatalogViewSet):
 
     serializer_class = SupplierSerializer
     view_capabilities = ("finances.view",)
-
-    def can_manage(self, membership) -> bool:
-        return can_manage_bank(membership)
+    manage_capability = "settings.suppliers_manage"
 
     @action(detail=True, methods=["get", "patch"])
     def bank(self, request, pk=None):
-        if not can_manage_bank(request.organization_membership):
-            raise PermissionDenied("Seu papel não permite ver os dados bancários de fornecedores.")
+        # Dado bancário pede a permissão de banco; gravar, também a do cadastro.
+        action = "view" if request.method == "GET" else "manage"
+        if not has_capability(request.organization_membership, f"settings.bank_{action}"):
+            raise PermissionDenied("Seu papel não permite acessar os dados bancários de fornecedores.")
         supplier = self.get_object()
         if request.method == "PATCH":
             serializer = SupplierBankSerializer(supplier, data=request.data, partial=True)

@@ -92,16 +92,18 @@ class FiscalSettingsView(FiscalView):
                 "service_items": [
                     {"code": code, "label": label} for code, label in FiscalSettings.ServiceItem.choices
                 ],
-                "can_manage": has_capability(membership, "organization.manage_settings"),
+                "can_manage": has_capability(membership, "settings.invoice_manage"),
             }
         )
 
     def get(self, request):
+        if not has_capability(self.scope["membership"], "settings.invoice_view"):
+            raise PermissionDenied("Seu papel não permite ver a configuração da nota fiscal.")
         return self._respond()
 
     def patch(self, request):
         organization, membership = self.scope["organization"], self.scope["membership"]
-        if not has_capability(membership, "organization.manage_settings"):
+        if not has_capability(membership, "settings.invoice_manage"):
             raise PermissionDenied("Seu papel não permite alterar a nota fiscal.")
         serializer = FiscalSettingsSerializer(
             selectors.fiscal_settings(organization), data=request.data, partial=True

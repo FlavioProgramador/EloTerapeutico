@@ -9,6 +9,8 @@ import { useConfirm } from "@/components/ui/confirm-dialog";
 import { EmptyState } from "@/components/ui/empty-state";
 import { SwitchRow } from "@/components/ui/form-kit";
 import { Modal } from "@/components/ui/modal";
+import { useOrganization } from "@/contexts/organization";
+import { canManageSection } from "@/features/organizations/capabilities";
 import { getPublicErrorMessage } from "@/lib/errors/public-error";
 import { fieldControlClass } from "@/lib/form-styles";
 
@@ -28,6 +30,7 @@ function nextDate(holiday: Holiday, today: Date) {
 }
 
 export function HolidaysSection() {
+  const { activeMembership } = useOrganization();
   const clinic = useClinic();
   const holidays = useHolidays();
   const { remove, national } = useHolidayMutations();
@@ -46,7 +49,7 @@ export function HolidaysSection() {
       />
     );
   }
-  const canManage = clinic.data.can_manage;
+  const canManage = canManageSection(activeMembership, "holidays");
   const today = new Date();
   today.setHours(0, 0, 0, 0);
   const rows = holidays.data
@@ -80,7 +83,7 @@ export function HolidaysSection() {
 
   return (
     <div className="space-y-4">
-      {!canManage ? <ReadOnlyNotice>Só o proprietário e o administrador alteram os feriados.</ReadOnlyNotice> : null}
+      {!canManage ? <ReadOnlyNotice>Seu papel permite ver os feriados, mas não alterar.</ReadOnlyNotice> : null}
       <SettingsCard
         title="Feriados da clínica"
         description="Nos dias fechados, a agenda online e os horários sugeridos ficam vazios."

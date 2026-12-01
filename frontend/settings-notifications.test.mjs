@@ -41,7 +41,7 @@ test("configurações protegem dados financeiros e confirmam ações destrutivas
   const team = await source("./src/features/settings/sections/team-section.tsx");
   const usage = await source("./src/features/settings/clinic.ts");
 
-  assert.match(clinic, /if \(data\.can_manage_bank\) \{\s+blocks\.push\(\{\s+id: "banco"/);
+  assert.match(clinic, /if \(data\.can_view_bank\) \{\s+blocks\.push\(\{\s+id: "banco"/);
   assert.match(usage, /gcTime: 0/);
   assert.match(team, /useConfirm/);
   assert.match(team, /tone: "danger"/);

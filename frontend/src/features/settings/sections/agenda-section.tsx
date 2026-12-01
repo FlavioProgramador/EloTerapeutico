@@ -5,6 +5,8 @@ import Link from "next/link";
 import { toast } from "sonner";
 
 import { ChipGroup, SwitchRow } from "@/components/ui/form-kit";
+import { useOrganization } from "@/contexts/organization";
+import { canManageSection } from "@/features/organizations/capabilities";
 import { getPublicErrorMessage } from "@/lib/errors/public-error";
 import { fieldControlClass, fieldSelectClass } from "@/lib/form-styles";
 
@@ -16,6 +18,8 @@ import { BRAZIL_TIMEZONES } from "./brazil";
 const GRID_OPTIONS = ["10", "15", "20", "30", "60"] as const;
 
 export function AgendaSection() {
+  const { activeMembership } = useOrganization();
+  const canManage = canManageSection(activeMembership, "schedule");
   const clinic = useClinic();
   const update = useUpdateClinic();
   const source = React.useMemo(
@@ -49,15 +53,15 @@ export function AgendaSection() {
 
   return (
     <div className="space-y-5">
-      {!data.can_manage ? <ReadOnlyNotice>Só o proprietário e o administrador alteram a agenda da clínica.</ReadOnlyNotice> : null}
+      {!canManage ? <ReadOnlyNotice>Seu papel permite ver a agenda da clínica, mas não alterar.</ReadOnlyNotice> : null}
       <SettingsCard title="Grade de horários" description="Vale para toda a equipe na visão de dia e de semana.">
-        <fieldset disabled={!data.can_manage} className="grid gap-5">
+        <fieldset disabled={!canManage} className="grid gap-5">
           <div className="grid gap-1.5">
             <span className="text-[13px] font-medium text-foreground">Intervalo entre os horários</span>
             <ChipGroup<(typeof GRID_OPTIONS)[number]>
               label="Intervalo entre os horários"
               value={form.grid}
-              onChange={(value) => data.can_manage && set("grid", value)}
+              onChange={(value) => canManage && set("grid", value)}
               options={GRID_OPTIONS.map((value) => ({ value, label: value === "60" ? "1 hora" : `${value} min` }))}
             />
           </div>
@@ -84,7 +88,7 @@ export function AgendaSection() {
           <SaveBar
             dirty={dirty}
             saving={update.isPending}
-            disabled={invalid || !data.can_manage}
+            disabled={invalid || !canManage}
             onSave={() =>
               void patch(
                 {
@@ -104,7 +108,7 @@ export function AgendaSection() {
         <SwitchRow
           checked={data.alert_conflicts}
           onChange={(checked) => {
-            if (!data.can_manage || update.isPending) return;
+            if (!canManage || update.isPending) return;
             void patch({ alert_conflicts: checked }, checked ? "Alerta de conflitos ligado." : "Alerta de conflitos desligado.");
           }}
           title="Alertar quando duas consultas se sobrepuserem"

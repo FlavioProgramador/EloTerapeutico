@@ -35,6 +35,7 @@ export interface Clinic {
   logo_version: string;
   has_bank: boolean;
   can_manage: boolean;
+  can_view_bank: boolean;
   can_manage_bank: boolean;
   can_practice: boolean;
 }

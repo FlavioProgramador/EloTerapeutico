@@ -9,7 +9,31 @@
 
 import type { OrganizationMembership } from "./types";
 
+/** Seções de Configurações com permissão própria. */
+export const SETTINGS_SECTIONS = [
+  "clinic",
+  "bank",
+  "schedule",
+  "holidays",
+  "rooms",
+  "service_types",
+  "insurances",
+  "attendance",
+  "documents",
+  "expense_categories",
+  "suppliers",
+  "payout",
+  "invoice",
+  "online_payments",
+  "whatsapp",
+  "online_booking",
+] as const;
+
+export type SettingsSection = (typeof SETTINGS_SECTIONS)[number];
+
 export type Capability =
+  | `settings.${SettingsSection}_view`
+  | `settings.${SettingsSection}_manage`
   | "patients.view"
   | "patients.export"
   | "assistant.use"
@@ -32,6 +56,14 @@ export function can(
 ): boolean {
   if (!membership?.capabilities) return true;
   return membership.capabilities.includes(capability);
+}
+
+/** Alterar uma seção de Configurações; aqui, sem contexto, a resposta é não. */
+export function canManageSection(
+  membership: Pick<OrganizationMembership, "capabilities"> | null | undefined,
+  section: SettingsSection,
+): boolean {
+  return Boolean(membership && can(membership, `settings.${section}_manage`));
 }
 
 /** Ações só do proprietário; aqui, sem contexto, a resposta é não. */

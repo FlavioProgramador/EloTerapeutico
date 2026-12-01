@@ -1,6 +1,6 @@
 # Permissões por cargo
 
-Pedido: gerenciar o que cada cargo pode fazer, com permissões mais claras, e definir o acesso às configurações por cargo. Situação: aprovado; etapas 1 e 2 feitas.
+Pedido: gerenciar o que cada cargo pode fazer, com permissões mais claras, e definir o acesso às configurações por cargo. Situação: aprovado; etapas 1 a 3 feitas.
 
 ## Como é hoje
 
