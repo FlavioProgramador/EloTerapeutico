@@ -91,7 +91,7 @@ def request_closure(
     if not _same_name(name, organization.name):
         raise ValidationError({"name": "O nome não confere com o da clínica."})
     if actor.has_usable_password() and not actor.check_password(password):
-        raise ValidationError({"password": "Senha incorreta."})
+        raise ValidationError({"password": "Senha incorreta."})  # nosec B105
     try:
         with transaction.atomic():
             closure = OrganizationClosureRequest.objects.create(
