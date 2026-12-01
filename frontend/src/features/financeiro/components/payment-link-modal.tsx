@@ -98,7 +98,7 @@ function PaymentLink({ transaction, onClose }: { transaction: FinancialTransacti
     }
   }
 
-  async function pay() {
+  async function chargeNow() {
     if (!result) return;
     // A aba abre já no clique: depois da resposta o navegador bloquearia o pop-up.
     const tab = window.open("about:blank", "_blank");
@@ -196,14 +196,17 @@ function PaymentLink({ transaction, onClose }: { transaction: FinancialTransacti
             </button>
             <button
               type="button"
-              onClick={() => void pay()}
+              onClick={() => void chargeNow()}
               disabled={opening}
-              className="inline-flex h-9 items-center gap-1.5 rounded-full bg-primary px-3.5 text-xs font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-60"
+              aria-describedby="charge-now-hint"
+              className="inline-flex h-9 items-center gap-1.5 rounded-full border border-border bg-card px-3.5 text-xs font-medium hover:bg-secondary disabled:opacity-60"
             >
-              <CreditCard className="h-3.5 w-3.5" aria-hidden="true" /> {opening ? "Abrindo…" : "Pagar"}
-              <span className="sr-only"> (abre o Mercado Pago em outra aba)</span>
+              <CreditCard className="h-3.5 w-3.5" aria-hidden="true" /> {opening ? "Abrindo…" : "Cobrar agora"}
             </button>
           </div>
+          <p id="charge-now-hint" className="text-xs text-muted-foreground">
+            Com o paciente aí, “Cobrar agora” abre a tela do Mercado Pago em outra aba para ele pagar neste aparelho.
+          </p>
           <div className="flex items-center justify-between gap-3 border-t border-border pt-3">
             <p className="text-xs text-muted-foreground" aria-live="polite">Aguardando o pagamento. Esta tela atualiza sozinha.</p>
             <Button size="sm" variant="ghost" onClick={check} isLoading={sync.isPending} leftIcon={<RefreshCw className="h-3.5 w-3.5" />}>

@@ -1,4 +1,4 @@
-/** Regras do botão "Pagar", sem dependência de React. */
+/** Regras do botão "Cobrar agora", sem dependência de React. */
 
 /** Token do link público de pagamento (último trecho de /comunicacoes/acao/<token>). */
 export function tokenFromLink(link: string): string | null {
