@@ -128,6 +128,21 @@ Conflito de profissional, paciente ou sala, e feriado com alerta, respondem 400 
 
 Testes: `apps/organizations/tests/test_catalogs.py`.
 
+## Repasses
+
+Regras em Configurações, Repasse; fechamentos em Financeiro, Repasses.
+
+- Regra: percentual ou valor fixo, para um profissional ou todos, e no máximo um alvo. Vale a mais específica: paciente, convênio, tipo, profissional, padrão da clínica. Em cada nível, a regra de um profissional vence a de todos. Zero significa "sem repasse".
+- Entra a sessão realizada no mês (fuso da clínica) e ainda fora de um fechamento. A base é o valor da sessão; o recebimento não é exigido. Sessão sem regra, ou com percentual sobre valor zero, aparece como aviso.
+- `PayoutItem.appointment` é um para um: a sessão entra em no máximo um fechamento, com valor e regra congelados.
+- Gerar de novo refaz o rascunho. Rascunho com sessão alterada não pode ser confirmado sem ser refeito.
+- Confirmar cria uma despesa em Contas a pagar, na mesma transação, em nome do proprietário da clínica. Reabrir cancela a despesa não paga; com pagamento registrado, não reabre. Excluir a despesa não apaga o fechamento.
+- Fechamento automático (`apps.finances.tasks.generate_payout_drafts`, também no `process_communications`): no dia escolhido monta os rascunhos do mês anterior, uma vez por mês, sem mexer em rascunho existente. Nada é confirmado.
+- `finances.view` vê; gestão financeira altera; o terapeuta da equipe vê só os próprios fechamentos confirmados e não vê regras.
+- Convênio ou tipo com regra é desativado, não apagado.
+
+Testes: `apps/finances/tests/services/test_payouts.py`.
+
 ## Configure sua clínica
 
 O cartão da Visão geral mostra seis passos, calculados em `organizations.selectors.setup` a partir dos dados da organização. Só quem tem `organization.manage_settings` vê.

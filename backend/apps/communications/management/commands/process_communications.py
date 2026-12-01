@@ -8,6 +8,7 @@ from apps.communications.services import process_due_communications
 from apps.communications.services.scheduled_operations import schedule_operational_automations
 from apps.communications.services.system_notifications import run_scheduled_system_notifications
 from apps.finances.services.online_payments import reconcile_open_payments, reconcile_reversals
+from apps.finances.services.payouts import generate_automatic_drafts
 from apps.finances.services.recurring_billing import bill_due_subscriptions
 from apps.scheduling.services.calendar_sync import import_all as import_all_calendars
 
@@ -57,6 +58,10 @@ class Command(BaseCommand):
                 billed = bill_due_subscriptions()
                 if billed:
                     self.stdout.write(f"Mensalidades cobradas: {billed}.")
+                # Repasses: só rascunhos, e só de quem ligou a rotina (idempotente).
+                drafts = generate_automatic_drafts()
+                if drafts:
+                    self.stdout.write(f"Rascunhos de repasse: {drafts}.")
                 notices = run_scheduled_system_notifications()
                 self.stdout.write(
                     f"Avisos do sistema: {notices['overdue_charges']} cobrança(s) vencida(s), "

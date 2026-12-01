@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
+import { useSearchParams } from "next/navigation";
 import { toast } from "sonner";
 
 import { usePatients } from "@/features/patients/hooks/use-patients";
@@ -91,7 +92,10 @@ function usePaidNotice(items: FinancialTransaction[] | undefined) {
 
 export function useFinanceiroPage() {
   const initial = currentMonthRange();
-  const [tab, setTab] = useState<FinanceiroTab>("income");
+  const searchParams = useSearchParams();
+  const [tab, setTab] = useState<FinanceiroTab>(() =>
+    searchParams.get("aba") === "repasses" ? "payouts" : "income",
+  );
   const [modal, setModal] = useState<FinanceiroModal>(null);
   const [markPaidTransaction, setMarkPaidTransaction] =
     useState<FinancialTransaction | null>(null);
@@ -133,7 +137,7 @@ export function useFinanceiroPage() {
     return todayISO(date);
   })();
   const transactions = useTransactions({
-    transaction_type: tab === "subscriptions" ? undefined : tab,
+    transaction_type: tab === "subscriptions" || tab === "payouts" ? undefined : tab,
     payment_status:
       statusFilter === "all" ? undefined : overdueMode ? "pending" : statusFilter,
     due_date_lte: overdueMode ? yesterday : undefined,

@@ -16,6 +16,7 @@ import { FinanceiroTransactionModal } from "./components/financeiro-transaction-
 import { FinanceiroTransactionsPanel } from "./components/financeiro-transactions-panel";
 import { useFinanceiroPage } from "./hooks/use-financeiro-page";
 import { OnlinePaymentsCard } from "./components/online-payments-card";
+import { PayoutsPanel } from "./components/payouts-panel";
 import { PaymentLinkModal } from "./components/payment-link-modal";
 import { CarneLeaoModal } from "./components/carne-leao-modal";
 import { useDownloadReceipt } from "./hooks/use-receipts";
@@ -69,12 +70,14 @@ export function FinanceiroDashboard() {
           value={page.tab}
           onChange={page.setTab}
           counts={
-            page.tab === "subscriptions"
+            page.tab === "payouts"
+              ? undefined
+              : page.tab === "subscriptions"
               ? { subscriptions: page.subscriptions.data?.length }
               : { [page.tab]: page.transactions.isLoading ? undefined : page.visibleTransactions.length }
           }
         />
-        {page.tab === "subscriptions" ? (
+        {page.tab === "payouts" ? null : page.tab === "subscriptions" ? (
           <FilterPills
             label="Situação das mensalidades"
             value={page.subscriptionStatus}
@@ -102,7 +105,9 @@ export function FinanceiroDashboard() {
         )}
       </div>
 
-      {page.tab === "subscriptions" ? (
+      {page.tab === "payouts" ? (
+        <PayoutsPanel hidden={page.hidden} />
+      ) : page.tab === "subscriptions" ? (
         <FinanceiroSubscriptionsPanel
           subscriptions={page.subscriptions.data ?? []}
           isLoading={page.subscriptions.isLoading}
@@ -169,7 +174,7 @@ export function FinanceiroDashboard() {
 
       <FinanceiroTransactionModal
         open={page.modal === "transaction"}
-        mode={page.tab === "expense" ? "expense" : "income"}
+        mode={page.tab === "expense" || page.tab === "payouts" ? "expense" : "income"}
         patients={page.patients}
         transaction={page.editingTransaction}
         onClose={() => {

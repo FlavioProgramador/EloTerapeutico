@@ -7,6 +7,7 @@ import {
   CalendarClock,
   CalendarOff,
   DoorOpen,
+  Percent,
   HeartHandshake,
   Stethoscope,
   Tags,
@@ -38,6 +39,7 @@ import {
 } from "./sections/catalog-sections";
 import { HolidaysSection } from "./sections/holidays-section";
 import { AppearanceSection, PrivacySection, ShortcutsSection } from "./sections/other-sections";
+import { PayoutSection } from "./sections/payout-section";
 import { ProfileSection } from "./sections/profile-section";
 import { SecuritySection } from "./sections/security-section";
 import { TeamSection } from "./sections/team-section";
@@ -52,6 +54,7 @@ export type SettingsSectionId =
   | "convenios"
   | "categorias"
   | "fornecedores"
+  | "repasse"
   | "atendimento"
   | "equipe"
   | "seguranca"
@@ -102,6 +105,7 @@ const GROUPS: Array<{ title: string; sections: SectionDef[] }> = [
     sections: [
       { id: "categorias", label: "Categorias de despesa", description: "Como as despesas são agrupadas.", icon: Tags, keywords: "água luz aluguel imposto", render: () => <ExpenseCategoriesSection /> },
       { id: "fornecedores", label: "Fornecedores", description: "Quem a clínica paga, com dados bancários.", icon: Truck, keywords: "pix banco pagar", render: () => <SuppliersSection /> },
+      { id: "repasse", label: "Repasse", description: "Quanto cada profissional recebe por sessão.", icon: Percent, keywords: "comissão porcentagem percentual profissional fechamento", render: () => <PayoutSection /> },
     ],
   },
   {
