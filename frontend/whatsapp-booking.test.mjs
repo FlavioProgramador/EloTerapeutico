@@ -15,8 +15,8 @@ test("o texto sobre a cor da clínica é sempre legível", () => {
 test("cor inválida nunca vira CSS", () => {
   assert.deepEqual(brandStyle("red; background:url(x)", "#12"), {});
   assert.deepEqual(brandStyle(undefined, ""), {});
-  assert.deepEqual(brandStyle("#7C3AED", ""), { "--brand": "#7C3AED", "--on-brand": "#FFFFFF", "--brand-band": "#7C3AED" });
-  assert.deepEqual(brandStyle("", "#444CE7"), { "--brand-band": "#444CE7" });
+  assert.deepEqual(brandStyle("#7C3AED", ""), { "--clinic": "#7C3AED", "--on-clinic": "#FFFFFF", "--clinic-band": "#7C3AED" });
+  assert.deepEqual(brandStyle("", "#444CE7"), { "--clinic-band": "#444CE7" });
 });
 
 test("o código pedido vale só para o telefone que o recebeu", () => {
@@ -32,4 +32,11 @@ test("o aviso de cancelamento só vale para uma sessão", () => {
 
 test("a tela explica a exigência de modelo da Meta", () => {
   assert.match(read("./src/features/settings/sections/whatsapp-section.tsx"), /A Meta só entrega mensagens iniciadas pela clínica quando usam um modelo aprovado/);
+});
+
+test("as variáveis da clínica não usam nomes do tema do app", () => {
+  const theme = readFileSync(new URL("./src/app/orange-theme.css", import.meta.url), "utf8");
+  for (const name of Object.keys(brandStyle("#7C3AED", "#444CE7"))) {
+    assert.ok(!theme.includes(`${name}:`), `${name} já existe no tema`);
+  }
 });

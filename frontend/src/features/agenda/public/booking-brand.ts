@@ -28,7 +28,7 @@ export function brandStyle(primary?: string, secondary?: string): Record<string,
   const main = primary && COLOR.test(primary) ? primary : null;
   const band = secondary && COLOR.test(secondary) ? secondary : main;
   return {
-    ...(main ? { "--brand": main, "--on-brand": readableOn(main) } : {}),
-    ...(band ? { "--brand-band": band } : {}),
+    ...(main ? { "--clinic": main, "--on-clinic": readableOn(main) } : {}),
+    ...(band ? { "--clinic-band": band } : {}),
   };
 }

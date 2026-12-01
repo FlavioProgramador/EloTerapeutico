@@ -1,13 +1,14 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { CalendarCheck, CalendarClock, ChevronLeft, ChevronRight, Clock3, Loader2, MapPin, Video } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { ChevronLeft, ChevronRight, Loader2 } from "lucide-react";
 
-import { fieldControlClass } from "@/lib/form-styles";
+import { landingSans, landingSerif } from "@/features/landing/fonts";
 import { maskCpf } from "@/lib/masks";
-import { cn } from "@/lib/utils";
 
+import "./booking.css";
 import { brandStyle } from "./booking-brand";
+import { addDays, balancedRows, byPeriod, headline, isoDate, monogram, weekLabel, weekOf } from "./booking-view";
 
 // Pelo BFF, como as demais páginas públicas: o navegador não fala direto com a API.
 const API_URL = "/api/backend/";
@@ -45,31 +46,9 @@ interface Done {
 }
 
 const MODALITY_LABEL: Record<Modality, string> = { in_person: "Presencial", online: "Online" };
-const dayTitle = new Intl.DateTimeFormat("pt-BR", { weekday: "short", day: "2-digit", month: "short" });
+const EMPTY_FORM = { full_name: "", email: "", phone: "", message: "", website: "", cpf: "", code: "" };
 const hourFormat = new Intl.DateTimeFormat("pt-BR", { hour: "2-digit", minute: "2-digit" });
-const fullFormat = new Intl.DateTimeFormat("pt-BR", {
-  weekday: "long",
-  day: "2-digit",
-  month: "long",
-  hour: "2-digit",
-  minute: "2-digit",
-});
-
-/** "dom., 29 de nov." -> "Dom., 29 de nov." (só a primeira letra). */
-function firstUpper(text: string) {
-  return text.charAt(0).toUpperCase() + text.slice(1);
-}
-
-function isoDate(date: Date) {
-  const offset = date.getTimezoneOffset() * 60_000;
-  return new Date(date.getTime() - offset).toISOString().slice(0, 10);
-}
-
-function addDays(value: string, days: number) {
-  const date = new Date(`${value}T12:00:00`);
-  date.setDate(date.getDate() + days);
-  return isoDate(date);
-}
+const dayFormat = new Intl.DateTimeFormat("pt-BR", { weekday: "long", day: "numeric", month: "long" });
 
 /** Campos com erro: a API os devolve dentro de `error.details`. */
 function errorFields(data: unknown): Record<string, unknown> {
@@ -88,13 +67,32 @@ function errorMessage(data: unknown, fallback: string) {
   return fallback;
 }
 
+function leadText(step: "pick" | "form" | "done", slot: string, done: Done | null, welcome: string) {
+  if (step === "done") {
+    return done?.status === "confirmed"
+      ? "Você recebe a confirmação por e-mail e um lembrete antes da sessão."
+      : "O horário fica reservado enquanto a clínica confirma. A resposta chega por e-mail.";
+  }
+  if (step === "form") return "Falta só dizer quem é você.";
+  if (slot) return "Se for esse, é só continuar.";
+  return welcome || "Escolha um dia e um horário. Leva um minuto e você não precisa criar conta.";
+}
+
 /** Página pública: escolher profissional, dia e horário e mandar o pedido. */
 export function PublicBooking({ slug }: { slug: string }) {
   const base = `${API_URL}public/booking/${encodeURIComponent(slug)}`;
   const [context, setContext] = useState<Context | null>(null);
   const [loadError, setLoadError] = useState("");
-  const [therapistId, setTherapistId] = useState<string>("");
+  const [notFound, setNotFound] = useState(false);
+  const [therapistId, setTherapistId] = useState("");
+  const [step, setStep] = useState<"pick" | "form" | "done">("pick");
+  const [slot, setSlot] = useState("");
   const [done, setDone] = useState<Done | null>(null);
+  const [notice, setNotice] = useState("");
+  // Ficam aqui para não se perderem quando a pessoa volta e troca o horário.
+  const [form, setForm] = useState(EMPTY_FORM);
+  const [modality, setModality] = useState<Modality | null>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -107,6 +105,7 @@ export function PublicBooking({ slug }: { slug: string }) {
       })
       .catch((error: Error) => {
         if (error.name === "AbortError") return;
+        setNotFound(error.message === "not_found");
         setLoadError(
           error.message === "not_found"
             ? "Não encontramos esta página de agendamento. Confira o link com a clínica."
@@ -117,262 +116,320 @@ export function PublicBooking({ slug }: { slug: string }) {
   }, [base]);
 
   const therapist = context?.therapists.find((item) => item.id === therapistId) ?? null;
+  const chosen: Modality =
+    modality && therapist?.modalities.includes(modality) ? modality : (therapist?.modalities[0] ?? "online");
+  const closed = loadError
+    ? loadError
+    : context && !context.verification_available
+      ? "O agendamento online está indisponível no momento. Fale com a clínica para marcar."
+      : context && context.therapists.length === 0
+        ? "No momento não há horários abertos para agendamento online. Fale com a clínica."
+        : "";
+  const [first, second] = loadError ? (notFound ? ["Página", "não encontrada."] : ["Só um", "instante."]) : closed ? ["Agenda", "fechada."] : headline(slot, done?.status);
+
+  function go(next: typeof step) {
+    setStep(next);
+    // No celular a etapa nova fica abaixo do título; no computador, ao lado.
+    requestAnimationFrame(() => {
+      panelRef.current?.focus({ preventScroll: true });
+      if (next !== "done" && window.matchMedia("(max-width: 900px)").matches) panelRef.current?.scrollIntoView({ block: "start" });
+      else window.scrollTo({ top: 0 });
+    });
+  }
+
+  const people = step === "form" && therapist ? [therapist] : (context?.therapists ?? []);
+  const name = context?.clinic_name || "Agendamento";
 
   return (
-    <main
-      className="min-h-screen bg-background px-4 py-8 sm:py-12"
+    <div
+      className={`bk ${landingSans.variable} ${landingSerif.variable}`}
       style={brandStyle(context?.primary_color, context?.secondary_color) as React.CSSProperties}
     >
-      <section className="mx-auto w-full max-w-2xl overflow-hidden rounded-2xl border border-border bg-card shadow-xl">
-        {context?.has_banner || context?.primary_color || context?.secondary_color ? (
-          <div className="h-32 bg-[var(--brand-band)] sm:h-40">
-            {context.has_banner ? (
+      <div className="bk-wrap">
+        <header className="bk-top">
+          <div className="bk-brand">
+            {context?.has_logo ? (
               // eslint-disable-next-line @next/next/no-img-element
-              <img src={`${base}/images/banner/`} alt="" className="size-full object-cover" />
-            ) : null}
+              <img src={`${base}/images/logo/`} alt="" />
+            ) : (
+              <span className="bk-mono" aria-hidden="true">
+                {monogram(name)}
+              </span>
+            )}
+            {context || loadError ? <span>{name}</span> : null}
           </div>
-        ) : null}
-        <div className="p-6 sm:p-10">
-        <header className="text-center">
-          {context?.has_logo ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={`${base}/images/logo/`} alt="" className="mx-auto h-20 max-w-48 object-contain" />
-          ) : (
-            <span className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-primary/10 text-primary">
-              <CalendarClock className="h-7 w-7" aria-hidden="true" />
-            </span>
-          )}
-          <p className="mt-5 text-sm font-medium">{context?.clinic_name || "Agendamento"}</p>
-          <h1 className="mt-1 text-xl font-semibold tracking-tight">{done ? "Pronto" : "Escolha um horário"}</h1>
-          {!done && context?.welcome ? (
-            <p className="mx-auto mt-2 max-w-[52ch] text-sm text-muted-foreground">{context.welcome}</p>
-          ) : null}
-          {!done && context?.description ? (
-            <details className="mx-auto mt-3 max-w-[60ch] text-left text-sm">
-              <summary className="cursor-pointer rounded text-center font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-                Sobre a clínica
-              </summary>
-              <p className="mt-2 whitespace-pre-wrap text-muted-foreground [overflow-wrap:anywhere]">{context.description}</p>
-            </details>
-          ) : null}
+          <p className="bk-side-note">Agendamento online</p>
         </header>
+        {context?.has_banner ? (
+          <div className="bk-banner">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={`${base}/images/banner/`} alt="" />
+          </div>
+        ) : context?.secondary_color ? (
+          <div className="bk-banner is-band" aria-hidden="true" />
+        ) : null}
+      </div>
 
-        {!context && !loadError ? (
-          <p className="mt-8 flex justify-center gap-2 text-sm text-muted-foreground" aria-live="polite">
-            <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> Carregando a agenda...
-          </p>
-        ) : loadError ? (
-          <p role="alert" className="mt-8 rounded-xl bg-danger-soft px-4 py-3 text-center text-sm text-danger">
-            {loadError}
-          </p>
-        ) : done ? (
-          <Confirmation done={done} />
-        ) : context && !context.verification_available ? (
-          <p role="alert" className="mt-8 text-center text-sm text-muted-foreground">
-            O agendamento online está indisponível no momento. Fale com a clínica para marcar.
-          </p>
-        ) : context && context.therapists.length === 0 ? (
-          <p className="mt-8 text-center text-sm text-muted-foreground">
-            No momento não há horários abertos para agendamento online. Fale com a clínica.
-          </p>
-        ) : (
-          <div className="mt-8 grid gap-6">
-            {context && context.therapists.length > 1 ? (
-              <div role="radiogroup" aria-label="Profissional" className="grid gap-2">
-                <p className="text-sm font-medium">Com quem?</p>
-                {context.therapists.map((item) => (
-                  <button
-                    key={item.id}
-                    type="button"
-                    role="radio"
-                    aria-checked={therapistId === item.id}
-                    onClick={() => setTherapistId(item.id)}
-                    className={cn(
-                      "rounded-xl border px-4 py-3 text-left transition",
-                      therapistId === item.id ? "border-primary bg-primary-soft" : "border-border hover:bg-secondary",
-                    )}
-                  >
-                    <span className="font-medium">{item.name}</span>
-                    {item.intro ? <span className="mt-0.5 block text-xs text-muted-foreground">{item.intro}</span> : null}
-                  </button>
-                ))}
-              </div>
-            ) : therapist ? (
-              <div className="rounded-xl bg-secondary/50 px-4 py-3 text-center">
-                <p className="font-medium">{therapist.name}</p>
-                {therapist.intro ? <p className="mt-0.5 text-sm text-muted-foreground">{therapist.intro}</p> : null}
-              </div>
+      <main className="bk-wrap bk-main">
+        <div className={closed ? "bk-grid is-closed" : "bk-grid"}>
+          <div className="bk-left">
+            <h1 className="bk-title" aria-live="polite">
+              {/* A chave refaz a entrada só quando o texto muda. */}
+              <span key={first}>
+                <em>{first}</em>
+              </span>
+              <span key={`2-${second}`}>
+                <i>{second}</i>
+              </span>
+            </h1>
+            <p className="bk-lead">{closed || leadText(step, slot, done, context?.welcome ?? "")}</p>
+            {step === "pick" && context?.description ? (
+              <details className="bk-about">
+                <summary>Sobre a clínica</summary>
+                <p>{context.description}</p>
+              </details>
             ) : null}
-            {therapist ? (
-              <BookingFlow key={therapist.id} base={base} therapist={therapist} rules={context as Context} onDone={setDone} />
+            {!closed && step !== "done" && people.length > 0 ? (
+              <div className="bk-who" role={people.length > 1 ? "radiogroup" : undefined} aria-label={people.length > 1 ? "Profissional" : undefined}>
+                {people.map((item) => {
+                  const text = (
+                    <span>
+                      <b>{item.name}</b>
+                      <small>
+                        {item.intro ? `${item.intro} ` : ""}Sessão de {item.session_minutes} minutos.
+                      </small>
+                    </span>
+                  );
+                  return people.length > 1 ? (
+                    <button
+                      key={item.id}
+                      type="button"
+                      role="radio"
+                      aria-checked={therapistId === item.id}
+                      className="bk-person"
+                      onClick={() => {
+                        if (item.id === therapistId) return;
+                        setTherapistId(item.id);
+                        setSlot("");
+                        setNotice("");
+                      }}
+                    >
+                      <span className="bk-dot" aria-hidden="true" />
+                      {text}
+                    </button>
+                  ) : (
+                    <div key={item.id} className="bk-person">
+                      {text}
+                    </div>
+                  );
+                })}
+              </div>
             ) : null}
           </div>
-        )}
+
+          <div ref={panelRef} tabIndex={-1} style={{ outline: "none", minWidth: 0, scrollMarginTop: 12 }}>
+            {closed ? null : !context ? (
+              <div className="bk-panel">
+                <p className="bk-state" role="status">
+                  <Loader2 className="size-5 animate-spin" aria-hidden="true" /> Abrindo a agenda…
+                </p>
+              </div>
+            ) : done && therapist ? (
+              <Ticket done={done} minutes={therapist.session_minutes} modality={chosen} clinic={name} />
+            ) : !therapist ? (
+              <div className="bk-panel is-empty">
+                <p className="bk-state">Escolha com quem você quer marcar para ver os horários.</p>
+              </div>
+            ) : step === "form" ? (
+              <RequestForm
+                base={base}
+                therapist={therapist}
+                rules={context}
+                slot={slot}
+                form={form}
+                onForm={setForm}
+                modality={chosen}
+                onModality={setModality}
+                onBack={() => go("pick")}
+                onTaken={(message) => {
+                  setSlot("");
+                  setNotice(message);
+                  go("pick");
+                }}
+                onDone={(result) => {
+                  setDone(result);
+                  setForm(EMPTY_FORM);
+                  go("done");
+                }}
+              />
+            ) : (
+              <SlotPicker
+                key={therapist.id}
+                base={base}
+                therapist={therapist}
+                slot={slot}
+                notice={notice}
+                onSlot={(value) => {
+                  setSlot(value);
+                  setNotice("");
+                }}
+                onContinue={() => go("form")}
+              />
+            )}
+          </div>
         </div>
-      </section>
-      <p className="mx-auto mt-4 max-w-2xl text-center text-xs text-muted-foreground">
-        Seus dados vão só para a clínica, para combinar o atendimento.
-      </p>
-    </main>
+      </main>
+
+      <footer className="bk-wrap">
+        <div className="bk-foot">
+          <span>Seus dados vão só para a clínica, para combinar o atendimento.</span>
+          <span>Feito com Elo</span>
+        </div>
+      </footer>
+    </div>
   );
 }
 
-function BookingFlow({
+function SlotPicker({
   base,
   therapist,
-  rules,
-  onDone,
+  slot,
+  notice,
+  onSlot,
+  onContinue,
 }: {
   base: string;
   therapist: PublicTherapist;
-  rules: Context;
-  onDone: (done: Done) => void;
+  slot: string;
+  notice: string;
+  onSlot: (slot: string) => void;
+  onContinue: () => void;
 }) {
   const today = useMemo(() => isoDate(new Date()), []);
   const [weekStart, setWeekStart] = useState(today);
   const [days, setDays] = useState<Record<string, string[]> | null>(null);
-  const [slotsError, setSlotsError] = useState(false);
+  const [failed, setFailed] = useState(false);
   const [day, setDay] = useState("");
-  const [slot, setSlot] = useState("");
+  const [attempt, setAttempt] = useState(0);
+  // Ao voltar do formulário, reabre na semana e no dia do horário escolhido.
+  const kept = useRef(slot);
 
   // Só troca o estado quando a resposta chega; o "carregando" é ligado por quem pede.
-  const load = useCallback(() => {
+  useEffect(() => {
     const controller = new AbortController();
+    const wanted = kept.current ? isoDate(new Date(kept.current)) : "";
+    if (wanted && wanted > addDays(weekStart, 6)) {
+      setWeekStart(addDays(weekStart, 7));
+      return;
+    }
+    kept.current = "";
     fetch(`${base}/${therapist.id}/slots/?start=${weekStart}`, { signal: controller.signal })
       .then(async (response) => {
         if (!response.ok) throw new Error("error");
         const data = (await response.json()) as { days: Record<string, string[]> };
-        setSlotsError(false);
+        setFailed(false);
         setDays(data.days);
-        const first = Object.keys(data.days)[0] ?? "";
-        setDay((current) => (current && data.days[current] ? current : first));
+        setDay((current) => [wanted, current].find((key) => key && data.days[key]?.length) ?? Object.keys(data.days)[0] ?? "");
       })
       .catch((error: Error) => {
-        if (error.name !== "AbortError") setSlotsError(true);
+        if (error.name !== "AbortError") setFailed(true);
       });
-    return controller;
-  }, [base, therapist.id, weekStart]);
-
-  useEffect(() => {
-    const controller = load();
     return () => controller.abort();
-  }, [load]);
+  }, [base, therapist.id, weekStart, attempt]);
 
-  const dayKeys = days ? Object.keys(days) : [];
+  function turn(step: number) {
+    setDays(null);
+    setFailed(false);
+    onSlot("");
+    setWeekStart((value) => addDays(value, step));
+  }
+
+  const slots = days?.[day] ?? [];
+  const empty = days !== null && Object.keys(days).length === 0;
 
   return (
-    <div className="grid gap-5">
-      <div className="flex items-center justify-between gap-2">
-        <button
-          type="button"
-          onClick={() => {
-            setDays(null);
-            setWeekStart((value) => addDays(value, -7));
-          }}
-          disabled={weekStart <= today}
-          aria-label="Semana anterior"
-          className="grid size-9 place-items-center rounded-full border border-border disabled:opacity-40"
-        >
-          <ChevronLeft className="h-4 w-4" aria-hidden="true" />
-        </button>
-        <p className="text-sm text-muted-foreground">
-          {dayTitle.format(new Date(`${weekStart}T12:00:00`))} a {dayTitle.format(new Date(`${addDays(weekStart, 6)}T12:00:00`))}
+    <section className="bk-panel" aria-label="Escolha o horário">
+      {notice ? (
+        <p role="alert" className="bk-error">
+          {notice}
         </p>
-        <button
-          type="button"
-          onClick={() => {
-            setDays(null);
-            setWeekStart((value) => addDays(value, 7));
-          }}
-          aria-label="Próxima semana"
-          className="grid size-9 place-items-center rounded-full border border-border"
-        >
-          <ChevronRight className="h-4 w-4" aria-hidden="true" />
-        </button>
+      ) : null}
+      <div className="bk-head">
+        <h2 aria-live="polite">{weekLabel(weekStart)}</h2>
+        <div className="bk-arrows">
+          <button type="button" aria-label="Semana anterior" disabled={weekStart <= today} onClick={() => turn(-7)}>
+            <ChevronLeft className="size-5" aria-hidden="true" />
+          </button>
+          <button type="button" aria-label="Próxima semana" onClick={() => turn(7)}>
+            <ChevronRight className="size-5" aria-hidden="true" />
+          </button>
+        </div>
+      </div>
+      <div className="bk-week" role="group" aria-label="Dias da semana">
+        {weekOf(weekStart).map((item) => (
+          <button
+            key={item.key}
+            type="button"
+            aria-pressed={day === item.key && slots.length > 0}
+            aria-label={`${dayFormat.format(new Date(`${item.key}T12:00:00`))}${days && !days[item.key]?.length ? ", sem horários" : ""}`}
+            disabled={!days?.[item.key]?.length}
+            onClick={() => {
+              setDay(item.key);
+              onSlot("");
+            }}
+          >
+            <small>{item.short}</small>
+            <b>{item.number}</b>
+          </button>
+        ))}
       </div>
 
-      {!days && !slotsError ? (
-        <p className="flex justify-center gap-2 text-sm text-muted-foreground" aria-live="polite">
-          <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> Buscando horários...
-        </p>
-      ) : slotsError ? (
-        <p role="alert" className="rounded-xl bg-danger-soft px-4 py-3 text-center text-sm text-danger">
-          Não foi possível buscar os horários.{" "}
+      {failed ? (
+        <div className="bk-state" role="alert">
+          <p>Não foi possível buscar os horários.</p>
           <button
             type="button"
-            className="font-medium underline"
+            className="bk-link"
             onClick={() => {
-              setSlotsError(false);
+              setFailed(false);
               setDays(null);
-              load();
+              setAttempt((value) => value + 1);
             }}
           >
             Tentar de novo
           </button>
+        </div>
+      ) : !days ? (
+        <p className="bk-state" role="status">
+          <Loader2 className="size-5 animate-spin" aria-hidden="true" /> Buscando horários…
         </p>
-      ) : dayKeys.length === 0 ? (
-        <p className="rounded-xl border border-dashed border-border px-4 py-6 text-center text-sm text-muted-foreground">
-          Sem horários livres nesta semana. Veja a próxima.
-        </p>
+      ) : empty ? (
+        <div className="bk-state">
+          <p>Sem horários livres nesta semana.</p>
+          <button type="button" className="bk-link" onClick={() => turn(7)}>
+            Ver a próxima
+          </button>
+        </div>
       ) : (
-        <>
-          <div role="tablist" aria-label="Dias com horário" className="flex gap-2 overflow-x-auto pb-1">
-            {dayKeys.map((key) => (
-              <button
-                key={key}
-                type="button"
-                role="tab"
-                aria-selected={day === key}
-                onClick={() => {
-                  setDay(key);
-                  setSlot("");
-                }}
-                className={cn(
-                  "shrink-0 rounded-xl border px-3 py-2 text-sm",
-                  day === key ? "border-[var(--brand,var(--color-primary))] bg-[var(--brand,var(--color-primary))] text-[var(--on-brand,var(--color-primary-foreground))]" : "border-border hover:bg-secondary",
-                )}
-              >
-                {firstUpper(dayTitle.format(new Date(`${key}T12:00:00`)))}
-              </button>
+        byPeriod(slots).map((period) => (
+          <div key={period.name} className="bk-period" role="radiogroup" aria-label={period.name}>
+            <p>{period.name}</p>
+            {balancedRows(period.slots, 4).map((row) => (
+              <div key={row[0]} className="bk-choice">
+                {row.map((value) => (
+                  <button key={value} type="button" role="radio" aria-checked={slot === value} onClick={() => onSlot(value)}>
+                    {hourFormat.format(new Date(value))}
+                  </button>
+                ))}
+              </div>
             ))}
           </div>
-          <div role="radiogroup" aria-label="Horários" className="grid grid-cols-3 gap-2 sm:grid-cols-5">
-            {(days?.[day] ?? []).map((value) => (
-              <button
-                key={value}
-                type="button"
-                role="radio"
-                aria-checked={slot === value}
-                onClick={() => setSlot(value)}
-                className={cn(
-                  "rounded-xl border px-2 py-2.5 text-sm tabular-nums",
-                  slot === value
-                    ? "border-[var(--brand,var(--color-primary))] bg-[var(--brand,var(--color-primary))] font-medium text-[var(--on-brand,var(--color-primary-foreground))]"
-                    : "border-border hover:bg-secondary",
-                )}
-              >
-                {hourFormat.format(new Date(value))}
-              </button>
-            ))}
-          </div>
-        </>
+        ))
       )}
-
-      {slot ? (
-        <RequestForm
-          base={base}
-          therapist={therapist}
-          rules={rules}
-          slot={slot}
-          onTaken={() => {
-            setSlot("");
-            setDays(null);
-            load();
-          }}
-          onDone={onDone}
-        />
-      ) : null}
-    </div>
+      <button type="button" className="bk-btn" disabled={!slot || !days} onClick={onContinue}>
+        {slot ? "Continuar" : "Escolha um horário"}
+      </button>
+    </section>
   );
 }
 
@@ -381,6 +438,11 @@ function RequestForm({
   therapist,
   rules,
   slot,
+  form,
+  onForm,
+  modality,
+  onModality,
+  onBack,
   onTaken,
   onDone,
 }: {
@@ -388,16 +450,19 @@ function RequestForm({
   therapist: PublicTherapist;
   rules: Context;
   slot: string;
-  onTaken: () => void;
+  form: typeof EMPTY_FORM;
+  onForm: React.Dispatch<React.SetStateAction<typeof EMPTY_FORM>>;
+  modality: Modality;
+  onModality: (modality: Modality) => void;
+  onBack: () => void;
+  onTaken: (message: string) => void;
   onDone: (done: Done) => void;
 }) {
-  const [modality, setModality] = useState<Modality>(therapist.modalities[0] ?? "online");
-  const [form, setForm] = useState({ full_name: "", email: "", phone: "", message: "", website: "", cpf: "", code: "" });
   const [consent, setConsent] = useState(false);
   const [policy, setPolicy] = useState(false);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
-  const inputClass = cn("mt-1.5", fieldControlClass);
+  const set = (patch: Partial<typeof EMPTY_FORM>) => onForm((current) => ({ ...current, ...patch }));
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
@@ -415,169 +480,119 @@ function RequestForm({
       }
       if (!response.ok) {
         const message = errorMessage(data, "Não foi possível enviar o pedido. Confira os dados.");
-        if ("start" in errorFields(data)) onTaken();
+        if ("start" in errorFields(data)) {
+          onTaken(message);
+          return;
+        }
         throw new Error(message);
       }
       onDone(data as Done);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Não foi possível enviar o pedido.");
+      setError(err instanceof TypeError ? "Sem conexão. Confira a internet e tente de novo." : (err as Error).message);
     } finally {
       setSending(false);
     }
   }
 
   return (
-    <form onSubmit={submit} className="grid gap-4 border-t border-border pt-5">
-      <p className="text-sm">
-        <span className="font-medium">{firstUpper(fullFormat.format(new Date(slot)))}</span>
-        <span className="text-muted-foreground"> · {therapist.session_minutes} min</span>
-      </p>
-
-      {therapist.modalities.length > 1 ? (
-        <div role="radiogroup" aria-label="Modalidade" className="grid grid-cols-2 gap-2">
-          {therapist.modalities.map((value) => (
-            <button
-              key={value}
-              type="button"
-              role="radio"
-              aria-checked={modality === value}
-              onClick={() => setModality(value)}
-              className={cn(
-                "inline-flex items-center justify-center gap-2 rounded-xl border px-3 py-2.5 text-sm",
-                modality === value ? "border-primary bg-primary-soft font-medium text-primary" : "border-border hover:bg-secondary",
-              )}
-            >
-              {value === "online" ? <Video className="h-4 w-4" aria-hidden="true" /> : <MapPin className="h-4 w-4" aria-hidden="true" />}
-              {MODALITY_LABEL[value]}
-            </button>
-          ))}
-        </div>
-      ) : (
-        <p className="text-sm text-muted-foreground">Atendimento {MODALITY_LABEL[modality].toLowerCase()}.</p>
-      )}
-
-      <label className="text-sm font-medium">
-        Nome completo
-        <input
-          required
-          minLength={3}
-          maxLength={160}
-          autoComplete="name"
-          className={inputClass}
-          value={form.full_name}
-          onChange={(event) => setForm({ ...form, full_name: event.target.value })}
-        />
-      </label>
-      <div className="grid gap-4 sm:grid-cols-2">
-        <label className="text-sm font-medium">
-          E-mail
-          <input
-            required
-            type="email"
-            autoComplete="email"
-            className={inputClass}
-            value={form.email}
-            onChange={(event) => setForm({ ...form, email: event.target.value })}
-          />
-        </label>
-        <label className="text-sm font-medium">
-          Celular com DDD
-          <input
-            required
-            type="tel"
-            inputMode="tel"
-            autoComplete="tel"
-            minLength={10}
-            maxLength={20}
-            className={inputClass}
-            value={form.phone}
-            onChange={(event) => setForm({ ...form, phone: event.target.value })}
-          />
-        </label>
+    <section className="bk-panel" aria-label="Seus dados">
+      <div className="bk-head">
+        <h2>Seus dados</h2>
+        <button type="button" className="bk-link" onClick={onBack}>
+          Trocar horário
+        </button>
       </div>
-      <label className="text-sm font-medium">
-        Recado (opcional)
-        <textarea
-          maxLength={300}
-          rows={2}
-          className={cn(inputClass, "min-h-20")}
-          placeholder="Algo que ajude a clínica a se preparar. Não precisa contar detalhes de saúde."
-          value={form.message}
-          onChange={(event) => setForm({ ...form, message: event.target.value })}
-        />
-      </label>
-      {rules.require_cpf ? (
-        <label className="text-sm font-medium">
-          CPF
-          <input
-            required
-            inputMode="numeric"
-            autoComplete="off"
-            maxLength={14}
-            className={inputClass}
-            value={form.cpf}
-            onChange={(event) => setForm({ ...form, cpf: maskCpf(event.target.value) })}
-          />
+      <form onSubmit={submit} className="bk-form">
+        {therapist.modalities.length > 1 ? (
+          <div role="radiogroup" aria-label="Modalidade" className="bk-choice">
+            {therapist.modalities.map((value) => (
+              <button key={value} type="button" role="radio" aria-checked={modality === value} onClick={() => onModality(value)}>
+                {MODALITY_LABEL[value]}
+              </button>
+            ))}
+          </div>
+        ) : (
+          <p>Atendimento {MODALITY_LABEL[modality].toLowerCase()}.</p>
+        )}
+        <label>
+          Nome completo
+          <input required minLength={3} maxLength={160} autoComplete="name" value={form.full_name} onChange={(event) => set({ full_name: event.target.value })} />
         </label>
-      ) : null}
-      {rules.require_verification ? (
-        <PhoneCode base={base} phone={form.phone} code={form.code} onCode={(code) => setForm({ ...form, code })} />
-      ) : null}
-      {/* Armadilha para robôs: escondida de pessoas e leitores de tela. */}
-      <input
-        type="text"
-        name="website"
-        tabIndex={-1}
-        autoComplete="off"
-        aria-hidden="true"
-        className="hidden"
-        value={form.website}
-        onChange={(event) => setForm({ ...form, website: event.target.value })}
-      />
-      <label className="flex items-start gap-2 text-sm text-muted-foreground">
-        <input
-          type="checkbox"
-          required
-          checked={consent}
-          onChange={(event) => setConsent(event.target.checked)}
-          className="mt-0.5 size-4 accent-primary"
-        />
-        Autorizo a clínica a usar estes dados para combinar e lembrar o atendimento.
-      </label>
-      {rules.policy ? (
-        <div className="grid gap-2">
-          <details className="rounded-xl border border-border px-4 py-3 text-sm" open>
-            <summary className="cursor-pointer font-medium">Política de cancelamento</summary>
-            <p className="mt-2 max-h-48 overflow-y-auto whitespace-pre-wrap text-muted-foreground [overflow-wrap:anywhere]">{rules.policy}</p>
-          </details>
-          <label className="flex items-start gap-2 text-sm text-muted-foreground">
+        <div className="bk-two">
+          <label>
+            E-mail
+            <input required type="email" autoComplete="email" value={form.email} onChange={(event) => set({ email: event.target.value })} />
+          </label>
+          <label>
+            Celular com DDD
             <input
-              type="checkbox"
               required
-              checked={policy}
-              onChange={(event) => setPolicy(event.target.checked)}
-              className="mt-0.5 size-4 accent-primary"
+              type="tel"
+              inputMode="tel"
+              autoComplete="tel"
+              minLength={10}
+              maxLength={20}
+              value={form.phone}
+              onChange={(event) => set({ phone: event.target.value })}
             />
-            Li e aceito a política de cancelamento.
           </label>
         </div>
-      ) : null}
-
-      {error ? (
-        <p role="alert" className="rounded-xl bg-danger-soft px-3.5 py-2.5 text-[13px] text-danger">
-          {error}
-        </p>
-      ) : null}
-
-      <button
-        type="submit"
-        disabled={sending}
-        className="inline-flex h-12 items-center justify-center gap-2 rounded-full bg-[var(--brand,var(--color-primary))] px-6 text-[15px] font-medium text-[var(--on-brand,var(--color-primary-foreground))] transition hover:opacity-90 disabled:opacity-60"
-      >
-        {sending ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <CalendarCheck className="h-4 w-4" aria-hidden="true" />}
-        {therapist.requires_approval ? "Pedir este horário" : "Agendar"}
-      </button>
-    </form>
+        <label>
+          Recado, se quiser
+          <textarea
+            maxLength={300}
+            rows={2}
+            placeholder="Não precisa contar detalhes de saúde."
+            value={form.message}
+            onChange={(event) => set({ message: event.target.value })}
+          />
+        </label>
+        {rules.require_cpf ? (
+          <label>
+            CPF
+            <input required inputMode="numeric" autoComplete="off" maxLength={14} value={form.cpf} onChange={(event) => set({ cpf: maskCpf(event.target.value) })} />
+          </label>
+        ) : null}
+        {rules.require_verification ? (
+          <PhoneCode base={base} phone={form.phone} code={form.code} onCode={(code) => set({ code })} />
+        ) : null}
+        {/* Armadilha para robôs: escondida de pessoas e leitores de tela. */}
+        <input
+          type="text"
+          name="website"
+          tabIndex={-1}
+          autoComplete="off"
+          aria-hidden="true"
+          className="hidden"
+          value={form.website}
+          onChange={(event) => set({ website: event.target.value })}
+        />
+        {rules.policy ? (
+          <div className="bk-box">
+            <details open>
+              <summary>Política de cancelamento</summary>
+              <p>{rules.policy}</p>
+            </details>
+            <label className="bk-check">
+              <input type="checkbox" required checked={policy} onChange={(event) => setPolicy(event.target.checked)} />
+              <span>Li e aceito a política de cancelamento.</span>
+            </label>
+          </div>
+        ) : null}
+        <label className="bk-check">
+          <input type="checkbox" required checked={consent} onChange={(event) => setConsent(event.target.checked)} />
+          <span>Autorizo a clínica a usar estes dados para combinar e lembrar o atendimento.</span>
+        </label>
+        {error ? (
+          <p role="alert" className="bk-error">
+            {error}
+          </p>
+        ) : null}
+        <button type="submit" className="bk-btn" disabled={sending}>
+          {sending ? "Enviando…" : therapist.requires_approval ? "Pedir este horário" : "Agendar"}
+        </button>
+      </form>
+    </section>
   );
 }
 
@@ -619,12 +634,14 @@ function PhoneCode({ base, phone, code, onCode }: { base: string; phone: string;
 
   const current = sentTo === digits && sentTo !== "";
   return (
-    <div className="grid gap-2 rounded-xl border border-border p-4">
-      <p className="text-sm font-medium">Confirme o seu celular</p>
-      <p className="text-xs text-muted-foreground">
-        {current ? "Digite o código de 6 números que chegou no seu WhatsApp. Vale por 10 minutos." : "Enviamos um código para o WhatsApp do celular informado."}
+    <div className="bk-box">
+      <b>Confirme o seu celular</b>
+      <p>
+        {current
+          ? "Digite o código de 6 números que chegou no seu WhatsApp. Vale por 10 minutos."
+          : "Enviamos um código para o WhatsApp do celular informado."}
       </p>
-      <div className="flex flex-wrap gap-2">
+      <div className="bk-code">
         {current ? (
           <input
             required
@@ -633,23 +650,16 @@ function PhoneCode({ base, phone, code, onCode }: { base: string; phone: string;
             autoComplete="one-time-code"
             pattern="[0-9]{6}"
             maxLength={6}
-            className={cn(fieldControlClass, "w-36 text-center font-mono text-lg tracking-[0.3em]")}
             value={code}
             onChange={(event) => onCode(event.target.value.replace(/\D/g, ""))}
           />
         ) : null}
-        <button
-          type="button"
-          disabled={sending || wait > 0 || digits.length < 10}
-          onClick={() => void send()}
-          className="inline-flex h-11 items-center gap-2 rounded-full border border-border px-4 text-sm font-medium transition hover:bg-secondary disabled:opacity-60"
-        >
-          {sending ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : null}
-          {wait > 0 ? `Enviar outro em ${wait}s` : current ? "Enviar outro" : "Enviar código"}
+        <button type="button" disabled={sending || wait > 0 || digits.length < 10} onClick={() => void send()}>
+          {sending ? "Enviando…" : wait > 0 ? `Enviar outro em ${wait}s` : current ? "Enviar outro" : "Enviar código"}
         </button>
       </div>
       {error ? (
-        <p role="alert" className="text-[13px] text-danger">
+        <p role="alert" className="bk-error">
           {error}
         </p>
       ) : null}
@@ -657,29 +667,37 @@ function PhoneCode({ base, phone, code, onCode }: { base: string; phone: string;
   );
 }
 
-function Confirmation({ done }: { done: Done }) {
-  const confirmed = done.status === "confirmed";
+function Ticket({ done, minutes, modality, clinic }: { done: Done; minutes: number; modality: Modality; clinic: string }) {
+  const start = new Date(done.start);
   return (
-    <div className="mt-8 grid gap-4 text-center" role="status">
-      <span
-        className={cn(
-          "mx-auto grid size-12 place-items-center rounded-full",
-          confirmed ? "bg-success-soft text-success" : "bg-info-soft text-info",
-        )}
-      >
-        {confirmed ? <CalendarCheck className="h-6 w-6" aria-hidden="true" /> : <Clock3 className="h-6 w-6" aria-hidden="true" />}
-      </span>
-      <div>
-        <p className="font-medium">{confirmed ? "Sessão confirmada" : "Pedido enviado"}</p>
-        <p className="mt-1 text-sm text-muted-foreground">
-          {firstUpper(fullFormat.format(new Date(done.start)))} · com {done.therapist}
-        </p>
-      </div>
-      <p className="text-sm text-muted-foreground">
-        {confirmed
-          ? "Você recebe a confirmação por e-mail e um lembrete antes da sessão."
-          : "O horário fica reservado enquanto a clínica confirma. A resposta chega por e-mail."}
+    <section className="bk-ticket" role="status" aria-label="Resumo">
+      <p className="bk-ticket-day" aria-hidden="true">
+        {start.getDate()}
       </p>
-    </div>
+      <dl>
+        <div>
+          <dt>Dia</dt>
+          <dd>{dayFormat.format(start)}</dd>
+        </div>
+        <div>
+          <dt>Horário</dt>
+          <dd>
+            {hourFormat.format(start)}, {minutes} minutos
+          </dd>
+        </div>
+        <div>
+          <dt>Com</dt>
+          <dd>{done.therapist}</dd>
+        </div>
+        <div>
+          <dt>Como</dt>
+          <dd>{MODALITY_LABEL[modality]}</dd>
+        </div>
+        <div>
+          <dt>Para mudar</dt>
+          <dd>Fale com {clinic}</dd>
+        </div>
+      </dl>
+    </section>
   );
 }
