@@ -40,7 +40,7 @@ Uma permissão por seção (ver ou alterar): clínica, dados bancários, agenda,
 1. Proprietário tem tudo e não é editável: a clínica não pode se trancar para fora.
 2. Encerrar conta, assinatura, transferir propriedade e editar permissões são só do proprietário.
 3. Prontuário só para Proprietário, Administrador e Terapeuta, por sigilo profissional. Recepção, Financeiro e Somente leitura nunca recebem, nem por engano.
-4. Prontuário confidencial continua só com o proprietário e o autor.
+4. Evolução confidencial continua só com quem a escreveu (ou permissão explícita no Django). Hoje `records.view_confidential` da matriz não é usada nessa regra.
 5. Somente leitura nunca altera.
 6. A Lia nunca lê prontuário e nunca dá mais do que a pessoa já tem.
 
