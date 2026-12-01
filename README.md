@@ -69,7 +69,7 @@ Leia a [arquitetura geral](docs/02-arquitetura/arquitetura-geral.md), o [process
 
 - Python 3.12;
 - Django `>=6.0.7,<6.1`;
-- Django REST Framework `>=3.17.1,<3.18`;
+- Django REST Framework `>=3.18.2,<3.19`;
 - PostgreSQL 15;
 - Redis 7 e Celery;
 - Simple JWT, django-filter, django-cors-headers e django-ratelimit;
@@ -84,7 +84,7 @@ Leia a [arquitetura geral](docs/02-arquitetura/arquitetura-geral.md), o [process
 ### Frontend
 
 - Node.js 24;
-- Next.js 16.2.9;
+- Next.js 16.4.6;
 - React 19;
 - TypeScript 6;
 - Tailwind CSS 4;
