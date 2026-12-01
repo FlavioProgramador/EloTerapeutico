@@ -6,6 +6,7 @@ from .fiscal import FiscalDocument, FiscalSettings, ReceitaSaudeSettings
 from .monthly_subscriptions import MonthlySubscription
 from .online_payments import OnlinePayment, PaymentGatewayAccount
 from .payouts import PayoutClosing, PayoutItem, PayoutKind, PayoutRule, PayoutSettings
+from .receipts import PaymentReceipt
 
 __all__ = [
     "ExpenseCategory",
@@ -15,6 +16,7 @@ __all__ = [
     "MonthlySubscription",
     "OnlinePayment",
     "PaymentGatewayAccount",
+    "PaymentReceipt",
     "PayoutClosing",
     "PayoutItem",
     "PayoutKind",

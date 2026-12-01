@@ -18,6 +18,7 @@ from django.utils import timezone
 
 from apps.finances.models import FinancialTransaction
 from apps.finances.selectors import transactions_accessible_to
+from apps.finances.selectors.receipts import receipts_of
 from apps.forms.models import FormSubmission
 from apps.organizations.permissions import has_capability, is_limited, is_professional
 from apps.scheduling.models import Appointment
@@ -183,45 +184,44 @@ def _finances_section(*, user, organization, membership, first_day, today) -> di
         transaction_type=FinancialTransaction.TransactionType.INCOME
     )
 
-    received: dict[date, Decimal] = defaultdict(Decimal)
-    paid_rows = income.filter(
-        payment_status__in=RECEIVED_STATUSES,
-        paid_at__date__range=(first_day, today),
-    ).values("paid_at", "amount", "paid_amount", "payment_status")
-    for row in paid_rows:
-        value = row["paid_amount"] if row["paid_amount"] else row["amount"]
-        received[_local_date(row["paid_at"])] += value
-
-    # Saldo em aberto dia a dia: cada cobrança entra no dia em que foi criada e sai
-    # no dia em que foi paga. Uma varredura evita uma consulta por dia.
-    opened: dict[date, Decimal] = defaultdict(Decimal)
-    closed: dict[date, Decimal] = defaultdict(Decimal)
-    balance_rows = (
+    month_start = today.replace(day=1)
+    # Saldo em aberto dia a dia: cada cobrança entra no dia em que foi criada e sai, aos
+    # poucos, no dia de cada recebimento. Uma varredura evita uma consulta por dia.
+    # Fica de fora só o que já estava quitado antes do período (e do mês, usado adiante).
+    rows = list(
         income.exclude(
             payment_status__in=(
                 FinancialTransaction.PaymentStatus.CANCELLED,
                 FinancialTransaction.PaymentStatus.REFUNDED,
             )
         )
-        .filter(created_at__date__lte=today)
-        .filter(Q(paid_at__isnull=True) | Q(paid_at__date__gte=first_day))
-        .values("created_at", "paid_at", "amount", "paid_amount", "payment_status")
+        .exclude(
+            payment_status=FinancialTransaction.PaymentStatus.PAID,
+            paid_at__date__lt=min(first_day, month_start),
+        )
+        .filter(Q(created_at__date__lte=today) | Q(paid_at__date__lte=today))
+        .values("id", "created_at", "paid_at", "amount", "paid_amount", "payment_status", "payment_method")
     )
+    received: dict[date, Decimal] = defaultdict(Decimal)
+    opened: dict[date, Decimal] = defaultdict(Decimal)
+    closed: dict[date, Decimal] = defaultdict(Decimal)
+    by_method: dict[str, list[Decimal]] = defaultdict(list)
     starting_balance = Decimal("0")
-    for row in balance_rows:
+    for row in rows:
         created = _local_date(row["created_at"])
-        if row["payment_status"] == FinancialTransaction.PaymentStatus.PAID:
-            open_amount = row["amount"]
-            paid_day = _local_date(row["paid_at"])
-        else:
-            open_amount = max(row["amount"] - (row["paid_amount"] or Decimal("0")), Decimal("0"))
-            paid_day = None
         if created < first_day:
-            starting_balance += open_amount
+            starting_balance += row["amount"]
         else:
-            opened[created] += open_amount
-        if paid_day is not None:
-            closed[max(paid_day, first_day)] += open_amount
+            opened[created] += row["amount"]
+    for receipt in receipts_of(rows):
+        day = _local_date(receipt.paid_at)
+        if day < first_day:
+            starting_balance -= receipt.amount
+        else:
+            closed[day] += receipt.amount
+            received[day] += receipt.amount
+        if month_start <= day <= today:
+            by_method[receipt.payment_method].append(receipt.amount)
 
     daily = []
     balance = starting_balance
@@ -237,22 +237,10 @@ def _finances_section(*, user, organization, membership, first_day, today) -> di
         )
         current += timedelta(days=1)
 
-    month_start = today.replace(day=1)
     labels = dict(FinancialTransaction.PaymentMethod.choices)
-    methods = (
-        income.filter(payment_status__in=RECEIVED_STATUSES, paid_at__date__range=(month_start, today))
-        .values("payment_method")
-        .annotate(total=Sum("amount"), count=Count("id"))
-        .order_by("-total")
-    )
     payment_methods = [
-        {
-            "method": row["payment_method"],
-            "label": labels.get(row["payment_method"], row["payment_method"]),
-            "amount": _money(row["total"]),
-            "count": row["count"],
-        }
-        for row in methods
+        {"method": method, "label": labels.get(method, method), "amount": _money(sum(amounts)), "count": len(amounts)}
+        for method, amounts in sorted(by_method.items(), key=lambda item: -sum(item[1]))
     ]
 
     overdue_rows = income.filter(payment_status__in=OPEN_STATUSES, due_date__lt=today).values("amount", "paid_amount")

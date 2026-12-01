@@ -348,6 +348,7 @@ def _parse_datetime(value) -> datetime | None:
 def apply_provider_payment(account: PaymentGatewayAccount, payment: dict) -> OnlinePayment | None:
     """Aplica um pagamento lido da API do Mercado Pago. Idempotente."""
 
+    from apps.communications.services.system_notifications import notify_online_payment_excess
     from apps.finances.services.payments import register_payment
 
     reference = str(payment.get("external_reference") or "")
@@ -383,8 +384,9 @@ def apply_provider_payment(account: PaymentGatewayAccount, payment: dict) -> Onl
                 received = Decimal(str(payment.get("transaction_amount")))
             except (InvalidOperation, TypeError):
                 received = Decimal("0")
-            amount = min(received, current.outstanding_amount)
-            if current.can_pay() and amount > 0:
+            # A cobrança pode ter recebido outro pagamento (ou sido cancelada) depois do link.
+            amount = min(received, current.outstanding_amount) if current.can_pay() else Decimal("0")
+            if amount > 0:
                 register_payment(
                     financial_transaction=current,
                     payment_method=_payment_method(payment),
@@ -394,6 +396,12 @@ def apply_provider_payment(account: PaymentGatewayAccount, payment: dict) -> Onl
                 )
             online.applied_at = timezone.now()
             fields.append("applied_at")
+            excess = received - amount
+            if excess > 0:
+                online.excess_amount = excess
+                fields.append("excess_amount")
+                logger.info("mercadopago_payment_excess")
+                transaction.on_commit(lambda: notify_online_payment_excess(online_payment=online, amount=excess))
         elif online.applied_at is not None:
             fields += _apply_reversal(online, payment, previous_status)
         online.save(update_fields=fields)
@@ -433,7 +441,8 @@ def _apply_reversal(online: OnlinePayment, payment: dict, previous_status: str) 
     if online.status in _REVERSED and previous_status not in _REVERSED:
         kind = "refunded" if online.status == OnlinePayment.Status.REFUNDED else "charged_back"
         current = FinancialTransaction.objects.select_for_update().get(pk=online.financial_transaction_id)
-        if current.can_refund() and current.paid_amount <= online.amount:
+        # O que foi pago a mais não entrou na cobrança: não conta como quitado por este pagamento.
+        if current.can_refund() and current.paid_amount <= online.amount - online.excess_amount:
             refund_transaction(financial_transaction=current)
             reverted = True
     elif online.status == OnlinePayment.Status.DISPUTED and previous_status != OnlinePayment.Status.DISPUTED:

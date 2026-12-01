@@ -145,3 +145,25 @@ def test_therapist_only_sees_own_patients_and_other_clinic_sees_nothing(clinic):
     assert client_for(stranger, other_org).get(BASE).data["pagination"]["count"] == 0
     blocked = client_for(stranger, other_org).post(BASE, {"patient": clinic["patient"].pk}, format="json")
     assert blocked.status_code == 400
+
+
+@pytest.mark.parametrize(("value", "charges"), [("180.00", 1), ("0.00", 0)])
+def test_accepted_offer_creates_the_charge_like_a_confirmation(clinic, value, charges):
+    from apps.finances.models import FinancialTransaction
+
+    desk = client_for(clinic["receptionist"], clinic["organization"])
+    entry = WaitlistEntry.objects.create(organization=clinic["organization"], patient=clinic["patient"])
+    start = timezone.now() + timedelta(days=2)
+    params = {**_slot_params(start, clinic["therapist"]), "session_value": value}
+    link = desk.post(f"{BASE}{entry.pk}/offer/", params, format="json").data["link"]
+    WaitlistOffer.objects.update(session_value=value)
+    for _ in range(2):  # responder de novo não duplica
+        APIClient().post(_public(link) + "accept-offer/", {}, format="json")
+    appointment = Appointment.objects.get(patient=clinic["patient"], start_time=start)
+    assert appointment.status == Appointment.Status.CONFIRMED
+    found = FinancialTransaction.objects.filter(appointment=appointment)
+    assert found.count() == charges
+    if charges:
+        charge = found.get()
+        assert charge.amount == appointment.session_value and charge.payment_status == "pending"
+        assert charge.organization == clinic["organization"] and charge.therapist == clinic["therapist"]

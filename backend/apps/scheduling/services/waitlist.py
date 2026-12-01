@@ -18,6 +18,7 @@ from django.utils import timezone
 
 from apps.organizations.models import OrganizationMembership
 from apps.organizations.permissions import front_desk_q, is_limited
+from apps.scheduling.integrations import create_appointment_transaction
 from apps.scheduling.models import Appointment, WaitlistEntry, WaitlistOffer
 from apps.scheduling.selectors.conflicts import get_appointment_conflicts
 
@@ -240,6 +241,9 @@ def accept_offer(offer: WaitlistOffer) -> WaitlistOffer:
     appointment.patient_response = Appointment.PatientResponse.CONFIRMED
     appointment.patient_response_at = now
     appointment.save(update_fields=["status", "patient_response", "patient_response_at", "updated_at"])
+    # Confirmar gera a cobrança, como quando a equipe confirma. Sessão sem valor não é cobrada.
+    if appointment.session_value and appointment.session_value > 0:
+        create_appointment_transaction(appointment=appointment)
 
     offer.status = WaitlistOffer.Status.ACCEPTED
     offer.responded_at = now
