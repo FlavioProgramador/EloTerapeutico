@@ -35,16 +35,21 @@ class AdministrativePatientSerializer(serializers.ModelSerializer):
     """Dados mínimos para recepção, financeiro e perfis somente leitura."""
 
     therapist_name = serializers.CharField(source="therapist.full_name", read_only=True)
+    # A tela usa o nome de tratamento e o rótulo da situação.
+    display_name = serializers.CharField(read_only=True)
+    status_display = serializers.CharField(source="get_status_display", read_only=True)
 
     class Meta:
         model = Patient
         fields = [
             "id",
             "full_name",
+            "display_name",
             "email",
             "phone",
             "whatsapp",
             "status",
+            "status_display",
             "therapist_name",
             "is_active",
         ]

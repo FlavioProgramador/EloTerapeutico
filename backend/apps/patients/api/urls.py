@@ -43,7 +43,7 @@ class PatientDashboardViewSet(
         return annotate_dashboard(queryset.order_by("full_name"))
 
     def get_serializer_class(self):
-        if self.action in {"list", "retrieve"} and self._is_administrative_member():
+        if self.action == "retrieve" and self._is_administrative_member():
             return super().get_serializer_class()
         if self.action == "list":
             return PatientReferenceListSerializer

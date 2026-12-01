@@ -57,6 +57,18 @@ def client_as(clinic, role, user=None):
     return client
 
 
+@pytest.mark.parametrize("role", list(Role))
+def test_every_role_receives_what_the_screens_use(clinic, role):
+    client = client_as(clinic, role, clinic["owner"] if role in {Role.OWNER, Role.THERAPIST} else None)
+    pk = clinic["patient"].pk
+    row = client.get(f"{API}/patients/").json()["results"][0]
+    assert {"display_name", "status_display", "masked_cpf", "tags"} <= set(row)
+    for path in ("", "form/"):
+        data = client.get(f"{API}/patients/{pk}/{path}").json()
+        assert {"id", "full_name", "status", "email", "phone"} <= set(data)
+    assert "display_name" in client.get(f"{API}/patients/{pk}/dashboard/").json()["patient"]
+
+
 @pytest.mark.parametrize("role", [Role.RECEPTIONIST, Role.FINANCE, Role.VIEWER])
 def test_administrative_roles_receive_the_minimum(clinic, role):
     client, pk = client_as(clinic, role), clinic["patient"].pk
