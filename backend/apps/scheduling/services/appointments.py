@@ -329,6 +329,9 @@ def update_appointment_status(
     if new_status == Appointment.Status.CONFIRMED:
         create_appointment_transaction(appointment=appointment)
     elif new_status == Appointment.Status.CANCELLED:
+        from apps.scheduling.services.booking_public import notify_interests
+
+        transaction.on_commit(lambda: notify_interests(appointment))
         release_package_session(appointment)
         apply_attendance_policy_transaction(appointment=appointment, event="cancelled")
         try:

@@ -40,6 +40,11 @@ class ClinicBookingPage(models.Model):
     welcome = models.CharField(max_length=300, blank=True)
     description = models.TextField(max_length=1500, blank=True)
     policy = models.TextField(max_length=3000, blank=True)
+    # Endereço e telefone da clínica na página: quem atende sozinho costuma usar os pessoais.
+    show_contact = models.BooleanField(default=False)
+    show_price = models.BooleanField(default=False)
+    # Lista de {"question", "answer"}; a validação fica no serviço.
+    faq = models.JSONField(default=list, blank=True)
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:

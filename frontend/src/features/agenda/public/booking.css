@@ -50,6 +50,20 @@
 .bk-person:last-child { border-bottom: 1px solid var(--bk-line); }
 .bk-person b { display: block; font-weight: 500; font-size: 20px; letter-spacing: -0.02em; line-height: 1.25; overflow-wrap: anywhere; }
 .bk-person small { display: block; color: var(--bk-muted); font-size: 15px; overflow-wrap: anywhere; }
+.bk-avatar { flex: none; width: 56px; height: 56px; border-radius: 50%; object-fit: cover; background: #e4e4df; }
+.bk-person .bk-facts { color: var(--bk-soft); }
+.bk-modality { margin-bottom: 18px; }
+.bk-center { display: block; margin: 12px auto 0; }
+.bk-note { padding: 12px 16px; border-radius: 10px; background: var(--bk-paper); color: var(--bk-soft); font-size: 15px; }
+.bk-faq { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr); gap: clamp(32px, 5vw, 88px); padding-block: 24px 64px; border-top: 1px solid var(--bk-line); }
+.bk-faq h2 { font-weight: 400; font-size: clamp(36px, 4.4vw, 64px); line-height: 1; letter-spacing: -0.045em; }
+.bk-faq details { border-bottom: 1px solid var(--bk-line); }
+.bk-faq details:first-child { border-top: 1px solid var(--bk-line); }
+.bk-faq summary { display: flex; justify-content: space-between; gap: 16px; padding: 18px 0; cursor: pointer; list-style: none; font-size: 18px; font-weight: 500; letter-spacing: -0.02em; }
+.bk-faq summary::-webkit-details-marker { display: none; }
+.bk-faq summary::after { content: "+"; flex: none; font-weight: 400; color: var(--bk-muted); transition: transform 0.2s; }
+.bk-faq details[open] summary::after { transform: rotate(45deg); }
+.bk-faq details p { padding-bottom: 18px; max-width: 60ch; color: var(--bk-soft); white-space: pre-wrap; overflow-wrap: anywhere; }
 .bk-dot { flex: none; width: 14px; height: 14px; border-radius: 50%; border: 1px solid var(--bk-muted); }
 .bk-person[aria-checked="true"] .bk-dot { border-color: var(--bk-accent); background: var(--bk-accent); }
 .bk-panel { align-self: start; background: #fff; border-radius: 14px; padding: clamp(20px, 2.6vw, 36px); box-shadow: 0 40px 80px -60px rgba(0, 0, 0, 0.4); min-width: 0; }
@@ -105,7 +119,16 @@
 .bk-ticket dl > div { display: flex; justify-content: space-between; gap: 20px; padding: 14px 0; border-top: 1px solid #2a2a27; }
 .bk-ticket dt { color: #a8a8a2; }
 .bk-ticket dd { text-align: right; overflow-wrap: anywhere; }
-.bk-foot { display: flex; justify-content: space-between; gap: 4px 16px; padding-block: 22px; border-top: 1px solid var(--bk-line); color: var(--bk-muted); font-size: 14px; }
+.bk-pill { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px; border-radius: 99px; border: 1px solid var(--bk-line); color: var(--bk-ink); text-decoration: none; font-size: 15px; white-space: nowrap; transition: border-color 0.2s; }
+.bk-pill:hover { border-color: var(--bk-ink); }
+.bk-place { display: inline-flex; align-items: flex-start; gap: 8px; color: var(--bk-soft); text-decoration: underline; text-underline-offset: 4px; overflow-wrap: anywhere; }
+.bk-place svg { flex: none; margin-top: 3px; }
+.bk-ticket dd a { color: inherit; text-decoration: underline; text-underline-offset: 4px; }
+.bk-ticket-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 24px; }
+.bk-ticket-btn { display: inline-flex; justify-content: center; align-items: center; gap: 8px; min-height: 48px; padding: 0 14px; border-radius: 99px; border: 1px solid #3a3a36; background: none; color: var(--bk-paper) !important; text-decoration: none; font-weight: 500; transition: background 0.2s, color 0.2s; }
+.bk-ticket-btn:hover { background: var(--bk-paper); color: var(--bk-ink) !important; }
+.bk-ticket :focus-visible { outline-color: var(--bk-paper); }
+.bk-foot { align-items: flex-start;  display: flex; justify-content: space-between; gap: 4px 16px; padding-block: 22px; border-top: 1px solid var(--bk-line); color: var(--bk-muted); font-size: 14px; }
 @media (max-width: 900px) {
   .bk-wrap { padding-inline: max(16px, env(safe-area-inset-left)) max(16px, env(safe-area-inset-right)); }
   .bk-grid { grid-template-columns: minmax(0, 1fr); gap: 28px; padding-top: 20px; }
@@ -117,7 +140,10 @@
   .bk-week { gap: 4px; }
   .bk-week button { padding: 10px 0 12px; }
   .bk-two { grid-template-columns: minmax(0, 1fr); }
-  .bk-side-note { display: none; }
+  .bk-faq { grid-template-columns: minmax(0, 1fr); gap: 20px; padding-bottom: 40px; }
+  .bk-avatar { width: 48px; height: 48px; }
+  .bk-side-note, .bk-pill-text { display: none; }
+  .bk-ticket-actions { grid-template-columns: minmax(0, 1fr); }
   .bk-foot { flex-direction: column; }
 }
 @media (prefers-reduced-motion: reduce) {
