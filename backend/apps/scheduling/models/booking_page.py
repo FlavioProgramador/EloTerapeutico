@@ -76,3 +76,29 @@ class BookingVerification(models.Model):
     def __str__(self) -> str:
         return f"Código {self.pk}"
 
+
+
+class BookingPageVisit(models.Model):
+    """Visitas por dia à página pública.
+
+    O visitante é um resumo de IP e navegador misturado com a data: não dá para
+    saber quem é nem seguir a mesma pessoa de um dia para o outro.
+    """
+
+    organization = models.ForeignKey(
+        "organizations.Organization", on_delete=models.CASCADE, related_name="booking_page_visits"
+    )
+    day = models.DateField()
+    visitor = models.CharField(max_length=64)
+    count = models.PositiveIntegerField(default=1)
+
+    class Meta:
+        verbose_name = "Visita à página de agendamento"
+        verbose_name_plural = "Visitas à página de agendamento"
+        constraints = [
+            models.UniqueConstraint(fields=["organization", "day", "visitor"], name="booking_visit_uniq"),
+        ]
+        indexes = [models.Index(fields=["organization", "day"], name="booking_visit_day_idx")]
+
+    def __str__(self) -> str:
+        return f"Visitas {self.organization_id} {self.day}"
