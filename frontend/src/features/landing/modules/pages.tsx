@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useRef, useState } from "react";
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   Banknote,
   Bell,
@@ -27,12 +27,13 @@ import {
   Video,
 } from "lucide-react";
 
-import { useRevealOnView } from "./reveal";
+import { gsap, prefersReducedMotion } from "@/lib/motion/gsap";
 import { cn } from "@/lib/utils";
 
 import { MODULES } from ".";
 import { BeforeAfter, FaqBlock, FeatureMosaic, HeroBlock, PageShell, PhotoBand, StepStory } from "./blocks";
 import { fillRows } from "./grid";
+import { useRevealOnView } from "./reveal";
 import { LEVEL_LABELS, ROLE_LABELS, type RoleKey } from "./types";
 import { Avatar, Bar, Buttons, Kpi, Pill, Row, Who, Window } from "./ui";
 
@@ -44,15 +45,56 @@ const PHOTO = (src: string, alt: string) => ({ src: `/landing/fotos/${src}.webp`
 
 const ROLES = Object.keys(ROLE_LABELS) as RoleKey[];
 const TINTS = ["sage", "sand", "lilac", "mint", "clay", "sky", "sand", "ink"] as const;
-// Agenda e Prontuário largos; o resto fecha as linhas sozinho.
+// Os dois primeiros lugares são largos; o resto fecha as linhas sozinho.
 const HUB_SPANS = fillRows([2, 1, 1, 2, 2, 1, 1, 2]);
+// Quem tem mais acesso aparece primeiro; sem acesso vai para o fim.
+const LEVEL_ORDER = { all: 0, own: 1, view: 2, none: 3 } as const;
+
+/** Leva cada cartão da posição antiga à nova (técnica FLIP), sem pular. */
+function useCardShuffle(grid: React.RefObject<HTMLDivElement | null>, key: string) {
+  const before = useRef(new Map<string, DOMRect>());
+  useLayoutEffect(() => {
+    const node = grid.current;
+    const previous = before.current;
+    if (!node || previous.size === 0) return;
+    before.current = new Map();
+    node.querySelectorAll<HTMLElement>("[data-slug]").forEach((card, order) => {
+      const from = previous.get(card.dataset.slug ?? "");
+      if (!from) return;
+      const to = card.getBoundingClientRect();
+      gsap.killTweensOf(card);
+      gsap.fromTo(
+        card,
+        { x: from.left - to.left, y: from.top - to.top, autoAlpha: 1 },
+        { x: 0, y: 0, duration: 0.75, delay: order * 0.025, ease: "power3.inOut", clearProps: "transform" },
+      );
+    });
+  }, [grid, key]);
+  return () => {
+    const node = grid.current;
+    if (!node || prefersReducedMotion()) return;
+    node.querySelectorAll<HTMLElement>("[data-slug]").forEach((card) => {
+      before.current.set(card.dataset.slug ?? "", card.getBoundingClientRect());
+    });
+  };
+}
 
 /** Página geral: os oito módulos e o que cada cargo vê. */
 export function ModulesHubPage() {
   const root = useRef<HTMLElement>(null);
+  const grid = useRef<HTMLDivElement>(null);
   const [role, setRole] = useState<RoleKey>("owner");
   // Os cartões já começam visíveis; a entrada só acontece quando a lista aparece.
   useRevealOnView(root, ".lp-hub-grid", ".lp-hub-card");
+  const remember = useCardShuffle(grid, role);
+  const ordered = useMemo(
+    () =>
+      MODULES.map((spec, index) => ({ spec, index })).sort(
+        (a, b) => LEVEL_ORDER[a.spec.access[role].level] - LEVEL_ORDER[b.spec.access[role].level] || a.index - b.index,
+      ),
+    [role],
+  );
+  const allowed = ordered.filter(({ spec }) => spec.access[role].level !== "none").length;
   return (
     <PageShell>
       <HeroBlock
@@ -81,20 +123,34 @@ export function ModulesHubPage() {
             <p>Veja o que cada pessoa da equipe enxerga:</p>
             <div className="lp-roles-switch" role="radiogroup" aria-label="Cargo">
               {ROLES.map((key) => (
-                <button key={key} type="button" role="radio" aria-checked={role === key} onClick={() => setRole(key)}>
+                <button
+                  key={key}
+                  type="button"
+                  role="radio"
+                  aria-checked={role === key}
+                  onClick={() => {
+                    if (key === role) return;
+                    remember();
+                    setRole(key);
+                  }}
+                >
                   {ROLE_LABELS[key]}
                 </button>
               ))}
             </div>
+            <p className="lp-hub-count" aria-live="polite">
+              {ROLE_LABELS[role]}: {allowed} de {MODULES.length} módulos. Os liberados vêm primeiro.
+            </p>
           </div>
         </div>
-        <div className="lp-hub-grid">
-          {MODULES.map((spec, index) => {
-            const span = HUB_SPANS[index];
+        <div className="lp-hub-grid" ref={grid}>
+          {ordered.map(({ spec, index }, position) => {
+            const span = HUB_SPANS[position];
             const access = spec.access[role];
             return (
               <Link
                 key={spec.slug}
+                data-slug={spec.slug}
                 href={`/modulos/${spec.slug}`}
                 className={cn("lp-hub-card", `is-${TINTS[index]}`, `span-${span}`, access.level === "none" && "is-off")}
               >

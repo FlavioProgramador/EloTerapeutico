@@ -22,6 +22,10 @@ import type { Photo } from "./types";
 export function PageShell({ children }: { children: ReactNode }) {
   // Fontes e imagens mudam a altura da página: recalcula os gatilhos de rolagem depois que carregam.
   useEffect(() => {
+    // O ScrollTrigger guarda a última rolagem vista. Ao chegar de outra página,
+    // ela ainda é a da página anterior, e o refresh devolveria a página nova para lá.
+    window.dispatchEvent(new Event("scroll"));
+    ScrollTrigger.clearScrollMemory();
     const refresh = () => ScrollTrigger.refresh();
     void document.fonts?.ready.then(refresh);
     window.addEventListener("load", refresh);

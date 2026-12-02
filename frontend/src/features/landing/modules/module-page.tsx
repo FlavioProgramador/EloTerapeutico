@@ -7,6 +7,7 @@ import { gsap, MOTION_OK, ScrollTrigger, useGSAP } from "@/lib/motion/gsap";
 import { cn } from "@/lib/utils";
 
 import { BeforeAfter, FaqBlock, HeroBlock, PageShell } from "./blocks";
+import { ScrollTopLink } from "./scroll-top-link";
 import { LEVEL_LABELS, type ModuleSpec, ROLE_LABELS, type RoleKey } from "./types";
 
 const TAB_SECONDS = 7;
@@ -294,7 +295,7 @@ function NextModule({ spec }: { spec: ModuleSpec }) {
   if (!spec.next) return null;
   return (
     <section className="lp-wrap lp-next" aria-label="Próximo módulo">
-      <Link href={`/modulos/${spec.next.slug}`} className="lp-next-link">
+      <ScrollTopLink href={`/modulos/${spec.next.slug}`} className="lp-next-link">
         <span className="lp-label">Próximo módulo</span>
         <span className="lp-next-name">
           {spec.next.name}
@@ -302,7 +303,7 @@ function NextModule({ spec }: { spec: ModuleSpec }) {
             →
           </span>
         </span>
-      </Link>
+      </ScrollTopLink>
     </section>
   );
 }
