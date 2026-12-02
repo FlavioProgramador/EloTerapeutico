@@ -372,7 +372,7 @@ function Preview({ name, form, logo, banner }: { name: string; form: BookingForm
       style={brandStyle(form.primary_color, form.secondary_color) as React.CSSProperties}
       className="overflow-hidden rounded-2xl border border-border bg-background"
     >
-      <div className="h-24 bg-[var(--brand-band,var(--color-secondary))]">
+      <div className="h-24 bg-[var(--clinic-band,var(--color-secondary))]">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         {banner ? <img src={banner} alt="" className="size-full object-cover" /> : null}
       </div>
@@ -383,7 +383,7 @@ function Preview({ name, form, logo, banner }: { name: string; form: BookingForm
         </span>
         <p className="mt-2 font-medium">{name}</p>
         <p className="text-[13px] text-muted-foreground">{form.welcome || "Escolha um horário"}</p>
-        <span className="mt-3 inline-flex rounded-full bg-[var(--brand,var(--color-primary))] px-4 py-2 text-[13px] font-medium text-[var(--on-brand,var(--color-primary-foreground))]">
+        <span className="mt-3 inline-flex rounded-full bg-[var(--clinic,var(--color-primary))] px-4 py-2 text-[13px] font-medium text-[var(--on-clinic,var(--color-primary-foreground))]">
           Pedir este horário
         </span>
       </div>

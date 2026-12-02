@@ -66,3 +66,8 @@ As rotas públicas passam pelo BFF (prefixo liberado `public/booking/`, só da p
 - Limite de pedidos por IP e campo-armadilha para robôs: quem preenche o campo escondido recebe "ok" e nada é criado.
 - Pedidos simultâneos para o mesmo horário são serializados pelo mesmo cadeado da criação de sessões.
 - Nada clínico é pedido na página. O recado avisa para não contar detalhes de saúde.
+
+## Aparência da página pública
+
+- Segue o estilo da landing, com paleta fixa: não acompanha o tema claro ou escuro do app. O CSS fica em `features/agenda/public/booking.css`, com prefixo `bk-`.
+- A cor principal da clínica muda o dia e o horário escolhidos, o selo e o ponto dos botões; a secundária, a faixa do topo. As variáveis são `--clinic`, `--on-clinic` e `--clinic-band`; `--brand` é do tema do app e não deve ser usada aqui.
