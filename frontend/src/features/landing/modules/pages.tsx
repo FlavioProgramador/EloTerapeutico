@@ -27,7 +27,7 @@ import {
   Video,
 } from "lucide-react";
 
-import { gsap, MOTION_OK, useGSAP } from "@/lib/motion/gsap";
+import { useRevealOnView } from "./reveal";
 import { cn } from "@/lib/utils";
 
 import { MODULES } from ".";
@@ -51,16 +51,8 @@ const HUB_SPANS = fillRows([2, 1, 1, 2, 2, 1, 1, 2]);
 export function ModulesHubPage() {
   const root = useRef<HTMLElement>(null);
   const [role, setRole] = useState<RoleKey>("owner");
-  useGSAP(
-    () => {
-      const mm = gsap.matchMedia();
-      mm.add(MOTION_OK, () => {
-        gsap.from(".lp-hub-card", { y: 70, autoAlpha: 0, duration: 1.1, stagger: 0.07, ease: "expo.out", scrollTrigger: { trigger: ".lp-hub-grid", start: "top 85%" } });
-      });
-      return () => mm.revert();
-    },
-    { scope: root },
-  );
+  // Os cartões já começam visíveis; a entrada só acontece quando a lista aparece.
+  useRevealOnView(root, ".lp-hub-grid", ".lp-hub-card");
   return (
     <PageShell>
       <HeroBlock

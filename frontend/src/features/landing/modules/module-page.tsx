@@ -108,7 +108,7 @@ function Tabs({ spec }: { spec: ModuleSpec }) {
     () => {
       const mm = gsap.matchMedia();
       mm.add(MOTION_OK, () => {
-        gsap.from(".lp-tab-btn", {
+        gsap.from(".lp-tab-btn", { immediateRender: false,
           x: -30,
           autoAlpha: 0,
           duration: 0.8,
@@ -116,7 +116,7 @@ function Tabs({ spec }: { spec: ModuleSpec }) {
           ease: "power3.out",
           scrollTrigger: { trigger: ".lp-tab-list", start: "top 80%" },
         });
-        gsap.from(".lp-tab-screen", { y: 60, autoAlpha: 0, duration: 1.1, ease: "expo.out", scrollTrigger: { trigger: ".lp-tab-screen", start: "top 85%" } });
+        gsap.from(".lp-tab-screen", { immediateRender: false, y: 60, autoAlpha: 0, duration: 1.1, ease: "expo.out", scrollTrigger: { trigger: ".lp-tab-screen", start: "top 85%" } });
       });
       return () => mm.revert();
     },
@@ -195,7 +195,7 @@ function Links({ spec }: { spec: ModuleSpec }) {
     () => {
       const mm = gsap.matchMedia();
       mm.add(MOTION_OK, () => {
-        gsap.from(".lp-link-card", {
+        gsap.from(".lp-link-card", { immediateRender: false,
           y: 50,
           autoAlpha: 0,
           duration: 1,
@@ -203,7 +203,7 @@ function Links({ spec }: { spec: ModuleSpec }) {
           ease: "expo.out",
           scrollTrigger: { trigger: ".lp-links-grid", start: "top 80%" },
         });
-        gsap.from(".lp-link-line", {
+        gsap.from(".lp-link-line", { immediateRender: false,
           scaleX: 0,
           transformOrigin: "left center",
           duration: 1.2,
@@ -246,7 +246,7 @@ function Access({ spec }: { spec: ModuleSpec }) {
     () => {
       const mm = gsap.matchMedia();
       mm.add(MOTION_OK, () => {
-        gsap.from(".lp-role", {
+        gsap.from(".lp-role", { immediateRender: false,
           y: 40,
           autoAlpha: 0,
           duration: 0.9,

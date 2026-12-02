@@ -118,8 +118,8 @@
 .lp-links { display: grid; grid-template-columns: minmax(0, 0.7fr) minmax(0, 1.3fr); gap: clamp(32px, 4vw, 72px); align-items: center; padding-block: 40px 120px; }
 .lp-links h2 { margin-top: 16px; font-size: clamp(40px, 4.6vw, 76px); line-height: .95; letter-spacing: -0.05em; }
 .lp-links-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-.lp-link-card { position: relative; display: grid; gap: 8px; padding: 24px; border-radius: 16px; background: var(--lp-card); text-decoration: none; overflow: hidden; box-shadow: 0 0 0 1px rgba(13,13,12,.06); transition: transform .35s cubic-bezier(.2,.8,.2,1), box-shadow .35s; }
-.lp-link-card:hover { transform: translateY(-4px); box-shadow: 0 24px 50px -30px rgba(0,0,0,.35), 0 0 0 1px rgba(13,13,12,.06); }
+.lp-link-card { position: relative; display: grid; gap: 8px; padding: 24px; border-radius: 16px; background: var(--lp-card); text-decoration: none; overflow: hidden; box-shadow: 0 0 0 1px rgba(13,13,12,.06); transition: box-shadow .35s; }
+.lp-link-card:hover { box-shadow: 0 24px 50px -30px rgba(0,0,0,.35), 0 0 0 1px rgba(13,13,12,.06); }
 .lp-link-line { position: absolute; left: 0; top: 0; height: 3px; width: 100%; background: var(--lp-accent); }
 .lp-link-card b { font-size: 22px; font-weight: 500; letter-spacing: -0.03em; }
 .lp-link-card p { color: var(--lp-soft); font-size: 15px; }
@@ -238,8 +238,8 @@
 /* ---------- mosaico de recursos ---------- */
 .lp-feats { padding-block: 100px; }
 .lp-feat-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
-.lp-feat { position: relative; display: flex; flex-direction: column; gap: 10px; padding: 26px; border-radius: 18px; text-decoration: none; color: var(--lp-ink); min-height: 220px; overflow: hidden; transition: transform .4s cubic-bezier(.2,.8,.2,1), box-shadow .4s; }
-a.lp-feat:hover { transform: translateY(-5px); box-shadow: 0 30px 60px -36px rgba(0,0,0,.4); }
+.lp-feat { position: relative; display: flex; flex-direction: column; gap: 10px; padding: 26px; border-radius: 18px; text-decoration: none; color: var(--lp-ink); min-height: 220px; overflow: hidden; transition: box-shadow .4s; }
+a.lp-feat:hover { box-shadow: 0 30px 60px -36px rgba(0,0,0,.4); }
 .lp-feat.span-2, .lp-hub-card.span-2 { grid-column: span 2; }
 .lp-feat.span-3, .lp-hub-card.span-3 { grid-column: span 3; }
 .lp-feat.has-screen { min-height: 320px; }
@@ -290,12 +290,12 @@ a.lp-feat:hover .lp-feat-go { opacity: 1; transform: translateX(3px); }
 .lp-roles-switch button { border: 0; background: none; padding: 8px 14px; border-radius: 99px; cursor: pointer; font-size: 13.5px; transition: background .25s, color .25s; }
 .lp-roles-switch button[aria-checked="true"] { background: var(--lp-ink); color: var(--lp-paper); }
 .lp-hub-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
-.lp-hub-card { position: relative; display: flex; flex-direction: column; gap: 12px; padding: 26px; border-radius: 20px; text-decoration: none; color: var(--lp-ink); min-height: 380px; overflow: hidden; transition: transform .4s cubic-bezier(.2,.8,.2,1), opacity .35s, filter .35s; }
-.lp-hub-card:hover { transform: translateY(-6px); }
+.lp-hub-card { position: relative; display: flex; flex-direction: column; gap: 12px; padding: 26px; border-radius: 20px; text-decoration: none; color: var(--lp-ink); min-height: 380px; overflow: hidden; transition: box-shadow .35s, filter .35s; }
+.lp-hub-card:hover { box-shadow: 0 30px 60px -36px rgba(0,0,0,.4); }
+.lp-hub-card.is-off { filter: grayscale(.7) opacity(.5); }
 .lp-hub-card.is-sage { background: #dfe6dc; } .lp-hub-card.is-sand { background: #ece6dc; } .lp-hub-card.is-clay { background: #f1dfd2; } .lp-hub-card.is-lilac { background: #e5e1ee; } .lp-hub-card.is-mint { background: #dce8e4; } .lp-hub-card.is-sky { background: #dfe6ee; }
 .lp-hub-card.is-ink { background: var(--lp-night); color: var(--lp-paper); }
 .lp-hub-card.is-ink p { color: #a8a8a2; }
-.lp-hub-card.is-off { opacity: .45; filter: grayscale(.6); }
 .lp-hub-top { display: flex; justify-content: space-between; align-items: center; padding-right: 0; }
 .lp-hub-card .lp-feat-go { top: auto; bottom: 22px; }
 .lp-hub-top .lp-label { color: inherit; opacity: .6; }

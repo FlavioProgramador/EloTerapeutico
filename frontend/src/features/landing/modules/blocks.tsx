@@ -8,9 +8,9 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { type ReactNode, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 
-import { gsap, MOTION_OK, useGSAP } from "@/lib/motion/gsap";
+import { gsap, MOTION_OK, ScrollTrigger, useGSAP } from "@/lib/motion/gsap";
 import { cn } from "@/lib/utils";
 
 import { Closing } from "../components/closing";
@@ -20,6 +20,17 @@ import { fillRows } from "./grid";
 import type { Photo } from "./types";
 
 export function PageShell({ children }: { children: ReactNode }) {
+  // Fontes e imagens mudam a altura da página: recalcula os gatilhos de rolagem depois que carregam.
+  useEffect(() => {
+    const refresh = () => ScrollTrigger.refresh();
+    void document.fonts?.ready.then(refresh);
+    window.addEventListener("load", refresh);
+    const timer = window.setTimeout(refresh, 1500);
+    return () => {
+      window.removeEventListener("load", refresh);
+      window.clearTimeout(timer);
+    };
+  }, []);
   return (
     <div className={`lp ${landingSans.variable} ${landingSerif.variable}`}>
       <LandingNav />
@@ -154,7 +165,7 @@ export function BeforeAfter({ photo, title, items, label = "Antes e depois" }: {
           { yPercent: -8, scale: 1.12 },
           { yPercent: 8, ease: "none", scrollTrigger: { trigger: root.current, start: "top bottom", end: "bottom top", scrub: true } },
         );
-        gsap.from(".lp-pain-item", {
+        gsap.from(".lp-pain-item", { immediateRender: false,
           x: 40,
           autoAlpha: 0,
           duration: 0.9,
@@ -162,7 +173,7 @@ export function BeforeAfter({ photo, title, items, label = "Antes e depois" }: {
           ease: "power3.out",
           scrollTrigger: { trigger: ".lp-pain-list", start: "top 80%" },
         });
-        gsap.from(".lp-pain-strike", {
+        gsap.from(".lp-pain-strike", { immediateRender: false,
           scaleX: 0,
           duration: 0.6,
           stagger: 0.1,
@@ -224,9 +235,9 @@ export function FeatureMosaic({ label, title, intro, items, id }: {
     () => {
       const mm = gsap.matchMedia();
       mm.add(MOTION_OK, () => {
-        gsap.from(".lp-head", { y: 50, autoAlpha: 0, duration: 1.1, ease: "expo.out", scrollTrigger: { trigger: ".lp-head", start: "top 85%" } });
+        gsap.from(".lp-head", { immediateRender: false, y: 50, autoAlpha: 0, duration: 1.1, ease: "expo.out", scrollTrigger: { trigger: ".lp-head", start: "top 85%" } });
         gsap.utils.toArray<HTMLElement>(".lp-feat").forEach((card, index) => {
-          gsap.from(card, {
+          gsap.from(card, { immediateRender: false,
             y: 70,
             autoAlpha: 0,
             duration: 1.1,
@@ -235,7 +246,7 @@ export function FeatureMosaic({ label, title, intro, items, id }: {
             scrollTrigger: { trigger: card, start: "top 90%" },
           });
           const screen = card.querySelector(".lp-feat-screen");
-          if (screen) gsap.from(screen, { y: 40, rotate: -1.5, duration: 1.4, ease: "expo.out", scrollTrigger: { trigger: card, start: "top 85%" } });
+          if (screen) gsap.from(screen, { immediateRender: false, y: 40, rotate: -1.5, duration: 1.4, ease: "expo.out", scrollTrigger: { trigger: card, start: "top 85%" } });
         });
       });
       return () => mm.revert();
@@ -295,7 +306,7 @@ export function PhotoBand({ photo, kicker, text }: { photo: Photo; kicker: strin
       const mm = gsap.matchMedia();
       mm.add(MOTION_OK, () => {
         gsap.fromTo(".lp-band img", { yPercent: -10, scale: 1.15 }, { yPercent: 10, ease: "none", scrollTrigger: { trigger: root.current, start: "top bottom", end: "bottom top", scrub: true } });
-        gsap.from(".lp-band-copy > *", { y: 50, autoAlpha: 0, duration: 1.1, stagger: 0.1, ease: "expo.out", scrollTrigger: { trigger: root.current, start: "top 70%" } });
+        gsap.from(".lp-band-copy > *", { immediateRender: false, y: 50, autoAlpha: 0, duration: 1.1, stagger: 0.1, ease: "expo.out", scrollTrigger: { trigger: root.current, start: "top 70%" } });
       });
       return () => mm.revert();
     },
@@ -335,7 +346,7 @@ export function StepStory({ label, title, intro, steps, id }: { label: string; t
       const mm = gsap.matchMedia();
       mm.add(MOTION_OK, () => {
         gsap.utils.toArray<HTMLElement>(".lp-step").forEach((step) => {
-          gsap.from(step.querySelectorAll("[data-reveal]"), { y: 30, autoAlpha: 0, duration: 0.9, stagger: 0.08, ease: "power3.out", scrollTrigger: { trigger: step, start: "top 75%" } });
+          gsap.from(step.querySelectorAll("[data-reveal]"), { immediateRender: false, y: 30, autoAlpha: 0, duration: 0.9, stagger: 0.08, ease: "power3.out", scrollTrigger: { trigger: step, start: "top 75%" } });
         });
       });
       return () => mm.revert();
