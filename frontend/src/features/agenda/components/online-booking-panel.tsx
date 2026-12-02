@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { CalendarPlus, Check, Copy, ExternalLink, Inbox, Plus, Trash2, X } from "lucide-react";
+import { BellRing, CalendarPlus, Check, Copy, ExternalLink, Inbox, Plus, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -16,9 +16,12 @@ import {
   type OnlineBookingProfile,
   type OnlineBookingProfileInput,
   type OnlineBookingRequest,
+  type PublicProfile,
   useDecideOnlineBooking,
+  useOnlineBookingInterests,
   useOnlineBookingProfile,
   useOnlineBookingRequests,
+  useRemoveOnlineBookingInterest,
   useSaveOnlineBookingProfile,
 } from "../hooks/use-online-booking";
 
@@ -46,6 +49,7 @@ export function OnlineBookingPanel() {
         </p>
       </div>
       <RequestsSection />
+      <InterestsSection />
       <SettingsSection />
     </section>
   );
@@ -237,6 +241,7 @@ function toInput(profile: OnlineBookingProfile): OnlineBookingProfileInput {
       start_time: window.start_time.slice(0, 5),
       end_time: window.end_time.slice(0, 5),
     })),
+    public_profile: { ...profile.public_profile, specialties: [...profile.public_profile.specialties] },
   };
 }
 
@@ -415,6 +420,12 @@ function SettingsSection() {
         />
       </div>
 
+      <PublicProfileFields
+        value={form.public_profile}
+        hasPhoto={profile.data.has_photo}
+        onChange={(value) => set("public_profile", value)}
+      />
+
       <div className="flex justify-end">
         <Button type="submit" isLoading={save.isPending} leftIcon={<CalendarPlus className="h-4 w-4" />}>
           Salvar
@@ -509,5 +520,129 @@ function WeeklyWindows({ windows, onChange }: { windows: BookingWindow[]; onChan
       </ul>
       <FieldHint>Sessões já marcadas e bloqueios da agenda saem automaticamente dos horários oferecidos.</FieldHint>
     </div>
+  );
+}
+
+// --- Aviso de vaga -----------------------------------------------------------------
+
+const PERIOD_SHORT: Record<string, string> = { any: "qualquer horário", morning: "manhã", afternoon: "tarde", evening: "noite" };
+
+/** Quem pediu aviso de vaga na página. O e-mail sai sozinho quando uma sessão futura é cancelada. */
+function InterestsSection() {
+  const interests = useOnlineBookingInterests();
+  const remove = useRemoveOnlineBookingInterest();
+  const items = interests.data ?? [];
+  if (interests.isLoading) return <div className="h-24 animate-pulse rounded-3xl bg-muted" aria-busy="true" aria-label="Carregando avisos de vaga" />;
+  if (interests.isError) {
+    return (
+      <div role="alert" className="rounded-2xl border border-danger/30 bg-danger-soft/40 p-4 text-sm">
+        Não foi possível carregar os avisos de vaga.{" "}
+        <button type="button" onClick={() => interests.refetch()} className="font-medium text-primary hover:underline">
+          Tentar de novo
+        </button>
+      </div>
+    );
+  }
+  return (
+    <div className="grid gap-3 rounded-3xl border border-border bg-card p-4 sm:p-5">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h3 className="font-medium">Esperando vaga</h3>
+        <p className="text-xs text-muted-foreground">Quando uma sessão futura é cancelada, quem combina com o horário recebe um e-mail.</p>
+      </div>
+      {items.length === 0 ? (
+        <p className="flex items-center gap-2 text-sm text-muted-foreground">
+          <BellRing className="size-4" aria-hidden="true" /> Ninguém pediu aviso de vaga pela página.
+        </p>
+      ) : (
+        <ul className="divide-y divide-border">
+          {items.map((item) => (
+            <li key={item.id} className="flex flex-wrap items-center gap-3 py-3">
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-sm font-medium">{item.full_name}</span>
+                <span className="block truncate text-xs text-muted-foreground">
+                  {[item.email, item.phone, PERIOD_SHORT[item.period], item.therapist_name].filter(Boolean).join(" · ")}
+                </span>
+              </span>
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                leftIcon={<Trash2 className="h-3.5 w-3.5" />}
+                isLoading={remove.isPending && remove.variables === item.id}
+                onClick={() => remove.mutate(item.id)}
+              >
+                Remover
+              </Button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+// --- Perfil público ----------------------------------------------------------------
+
+function PublicProfileFields({ value, hasPhoto, onChange }: { value: PublicProfile; hasPhoto: boolean; onChange: (value: PublicProfile) => void }) {
+  const set = <K extends keyof PublicProfile>(key: K, next: PublicProfile[K]) => onChange({ ...value, [key]: next });
+  return (
+    <FormSection title="Como você aparece na página">
+      <SwitchRow
+        checked={value.is_public}
+        onChange={(next) => set("is_public", next)}
+        title="Mostrar meu perfil"
+        description={
+          hasPhoto
+            ? "Foto, título, registro, temas e apresentação. Desligado, aparece só o nome."
+            : "Título, registro, temas e apresentação. A foto vem do seu perfil de usuário, que ainda não tem uma."
+        }
+      />
+      {value.is_public ? (
+        <div className="grid gap-3">
+          <div className="grid gap-3 sm:grid-cols-4">
+            <div className="grid gap-1.5 sm:col-span-2">
+              <FieldLabel htmlFor="profile-title" optional>
+                Título
+              </FieldLabel>
+              <Input id="profile-title" maxLength={120} value={value.professional_title} onChange={(event) => set("professional_title", event.target.value)} placeholder="Ex.: Psicóloga clínica" />
+            </div>
+            <div className="grid gap-1.5">
+              <FieldLabel htmlFor="profile-council" optional>
+                Conselho
+              </FieldLabel>
+              <Input id="profile-council" maxLength={40} value={value.council_type} onChange={(event) => set("council_type", event.target.value)} placeholder="CRP" />
+            </div>
+            <div className="grid grid-cols-[4.5rem_minmax(0,1fr)] gap-2">
+              <div className="grid gap-1.5">
+                <FieldLabel htmlFor="profile-region">Região</FieldLabel>
+                <Input id="profile-region" maxLength={20} value={value.council_region} onChange={(event) => set("council_region", event.target.value)} placeholder="05" />
+              </div>
+              <div className="grid gap-1.5">
+                <FieldLabel htmlFor="profile-number">Número</FieldLabel>
+                <Input id="profile-number" maxLength={40} value={value.council_number} onChange={(event) => set("council_number", event.target.value)} placeholder="12345" />
+              </div>
+            </div>
+          </div>
+          <div className="grid gap-1.5">
+            <FieldLabel htmlFor="profile-topics" optional>
+              Temas que você atende
+            </FieldLabel>
+            <Input
+              id="profile-topics"
+              value={value.specialties.join(", ")}
+              onChange={(event) => set("specialties", event.target.value.split(",").map((item) => item.trimStart()).slice(0, 6))}
+              placeholder="Ex.: Ansiedade, Luto, Casais"
+            />
+            <FieldHint>Separe por vírgula. Até 6.</FieldHint>
+          </div>
+          <div className="grid gap-1.5">
+            <FieldLabel htmlFor="profile-bio" optional>
+              Sobre você
+            </FieldLabel>
+            <Textarea id="profile-bio" rows={3} maxLength={800} value={value.bio} onChange={(event) => set("bio", event.target.value)} placeholder="Sua formação, como você trabalha e o que esperar da primeira conversa." />
+          </div>
+        </div>
+      ) : null}
+    </FormSection>
   );
 }

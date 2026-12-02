@@ -3,9 +3,12 @@
 from .agenda_settings import AgendaSettingsView
 from .appointments import AppointmentViewSet
 from .online_booking import (
+    OnlineBookingInterestViewSet,
     OnlineBookingProfileView,
     OnlineBookingRequestViewSet,
     PublicBookingContextView,
+    PublicBookingInterestView,
+    PublicBookingPhotoView,
     PublicBookingRequestView,
     PublicBookingSlotsView,
 )
@@ -46,7 +49,10 @@ __all__ = [
     "TelemedicineRoomViewSet",
     "WaitlistEntryViewSet",
     "OnlineBookingProfileView",
+    "OnlineBookingInterestViewSet",
     "OnlineBookingRequestViewSet",
+    "PublicBookingInterestView",
+    "PublicBookingPhotoView",
     "PublicBookingContextView",
     "PublicBookingRequestView",
     "PublicBookingSlotsView",

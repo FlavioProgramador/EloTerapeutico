@@ -22,6 +22,7 @@ from apps.organizations.selectors.clinic import get_clinic_profile
 from apps.organizations.services.tenant_context import ensure_request_organization
 from apps.scheduling.models import ClinicBookingPage
 from apps.scheduling.services import booking_page as service
+from apps.scheduling.services.booking_public import clean_faq
 from apps.users.api.settings_views import _image_response, _upload_from
 
 
@@ -54,6 +55,9 @@ class BookingPageSerializer(serializers.ModelSerializer):
             "welcome",
             "description",
             "policy",
+            "show_contact",
+            "show_price",
+            "faq",
         ]
 
     def validate_slug(self, value):
@@ -61,6 +65,12 @@ class BookingPageSerializer(serializers.ModelSerializer):
         if value and not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", value):
             raise ValidationError("Use só letras minúsculas, números e hífen, por exemplo minha-clinica.")
         return value
+
+    def validate_faq(self, value):
+        try:
+            return clean_faq(value)
+        except DjangoValidationError as exc:
+            raise ValidationError(exc.message_dict.get("faq", exc.messages)) from exc
 
     def validate_primary_color(self, value):
         return value.upper()

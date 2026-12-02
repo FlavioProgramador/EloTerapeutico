@@ -2,7 +2,7 @@ from .appointments import Appointment
 from .booking_page import BookingVerification, ClinicBookingPage
 from .calendar_sync import CalendarSync
 from .catalogs import HealthInsurance, InsurancePrice, ServiceType
-from .online_booking import OnlineBookingProfile, OnlineBookingRequest, OnlineBookingWindow
+from .online_booking import OnlineBookingInterest, OnlineBookingProfile, OnlineBookingRequest, OnlineBookingWindow
 from .packages import PatientPackage
 from .preferences import AgendaPreferences
 from .remote import (
@@ -28,6 +28,7 @@ __all__ = [
     "BookingVerification",
     "CalendarSync",
     "ClinicBookingPage",
+    "OnlineBookingInterest",
     "OnlineBookingProfile",
     "OnlineBookingRequest",
     "OnlineBookingWindow",

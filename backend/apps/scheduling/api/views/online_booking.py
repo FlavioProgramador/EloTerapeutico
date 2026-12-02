@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+from datetime import timedelta
+
 from django.core.exceptions import ValidationError as DjangoValidationError
+from django.db import transaction
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from django.utils.dateparse import parse_date, parse_datetime
@@ -15,18 +18,26 @@ from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from apps.communications.services.whatsapp import otp_ready
+from apps.communications.services.whatsapp import api_channel, otp_ready
 from apps.core.ratelimit import client_ip_key
 from apps.core.validators import validate_cpf
-from apps.organizations.models import Organization
+from apps.organizations.models import Organization, ProfessionalProfile
 from apps.scheduling.api.v1.permissions import SchedulingAccessPermission
-from apps.scheduling.models import Appointment, OnlineBookingProfile, OnlineBookingRequest
+from apps.scheduling.models import Appointment, OnlineBookingInterest, OnlineBookingProfile, OnlineBookingRequest
 from apps.scheduling.services.booking_page import (
     check_code,
     organization_by_slug,
     page_for,
     public_image,
     public_path,
+)
+from apps.scheduling.services.booking_public import (
+    add_interest,
+    interests_visible_to,
+    next_slot,
+    public_contact,
+    public_photo,
+    public_therapist,
 )
 from apps.scheduling.services.online_booking import (
     available_slots,
@@ -92,6 +103,29 @@ class OnlineBookingProfileSerializer(serializers.ModelSerializer):
         return windows
 
 
+class PublicProfileSerializer(serializers.ModelSerializer):
+    """O que o profissional mostra na página. Só aparece com ``is_public`` ligado."""
+
+    specialties = serializers.ListField(
+        child=serializers.CharField(max_length=60, allow_blank=True), max_length=6, required=False
+    )
+
+    class Meta:
+        model = ProfessionalProfile
+        fields = ["is_public", "professional_title", "council_type", "council_region", "council_number", "specialties", "bio"]
+        extra_kwargs = {"bio": {"max_length": 800, "required": False, "allow_blank": True}}
+
+    def validate_specialties(self, value):
+        return [item.strip() for item in value if item.strip()]
+
+
+def _professional_for(request) -> ProfessionalProfile | None:
+    membership = request.organization_membership
+    if membership is None:
+        return None
+    return ProfessionalProfile.objects.filter(membership=membership).first()
+
+
 class OnlineBookingProfileView(APIView):
     """GET/PUT da configuração do próprio usuário na organização ativa."""
 
@@ -108,6 +142,9 @@ class OnlineBookingProfileView(APIView):
             data = {**empty.data, "public_id": None, "windows": []}
         data["can_offer"] = can_offer_booking(organization=organization, user=request.user)
         data["public_path"] = public_path(organization)
+        professional = _professional_for(request)
+        data["public_profile"] = PublicProfileSerializer(professional or ProfessionalProfile()).data
+        data["has_photo"] = bool(request.user.avatar)
         return data
 
     def get(self, request):
@@ -123,10 +160,22 @@ class OnlineBookingProfileView(APIView):
         serializer.is_valid(raise_exception=True)
         data = dict(serializer.validated_data)
         windows = data.pop("windows", [])
+        public = None
+        if "public_profile" in request.data:
+            public = PublicProfileSerializer(data=request.data.get("public_profile") or {}, partial=True)
+            public.is_valid(raise_exception=True)
         try:
-            profile = save_profile(
-                organization=request.organization, therapist=request.user, data=data, windows=windows
-            )
+            with transaction.atomic():
+                profile = save_profile(
+                    organization=request.organization, therapist=request.user, data=data, windows=windows
+                )
+                if public is not None and request.organization_membership is not None:
+                    professional, _ = ProfessionalProfile.objects.select_for_update().get_or_create(
+                        membership=request.organization_membership
+                    )
+                    for field, value in public.validated_data.items():
+                        setattr(professional, field, value)
+                    professional.save()
         except DjangoValidationError as exc:
             raise _django_errors(exc) from exc
         return Response(self._payload(request, profile))
@@ -258,6 +307,7 @@ class PublicBookingContextView(APIView):
 
     def get(self, request, slug):
         organization = _organization(slug)
+        page = page_for(organization)
         therapists = [
             {
                 "id": str(profile.public_id),
@@ -266,10 +316,10 @@ class PublicBookingContextView(APIView):
                 "modalities": profile.modalities,
                 "intro": profile.intro,
                 "requires_approval": not confirms_alone(profile),
+                **public_therapist(profile, page),
             }
             for profile in public_profiles(organization)
         ]
-        page = page_for(organization)
         return _no_store(
             Response(
                 {
@@ -286,6 +336,10 @@ class PublicBookingContextView(APIView):
                     "require_verification": page.require_verification,
                     # Exigida e sem canal: a página avisa em vez de aceitar pedido sem verificação.
                     "verification_available": not page.require_verification or otp_ready(organization),
+                    "contact": public_contact(organization, page),
+                    "faq": page.faq,
+                    # Lembrete por WhatsApp só faz sentido com o número da clínica conectado.
+                    "whatsapp_reminders": api_channel(organization) is not None,
                 }
             )
         )
@@ -304,7 +358,11 @@ class PublicBookingSlotsView(APIView):
         for slot in available_slots(profile, start_date=start, days=7):
             local = slot.start.astimezone(tz)
             days.setdefault(local.date().isoformat(), []).append(local.isoformat())
-        return _no_store(Response({"start": start.isoformat(), "days": days}))
+        upcoming = None
+        if not days:
+            found = next_slot(profile, after=start + timedelta(days=7))
+            upcoming = found.start.astimezone(tz).isoformat() if found else None
+        return _no_store(Response({"start": start.isoformat(), "days": days, "next": upcoming}))
 
 
 class PublicBookingRequestSerializer(serializers.Serializer):
@@ -318,6 +376,7 @@ class PublicBookingRequestSerializer(serializers.Serializer):
     cpf = serializers.CharField(max_length=14, required=False, allow_blank=True)
     code = serializers.CharField(max_length=6, required=False, allow_blank=True)
     policy_accepted = serializers.BooleanField(required=False, default=False)
+    whatsapp_reminders = serializers.BooleanField(required=False, default=False)
     # Armadilha para robôs: pessoas não veem este campo.
     website = serializers.CharField(required=False, allow_blank=True)
 
@@ -386,6 +445,7 @@ class PublicBookingRequestView(APIView):
                 cpf=data.get("cpf", "") if page.require_cpf else "",
                 verification=verification,
                 policy_accepted=bool(page.policy),
+                whatsapp_reminders=data["whatsapp_reminders"] and api_channel(organization) is not None,
             )
         except DjangoValidationError as exc:
             raise _django_errors(exc) from exc
@@ -400,3 +460,120 @@ class PublicBookingRequestView(APIView):
                 status=status.HTTP_201_CREATED,
             )
         )
+
+
+# --- Aviso de vaga e foto ------------------------------------------------------------------
+
+
+class PublicInterestSerializer(serializers.Serializer):
+    full_name = serializers.CharField(min_length=3, max_length=160)
+    email = serializers.EmailField(max_length=254)
+    phone = serializers.CharField(max_length=20, required=False, allow_blank=True)
+    period = serializers.ChoiceField(choices=OnlineBookingInterest.Period.choices, default=OnlineBookingInterest.Period.ANY)
+    modality = serializers.ChoiceField(choices=Appointment.Modality.choices, required=False, allow_blank=True, default="")
+    consent = serializers.BooleanField()
+    website = serializers.CharField(required=False, allow_blank=True)
+
+    def validate_consent(self, value):
+        if not value:
+            raise ValidationError("É preciso concordar com o uso dos dados para receber o aviso.")
+        return value
+
+
+@method_decorator(ratelimit(key=client_ip_key, rate="5/m", block=True, method="POST"), name="post")
+@method_decorator(ratelimit(key=client_ip_key, rate="20/h", block=True, method="POST"), name="post")
+class PublicBookingInterestView(APIView):
+    """Pedido de aviso de vaga. A resposta é sempre a mesma, para não revelar quem já pediu."""
+
+    permission_classes = [AllowAny]
+    authentication_classes: list = []
+
+    def post(self, request, slug, public_id):
+        profile = _profile(_organization(slug), public_id)
+        serializer = PublicInterestSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+        if not data.get("website"):
+            try:
+                add_interest(
+                    profile=profile,
+                    full_name=data["full_name"],
+                    email=data["email"],
+                    phone=data.get("phone", ""),
+                    period=data["period"],
+                    modality=data.get("modality", ""),
+                )
+            except DjangoValidationError as exc:
+                raise _django_errors(exc) from exc
+        return _no_store(Response({"status": "waiting"}, status=status.HTTP_201_CREATED))
+
+
+@method_decorator(ratelimit(key=client_ip_key, rate="120/m", block=True, method="GET"), name="get")
+class PublicBookingPhotoView(APIView):
+    permission_classes = [AllowAny]
+    authentication_classes: list = []
+
+    def get(self, request, slug, public_id):
+        from apps.users.api.settings_views import _image_response
+
+        organization = organization_by_slug(slug)
+        profile = public_profiles(organization).filter(public_id=public_id).first() if organization else None
+        if profile is None:
+            raise NotFound()
+        return _image_response(public_photo(profile))
+
+
+class OnlineBookingInterestSerializer(serializers.ModelSerializer):
+    therapist_name = serializers.CharField(source="therapist.full_name", read_only=True)
+    period_display = serializers.CharField(source="get_period_display", read_only=True)
+    status_display = serializers.CharField(source="get_status_display", read_only=True)
+
+    class Meta:
+        model = OnlineBookingInterest
+        fields = [
+            "id",
+            "therapist",
+            "therapist_name",
+            "full_name",
+            "email",
+            "phone",
+            "period",
+            "period_display",
+            "modality",
+            "status",
+            "status_display",
+            "notified_at",
+            "created_at",
+        ]
+        read_only_fields = fields
+
+
+class OnlineBookingInterestViewSet(mixins.ListModelMixin, mixins.DestroyModelMixin, viewsets.GenericViewSet):
+    """Pedidos de aviso de vaga feitos pela página. Remover não apaga: só tira da lista."""
+
+    permission_classes = [SchedulingAccessPermission]
+    serializer_class = OnlineBookingInterestSerializer
+    pagination_class = None
+
+    def _base(self):
+        return interests_visible_to(
+            organization=self.request.organization,
+            membership=self.request.organization_membership,
+            user=self.request.user,
+        )
+
+    def get_queryset(self):
+        queryset = self._base()
+        wanted = self.request.query_params.get("status")
+        if wanted in OnlineBookingInterest.Status.values:
+            queryset = queryset.filter(status=wanted)
+        return queryset.order_by("-created_at")[:200]
+
+    def get_object(self):
+        interest = get_object_or_404(self._base(), pk=self.kwargs["pk"])
+        self.check_object_permissions(self.request, interest)
+        return interest
+
+    def perform_destroy(self, instance):
+        instance.status = OnlineBookingInterest.Status.REMOVED
+        instance.save(update_fields=["status", "updated_at"])

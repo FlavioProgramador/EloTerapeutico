@@ -29,9 +29,39 @@ export interface OnlineBookingProfile {
   windows: BookingWindow[];
   can_offer: boolean;
   public_path: string;
+  public_profile: PublicProfile;
+  /** O usuário tem foto no perfil (Configurações, Minha conta). */
+  has_photo: boolean;
 }
 
-export type OnlineBookingProfileInput = Omit<OnlineBookingProfile, "public_id" | "can_offer" | "public_path">;
+/** O que aparece na página pública quando ``is_public`` está ligado. */
+export interface PublicProfile {
+  is_public: boolean;
+  professional_title: string;
+  council_type: string;
+  council_region: string;
+  council_number: string;
+  specialties: string[];
+  bio: string;
+}
+
+export type OnlineBookingProfileInput = Omit<OnlineBookingProfile, "public_id" | "can_offer" | "public_path" | "has_photo">;
+
+export interface OnlineBookingInterest {
+  id: number;
+  therapist: number;
+  therapist_name: string;
+  full_name: string;
+  email: string;
+  phone: string;
+  period: "any" | "morning" | "afternoon" | "evening";
+  period_display: string;
+  modality: AppointmentModality | "";
+  status: "waiting" | "notified" | "removed";
+  status_display: string;
+  notified_at: string | null;
+  created_at: string;
+}
 
 export interface OnlineBookingRequest {
   id: number;
@@ -59,6 +89,7 @@ export interface OnlineBookingRequest {
 const KEYS = {
   profile: ["agenda", "online-booking", "profile"] as const,
   requests: (status: string) => ["agenda", "online-booking", "requests", status] as const,
+  interests: ["agenda", "online-booking", "interests"] as const,
   all: ["agenda", "online-booking"] as const,
 };
 
@@ -108,5 +139,25 @@ export function useDecideOnlineBooking() {
       void queryClient.invalidateQueries({ queryKey: ["agenda"] });
     },
     onError: (error) => toast.error(getPublicErrorMessage(error, "Não foi possível responder o pedido.")),
+  });
+}
+
+export function useOnlineBookingInterests() {
+  return useQuery({
+    queryKey: KEYS.interests,
+    queryFn: async () =>
+      (await api.get<OnlineBookingInterest[]>("scheduling/online-booking/interests/?status=waiting")).data,
+  });
+}
+
+export function useRemoveOnlineBookingInterest() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: number) => api.delete(`scheduling/online-booking/interests/${id}/`),
+    onSuccess: () => {
+      toast.success("Pedido de aviso removido");
+      void queryClient.invalidateQueries({ queryKey: KEYS.interests });
+    },
+    onError: (error) => toast.error(getPublicErrorMessage(error, "Não foi possível remover o pedido.")),
   });
 }
