@@ -30,6 +30,7 @@ from apps.scheduling.services.booking_page import (
     page_for,
     public_image,
     public_path,
+    record_visit,
 )
 from apps.scheduling.services.booking_public import (
     add_interest,
@@ -308,6 +309,12 @@ class PublicBookingContextView(APIView):
     def get(self, request, slug):
         organization = _organization(slug)
         page = page_for(organization)
+        if page.is_enabled:
+            record_visit(
+                organization,
+                ip=client_ip_key("booking-visit", request),
+                user_agent=request.META.get("HTTP_USER_AGENT", ""),
+            )
         therapists = [
             {
                 "id": str(profile.public_id),

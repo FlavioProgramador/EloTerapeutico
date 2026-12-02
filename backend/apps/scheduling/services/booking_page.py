@@ -17,7 +17,7 @@ from apps.organizations.models import Organization, OrganizationMembership
 from apps.organizations.permissions import practicing_q
 from apps.organizations.selectors.clinic import get_clinic_profile
 from apps.organizations.services.audit import audit_organization_action
-from apps.scheduling.models import BookingVerification, ClinicBookingPage, OnlineBookingProfile
+from apps.scheduling.models import BookingPageVisit, BookingVerification, ClinicBookingPage, OnlineBookingProfile
 from apps.users.services.settings import validate_image_upload
 
 logger = logging.getLogger(__name__)
@@ -187,6 +187,23 @@ def set_listed(*, organization, actor, therapist_id: int, listed: bool, request=
     profile.is_listed = listed
     profile.save(update_fields=["is_listed", "updated_at"])
     _audit(organization=organization, actor=actor, fields=["is_listed"], request=request)
+
+
+def record_visit(organization, *, ip: str, user_agent: str) -> None:
+    """Conta uma visita. Falhar aqui nunca impede a página de abrir."""
+
+    from django.db.models import F
+
+    day = timezone.localdate()
+    visitor = salted_hmac(
+        "apps.scheduling.booking.visit", f"{organization.pk}:{day.isoformat()}:{ip}:{user_agent[:200]}", algorithm="sha256"
+    ).hexdigest()
+    try:
+        _, created = BookingPageVisit.objects.get_or_create(organization=organization, day=day, visitor=visitor)
+        if not created:
+            BookingPageVisit.objects.filter(organization=organization, day=day, visitor=visitor).update(count=F("count") + 1)
+    except Exception:  # noqa: BLE001 - contagem é acessória
+        logger.warning("booking_visit_not_recorded")
 
 
 # --- Código de verificação --------------------------------------------------------

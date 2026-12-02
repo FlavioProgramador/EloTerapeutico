@@ -98,3 +98,11 @@ Tudo desligado por padrão; quem decide é a clínica ou o profissional.
 
 - O e-mail de confirmação traz um link pessoal para confirmar presença, cancelar ou pedir outro horário (o mesmo de `/comunicacoes/acao/<token>`). A equipe é avisada e decide.
 - **Lembrete por WhatsApp:** a opção só aparece com o WhatsApp da clínica conectado. Vale só para ficha nova: a preferência de quem já é paciente não muda pela página.
+
+## Relatório
+
+Em Relatórios → Agendamento online, para o período escolhido:
+
+- **Visitas:** cada abertura da página ligada conta (`BookingPageVisit`). O visitante é um resumo de IP e navegador misturado com a data, sem guardar nenhum dos dois; a mesma pessoa não é seguida de um dia para o outro. A contagem começa quando esta versão entra no ar.
+- **Pedidos** por situação (aprovados, aguardando, recusados), **conversão** (pedidos sobre visitantes, até 100%) e **tempo de resposta** (média de quem decidiu à mão).
+- O relatório aparece quando a página está ligada e há profissional com agenda aberta, ou quando houve pedido no período. Quem vê só os próprios números vê só os próprios pedidos.
