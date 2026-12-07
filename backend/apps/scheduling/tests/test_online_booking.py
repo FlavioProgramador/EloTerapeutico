@@ -6,11 +6,15 @@ from datetime import datetime, time, timedelta
 from decimal import Decimal
 
 import pytest
+from django.core import mail
 from django.core.cache import cache
+from django.core.exceptions import ValidationError
 from django.utils import timezone
 from rest_framework.test import APIClient
 
-from apps.communications.models import InAppNotification
+from apps.communications.models import Communication, CommunicationChannelConfig, InAppNotification
+from apps.communications.services.creation import create_communication
+from apps.communications.services.dispatch import process_due_communications
 from apps.communications.tests.test_system_notifications import (
     add_member,
     client_for,
@@ -256,3 +260,97 @@ def test_public_request_validations(clinic):
     trap = _book(clinic, profile, start, website="http://spam.example.test")
     assert trap.status_code == 201
     assert not OnlineBookingRequest.objects.exists()
+
+
+# Aviso de recusa ------------------------------------------------------------------
+
+
+def _decline(clinic, booking, capture, reason=""):
+    with capture(execute=True):
+        response = client_for(clinic["therapist"], clinic["organization"]).post(
+            f"{REQUESTS}{booking.pk}/decline/", {"reason": reason}, format="json"
+        )
+    assert response.status_code == 200, response.content
+
+
+def test_decline_emails_new_person_without_creating_a_patient(clinic, django_capture_on_commit_callbacks):
+    profile = _open(clinic)
+    _book(clinic, profile, _tomorrow_at(13))
+    booking = OnlineBookingRequest.objects.get()
+    _decline(clinic, booking, django_capture_on_commit_callbacks, "Agenda fechada neste dia.")
+
+    message = Communication.objects.get(source_event="agenda.online_booking_declined")
+    assert message.organization_id == clinic["organization"].pk and message.patient_id is None
+    assert "Olá, Carla." in message.body and "Agenda fechada neste dia." in message.body
+    recipient = message.recipients.get()
+    assert recipient.destination == "carla.ficticia@example.test"
+    assert recipient.recipient_type == recipient.RecipientType.CUSTOM
+    assert recipient.destination_masked != recipient.destination
+    assert not Patient.objects.exists()
+
+    process_due_communications()
+    assert [sent.to for sent in mail.outbox] == [["carla.ficticia@example.test"]]
+
+
+def test_decline_of_known_patient_still_goes_to_the_registered_email(clinic, django_capture_on_commit_callbacks):
+    profile = _open(clinic)
+    patient = make_patient(clinic["organization"], clinic["therapist"])
+    # Bate pelo telefone, mas digitou outro e-mail: quem recebe é o e-mail da ficha.
+    Patient.objects.filter(pk=patient.pk).update(phone="21988887777")
+    _book(clinic, profile, _tomorrow_at(13), email="outro.endereco@example.test")
+    booking = OnlineBookingRequest.objects.get()
+    assert booking.patient_id == patient.pk
+    _decline(clinic, booking, django_capture_on_commit_callbacks)
+    message = Communication.objects.get(source_event="agenda.online_booking_declined")
+    assert message.recipients.get().destination == patient.email
+
+
+def test_decline_of_known_patient_without_email_does_not_use_the_typed_one(clinic, django_capture_on_commit_callbacks):
+    profile = _open(clinic)
+    patient = make_patient(clinic["organization"], clinic["therapist"])
+    Patient.objects.filter(pk=patient.pk).update(phone="21988887777", email="")
+    _book(clinic, profile, _tomorrow_at(13), email="outro.endereco@example.test")
+    _decline(clinic, OnlineBookingRequest.objects.get(), django_capture_on_commit_callbacks)
+    assert not Communication.objects.filter(source_event="agenda.online_booking_declined").exists()
+
+
+@pytest.mark.parametrize("name", ["golpe.example.test/premio agora", "R$500 gratis", "<b>Oi</b> Fulana"])
+def test_decline_does_not_relay_text_hidden_in_the_name(clinic, django_capture_on_commit_callbacks, name):
+    profile = _open(clinic)
+    _book(clinic, profile, _tomorrow_at(13), full_name=name)
+    _decline(clinic, OnlineBookingRequest.objects.get(), django_capture_on_commit_callbacks)
+    message = Communication.objects.get(source_event="agenda.online_booking_declined")
+    assert message.body.startswith("Olá.\n")
+    assert name.split(" ")[0] not in message.body
+
+
+def test_failed_email_does_not_undo_the_decline(clinic, django_capture_on_commit_callbacks):
+    profile = _open(clinic)
+    _book(clinic, profile, _tomorrow_at(13))
+    booking = OnlineBookingRequest.objects.get()
+    CommunicationChannelConfig.objects.update_or_create(
+        organization=clinic["organization"], channel="email", defaults={"owner": clinic["therapist"], "is_active": False}
+    )
+    _decline(clinic, booking, django_capture_on_commit_callbacks)
+    booking.refresh_from_db()
+    assert booking.status == OnlineBookingRequest.Status.DECLINED
+    assert not Communication.objects.filter(source_event="agenda.online_booking_declined").exists()
+
+
+@pytest.mark.parametrize("case", ["pending", "other_clinic", "with_patient"])
+def test_booking_destination_is_only_for_a_declined_request_of_the_same_clinic(clinic, case):
+    profile = _open(clinic)
+    _book(clinic, profile, _tomorrow_at(13))
+    booking = OnlineBookingRequest.objects.get()
+    if case != "pending":
+        booking.status = OnlineBookingRequest.Status.DECLINED
+    if case == "other_clinic":
+        booking.organization = make_organization(make_user("fora.recusa@example.test", "Pessoa"), "outra-recusa")
+    if case == "with_patient":
+        booking.patient = make_patient(clinic["organization"], clinic["therapist"])
+    booking.save()
+    with pytest.raises(ValidationError):
+        create_communication(
+            owner=clinic["therapist"], created_by=None, organization=clinic["organization"], channel="email",
+            category="patient_message", subject="x", body="x", idempotency_key="k", booking_request=booking,
+        )

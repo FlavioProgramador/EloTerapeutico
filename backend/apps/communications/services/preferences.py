@@ -53,6 +53,31 @@ def _is_clinic_phone(organization, destination: str) -> bool:
     )
 
 
+def _booking_recipient(booking_request, *, channel: str, organization):
+    """Quem pediu horário e ainda não tem ficha: recebe só a recusa, no e-mail que deixou no pedido.
+
+    O destino sai do pedido salvo, nunca de um endereço avulso.
+    """
+
+    if (
+        channel != Communication.Channel.EMAIL
+        or organization is None
+        or booking_request.organization_id != organization.pk
+        or booking_request.patient_id is not None
+        or booking_request.status != booking_request.Status.DECLINED
+    ):
+        raise ValidationError("Este pedido de horário não pode receber esta mensagem.")
+    if not booking_request.email:
+        raise InvalidRecipient("Este pedido não possui um e-mail válido.")
+    return {
+        "recipient_type": CommunicationRecipient.RecipientType.CUSTOM,
+        "name": booking_request.full_name,
+        "destination": booking_request.email,
+        "destination_masked": mask_email(booking_request.email),
+        "patient": None,
+    }
+
+
 def _resolve_recipient(
     owner,
     patient,
@@ -61,6 +86,7 @@ def _resolve_recipient(
     controlled_destination: str | None = None,
     category: str = Communication.Category.OTHER,
     organization=None,
+    booking_request=None,
 ):
     if channel == Communication.Channel.IN_APP:
         return {
@@ -70,6 +96,8 @@ def _resolve_recipient(
             "destination_masked": owner.full_name,
             "patient": None,
         }
+    if patient is None and booking_request is not None:
+        return _booking_recipient(booking_request, channel=channel, organization=organization)
     if patient is None and controlled_destination:
         if channel == Communication.Channel.EMAIL:
             if controlled_destination.casefold() != (owner.email or "").casefold():
