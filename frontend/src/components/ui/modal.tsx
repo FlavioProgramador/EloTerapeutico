@@ -22,6 +22,9 @@ export function Modal({
   children,
   className,
 }: ModalProps) {
+  const titleId = React.useId();
+  const descriptionId = React.useId();
+
   // ESC key listener to close modal
   React.useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -50,6 +53,10 @@ export function Modal({
 
       {/* Modal Container */}
       <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        aria-describedby={description ? descriptionId : undefined}
         className={cn(
           "w-full max-w-lg bg-card border border-border/60 rounded-xl shadow-xl z-10 flex flex-col relative",
           "animate-scale-in max-h-[90vh] overflow-hidden",
@@ -59,20 +66,22 @@ export function Modal({
         {/* Header */}
         <div className="flex items-start justify-between p-6 border-b border-border-strong/10 shrink-0">
           <div className="space-y-1">
-            <h3 className="text-xl font-bold text-text-primary leading-none">
+            <h3 id={titleId} className="text-xl font-bold text-text-primary leading-none">
               {title}
             </h3>
             {description && (
-              <p className="text-sm text-text-secondary mt-1.5 leading-normal">
+              <p id={descriptionId} className="text-sm text-text-secondary mt-1.5 leading-normal">
                 {description}
               </p>
             )}
           </div>
           <button
+            type="button"
+            aria-label="Fechar"
             onClick={onClose}
             className="text-text-muted/60 hover:text-text-primary hover:bg-secondary rounded-lg p-1 transition-all cursor-pointer"
           >
-            <X className="h-5 w-5" />
+            <X aria-hidden="true" className="h-5 w-5" />
           </button>
         </div>
 

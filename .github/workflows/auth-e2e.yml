@@ -12,6 +12,15 @@ on:
       - "frontend/src/app/api/backend/**"
       - "frontend/src/app/consulta-online/**"
       - "frontend/src/features/telemedicine/**"
+      - "backend/apps/finances/**"
+      - "backend/apps/patients/**"
+      - "frontend/src/app/agendar/**"
+      - "frontend/src/app/dashboard/agenda/**"
+      - "frontend/src/app/dashboard/financeiro/**"
+      - "frontend/src/features/agenda/**"
+      - "frontend/src/features/financeiro/**"
+      - "frontend/src/features/patients/components/patient-combobox.tsx"
+      - "frontend/src/components/ui/**"
       - "frontend/src/lib/auth-constants.ts"
       - "frontend/src/lib/auth-session.ts"
       - "frontend/src/lib/server/auth-bff*.ts"
@@ -28,6 +37,15 @@ on:
       - "frontend/src/app/api/backend/**"
       - "frontend/src/app/consulta-online/**"
       - "frontend/src/features/telemedicine/**"
+      - "backend/apps/finances/**"
+      - "backend/apps/patients/**"
+      - "frontend/src/app/agendar/**"
+      - "frontend/src/app/dashboard/agenda/**"
+      - "frontend/src/app/dashboard/financeiro/**"
+      - "frontend/src/features/agenda/**"
+      - "frontend/src/features/financeiro/**"
+      - "frontend/src/features/patients/components/patient-combobox.tsx"
+      - "frontend/src/components/ui/**"
       - "frontend/src/lib/auth-constants.ts"
       - "frontend/src/lib/auth-session.ts"
       - "frontend/src/lib/server/auth-bff*.ts"
@@ -46,7 +64,7 @@ jobs:
   auth-e2e:
     name: Cookies, CSRF, refresh, logout and telemedicine
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 45
     services:
       postgres:
         image: postgres:15-alpine
@@ -180,6 +198,10 @@ jobs:
         working-directory: backend
         run: python manage.py shell < ../frontend/e2e/seed-telemedicine.py
 
+      - name: Create fictional clinic for agenda, finance and online booking flows
+        working-directory: backend
+        run: python manage.py shell < ../frontend/e2e/seed-flows.py
+
       - name: Start Django backend
         working-directory: backend
         run: |
@@ -289,6 +311,12 @@ jobs:
         env:
           E2E_BASE_URL: http://localhost:3000
         run: npm run test:telemedicine
+
+      - name: Run agenda, finance and online booking E2E scenarios
+        working-directory: frontend/e2e
+        env:
+          E2E_BASE_URL: http://localhost:3000
+        run: npm run test:flows
 
       - name: Start isolated frontend with unavailable gateway
         working-directory: frontend
