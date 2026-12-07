@@ -38,7 +38,8 @@
 .lp :is(h1, h2, h3, h4, p, figure, ul, ol, dl, dd) { margin: 0; }
 .lp :is(h1, h2, h3, h4) { color: inherit; font-family: inherit; font-weight: 400; }
 .lp :where(a) { color: inherit; }
-.lp button { font: inherit; color: inherit; }
+/* :where mantém a especificidade baixa para que .lp-btn e afins definam a cor. */
+.lp :where(button) { font: inherit; color: inherit; }
 .lp :focus-visible { outline: 2px solid var(--lp-accent); outline-offset: 3px; }
 
 .lp-wrap { width: 100%; max-width: var(--lp-max); margin-inline: auto; padding-left: var(--lp-side); padding-right: var(--lp-side-r); }

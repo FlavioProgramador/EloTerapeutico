@@ -11,10 +11,11 @@ import { openPatientSheet } from "../patient-link";
 import { Logo, LogoMark } from "./logo";
 
 const LINKS = [
-  ["Sigilo", "#sigilo"],
-  ["Módulos", "#modulos"],
-  ["Processo", "#processo"],
-  ["Planos", "#planos"],
+  ["Módulos", "/modulos"],
+  ["Recursos", "/recursos"],
+  ["Pacientes", "/para-pacientes"],
+  ["Segurança", "/seguranca"],
+  ["Planos", "/#planos"],
 ] as const;
 
 /**
@@ -78,11 +79,11 @@ export function LandingNav() {
       <header className={cn("lp-nav", scrolled && "is-scrolled", hidden && !open && "is-hidden")}>
         <div className="lp-nav-inner">
           <Logo />
-          <nav className="lp-nav-links" aria-label="Seções da página">
+          <nav className="lp-nav-links" aria-label="Páginas">
             {LINKS.map(([label, href]) => (
-              <a key={href} href={href}>
+              <Link key={href} href={href}>
                 {label}
-              </a>
+              </Link>
             ))}
           </nav>
           <div className="lp-nav-actions">
@@ -131,9 +132,9 @@ export function LandingNav() {
         </div>
         <nav aria-label="Menu">
           {LINKS.map(([label, href]) => (
-            <a key={href} href={href} onClick={() => setOpen(false)}>
+            <Link key={href} href={href} onClick={() => setOpen(false)}>
               {label}
-            </a>
+            </Link>
           ))}
           <Link href="/login" onClick={() => setOpen(false)}>
             Entrar

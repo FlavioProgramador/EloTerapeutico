@@ -11,7 +11,7 @@ import { Logo } from "./logo";
 import { HERO_PHOTO } from "./mocks";
 
 const FOOTER_COLUMNS = [
-  { title: "Produto", links: [["Sigilo", "#sigilo"], ["Módulos", "#modulos"], ["Processo", "#processo"], ["Planos", "#planos"]] },
+  { title: "Produto", links: [["Módulos", "/modulos"], ["Recursos", "/recursos"], ["Para pacientes", "/para-pacientes"], ["Segurança", "/seguranca"], ["Planos", "/#planos"]] },
   { title: "Conta", links: [["Entrar", "/login"], ["Criar conta", "/register"], ["Recuperar senha", "/forgot-password"]] },
   { title: "Legal", links: [["Termos de uso", "/termos-de-uso"], ["Privacidade", "/politica-de-privacidade"]] },
 ] as const;
@@ -111,7 +111,7 @@ export function Closing() {
             <h3 className="lp-label">Pacientes</h3>
             <ul>
               <li>
-                <a href="#pacientes">Sou paciente</a>
+                <Link href="/#pacientes">Sou paciente</Link>
               </li>
               <li>
                 <button type="button" className="lp-footer-link" onClick={() => openPatientSheet()}>

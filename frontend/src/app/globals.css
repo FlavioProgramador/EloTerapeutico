@@ -358,8 +358,9 @@ html {
 }
 
 /* Com o Lenis ativo (ver components/motion/smooth-scroll.tsx), ele controla a
-   suavização; a do navegador causaria rolagem dupla. */
-html.lenis.lenis-smooth {
+   suavização; a do navegador causaria rolagem dupla e tornaria lentos os
+   pulos de rolagem feitos por código (ScrollTrigger, troca de página). */
+html.lenis {
   scroll-behavior: auto !important;
 }
 
