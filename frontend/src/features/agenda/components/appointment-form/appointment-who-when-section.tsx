@@ -3,6 +3,7 @@ import { AlertCircle, BellOff, Clock, Loader2, Mail, Phone, RotateCw, Settings2 
 import { PatientCombobox } from "@/features/patients/components/patient-combobox";
 import type { PatientProfessionalOption } from "@/features/patients/types/patient-form.types";
 import { cn } from "@/lib/utils";
+import { localClock } from "../../lib/agenda-rules";
 import type { TimeSlot } from "../../types";
 import { Field, SectionLabel, fieldClass } from "../agenda-ui";
 import type {
@@ -211,7 +212,7 @@ export function AppointmentWhoWhenSection({
                   )}
                 >
                   <Clock aria-hidden="true" className="size-3" />
-                  {slot.start}–{slot.end}
+                  {localClock(slot.start_datetime)}–{localClock(slot.end_datetime)}
                 </button>
               );
             })}

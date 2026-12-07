@@ -1,5 +1,5 @@
 import { toDateInput } from "../../lib/calendar.mjs";
-import { backendWeekday, recurrencePreview } from "../../lib/agenda-rules";
+import { backendWeekday, localClock, recurrencePreview } from "../../lib/agenda-rules";
 import type { CreateAppointmentPayload } from "../../types";
 import type { AppointmentFormState } from "./appointment-form.types";
 
@@ -126,13 +126,5 @@ export function buildAppointmentPayload(
 }
 
 export function appointmentTimeFromSlot(startDatetime: string) {
-  const date = new Date(startDatetime);
-  return {
-    date: toDateInput(date),
-    time: date.toLocaleTimeString("pt-BR", {
-      hour: "2-digit",
-      minute: "2-digit",
-      hour12: false,
-    }),
-  };
+  return { date: toDateInput(new Date(startDatetime)), time: localClock(startDatetime) };
 }
