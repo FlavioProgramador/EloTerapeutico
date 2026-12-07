@@ -15,6 +15,7 @@ from .views import (
     AppointmentReminderViewSet,
     AppointmentViewSet,
     LiveKitWebhookView,
+    OnlineBookingInterestViewSet,
     OnlineBookingProfileView,
     OnlineBookingRequestViewSet,
     PackageSessionViewSet,
@@ -50,6 +51,7 @@ router.register(r"service-types", ServiceTypeViewSet, basename="service-type")
 router.register(r"insurances", HealthInsuranceViewSet, basename="insurance")
 router.register(r"waitlist", WaitlistEntryViewSet, basename="waitlist")
 router.register(r"online-booking/requests", OnlineBookingRequestViewSet, basename="online-booking-request")
+router.register(r"online-booking/interests", OnlineBookingInterestViewSet, basename="online-booking-interest")
 
 urlpatterns = [
     path("agenda-settings/", AgendaSettingsView.as_view(), name="agenda-settings"),

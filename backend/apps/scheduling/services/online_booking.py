@@ -261,7 +261,7 @@ def _match_patient(organization, *, email: str, phone: str, cpf: str = ""):
 
 def create_request(
     *, profile: OnlineBookingProfile, start: datetime, modality: str, full_name: str, email: str, phone: str, message: str,
-    cpf: str = "", verification: int | None = None, policy_accepted: bool = False,
+    cpf: str = "", verification: int | None = None, policy_accepted: bool = False, whatsapp_reminders: bool = False,
 ) -> OnlineBookingRequest:
     from apps.users.models import User
 
@@ -285,6 +285,7 @@ def create_request(
             message=message.strip(),
             cpf=cpf,
             phone_verified=verification is not None,
+            whatsapp_reminders=whatsapp_reminders,
             policy_accepted_at=timezone.now() if policy_accepted else None,
             patient=_match_patient(profile.organization, email=email.strip(), phone=phone, cpf=cpf),
         )
@@ -313,6 +314,9 @@ def requests_visible_to(*, organization, membership, user):
 def _ensure_patient(booking: OnlineBookingRequest) -> Patient:
     if booking.patient_id:
         return booking.patient
+    from apps.scheduling.services.booking_public import session_price
+
+    price = session_price(booking.profile) if booking.profile else None
     patient = Patient.objects.create(
         organization=booking.organization,
         therapist=booking.therapist,
@@ -321,8 +325,17 @@ def _ensure_patient(booking: OnlineBookingRequest) -> Patient:
         phone=booking.phone,
         cpf=booking.cpf if booking.cpf and not cpf_in_use(booking.cpf, organization=booking.organization) else None,
         referral_source="Agendamento online",
+        # O valor de referência do profissional, para a sessão não nascer com R$ 0.
+        **({"session_value": price} if price is not None else {}),
     )
     booking.patient = patient
+    from apps.communications.services.preferences import get_or_create_preference
+
+    # Ficha nova: o WhatsApp só fica liberado se a pessoa marcou na página.
+    preference = get_or_create_preference(booking.therapist, patient, organization=booking.organization)
+    if preference.allow_whatsapp != booking.whatsapp_reminders:
+        preference.allow_whatsapp = booking.whatsapp_reminders
+        preference.save(update_fields=["allow_whatsapp", "updated_at"])
     return patient
 
 
@@ -390,6 +403,26 @@ def _notify_team(booking: OnlineBookingRequest, *, confirmed: bool) -> None:
     notify_online_booking(booking=booking, confirmed=confirmed)
 
 
+def _change_line(booking: OnlineBookingRequest, patient, clinic: str) -> str:
+    """Link pessoal para confirmar, cancelar ou pedir outro horário, sem ligar para a clínica."""
+
+    from apps.communications.models import PublicCommunicationActionToken
+    from apps.communications.services.public_actions import _appointment_link_ttl_hours
+
+    appointment = booking.appointment
+    if appointment is None:
+        return f"Se precisar remarcar, fale com {clinic}."
+    _, raw = PublicCommunicationActionToken.issue(
+        owner=booking.therapist,
+        patient=patient,
+        appointment=appointment,
+        purpose=PublicCommunicationActionToken.Purpose.CONFIRM_APPOINTMENT,
+        ttl_hours=_appointment_link_ttl_hours(appointment),
+    )
+    link = f"{settings.FRONTEND_URL.rstrip('/')}/comunicacoes/acao/{raw}"
+    return f"Para confirmar presença, cancelar ou pedir outro horário, use este link pessoal:\n{link}"
+
+
 def _greeting(full_name: str) -> str:
     """O nome vem de uma página aberta: só entra no e-mail se parecer nome (nada de link ou marcação)."""
 
@@ -420,8 +453,7 @@ def _email_patient(booking: OnlineBookingRequest, *, confirmed: bool) -> None:
         body = (
             f"{greeting}\n\nSua sessão ({mode}) com {booking.therapist.full_name} está confirmada "
             f"para {when:%d/%m/%Y} às {when:%H:%M}.\n\n"
-            "Se precisar remarcar, responda o lembrete que chega antes da sessão ou fale com "
-            f"{clinic}."
+            f"{_change_line(booking, patient, clinic)}"
         )
     else:
         subject = "Pedido de horário não confirmado"

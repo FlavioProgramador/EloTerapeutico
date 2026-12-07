@@ -58,6 +58,9 @@ O fuso é o de `PracticeSettings.timezone` do terapeuta.
 | GET | `/api/v1/public/booking/<slug>/` | público, 60/min por IP |
 | GET | `/api/v1/public/booking/<slug>/<public_id>/slots/?start=AAAA-MM-DD` | público, 60/min por IP |
 | POST | `/api/v1/public/booking/<slug>/<public_id>/request/` | público, 5/min e 20/h por IP |
+| POST | `/api/v1/public/booking/<slug>/<public_id>/interest/` | público, 5/min e 20/h por IP |
+| GET | `/api/v1/public/booking/<slug>/<public_id>/photo/` | público, só com perfil público |
+| GET, DELETE | `/api/v1/scheduling/online-booking/interests/` | `scheduling.view` (remover só tira da lista) |
 
 As rotas públicas passam pelo BFF (prefixo liberado `public/booking/`, só da própria origem). O terapeuta aparece na página por `public_id` (UUID), nunca pelo id interno.
 
@@ -71,3 +74,27 @@ As rotas públicas passam pelo BFF (prefixo liberado `public/booking/`, só da p
 
 - Segue o estilo da landing, com paleta fixa: não acompanha o tema claro ou escuro do app. O CSS fica em `features/agenda/public/booking.css`, com prefixo `bk-`.
 - A cor principal da clínica muda o dia e o horário escolhidos, o selo e o ponto dos botões; a secundária, a faixa do topo. As variáveis são `--clinic`, `--on-clinic` e `--clinic-band`; `--brand` é do tema do app e não deve ser usada aqui.
+
+## O que mais a página mostra
+
+Tudo desligado por padrão; quem decide é a clínica ou o profissional.
+
+- **Contato** (`ClinicBookingPage.show_contact`): telefone da organização e endereço de Dados da clínica. Celular vira botão de WhatsApp; fixo, "Ligar". Fica desligado porque quem atende sozinho costuma usar os dados pessoais.
+- **Valor** (`show_price`): o valor de referência do profissional (`ProfessionalProfile.default_session_value`, ou o do usuário). Paciente novo criado pela página passa a nascer com esse valor, em vez de R$ 0.
+- **Perfil do profissional** (`ProfessionalProfile.is_public`, editado em Agenda → Agendamento online): título, conselho, até 6 temas, apresentação e a foto do usuário. Desligado, aparece só o nome.
+- **Perguntas frequentes** (`faq`): até 8, pergunta até 120 letras e resposta até 600.
+- **Próximo horário:** semana sem vaga traz `next` em `/slots/`, o primeiro horário livre dentro do alcance da agenda.
+- **Salvar na agenda:** Google Agenda por link e arquivo `.ics` gerado no navegador.
+- **Sessão online:** aviso de que não precisa instalar nada.
+- **QR Code** do link nas Configurações, em PNG ou SVG, gerado no navegador (`qrcode-generator`).
+
+## Aviso de vaga
+
+- Quem não acha horário deixa nome, e-mail, telefone opcional e o período (`OnlineBookingInterest`). Pedir de novo só atualiza o pedido existente, e a resposta pública é sempre a mesma.
+- Quando uma sessão futura do profissional é cancelada, quem combina com o período e a modalidade recebe **um** e-mail com o link da página e sai da lista. O e-mail vai para o endereço do pedido, sem criar paciente.
+- A equipe vê a lista em Agenda → Agendamento online, com o mesmo isolamento dos pedidos.
+
+## Depois de marcar
+
+- O e-mail de confirmação traz um link pessoal para confirmar presença, cancelar ou pedir outro horário (o mesmo de `/comunicacoes/acao/<token>`). A equipe é avisada e decide.
+- **Lembrete por WhatsApp:** a opção só aparece com o WhatsApp da clínica conectado. Vale só para ficha nova: a preferência de quem já é paciente não muda pela página.

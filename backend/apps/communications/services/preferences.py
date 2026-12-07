@@ -78,6 +78,25 @@ def _booking_recipient(booking_request, *, channel: str, organization):
     }
 
 
+def _interest_recipient(interest, *, channel: str, organization):
+    """Quem pediu aviso de vaga na página: só o aviso, no e-mail que deixou."""
+
+    if (
+        channel != Communication.Channel.EMAIL
+        or organization is None
+        or interest.organization_id != organization.pk
+        or interest.status != interest.Status.WAITING
+    ):
+        raise ValidationError("Este pedido de aviso não pode receber esta mensagem.")
+    return {
+        "recipient_type": CommunicationRecipient.RecipientType.CUSTOM,
+        "name": interest.full_name,
+        "destination": interest.email,
+        "destination_masked": mask_email(interest.email),
+        "patient": None,
+    }
+
+
 def _resolve_recipient(
     owner,
     patient,
@@ -87,6 +106,7 @@ def _resolve_recipient(
     category: str = Communication.Category.OTHER,
     organization=None,
     booking_request=None,
+    booking_interest=None,
 ):
     if channel == Communication.Channel.IN_APP:
         return {
@@ -96,6 +116,8 @@ def _resolve_recipient(
             "destination_masked": owner.full_name,
             "patient": None,
         }
+    if patient is None and booking_interest is not None:
+        return _interest_recipient(booking_interest, channel=channel, organization=organization)
     if patient is None and booking_request is not None:
         return _booking_recipient(booking_request, channel=channel, organization=organization)
     if patient is None and controlled_destination:

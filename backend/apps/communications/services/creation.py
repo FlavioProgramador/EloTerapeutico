@@ -98,6 +98,7 @@ def create_communication(
     draft: bool = False,
     controlled_destination: str | None = None,
     booking_request=None,
+    booking_interest=None,
 ):
     if not idempotency_key:
         raise ValidationError("Idempotency key é obrigatória.")
@@ -259,6 +260,7 @@ def create_communication(
         recipient_type,
         controlled_destination=controlled_destination,
         booking_request=booking_request,
+        booking_interest=booking_interest,
         category=category,
         organization=organization,
     )

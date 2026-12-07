@@ -124,6 +124,8 @@ class OnlineBookingRequest(models.Model):
     message = models.CharField(max_length=300, blank=True)
     cpf = EncryptedTextField(blank=True, default="")
     phone_verified = models.BooleanField(default=False)
+    # Só vale para quem ainda não tem ficha: preferência de quem já é paciente não muda pela página.
+    whatsapp_reminders = models.BooleanField(default=False)
     policy_accepted_at = models.DateTimeField(null=True, blank=True)
     # Preenchido quando o e-mail ou telefone bate com um paciente da organização.
     patient = models.ForeignKey(
@@ -150,3 +152,42 @@ class OnlineBookingRequest(models.Model):
 
     def __str__(self) -> str:
         return f"Pedido online {self.pk} · {self.status}"
+
+
+class OnlineBookingInterest(models.Model):
+    """Quem não achou horário e pediu aviso. Recebe um e-mail quando abrir vaga, uma vez só."""
+
+    class Status(models.TextChoices):
+        WAITING = "waiting", "Aguardando vaga"
+        NOTIFIED = "notified", "Avisado"
+        REMOVED = "removed", "Removido"
+
+    class Period(models.TextChoices):
+        ANY = "any", "Qualquer horário"
+        MORNING = "morning", "Manhã"
+        AFTERNOON = "afternoon", "Tarde"
+        EVENING = "evening", "Noite"
+
+    organization = models.ForeignKey(
+        "organizations.Organization", on_delete=models.CASCADE, related_name="online_booking_interests"
+    )
+    therapist = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="online_booking_interests"
+    )
+    full_name = models.CharField(max_length=160)
+    email = models.EmailField()
+    phone = models.CharField(max_length=20, blank=True)
+    period = models.CharField(max_length=12, choices=Period.choices, default=Period.ANY)
+    # Vazio: presencial ou online.
+    modality = models.CharField(max_length=20, choices=Appointment.Modality.choices, blank=True, default="")
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.WAITING, db_index=True)
+    notified_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["created_at"]
+        indexes = [models.Index(fields=["organization", "therapist", "status"], name="online_booking_interest_idx")]
+
+    def __str__(self) -> str:
+        return f"Aviso de vaga {self.pk} · {self.status}"

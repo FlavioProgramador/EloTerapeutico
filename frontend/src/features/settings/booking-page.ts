@@ -16,6 +16,9 @@ export interface BookingPageSettings {
   welcome: string;
   description: string;
   policy: string;
+  show_contact: boolean;
+  show_price: boolean;
+  faq: Array<{ question: string; answer: string }>;
 }
 
 export interface BookingPage extends BookingPageSettings {

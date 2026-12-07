@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { Copy, ExternalLink, Image as ImageIcon, ShieldCheck } from "lucide-react";
+import { Copy, ExternalLink, Image as ImageIcon, Plus, ShieldCheck, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { toast } from "sonner";
 
@@ -14,12 +14,13 @@ import { cn } from "@/lib/utils";
 
 import { bookingImageUrl, useBookingPage, useBookingPageActions, type BookingPage, type BookingPageSettings } from "../booking-page";
 import { useClinic, useClinicLogo } from "../clinic";
+import { BookingQrCode } from "../components/booking-qr";
 import { ImagePicker } from "../components/image-picker";
 import { Field, ReadOnlyNotice, SaveBar, SectionError, SectionSkeleton, SettingsCard, useFormState } from "../components/settings-ui";
 import { useReportDirty } from "../components/unsaved-changes";
 import { fieldErrorsFrom, type FieldErrors } from "../field-errors";
 
-const FORM_KEYS = ["slug", "min_notice_hours", "max_days_ahead", "primary_color", "secondary_color", "welcome", "description", "policy"] as const;
+const FORM_KEYS = ["slug", "min_notice_hours", "max_days_ahead", "primary_color", "secondary_color", "welcome", "description", "policy", "faq"] as const;
 type BookingForm = Pick<BookingPageSettings, (typeof FORM_KEYS)[number]>;
 
 const pick = (page: BookingPage): BookingForm => ({
@@ -31,6 +32,7 @@ const pick = (page: BookingPage): BookingForm => ({
   welcome: page.welcome,
   description: page.description,
   policy: page.policy,
+  faq: page.faq,
 });
 
 export function BookingSection() {
@@ -199,6 +201,7 @@ function Content({ page }: { page: BookingPage }) {
                 <ExternalLink className="size-4" aria-hidden="true" /> Abrir
               </a>
             </div>
+            <BookingQrCode url={url} name={page.slug || page.default_slug} />
             <Field
               label="Endereço próprio"
               optional
@@ -264,6 +267,27 @@ function Content({ page }: { page: BookingPage }) {
               {number("max_days_ahead", "Até quantos dias à frente", "Vale o menor entre o da clínica e o do profissional.", 1, 180)}
             </div>
           </div>
+        </SettingsCard>
+
+        <SettingsCard title="O que a página mostra">
+          <div className="grid gap-2.5 sm:grid-cols-2">
+            <SwitchRow
+              title="Endereço e telefone"
+              description="Vêm de Dados da clínica. O telefone vira botão de WhatsApp quando é celular."
+              checked={page.show_contact}
+              onChange={(value) => void toggle({ show_contact: value }, value ? "Contato visível na página." : "Contato escondido.")}
+            />
+            <SwitchRow
+              title="Valor da sessão"
+              description="O valor de referência de cada profissional. Também vira o valor de quem é paciente novo."
+              checked={page.show_price}
+              onChange={(value) => void toggle({ show_price: value }, value ? "Valor visível na página." : "Valor escondido.")}
+            />
+          </div>
+        </SettingsCard>
+
+        <SettingsCard title="Perguntas frequentes" description="Aparecem no fim da página. Até 8.">
+          <FaqEditor items={form.faq} onChange={(faq) => set("faq", faq)} error={errors.faq} />
         </SettingsCard>
 
         <SettingsCard title="Profissionais na página" description="Cada um abre a própria agenda. Aqui você escolhe quem aparece.">
@@ -387,6 +411,77 @@ function Preview({ name, form, logo, banner }: { name: string; form: BookingForm
           Pedir este horário
         </span>
       </div>
+    </div>
+  );
+}
+
+const FAQ_EXAMPLES = ["Como é a primeira sessão?", "Atendem convênio?", "Emitem recibo para reembolso?"];
+
+function FaqEditor({
+  items,
+  onChange,
+  error,
+}: {
+  items: BookingPageSettings["faq"];
+  onChange: (items: BookingPageSettings["faq"]) => void;
+  error?: string;
+}) {
+  const update = (index: number, patch: Partial<BookingPageSettings["faq"][number]>) =>
+    onChange(items.map((item, position) => (position === index ? { ...item, ...patch } : item)));
+  return (
+    <div className="grid gap-3">
+      {items.length === 0 ? (
+        <p className="text-sm text-muted-foreground">Nenhuma pergunta ainda. Exemplos: {FAQ_EXAMPLES.join(" ")}</p>
+      ) : null}
+      {items.map((item, index) => (
+        <div key={index} className="grid gap-2 rounded-2xl border border-border p-3">
+          <div className="flex gap-2">
+            <input
+              aria-label={`Pergunta ${index + 1}`}
+              maxLength={120}
+              placeholder={FAQ_EXAMPLES[index % FAQ_EXAMPLES.length]}
+              className={fieldControlClass}
+              value={item.question}
+              onChange={(event) => update(index, { question: event.target.value })}
+            />
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              aria-label={`Remover pergunta ${index + 1}`}
+              onClick={() => onChange(items.filter((_, position) => position !== index))}
+            >
+              <Trash2 className="size-4" aria-hidden="true" />
+            </Button>
+          </div>
+          <textarea
+            aria-label={`Resposta ${index + 1}`}
+            rows={2}
+            maxLength={600}
+            placeholder="Resposta curta e direta."
+            className={fieldTextareaClass}
+            value={item.answer}
+            onChange={(event) => update(index, { answer: event.target.value })}
+          />
+        </div>
+      ))}
+      {error ? (
+        <p role="alert" className="text-[13px] text-danger">
+          {error}
+        </p>
+      ) : null}
+      {items.length < 8 ? (
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          className="justify-self-start"
+          leftIcon={<Plus className="size-4" />}
+          onClick={() => onChange([...items, { question: "", answer: "" }])}
+        >
+          Adicionar pergunta
+        </Button>
+      ) : null}
     </div>
   );
 }
