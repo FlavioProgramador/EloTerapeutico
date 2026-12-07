@@ -4,11 +4,11 @@ Este documento registra somente limitações ainda vigentes. Relatórios histór
 
 ## Arquitetura e acesso
 
-1. **O tenant explícito existe, mas o isolamento transversal ainda precisa de comprovação contínua.** `apps.organizations` implementa organizações, memberships, contexto ativo e autenticação tenant-aware; o risco residual está em ownership legado, tasks, caches, relatórios, exports, storage e integrações que ainda devem ser auditados por módulo.
+1. **O tenant explícito existe e o isolamento tem verificação automática, mas não prova tudo.** `apps.organizations` implementa organizações, memberships, contexto ativo e autenticação tenant-aware. Testes varrem todas as rotas `api/v1` lendo e escrevendo a partir de outra clínica (incluindo downloads de anexos, exports clínicos e notas fiscais), as automações agendadas são testadas com duas clínicas e `audit_tenant_integrity` roda no CI sobre dados semeados. Caches, integrações externas e rotas novas fora desse padrão ainda dependem de revisão por módulo.
 2. **Access e refresh tokens são protegidos por cookies HttpOnly no BFF**, mas XSS ainda pode executar ações em nome do usuário. CSP, sanitização, dependências atualizadas, CSRF e revisão de frontend permanecem obrigatórios.
 3. **O proxy do Next.js não substitui autorização backend.** A navegação pode usar sinais de sessão, mas role, assinatura, tenant e permissão de objeto devem ser confirmados pelo Django.
 4. **A rota legada de Billing pode ser habilitada em `/api/billing/` além de `/api/v1/billing/`.** A feature flag deve permanecer desabilitada em produção quando não houver consumidor legado comprovado.
-5. **Os fluxos E2E atuais cobrem autenticação, gateway indisponível e telemedicina**, mas ainda não abrangem todos os módulos críticos, papéis, fluxos mobile e operações multi-tenant.
+5. **Os fluxos E2E atuais cobrem autenticação, gateway indisponível, telemedicina e isolamento entre duas clínicas** (dona e recepção tentando abrir dados da outra clínica pela BFF e pela tela de pacientes), mas ainda não abrangem todos os módulos críticos, papéis e fluxos mobile.
 
 ## Dados e arquivos
 
