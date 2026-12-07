@@ -69,3 +69,6 @@ whitenoise>=6.6,<6.7
 
 # Storage privado e persistente para documentos clínicos
 django-storages[azure]>=1.14,<1.15
+
+# Envio opcional de erros (só liga com SENTRY_DSN; ver docs/12-operacao/logs.md)
+sentry-sdk[django,celery]>=2.20,<3.0
