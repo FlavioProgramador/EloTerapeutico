@@ -131,6 +131,9 @@ def init_error_reporting(
         logger.warning("error_reporting_sdk_missing")
         return False
 
+    # Any: o CI checa tipos sem o sentry-sdk instalado; com ele, o tipo do
+    # callback do SDK é mais estreito que dict. Assim vale nos dois casos.
+    scrubber: Any = scrub_event
     sentry_sdk.init(
         dsn=dsn,
         environment=environment,
@@ -139,7 +142,7 @@ def init_error_reporting(
         include_local_variables=False,
         max_request_body_size="never",
         traces_sample_rate=traces_sample_rate,
-        before_send=scrub_event,  # type: ignore[arg-type]
-        before_send_transaction=scrub_event,  # type: ignore[arg-type]
+        before_send=scrubber,
+        before_send_transaction=scrubber,
     )
     return True
