@@ -254,6 +254,25 @@ def notify_online_payment_reversed(*, online_payment, kind: str, amount, reverte
         else "A cobrança não foi alterada: confira e ajuste no Financeiro."
     )
     message = template.format(amount=_money(amount), outcome=outcome)
+    return _warn_financial_team(online_payment, kind=kind, title=title, message=message, amount=amount)
+
+
+def notify_online_payment_excess(*, online_payment, amount) -> int:
+    """Avisa que o pagador pagou além do que faltava: a diferença precisa ser devolvida."""
+
+    return _warn_financial_team(
+        online_payment,
+        kind="excess",
+        title="Pagamento a mais",
+        message=(
+            f"Um pagamento online trouxe {_money(amount)} além do que faltava na cobrança. "
+            "Devolva a diferença pelo Mercado Pago."
+        ),
+        amount=amount,
+    )
+
+
+def _warn_financial_team(online_payment, *, kind: str, title: str, message: str, amount) -> int:
     charge = online_payment.financial_transaction
     created = 0
     for person in _financial_team(online_payment.organization, charge.therapist):
