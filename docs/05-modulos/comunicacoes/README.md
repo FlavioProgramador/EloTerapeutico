@@ -193,6 +193,14 @@ Não há retentativa automática para:
 
 A documentação do backoff deve permanecer alinhada ao código; valores fixos não devem ser apresentados como contrato quando forem configuráveis.
 
+## Falhas de envio
+
+- **Motivo legível:** quando o envio falha de vez, o motivo fica em `metadata.failure_reason` e no `error_message` da tentativa. Os erros dos provedores já trazem frases escritas para a tela (por exemplo "Remetente de e-mail não configurado."); qualquer outra exceção vira uma frase genérica, sem detalhe técnico, segredo ou dado de paciente. Ao desistir depois das retentativas, o motivo diz quantas tentativas houve e qual foi a última resposta.
+- **Na tela:** a lista (`GET communications/`) expõe `failure_reason` nas comunicações com falha. O histórico mostra o motivo abaixo do status, e o detalhe abre com "Por que não foi entregue".
+- **Aviso à clínica:** o dono da comunicação e quem cuida da recepção (dono, admin e recepção ativos) recebem `communications.failed`, com canal, tipo e motivo, sem o nome do paciente. O link abre `/dashboard/comunicacoes?aba=historico&status=failed`.
+- **Processador resistente:** em `process_communications`, cada etapa periódica (automações, mensalidades, repasses, avisos, pagamentos, estornos, agendas) e o lote de envios rodam protegidos. Um erro inesperado é registrado (`communications_worker_step_failed` ou `communications_worker_batch_failed`, só o tipo do erro) e o processador segue na próxima rodada, em vez de parar. Em produção, os workers Celery também têm `restart: unless-stopped` no Docker Compose.
+- Testes: `apps/communications/tests/test_delivery_failures.py`.
+
 ## Eventos integrados
 
 ### Agenda
