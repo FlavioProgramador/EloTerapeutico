@@ -109,7 +109,14 @@ export async function deleteAssistantConversation(id: string) {
 
 // --- ações, resposta em tempo real e resumo do dia -----------------------
 
-export type AssistantActionKind = "agendar" | "remarcar" | "cancelar" | "cobrar" | "mensagem";
+export type AssistantActionKind =
+  | "agendar"
+  | "remarcar"
+  | "cancelar"
+  | "cobrar"
+  | "mensagem"
+  | "documento"
+  | "formulario";
 export type AssistantActionStatus = "proposed" | "done" | "dismissed" | "failed";
 
 /** Proposta da Lia. Nada foi feito: a tela executa pela rota de sempre quando
