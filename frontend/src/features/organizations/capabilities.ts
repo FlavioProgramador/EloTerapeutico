@@ -48,6 +48,7 @@ export type Capability =
   | "documents.view"
   | "documents.view_issued"
   | "forms.view"
+  | "forms.manage"
   | "communications.view"
   | "reports.view"
   | "organization.manage_billing"

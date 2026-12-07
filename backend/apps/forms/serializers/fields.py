@@ -60,7 +60,15 @@ class FormFieldSerializer(serializers.ModelSerializer):
             "created_at",
             "updated_at",
         )
-        read_only_fields = ("id", "created_at", "updated_at")
+        read_only_fields = ("created_at", "updated_at")
+        # Opcional na entrada: reconhece a pergunta que está sendo editada.
+        extra_kwargs = {"id": {"read_only": False, "required": False}}
+
+    def to_internal_value(self, data):
+        # Pergunta nova na tela ainda não tem id do servidor.
+        if isinstance(data, dict) and not str(data.get("id", "")).isdigit():
+            data = {key: value for key, value in data.items() if key != "id"}
+        return super().to_internal_value(data)
 
     def validate(self, attrs):
         return validate_field_payload(attrs)

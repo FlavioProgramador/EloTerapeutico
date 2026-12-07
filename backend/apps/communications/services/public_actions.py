@@ -116,7 +116,7 @@ def public_action_context(raw_token: str) -> dict[str, object] | None:
                     "config": field.config,
                 }
                 for field in submission.form.fields.filter(
-                    is_visible=True
+                    is_visible=True, removed_at__isnull=True
                 ).order_by("order", "id")
             ],
         }
@@ -200,11 +200,13 @@ def handle_waitlist_action(raw_token: str, action: str) -> dict[str, object]:
     }
 
 
+@transaction.atomic
 def submit_public_form(
     raw_token: str,
     answers: dict[str, object],
 ) -> dict[str, object]:
-    from apps.forms.models import FormAnswer
+    from apps.forms.models import FieldType, FormAnswer, FormSubmission
+    from apps.forms.services.answers import FormAnswerError, clean_answer, is_empty
 
     token = PublicCommunicationActionToken.resolve(raw_token)
     if (
@@ -212,28 +214,26 @@ def submit_public_form(
         or token.purpose != PublicCommunicationActionToken.Purpose.FORM_ACCESS
     ):
         raise ValidationError("Não foi possível validar esta ação.")
-    submission = token.form_submission
-    if submission is None or submission.status != submission.Status.DRAFT:
+    if token.form_submission_id is None:
         raise ValidationError("Não foi possível validar esta ação.")
-    fields = list(
-        submission.form.fields.filter(is_visible=True).order_by("order", "id")
-    )
-    allowed_ids = {str(field.pk): field for field in fields}
-    if set(answers) - set(allowed_ids):
-        raise ValidationError("O formulário contém campos inválidos.")
-    for field in fields:
+    # Trava o envio: dois toques no botão não gravam duas vezes.
+    submission = FormSubmission.objects.select_for_update().get(pk=token.form_submission_id)
+    if submission.status != submission.Status.DRAFT:
+        raise ValidationError("Não foi possível validar esta ação.")
+    # A clínica pode editar com o paciente respondendo: resposta de pergunta apagada é
+    # ignorada, e a de pergunta retirada (que existia quando ele abriu) é guardada.
+    for field in submission.form.fields.exclude(type=FieldType.HEADING).order_by("order", "id"):
         raw_value = answers.get(str(field.pk))
-        empty = raw_value in (None, "", [], {})
-        if field.required and empty:
-            raise ValidationError(f"O campo '{field.label}' é obrigatório.")
-        if empty:
+        if is_empty(raw_value):
+            if field.required and field.is_visible and field.removed_at is None:
+                raise FormAnswerError("Esta pergunta precisa de resposta.", field.pk)
             continue
-        if len(str(raw_value)) > 10000:
-            raise ValidationError("Uma resposta excede o tamanho permitido.")
+        if not field.is_visible:
+            continue
         FormAnswer.objects.update_or_create(
             submission=submission,
             field=field,
-            defaults={"value": raw_value},
+            defaults={"value": clean_answer(field, raw_value)},
         )
     now = timezone.now()
     submission.status = submission.Status.SUBMITTED
