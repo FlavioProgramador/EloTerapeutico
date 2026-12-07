@@ -2,6 +2,10 @@ import { expect, test } from "@playwright/test";
 
 import { flows, loginAs } from "./flows-helpers";
 
+// Fuso e idioma de quem usa o sistema: o runner do CI roda em UTC, e a agenda
+// mostra os horários no fuso da clínica.
+test.use({ timezoneId: "America/Sao_Paulo", locale: "pt-BR" });
+
 test.describe("agendamento online", () => {
   test("pessoa nova pede um horário na página pública e a terapeuta confirma", async ({ page, browser }) => {
     test.setTimeout(120_000);

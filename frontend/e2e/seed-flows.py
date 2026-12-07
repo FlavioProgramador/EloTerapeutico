@@ -1,19 +1,17 @@
 """Dados fictícios para os E2E de agenda, financeiro e agendamento online.
 
-Rodar com ``python manage.py shell < ../frontend/e2e/seed-flows.py``.
+Rodar a partir de ``backend/`` com ``E2E_FLOWS_PASSWORD`` definida (no CI o
+workflow gera uma senha aleatória a cada execução):
+``python manage.py shell < ../frontend/e2e/seed-flows.py``.
 
-Cria uma clínica já configurada, uma terapeuta com senha aleatória, uma
-paciente fictícia e uma grade de agendamento online aberta todos os dias. A
-senha e o slug vão para ``$GITHUB_ENV`` no CI ou para ``.e2e-flows.env`` (fora
-do Git) quando roda local. Nada aqui é dado real.
+Cria uma clínica já configurada, uma terapeuta com essa senha, uma paciente
+fictícia e uma grade de agendamento online aberta todos os dias. Não grava
+nada em arquivo. Nada aqui é dado real.
 """
 
 import os
-import secrets
-import string
 from datetime import time, timedelta
 from decimal import Decimal
-from pathlib import Path
 
 from django.utils import timezone
 
@@ -30,14 +28,8 @@ from apps.users.models import User
 EMAIL = "fluxos-e2e@example.test"
 SLUG = "clinica-e2e-fluxos"
 
-alphabet = string.ascii_letters + string.digits
-password = (
-    secrets.choice(string.ascii_uppercase)
-    + secrets.choice(string.ascii_lowercase)
-    + secrets.choice(string.digits)
-    + "!"
-    + "".join(secrets.choice(alphabet) for _ in range(28))
-)
+EMAIL = os.environ.get("E2E_FLOWS_EMAIL", EMAIL)
+password = os.environ["E2E_FLOWS_PASSWORD"]
 now = timezone.now()
 
 user, _ = User.objects.get_or_create(
@@ -124,11 +116,5 @@ OnlineBookingWindow.objects.bulk_create(
     )
     for weekday in range(7)
 )
-
-lines = f"E2E_FLOWS_EMAIL={EMAIL}\nE2E_FLOWS_PASSWORD={password}\nE2E_FLOWS_SLUG={SLUG}\n"
-# Roda a partir de backend/ (manage.py shell não define __file__).
-target = os.environ.get("GITHUB_ENV") or str(Path("..") / "frontend" / "e2e" / ".e2e-flows.env")
-with open(target, "a" if os.environ.get("GITHUB_ENV") else "w", encoding="utf-8") as env_file:
-    env_file.write(lines)
 
 print("Dados fictícios dos fluxos prontos.")

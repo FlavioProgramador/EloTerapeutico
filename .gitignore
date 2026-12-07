@@ -67,5 +67,3 @@ backend/.venv/
 backend/core/
 backend/elo_terapeutico/
 
-# Credenciais geradas pela semente local dos E2E de fluxos
-frontend/e2e/.e2e-flows.env

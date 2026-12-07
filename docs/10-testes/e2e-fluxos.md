@@ -12,24 +12,22 @@ Cenários Playwright que passam pelas telas de verdade (frontend de produção +
 
 ## Dados
 
-`frontend/e2e/seed-flows.py` cria a clínica `clinica-e2e-fluxos` já configurada, uma terapeuta com senha aleatória, a paciente "Paciente Fictícia E2E", plano com financeiro e uma grade de agendamento online aberta das 8h às 20h todos os dias (antecedência de 2 horas). A semente pode rodar mais de uma vez.
+`frontend/e2e/seed-flows.py` cria a clínica `clinica-e2e-fluxos` já configurada, uma terapeuta, a paciente "Paciente Fictícia E2E", plano com financeiro e uma grade de agendamento online aberta das 8h às 20h todos os dias (antecedência de 2 horas). A semente pode rodar mais de uma vez.
 
-E-mail, senha e slug vão para `$GITHUB_ENV` no CI, ou para `frontend/e2e/.e2e-flows.env` (ignorado pelo Git) quando roda local.
+A senha da terapeuta vem de `E2E_FLOWS_PASSWORD`. No CI o workflow gera uma senha aleatória a cada execução, junto com as demais credenciais efêmeras; a semente não grava senha em arquivo.
+
+Os cenários fixam o fuso `America/Sao_Paulo` e o idioma `pt-BR`, como os de quem usa o sistema: o runner do CI roda em UTC, e a agenda mostra os horários no fuso da clínica.
 
 Os testes podem rodar de novo no mesmo banco: a agenda usa o primeiro horário livre e filtra pela situação; o financeiro usa descrição única; o agendamento online usa nome, e-mail e celular únicos (a clínica reconhece paciente pelo final do telefone).
 
 ## Rodar local
 
-Com um banco descartável, backend e frontend apontando para ele:
-
-```powershell
-cd backend; python manage.py migrate; python manage.py shell -c "exec(open('../frontend/e2e/seed-flows.py', encoding='utf-8').read())"
-```
+Com um banco descartável, backend e frontend apontando para ele, e a mesma senha nos dois passos:
 
 ```bash
-cd frontend/e2e
-set -a; . ./.e2e-flows.env; set +a
-E2E_BASE_URL=http://localhost:3000 npm run test:flows
+export E2E_FLOWS_PASSWORD="$(python -c 'import secrets; print("Aa1!" + secrets.token_urlsafe(24))')"
+(cd backend && python manage.py migrate && python manage.py shell < ../frontend/e2e/seed-flows.py)
+cd frontend/e2e && E2E_BASE_URL=http://localhost:3000 npm run test:flows
 ```
 
 ## Fora do escopo

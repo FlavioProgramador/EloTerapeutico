@@ -88,6 +88,8 @@ jobs:
       ASAAS_API_KEY: ""
       BILLING_WEBHOOK_PROCESS_INLINE: "True"
       E2E_USER_EMAIL: auth-e2e@example.test
+      E2E_FLOWS_EMAIL: fluxos-e2e@example.test
+      E2E_FLOWS_SLUG: clinica-e2e-fluxos
       BACKEND_API_URL: http://127.0.0.1:8000/api/v1/
       NEXT_PUBLIC_API_URL: http://127.0.0.1:8000/api/v1/
       TELEMEDICINE_ENABLED: "True"
@@ -145,6 +147,9 @@ jobs:
           }
           password_env_key = "_".join(("E2E", "USER", "PASSWORD"))
           values[password_env_key] = "".join(password_chars)
+          secrets.SystemRandom().shuffle(password_chars)
+          flows_password_key = "_".join(("E2E", "FLOWS", "PASSWORD"))
+          values[flows_password_key] = "".join(password_chars)
           with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as env_file:
               for key, value in values.items():
                   env_file.write(f"{key}={value}\n")
