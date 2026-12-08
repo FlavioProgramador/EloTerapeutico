@@ -15,6 +15,7 @@ import { cn } from "@/lib/utils";
 
 import { Closing } from "../components/closing";
 import { LandingNav } from "../components/nav";
+import { SiteMetrics } from "../components/site-metrics";
 import { landingSans, landingSerif } from "../fonts";
 import { fillRows } from "./grid";
 import type { Photo } from "./types";
@@ -37,6 +38,7 @@ export function PageShell({ children }: { children: ReactNode }) {
   }, []);
   return (
     <div className={`lp ${landingSans.variable} ${landingSerif.variable}`}>
+      <SiteMetrics />
       <LandingNav />
       <main id="topo">{children}</main>
       <Closing />
