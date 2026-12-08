@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 from datetime import timedelta
 
 from django.contrib.auth import get_user_model
@@ -37,6 +38,8 @@ from apps.scheduling.services.resources import (
 )
 
 User = get_user_model()
+
+logger = logging.getLogger(__name__)
 
 
 def _raise_conflict_error(conflicts: dict[str, bool]) -> None:
@@ -332,6 +335,7 @@ def update_appointment_status(
         from apps.scheduling.services.booking_public import notify_interests
 
         transaction.on_commit(lambda: notify_interests(appointment))
+        transaction.on_commit(lambda: _auto_offer_to_waitlist(appointment))
         release_package_session(appointment)
         apply_attendance_policy_transaction(appointment=appointment, event="cancelled")
         try:
@@ -341,6 +345,17 @@ def update_appointment_status(
     elif new_status == Appointment.Status.MISSED:
         apply_attendance_policy_transaction(appointment=appointment, event="missed")
     return appointment
+
+
+def _auto_offer_to_waitlist(appointment: Appointment) -> None:
+    """Depois do cancelamento gravado: oferece a vaga à lista de espera, se a clínica quiser."""
+
+    from apps.scheduling.services.waitlist import auto_offer_cancelled_slot
+
+    try:
+        auto_offer_cancelled_slot(appointment)
+    except Exception:  # a oferta nunca pode desfazer nem travar o cancelamento
+        logger.warning("waitlist_auto_offer_failed", exc_info=True)
 
 
 @transaction.atomic

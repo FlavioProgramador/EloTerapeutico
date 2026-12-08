@@ -100,6 +100,7 @@ export interface PaymentDetails {
 
 export interface OrganizationAttendanceSettings {
   allow_telemedicine: boolean;
+  auto_offer_waitlist: boolean;
   telemedicine_available: boolean;
   telemedicine_unavailable_reason: string;
 }

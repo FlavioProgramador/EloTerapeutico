@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { CalendarClock, Laptop, MapPin, Shuffle, Video } from "lucide-react";
+import { CalendarClock, Laptop, ListChecks, MapPin, Shuffle, Video } from "lucide-react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 
@@ -46,6 +46,7 @@ export function AttendanceSection() {
       <SessionDefaultsCard canFinance={canFinance} />
       <PoliciesCard canFinance={canFinance} />
       {canOrgSettings ? <TelemedicineCard /> : null}
+      {canOrgSettings ? <WaitlistAutoOfferCard /> : null}
       <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-dashed border-border px-5 py-4 text-sm text-muted-foreground">
         <CalendarClock className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
         <span className="min-w-0 flex-1">Duração e intervalo das sessões, expediente e horários livres ficam na Agenda.</span>
@@ -372,6 +373,58 @@ function TelemedicineCard() {
           </Link>
         </p>
       ) : null}
+    </SettingsCard>
+  );
+}
+
+/* ── Lista de espera (organização) ───────────────────────────────────────── */
+
+function WaitlistAutoOfferCard() {
+  const { activeOrganization } = useOrganization();
+  const organizationId = activeOrganization?.id;
+  const query = useOrganizationAttendance(organizationId, true);
+  const client = useQueryClient();
+  const mutation = useMutation({
+    mutationFn: (enabled: boolean) =>
+      settingsService.updateOrganizationSettings(organizationId as string, { auto_offer_waitlist: enabled }),
+    onSuccess: (data) => {
+      client.setQueryData(settingsKeys.organization(organizationId), data);
+      toast.success(
+        data.auto_offer_waitlist ? "Oferta automática ligada." : "Oferta automática desligada.",
+      );
+    },
+    onError: (error) => toast.error(getPublicErrorMessage(error, "Não foi possível alterar a lista de espera.")),
+  });
+
+  if (!organizationId) return null;
+  if (query.isLoading) return <SectionSkeleton />;
+  if (query.isError || !query.data) {
+    return <SectionError message="Não foi possível carregar a lista de espera." onRetry={() => void query.refetch()} />;
+  }
+  const data = query.data;
+  return (
+    <SettingsCard
+      title="Lista de espera"
+      description="Quando uma sessão é cancelada, o horário pode ir direto para quem está esperando vaga."
+    >
+      <SwitchRow
+        checked={data.auto_offer_waitlist}
+        onChange={(checked) => {
+          if (mutation.isPending) return;
+          mutation.mutate(checked);
+        }}
+        title="Oferecer a vaga automaticamente"
+        description="Todos que combinam com o dia, o período, o profissional e a modalidade recebem o link por e-mail; quem confirmar primeiro fica com a sessão. Cancelamentos com menos de 2 horas de antecedência não são oferecidos."
+      />
+      <p className="mt-3 flex items-center gap-2 text-sm text-muted-foreground">
+        <ListChecks className="size-4 shrink-0" aria-hidden="true" />
+        <span>
+          Quem não tem e-mail no cadastro continua com você: a equipe recebe um aviso para oferecer à mão.{" "}
+          <Link href="/dashboard/agenda/lista-de-espera" className="font-medium text-primary hover:underline">
+            Ver lista de espera
+          </Link>
+        </span>
+      </p>
     </SettingsCard>
   );
 }

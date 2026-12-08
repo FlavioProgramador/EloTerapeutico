@@ -126,6 +126,7 @@ def update_onboarding(
         "allow_telemedicine",
         "send_appointment_reminders",
         "reminder_hours_before",
+        "auto_offer_waitlist",
         "business_name_on_documents",
         "document_header",
         "document_footer",
