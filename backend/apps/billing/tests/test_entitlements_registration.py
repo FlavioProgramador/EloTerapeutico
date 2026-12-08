@@ -12,6 +12,7 @@ from apps.billing.models import Plan, PlanPrice, Subscription
 from apps.billing.services.entitlements import get_entitlement
 from apps.billing.services.features import can_use_feature, enforce_patient_limit
 from apps.billing.services.trials import start_trial
+from apps.organizations.models import Organization, OrganizationMembership
 from apps.patients.models import Patient
 
 
@@ -230,6 +231,54 @@ class SubscriptionRegistrationAndAccessTests(TestCase):
         decision = get_entitlement(user)
 
         self.assertTrue(decision.allowed)
+        self.assertTrue(decision.onboarding_required)
+        self.assertEqual(decision.redirect_to, "/onboarding")
+
+    def _user_with_clinic(self, email, onboarding_status):
+        user = get_user_model().objects.create_user(email=email, full_name="Dona da Clínica", password=self.password)
+        now = timezone.now()
+        Subscription.objects.create(
+            user=user,
+            plan=self.plan,
+            status=Subscription.Status.ACTIVE,
+            started_at=now,
+            access_starts_at=now,
+            access_ends_at=now + timedelta(days=30),
+        )
+        organization = Organization.objects.create(
+            name="Clínica Configurada",
+            slug=email.split("@")[0].replace(".", "-"),
+            organization_type=Organization.Type.CLINIC,
+            status=Organization.Status.ACTIVE,
+            created_by=user,
+            onboarding_status=onboarding_status,
+        )
+        OrganizationMembership.objects.create(
+            organization=organization,
+            user=user,
+            role=OrganizationMembership.Role.OWNER,
+            status=OrganizationMembership.Status.ACTIVE,
+            is_default=True,
+        )
+        return user
+
+    def test_clinic_setup_completed_goes_straight_to_dashboard(self):
+        # A configuração atual conclui na clínica e não no usuário: o login não
+        # pode mandar para /onboarding só para a tela devolver ao painel.
+        user = self._user_with_clinic("clinica.pronta@example.com", Organization.OnboardingStatus.COMPLETED)
+        self.assertIsNone(user.onboarding_completed_at)
+
+        decision = get_entitlement(user)
+
+        self.assertTrue(decision.allowed)
+        self.assertFalse(decision.onboarding_required)
+        self.assertEqual(decision.redirect_to, "/dashboard")
+
+    def test_clinic_setup_still_pending_keeps_onboarding(self):
+        user = self._user_with_clinic("clinica.pendente@example.com", Organization.OnboardingStatus.IN_PROGRESS)
+
+        decision = get_entitlement(user)
+
         self.assertTrue(decision.onboarding_required)
         self.assertEqual(decision.redirect_to, "/onboarding")
 
