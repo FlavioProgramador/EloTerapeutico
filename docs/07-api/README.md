@@ -33,6 +33,7 @@ A API principal usa o prefixo `/api/v1/` e é documentada por `drf-spectacular`.
 | Ações públicas de comunicações | `/api/v1/public/communications/` |
 | Webhook de pagamento online (Mercado Pago) | `/api/v1/public/payments/` |
 | Agendamento online (página pública) | `/api/v1/public/booking/` |
+| Medição das páginas públicas | `/api/v1/public/metrics/` |
 | Feed de calendário (link secreto iCal) | `/api/v1/public/calendar/` |
 | Lia (assistente de IA) | `/api/v1/assistant/` |
 | Suporte | `/api/v1/support/` |

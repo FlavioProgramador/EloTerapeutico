@@ -44,6 +44,16 @@ export type FormChoice = { form: number } | { template: number };
 
 const key = (patientId: number) => ["patient-forms", patientId] as const;
 
+/** Cria (ou reaproveita) o envio do formulário e devolve o link. */
+export async function sendPatientForm(patientId: number, choice: FormChoice) {
+  return (await api.post<IssuedFormLink>(`forms/patients/${patientId}/`, choice)).data;
+}
+
+/** Manda por e-mail, para o endereço do cadastro, um envio já criado. */
+export async function emailPatientForm(patientId: number, submissionId: number) {
+  return (await api.post<{ status: string }>(`forms/patients/${patientId}/${submissionId}/email/`)).data;
+}
+
 export function usePatientForms(patientId: number, enabled = true) {
   return useQuery({
     queryKey: key(patientId),
@@ -71,8 +81,7 @@ export function usePatientFormActions(patientId: number) {
   const client = useQueryClient();
   const refresh = () => client.invalidateQueries({ queryKey: key(patientId), exact: true });
   const send = useMutation({
-    mutationFn: async (choice: FormChoice) =>
-      (await api.post<IssuedFormLink>(`forms/patients/${patientId}/`, choice)).data,
+    mutationFn: (choice: FormChoice) => sendPatientForm(patientId, choice),
     onSuccess: () => {
       // Um modelo usado vira formulário da clínica.
       void client.invalidateQueries({ queryKey: ["forms"] });
@@ -84,8 +93,7 @@ export function usePatientFormActions(patientId: number) {
       (await api.post<IssuedFormLink>(`forms/patients/${patientId}/${submissionId}/link/`)).data,
   });
   const email = useMutation({
-    mutationFn: async (submissionId: number) =>
-      (await api.post<{ status: string }>(`forms/patients/${patientId}/${submissionId}/email/`)).data,
+    mutationFn: (submissionId: number) => emailPatientForm(patientId, submissionId),
   });
   const cancel = useMutation({
     mutationFn: async (submissionId: number) =>

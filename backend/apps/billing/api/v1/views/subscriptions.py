@@ -10,6 +10,7 @@ from apps.billing.api.v1.serializers import (
     SubscriptionSerializer,
 )
 from apps.billing.models import Subscription
+from apps.billing.services.entitlements import is_onboarding_required
 from apps.billing.services.gateways.base import GatewayError
 from apps.billing.services.subscriptions import (
     cancel_subscription,
@@ -80,9 +81,7 @@ class StartTrialView(APIView):
         return Response(
             {
                 "subscription": SubscriptionSerializer(subscription).data,
-                "next": "/dashboard"
-                if getattr(request.user, "onboarding_completed", False)
-                else "/onboarding",
+                "next": "/onboarding" if is_onboarding_required(request.user) else "/dashboard",
             },
             status=status.HTTP_201_CREATED,
         )

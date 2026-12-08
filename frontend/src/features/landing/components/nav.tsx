@@ -15,7 +15,7 @@ const LINKS = [
   ["Recursos", "/recursos"],
   ["Pacientes", "/para-pacientes"],
   ["Segurança", "/seguranca"],
-  ["Planos", "/#planos"],
+  ["Preços", "/precos"],
 ] as const;
 
 /**

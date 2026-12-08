@@ -9,6 +9,9 @@ import {
   CalendarX,
   Check,
   CircleDollarSign,
+  ClipboardList,
+  Copy,
+  FileText,
   Loader2,
   MessageCircle,
   X,
@@ -18,6 +21,8 @@ import { toast } from "sonner";
 import { agendaService } from "@/features/agenda/services/agenda.service";
 import type { CreateAppointmentPayload } from "@/features/agenda/types";
 import { communicationsService } from "@/features/communications/communications.service";
+import { documentsService } from "@/features/documents/services/documents.service";
+import { emailPatientForm, sendPatientForm, type FormChoice } from "@/features/forms/patient-forms";
 import type { CreateCommunicationPayload } from "@/features/communications/types";
 import { financeiroService } from "@/features/financeiro/services/financeiro.service";
 import { getPublicErrorMessage } from "@/lib/errors/public-error";
@@ -33,6 +38,8 @@ const ICONS: Record<AssistantActionKind, React.ComponentType<{ className?: strin
   cancelar: CalendarX,
   cobrar: CircleDollarSign,
   mensagem: MessageCircle,
+  documento: FileText,
+  formulario: ClipboardList,
 };
 
 const CONFIRM_LABEL: Record<AssistantActionKind, string> = {
@@ -41,6 +48,8 @@ const CONFIRM_LABEL: Record<AssistantActionKind, string> = {
   cancelar: "Desmarcar sessão",
   cobrar: "Criar cobrança",
   mensagem: "Enviar mensagem",
+  documento: "Criar rascunho",
+  formulario: "Enviar formulário",
 };
 
 const DONE_LINK: Record<AssistantActionKind, { href: string; label: string }> = {
@@ -49,7 +58,20 @@ const DONE_LINK: Record<AssistantActionKind, { href: string; label: string }> = 
   cancelar: { href: "/dashboard/agenda", label: "Ver na agenda" },
   cobrar: { href: "/dashboard/financeiro", label: "Ver no financeiro" },
   mensagem: { href: "/dashboard/comunicacoes", label: "Ver em comunicações" },
+  documento: { href: "/dashboard/documentos?tab=generated", label: "Revisar o rascunho em documentos" },
+  formulario: { href: "/dashboard/patients", label: "Ver no cadastro do paciente" },
 };
+
+function doneLink(action: AssistantAction) {
+  const patientId = Number(action.payload.patient_id);
+  if (action.kind === "documento" && patientId) {
+    return { ...DONE_LINK.documento, href: `/dashboard/documentos?tab=generated&patient=${patientId}` };
+  }
+  if (action.kind === "formulario" && patientId) {
+    return { ...DONE_LINK.formulario, href: `/dashboard/patients/${patientId}` };
+  }
+  return DONE_LINK[action.kind];
+}
 
 /** Executa a proposta pela mesma rota que a tela usaria. As permissões,
  * validações e o registro de auditoria são os da rota, não os da Lia. */
@@ -78,6 +100,38 @@ async function execute(action: AssistantAction, edits: { body?: string; subject?
       }
       return { id: created?.public_id };
     }
+    case "documento": {
+      // Só o rascunho: o texto é revisado em Documentos antes de virar PDF.
+      const draft = await documentsService.createGenerated(
+        payload as unknown as { template_public_id: string; patient_id: number; title?: string },
+      );
+      return { id: draft.public_id };
+    }
+    case "formulario": {
+      const patientId = Number(payload.patient_id);
+      const issued = await sendPatientForm(patientId, payload.choice as FormChoice);
+      if (payload.by_email) {
+        await emailPatientForm(patientId, issued.id);
+        return { id: issued.id };
+      }
+      // O link carrega o acesso do paciente: fica só nesta tela, fora do histórico.
+      return { id: issued.id, link: new URL(issued.path, window.location.origin).toString() };
+    }
+  }
+}
+
+const SUCCESS: Partial<Record<AssistantActionKind, string>> = {
+  mensagem: "Mensagem registrada.",
+  documento: "Rascunho criado. Revise antes de gerar o PDF.",
+  formulario: "Formulário enviado por e-mail.",
+};
+
+async function copyLink(link: string) {
+  try {
+    await navigator.clipboard.writeText(link);
+    toast.success("Link do formulário copiado. Envie para o paciente.");
+  } catch {
+    toast.success("Formulário pronto. Copie o link no cartão.");
   }
 }
 
@@ -97,6 +151,7 @@ export function LiaActionCard({
   const [error, setError] = useState<string | null>(null);
   const [body, setBody] = useState(String(action.payload.body ?? ""));
   const [subject, setSubject] = useState(String(action.payload.subject ?? ""));
+  const [link, setLink] = useState<string | null>(null);
   const Icon = ICONS[action.kind] ?? Check;
   const isMessage = action.kind === "mensagem";
   const isEmail = isMessage && action.payload.channel === "email";
@@ -119,13 +174,26 @@ export function LiaActionCard({
     setError(null);
     try {
       const created = (await execute(action, isMessage ? { body, ...(isEmail ? { subject } : {}) } : {})) as
-        | { id?: number | string }
+        | { id?: number | string; link?: string }
         | undefined;
       await record("done", created?.id !== undefined ? { id: created.id } : undefined);
-      for (const key of [["agenda"], ["appointments"], ["financeiro"], ["transactions"], ["communications"]]) {
+      for (const key of [
+        ["agenda"],
+        ["appointments"],
+        ["financeiro"],
+        ["transactions"],
+        ["communications"],
+        ["documents"],
+        ["patient-forms"],
+      ]) {
         void queryClient.invalidateQueries({ queryKey: key });
       }
-      toast.success(action.kind === "mensagem" ? "Mensagem registrada." : "Feito.");
+      if (created?.link) {
+        setLink(created.link);
+        await copyLink(created.link);
+      } else {
+        toast.success(SUCCESS[action.kind] ?? "Feito.");
+      }
     } catch (err) {
       setError(getPublicErrorMessage(err, "Não foi possível concluir. Confira os dados e tente de novo."));
     } finally {
@@ -232,9 +300,28 @@ export function LiaActionCard({
           </button>
         </div>
       ) : action.status === "done" ? (
-        <div className="mt-3 border-t border-foreground/[0.07] pt-3">
-          <Link href={DONE_LINK[action.kind].href} className="text-[13px] font-medium text-primary hover:underline">
-            {DONE_LINK[action.kind].label}
+        <div className="mt-3 grid gap-2 border-t border-foreground/[0.07] pt-3">
+          {link ? (
+            <div className="flex items-center gap-2">
+              <input
+                readOnly
+                aria-label="Link do formulário"
+                value={link}
+                onFocus={(event) => event.target.select()}
+                className={cn(fieldControlClass, "h-9 min-w-0 flex-1 text-xs")}
+              />
+              <button
+                type="button"
+                onClick={() => void copyLink(link)}
+                className="inline-flex h-9 items-center gap-1.5 rounded-full border border-border px-3 text-[13px] transition hover:bg-secondary"
+              >
+                <Copy className="h-3.5 w-3.5" />
+                Copiar
+              </button>
+            </div>
+          ) : null}
+          <Link href={doneLink(action).href} className="text-[13px] font-medium text-primary hover:underline">
+            {doneLink(action).label}
           </Link>
         </div>
       ) : null}

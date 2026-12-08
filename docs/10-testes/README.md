@@ -4,6 +4,7 @@
 - [Backend](backend.md)
 - [Frontend](frontend.md)
 - [Comandos](comandos.md)
+- [E2E de agenda, financeiro e agendamento online](e2e-fluxos.md)
 
 ## Princípio
 

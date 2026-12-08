@@ -30,6 +30,15 @@ export default function PrivacyPage() {
           isolamento por usuário. O término da assinatura bloqueia ferramentas,
           mas não apaga automaticamente os dados.
         </p>
+        <h2 className="mt-8 text-xl font-bold">Medição das páginas públicas</h2>
+        <p className="mt-3 text-sm leading-7 text-gray-600">
+          Nas páginas de divulgação, o Elo conta visitas e cliques nos botões de
+          cadastro com uma medição própria, sem cookies e sem serviços de
+          terceiros. Guardamos só totais por dia, página, origem (o domínio do
+          site anterior ou a campanha) e tipo de aparelho. Não guardamos IP,
+          navegador nem nada que identifique quem visitou. Se o navegador pedir
+          para não ser acompanhado, nada é enviado.
+        </p>
         <p className="mt-8 rounded-2xl bg-[#ECFDF5] p-4 text-xs leading-6 text-gray-600">
           Texto operacional inicial. A versão definitiva deve indicar
           controlador, encarregado, bases legais, prazos de retenção e canais

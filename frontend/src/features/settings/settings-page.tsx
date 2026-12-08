@@ -28,6 +28,7 @@ import {
   UserRound,
   Users,
   type LucideIcon,
+  Sparkles,
 } from "lucide-react";
 
 import { useOrganization } from "@/contexts/organization";
@@ -51,6 +52,7 @@ import {
 } from "./sections/catalog-sections";
 import { DocumentsSection } from "./sections/documents-section";
 import { InvoiceSection } from "./sections/invoice-section";
+import { LiaSection } from "./sections/lia-section";
 import { HolidaysSection } from "./sections/holidays-section";
 import { AppearanceSection, PrivacySection, ShortcutsSection } from "./sections/other-sections";
 import { PayoutSection } from "./sections/payout-section";
@@ -80,6 +82,7 @@ export type SettingsSectionId =
   | "agendamento"
   | "atendimento"
   | "equipe"
+  | "lia"
   | "seguranca"
   | "privacidade"
   | "aparencia"
@@ -117,6 +120,7 @@ const GROUPS: Array<{ title: string; sections: SectionDef[] }> = [
       { id: "atendimento", needs: "settings.attendance_view", label: "Atendimento e cobrança", description: "Valor padrão, modalidade e políticas de falta e cancelamento.", icon: HandCoins, render: () => <AttendanceSection /> },
       { id: "documentos", needs: "settings.documents_view", label: "Documentos", description: "Logo, cores, cabeçalho e rodapé dos PDFs.", icon: FileText, keywords: "identidade visual logo papel timbrado cabeçalho rodapé cor fonte recibo", render: () => <DocumentsSection /> },
       { id: "equipe", needs: "organization.manage_members", label: "Equipe", description: "Convites, papéis e acesso de cada pessoa.", icon: Users, render: () => <TeamSection /> },
+      { id: "lia", ownerOnly: true, label: "Lia e IA", description: "Rascunho de evolução com IA, desligado por padrão.", icon: Sparkles, keywords: "inteligência artificial assistente evolução rascunho prontuário", render: () => <LiaSection /> },
     ],
   },
   {

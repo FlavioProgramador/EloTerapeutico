@@ -12,6 +12,13 @@ Controlar a contratação do Elo Terapêutico, o direito de acesso do terapeuta,
 
 Define o produto, limites e recursos habilitados. Os campos legados de preço e ciclo permanecem temporariamente para migração.
 
+`GET /api/v1/billing/plans/` (público) devolve, por plano, `features` (inclui
+`telemedicine`), `max_patients`, `max_storage_mb` e `communications`:
+`{enabled, emails_per_month, custom_templates, automations, whatsapp}`, vindo de
+`CommunicationPlanEntitlement`. Nos limites, `null` é sem limite e `0` é não incluso.
+Plano sem linha de limites mostra os padrões do model, que Comunicações cria no
+primeiro uso; a listagem não grava nada.
+
 ### `PlanPrice`
 
 Define uma opção comercial do plano:
@@ -168,6 +175,13 @@ O frontend oferece:
 - “Parcela X de Y”;
 - atualização manual de uma fatura;
 - links de cobrança, boleto e comprovante.
+
+A página pública `/precos` (landing) compara os planos recurso por recurso com os
+mesmos dados de `billing/plans/`: o que cada plano acrescenta ao anterior, a tabela
+por grupo (Consultório, Gestão, Comunicação, Lia e espaço) e as respostas sobre
+teste, troca e cancelamento. Uma linha só aparece se algum plano a incluir; a chave
+Mensal/Anual só aparece quando todos os planos têm os dois preços. Lógica em
+`frontend/src/features/landing/pricing/pricing-data.ts`.
 
 ## Segurança
 

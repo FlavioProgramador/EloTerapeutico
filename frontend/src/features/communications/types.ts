@@ -52,6 +52,8 @@ export interface Communication {
   created_by_name: string;
   recipient: string;
   source_event: string;
+  /** Preenchido só quando o envio falhou: o motivo em frase legível. */
+  failure_reason?: string;
 }
 export interface CommunicationDetail extends Communication {
   appointment: number | null;

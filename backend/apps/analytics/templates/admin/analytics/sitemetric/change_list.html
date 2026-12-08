@@ -1,0 +1,33 @@
+{% extends "admin/change_list.html" %}
+
+{% block content %}
+{% with s=site_summary %}
+<section aria-label="Resumo dos últimos {{ s.days }} dias" style="margin-bottom: 24px;">
+  <p style="margin-bottom: 12px; opacity: .75;">
+    Últimos {{ s.days }} dias. Só contagens: sem cookie, IP ou identificação de quem visitou.
+    As taxas são razões entre contagens, não pessoas.
+  </p>
+  <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px;">
+    <div class="border rounded-default p-4"><div style="opacity:.7">Visitas às páginas</div><strong style="font-size:22px">{{ s.views }}</strong></div>
+    <div class="border rounded-default p-4"><div style="opacity:.7">Cliques em começar teste</div><strong style="font-size:22px">{{ s.cta_trial }}</strong>{% if s.trial_rate is not None %}<div style="opacity:.7">{{ s.trial_rate }}% das visitas</div>{% endif %}</div>
+    <div class="border rounded-default p-4"><div style="opacity:.7">Cliques em assinar sem teste</div><strong style="font-size:22px">{{ s.cta_checkout }}</strong></div>
+    <div class="border rounded-default p-4"><div style="opacity:.7">Contas criadas</div><strong style="font-size:22px">{{ s.signups }}</strong>{% if s.signup_rate is not None %}<div style="opacity:.7">{{ s.signup_rate }}% das visitas</div>{% endif %}</div>
+  </div>
+  <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; margin-top: 12px;">
+    <div class="border rounded-default p-4">
+      <div style="font-weight:600; margin-bottom:8px">Páginas mais vistas</div>
+      {% for item in s.pages %}<div style="display:flex; justify-content:space-between"><span>{{ item.path }}</span><span>{{ item.total }}</span></div>{% empty %}<div style="opacity:.7">Sem visitas no período.</div>{% endfor %}
+    </div>
+    <div class="border rounded-default p-4">
+      <div style="font-weight:600; margin-bottom:8px">Origens</div>
+      {% for item in s.sources %}<div style="display:flex; justify-content:space-between"><span>{{ item.source }}</span><span>{{ item.total }}</span></div>{% empty %}<div style="opacity:.7">Sem visitas no período.</div>{% endfor %}
+    </div>
+    <div class="border rounded-default p-4">
+      <div style="font-weight:600; margin-bottom:8px">Aparelhos</div>
+      {% for item in s.devices %}<div style="display:flex; justify-content:space-between"><span>{{ item.device }}</span><span>{{ item.total }}</span></div>{% empty %}<div style="opacity:.7">Sem visitas no período.</div>{% endfor %}
+    </div>
+  </div>
+</section>
+{% endwith %}
+{{ block.super }}
+{% endblock %}

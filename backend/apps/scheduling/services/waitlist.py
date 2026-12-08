@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import logging
 import math
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
@@ -179,9 +179,7 @@ def offer_for_token(token) -> WaitlistOffer | None:
     if not offer_id:
         return None
     return (
-        WaitlistOffer.objects.select_related("entry__patient", "therapist", "organization")
-        .filter(pk=offer_id)
-        .first()
+        WaitlistOffer.objects.select_related("entry__patient", "therapist", "organization").filter(pk=offer_id).first()
     )
 
 
@@ -302,7 +300,11 @@ def _notify_team(*, offer: WaitlistOffer, accepted: bool) -> None:
                 title=title,
                 message=(
                     f"Horário de {local:%d/%m} às {local:%H:%M}"
-                    + (": a sessão já está na agenda, confirmada." if accepted else ". Ofereça a outra pessoa da lista.")
+                    + (
+                        ": a sessão já está na agenda, confirmada."
+                        if accepted
+                        else ". Ofereça a outra pessoa da lista."
+                    )
                 ),
                 event_type=event_type,
                 category="agenda",
@@ -311,6 +313,111 @@ def _notify_team(*, offer: WaitlistOffer, accepted: bool) -> None:
                 action_label="Abrir agenda" if accepted else "Ver lista de espera",
                 metadata={"source": "waitlist"},
                 deduplication_key=f"{event_type}:{offer.pk}:{recipient.pk}",
+            )
+        except Exception:
+            logger.warning("waitlist_notification_failed", exc_info=True)
+
+
+AUTO_OFFER_MIN_LEAD = timedelta(hours=2)
+AUTO_OFFER_MAX_PEOPLE = 10
+
+
+def auto_offer_cancelled_slot(appointment: Appointment) -> int:
+    """Sessão cancelada: oferece o horário a todos da lista que combinam, de uma vez.
+
+    Só vale com a opção ligada na clínica e com pelo menos duas horas de
+    antecedência. Recebe quem tem e-mail e ainda não tem outra oferta aberta;
+    quem combina mas não tem e-mail fica para a equipe oferecer à mão.
+    Quem aceitar primeiro leva (``accept_offer``).
+    """
+
+    from apps.organizations.models import OrganizationSettings
+
+    organization = appointment.organization
+    enabled = OrganizationSettings.objects.filter(organization=organization, auto_offer_waitlist=True).exists()
+    if not enabled or appointment.start_time <= timezone.now() + AUTO_OFFER_MIN_LEAD:
+        return 0
+    therapist = appointment.therapist
+    with_open_offer = WaitlistOffer.objects.filter(
+        organization=organization, status=WaitlistOffer.Status.PENDING, start_time__gt=timezone.now()
+    ).values("entry_id")
+    waiting = (
+        WaitlistEntry.objects.filter(organization=organization, status=WaitlistEntry.Status.WAITING)
+        .exclude(patient_id=appointment.patient_id)
+        .exclude(pk__in=with_open_offer)
+        .select_related("patient")
+        .order_by("created_at", "pk")
+    )
+    offered = 0
+    without_email = 0
+    for entry in waiting:
+        if not entry_fits(
+            entry, start=appointment.start_time, therapist_id=therapist.pk, modality=appointment.modality
+        ):
+            continue
+        if not (entry.patient.email or "").strip():
+            without_email += 1
+            continue
+        if offered >= AUTO_OFFER_MAX_PEOPLE:
+            continue
+        try:
+            offer_slot(
+                actor=None,
+                organization=organization,
+                entry=entry,
+                start=appointment.start_time,
+                end=appointment.end_time,
+                therapist=therapist,
+                modality=appointment.modality,
+                session_value=appointment.session_value or 0,
+            )
+        except ValidationError:
+            # Paciente ocupado no horário, profissional já com outra sessão etc.
+            continue
+        offered += 1
+    if offered or without_email:
+        _notify_team_auto_offer(appointment=appointment, offered=offered, without_email=without_email)
+    return offered
+
+
+def _notify_team_auto_offer(*, appointment: Appointment, offered: int, without_email: int) -> None:
+    """Conta para a equipe o que saiu sozinho, sem nome de paciente."""
+
+    from apps.communications.services.notifications import create_notification
+
+    local = timezone.localtime(appointment.start_time)
+    parts = []
+    if offered:
+        parts.append(f"oferecido a {offered} {'pessoa' if offered == 1 else 'pessoas'} da lista de espera por e-mail")
+    if without_email:
+        parts.append(
+            f"{without_email} {'pessoa combina' if without_email == 1 else 'pessoas combinam'} mas está sem e-mail"
+            " e precisa de oferta à mão"
+        )
+    message = f"Horário cancelado de {local:%d/%m} às {local:%H:%M}: " + "; ".join(parts) + "."
+    recipients = {appointment.therapist_id: appointment.therapist}
+    desk = OrganizationMembership.objects.select_related("user").filter(
+        front_desk_q(),
+        organization=appointment.organization,
+        status=OrganizationMembership.Status.ACTIVE,
+    )
+    for membership in desk:
+        recipients.setdefault(membership.user_id, membership.user)
+    for recipient in recipients.values():
+        try:
+            create_notification(
+                organization=appointment.organization,
+                owner=appointment.therapist,
+                recipient=recipient,
+                title="Vaga oferecida à lista de espera" if offered else "Vaga combina com a lista de espera",
+                message=message,
+                event_type="waitlist.auto_offered",
+                category="agenda",
+                priority="normal" if offered else "high",
+                internal_url="/dashboard/agenda/lista-de-espera",
+                action_label="Ver lista de espera",
+                metadata={"source": "waitlist"},
+                deduplication_key=f"waitlist.auto_offered:{appointment.pk}:{recipient.pk}",
             )
         except Exception:
             logger.warning("waitlist_notification_failed", exc_info=True)

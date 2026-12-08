@@ -241,6 +241,7 @@ LOCAL_APPS = [
     "apps.assistant.apps.AssistantConfig",
     "apps.support.apps.SupportConfig",
     "apps.audit.apps.AuditConfig",
+    "apps.analytics.apps.AnalyticsConfig",
 ]
 INSTALLED_APPS = DJANGO_APPS + THIRD_PARTY_APPS + LOCAL_APPS
 

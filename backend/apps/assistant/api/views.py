@@ -33,6 +33,7 @@ from apps.assistant.services.providers import (
 )
 from apps.assistant.services.usage import track
 from apps.assistant.services.usage_report import build_usage_report
+from apps.assistant.services.weekly import build_weekly_summary
 from apps.core.public_errors import public_message
 from apps.organizations.permissions import has_capability
 from apps.organizations.services.tenant_context import ensure_request_organization
@@ -294,6 +295,16 @@ class AssistantUsageView(APIView):
                 days=int(days) if str(days).isdigit() else 30,
             )
         )
+
+
+class AssistantWeeklyView(APIView):
+    """Resumo da última semana completa (sem IA)."""
+
+    permission_classes = [CanUseAssistant]
+
+    def get(self, request):
+        organization, membership = _tenant(request)
+        return Response(build_weekly_summary(user=request.user, organization=organization, membership=membership))
 
 
 class AssistantActionView(APIView):

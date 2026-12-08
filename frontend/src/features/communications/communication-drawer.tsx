@@ -94,6 +94,12 @@ export function CommunicationDrawer({
                 {detail.data.body}
               </p>
             </div>
+            {detail.data.status === "failed" && typeof detail.data.metadata?.failure_reason === "string" ? (
+              <div role="alert" className="rounded-xl border border-danger/30 bg-danger/10 p-4 text-xs">
+                <p className="font-bold text-danger">Por que não foi entregue</p>
+                <p className="mt-1 text-foreground">{detail.data.metadata.failure_reason}</p>
+              </div>
+            ) : null}
             <dl className="grid grid-cols-2 gap-4 rounded-xl border border-border p-4 text-xs">
               <div>
                 <dt className="text-muted-foreground">Paciente</dt>

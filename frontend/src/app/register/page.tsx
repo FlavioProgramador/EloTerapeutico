@@ -20,6 +20,7 @@ import {
 } from "@/features/auth/schemas/auth.schemas";
 import { authService } from "@/features/auth/services/auth.service";
 import { listPlans } from "@/features/billing/api";
+import { sendSiteEvent } from "@/features/landing/components/site-metrics";
 import type { Plan, PlanPrice } from "@/features/billing/types";
 import { safeInternalPath } from "@/lib/auth-flow";
 import { getPublicErrorMessage } from "@/lib/errors/public-error";
@@ -251,6 +252,7 @@ function RegisterForm() {
         payment_mode: selection.paymentMode,
         access_mode: selection.accessMode,
       });
+      sendSiteEvent("signup");
       toast.success("Conta criada", {
         description: selection.accessMode === "TRIAL" ? "Seu período de avaliação começou." : "Continue para concluir a assinatura.",
       });

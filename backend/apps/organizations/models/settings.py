@@ -23,9 +23,16 @@ class OrganizationSettings(models.Model):
     allow_telemedicine = models.BooleanField(default=False)
     send_appointment_reminders = models.BooleanField(default=True)
     reminder_hours_before = models.PositiveSmallIntegerField(default=24)
+    # Sessão cancelada vira oferta automática para quem está na lista de espera.
+    auto_offer_waitlist = models.BooleanField(default=False)
     business_name_on_documents = models.CharField(max_length=180, blank=True)
     document_header = models.TextField(blank=True)
     document_footer = models.TextField(blank=True)
+    # Rascunho de evolução com IA: as anotações da sessão saem para o provedor
+    # de IA. Desligado por padrão; só o dono da clínica liga.
+    ai_clinical_drafts_enabled = models.BooleanField(
+        default=False, db_default=False, verbose_name="Rascunho de evolução com IA"
+    )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 

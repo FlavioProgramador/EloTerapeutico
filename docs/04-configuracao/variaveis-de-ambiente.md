@@ -37,6 +37,11 @@ Esta referência compara `.env.example`, `backend/.env.example`, `frontend/.env.
 | `BFF_PROXY_SECRET` | Backend e frontend | Recomendada em prod | Prod | `configure-segredo-distinto` | Sim | Autentica o IP do cliente repassado pelo BFF; mesmo valor nos dois serviços |
 | `PDF_ALLOW_DUMMY_FALLBACK` | Backend | Não | Dev/teste | `True` | Não | PDF vazio quando o WeasyPrint não tem Pango; produção força `False` |
 | `HEALTH_CHECK_STORAGE` | Backend | Não | Prod | `False` | Não | Incluir storage no readiness |
+| `COMMUNICATIONS_HEALTH_MAX_DELAY_MINUTES` | Backend | Não | Prod | `15` | Não | Minutos que uma mensagem vencida pode esperar antes de `/health/queue/` responder 503 |
+| `SENTRY_DSN` | Backend | Não | Prod | vazio | Sim | Liga o envio de erros ao Sentry; vazio mantém desligado |
+| `SENTRY_ENVIRONMENT` | Backend | Não | Prod | `production` | Não | Nome do ambiente nos eventos do Sentry |
+| `SENTRY_RELEASE` | Backend | Não | Prod | vazio | Não | Versão/SHA para agrupar erros por deploy |
+| `SENTRY_TRACES_SAMPLE_RATE` | Backend | Não | Prod | `0.0` | Não | Fração de requisições com rastreamento de desempenho |
 | `PASSWORD_RESET_TIMEOUT` | Backend | Não | Todos | `900` | Não | Validade do reset em segundos |
 
 ## SQL Explorer administrativo

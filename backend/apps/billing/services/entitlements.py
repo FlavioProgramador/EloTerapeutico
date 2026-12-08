@@ -48,12 +48,25 @@ def _latest_subscription(user) -> Subscription | None:
     )
 
 
-def _onboarding_required(user) -> bool:
-    return bool(
-        user
-        and user.is_authenticated
-        and not getattr(user, "onboarding_completed", False)
-    )
+def is_onboarding_required(user) -> bool:
+    """Falta configurar o espaço de trabalho?
+
+    A configuração atual termina na clínica (``Organization.onboarding_status``);
+    o marcador no usuário vem do fluxo antigo e não é mais preenchido. Basta um
+    dos dois: assim o login decide pela mesma fonte que o painel.
+    """
+
+    if not (user and user.is_authenticated):
+        return False
+    if getattr(user, "onboarding_completed", False):
+        return False
+    from apps.organizations.models import Organization, OrganizationMembership
+
+    return not OrganizationMembership.objects.filter(
+        user=user,
+        status=OrganizationMembership.Status.ACTIVE,
+        organization__onboarding_status=Organization.OnboardingStatus.COMPLETED,
+    ).exists()
 
 
 def _expire_stale_trial(subscription: Subscription, now) -> Subscription:
@@ -167,7 +180,7 @@ def _own_entitlement(user, *, now) -> EntitlementDecision:
             redirect_to="/dashboard",
         )
 
-    onboarding_required = _onboarding_required(user)
+    onboarding_required = is_onboarding_required(user)
     subscription = _latest_subscription(user)
     if not subscription:
         return EntitlementDecision(

@@ -273,6 +273,24 @@ def comparecimento(ctx: ToolContext, args: dict) -> str:
     return text
 
 
+def resumo_semanal(ctx: ToolContext, args: dict) -> str:
+    from .weekly import build_weekly_summary, weekly_text
+
+    # O financeiro só entra se a pessoa deixou a Lia consultá-lo nesta conversa.
+    allowed = {item["key"] for item in available_sources(ctx.membership)} & ctx.sources
+    sections = {"sessions", "current", "patients", "forms"}
+    if "financeiro" in allowed:
+        sections.add("finances")
+    if "pacientes" not in allowed:
+        sections.discard("patients")
+    if "formularios" not in allowed:
+        sections.discard("forms")
+    data = build_weekly_summary(
+        user=ctx.user, organization=ctx.organization, membership=ctx.membership, sections=sections
+    )
+    return weekly_text(data)
+
+
 def resumo_financeiro(ctx: ToolContext, args: dict) -> str:
     from apps.finances.selectors import financial_summary
 
@@ -573,6 +591,82 @@ def propor_mensagem(ctx: ToolContext, args: dict) -> str:
     )
 
 
+def _pick_by_name(items: list[tuple[str, Any]], wanted: str, *, what: str) -> Any:
+    """Acha um item pelo nome (sem acento, parcial). Ambíguo ou vazio devolve a lista."""
+
+    if not items:
+        raise ToolError(f"Não há {what} disponível para você.")
+    names = ", ".join(f'"{name}"' for name, _ in items[:20])
+    needle = fold(wanted.strip())
+    if not needle:
+        raise ToolError(f"Diga qual {what}. Disponíveis: {names}.")
+    exact = [item for name, item in items if fold(name) == needle]
+    found = exact or [item for name, item in items if needle in fold(name)]
+    if len(found) == 1:
+        return found[0]
+    if not found:
+        raise ToolError(f"Nenhum {what} com esse nome. Disponíveis: {names}.")
+    raise ToolError(f"Mais de um {what} combina. Pergunte qual: {names}.")
+
+
+def propor_documento(ctx: ToolContext, args: dict) -> str:
+    from apps.documents.models import DocumentTemplate
+    from apps.documents.selectors import owned_templates
+
+    patient = _patient(ctx, args.get("paciente"))
+    templates = owned_templates(owner=ctx.user, organization=ctx.organization).filter(
+        status=DocumentTemplate.Status.ACTIVE, archived_at__isnull=True
+    )
+    template = _pick_by_name(
+        [(item.name, item) for item in templates.order_by("name")[:MAX_ROWS]],
+        str(args.get("modelo") or ""),
+        what="modelo de documento",
+    )
+    title = " ".join(str(args.get("titulo") or "").split())[:200]
+    payload: dict[str, Any] = {"template_public_id": str(template.public_id), "patient_id": patient.pk}
+    if title:
+        payload["title"] = title
+    return _propose(
+        ctx,
+        kind="documento",
+        title="Preparar documento",
+        summary=[
+            f"Paciente: {ctx.tokens.token(patient.pk)}",
+            f"Modelo: {template.name}",
+            "Cria um rascunho com os dados do cadastro. Você revisa o texto antes de gerar o PDF.",
+        ],
+        payload=payload,
+    )
+
+
+def propor_formulario(ctx: ToolContext, args: dict) -> str:
+    from apps.forms.services import patient_forms
+
+    patient = _patient(ctx, args.get("paciente"))
+    forms = patient_forms.sendable_forms(user=ctx.user, organization=ctx.organization).order_by("name")
+    templates = patient_forms.sendable_templates(user=ctx.user, organization=ctx.organization).order_by("name")
+    choice = _pick_by_name(
+        [(form.name, ("form", form.pk, form.name)) for form in forms[:MAX_ROWS]]
+        + [(template.name, ("template", template.pk, template.name)) for template in templates[:MAX_ROWS]],
+        str(args.get("formulario") or ""),
+        what="formulário",
+    )
+    by_email = not str(args.get("canal") or "email").lower().startswith("l")
+    if by_email and not (patient.email or "").strip():
+        raise ToolError("Esse paciente não tem e-mail no cadastro. Proponha pelo canal link, para o terapeuta enviar.")
+    kind, pk, name = choice
+    return _propose(
+        ctx,
+        kind="formulario",
+        title="Enviar formulário",
+        summary=[
+            f"Para: {ctx.tokens.token(patient.pk)}",
+            f"Formulário: {name}",
+            "Canal: e-mail para o endereço do cadastro" if by_email else "Canal: link para você copiar e enviar",
+        ],
+        payload={"patient_id": patient.pk, "choice": {kind: pk}, "by_email": by_email},
+    )
+
 # --- registro --------------------------------------------------------------
 
 _PATIENT = {"type": "string", "description": "Marcador do paciente, por exemplo P3."}
@@ -617,6 +711,16 @@ TOOLS: tuple[Tool, ...] = (
         "agenda",
         "scheduling.view",
         "Calculando o comparecimento",
+    ),
+    Tool(
+        "resumo_semanal",
+        "Números da última semana completa (segunda a domingo) comparados com a anterior: sessões realizadas, faltas, "
+        "comparecimento, recebido, pacientes novos e formulários respondidos, mais o que ainda vem na semana atual.",
+        {"type": "object", "properties": {}},
+        resumo_semanal,
+        "agenda",
+        "scheduling.view",
+        "Montando o resumo da semana",
     ),
     Tool(
         "resumo_financeiro",
@@ -758,6 +862,50 @@ TOOLS: tuple[Tool, ...] = (
         "comunicacoes",
         "communications.manage",
         "Escrevendo a mensagem",
+        is_action=True,
+    ),
+    Tool(
+        "propor_documento",
+        "Propõe preparar um documento (declaração, atestado, recibo, contrato...) a partir de um modelo da clínica. "
+        "Cria só um rascunho com os dados do cadastro; o terapeuta revisa e gera o PDF. Não escreva conteúdo clínico.",
+        {
+            "type": "object",
+            "properties": {
+                "paciente": _PATIENT,
+                "modelo": {
+                    "type": "string",
+                    "description": "Nome do modelo, como o terapeuta falou. Vazio devolve a lista de modelos.",
+                },
+                "titulo": {"type": "string"},
+            },
+            "required": ["paciente", "modelo"],
+        },
+        propor_documento,
+        "documentos",
+        "documents.manage",
+        "Preparando o documento",
+        is_action=True,
+    ),
+    Tool(
+        "propor_formulario",
+        "Propõe enviar um formulário da clínica (anamnese, escala, cadastro...) para o paciente responder. "
+        "Não envia: o terapeuta confirma.",
+        {
+            "type": "object",
+            "properties": {
+                "paciente": _PATIENT,
+                "formulario": {
+                    "type": "string",
+                    "description": "Nome do formulário. Vazio devolve a lista de formulários.",
+                },
+                "canal": {"type": "string", "enum": ["email", "link"]},
+            },
+            "required": ["paciente", "formulario"],
+        },
+        propor_formulario,
+        "formularios",
+        "forms.manage",
+        "Preparando o formulário",
         is_action=True,
     ),
 )

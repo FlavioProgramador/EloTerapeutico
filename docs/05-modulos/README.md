@@ -34,6 +34,7 @@ Cada página reúne finalidade, situação, entidades, regras, API, interface, p
 | Configurações | [configuracoes](configuracoes.md) | 🟡 |
 | Suporte | [suporte](suporte.md) | 🟡 |
 | Notificações | [notificacoes](notificacoes.md) | ✅ dentro de Comunicações |
+| Medição do site | [medicao-do-site](medicao-do-site.md) | ✅ sem cookies nem terceiros |
 
 ## Superfícies de produto
 

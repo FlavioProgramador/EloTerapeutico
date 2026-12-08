@@ -90,6 +90,7 @@ const featureLabels: Record<keyof Plan["features"], string> = {
   forms: "Formulários",
   reports: "Relatórios",
   ai: "IA",
+  telemedicine: "Teleatendimento",
 };
 
 function currency(value: string | number, currencyCode = "BRL") {

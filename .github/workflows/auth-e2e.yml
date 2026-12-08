@@ -8,10 +8,22 @@ on:
       - "backend/apps/scheduling/**"
       - "backend/apps/organizations/**"
       - "backend/apps/billing/**"
+      - "backend/apps/patients/**"
+      - "backend/apps/records/**"
+      - "backend/apps/finances/**"
       - "frontend/src/app/api/auth/**"
       - "frontend/src/app/api/backend/**"
       - "frontend/src/app/consulta-online/**"
       - "frontend/src/features/telemedicine/**"
+      - "backend/apps/finances/**"
+      - "backend/apps/patients/**"
+      - "frontend/src/app/agendar/**"
+      - "frontend/src/app/dashboard/agenda/**"
+      - "frontend/src/app/dashboard/financeiro/**"
+      - "frontend/src/features/agenda/**"
+      - "frontend/src/features/financeiro/**"
+      - "frontend/src/features/patients/components/patient-combobox.tsx"
+      - "frontend/src/components/ui/**"
       - "frontend/src/lib/auth-constants.ts"
       - "frontend/src/lib/auth-session.ts"
       - "frontend/src/lib/server/auth-bff*.ts"
@@ -24,10 +36,22 @@ on:
       - "backend/apps/scheduling/**"
       - "backend/apps/organizations/**"
       - "backend/apps/billing/**"
+      - "backend/apps/patients/**"
+      - "backend/apps/records/**"
+      - "backend/apps/finances/**"
       - "frontend/src/app/api/auth/**"
       - "frontend/src/app/api/backend/**"
       - "frontend/src/app/consulta-online/**"
       - "frontend/src/features/telemedicine/**"
+      - "backend/apps/finances/**"
+      - "backend/apps/patients/**"
+      - "frontend/src/app/agendar/**"
+      - "frontend/src/app/dashboard/agenda/**"
+      - "frontend/src/app/dashboard/financeiro/**"
+      - "frontend/src/features/agenda/**"
+      - "frontend/src/features/financeiro/**"
+      - "frontend/src/features/patients/components/patient-combobox.tsx"
+      - "frontend/src/components/ui/**"
       - "frontend/src/lib/auth-constants.ts"
       - "frontend/src/lib/auth-session.ts"
       - "frontend/src/lib/server/auth-bff*.ts"
@@ -46,7 +70,7 @@ jobs:
   auth-e2e:
     name: Cookies, CSRF, refresh, logout and telemedicine
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 45
     services:
       postgres:
         image: postgres:15-alpine
@@ -70,6 +94,8 @@ jobs:
       ASAAS_API_KEY: ""
       BILLING_WEBHOOK_PROCESS_INLINE: "True"
       E2E_USER_EMAIL: auth-e2e@example.test
+      E2E_FLOWS_EMAIL: fluxos-e2e@example.test
+      E2E_FLOWS_SLUG: clinica-e2e-fluxos
       BACKEND_API_URL: http://127.0.0.1:8000/api/v1/
       NEXT_PUBLIC_API_URL: http://127.0.0.1:8000/api/v1/
       TELEMEDICINE_ENABLED: "True"
@@ -127,6 +153,9 @@ jobs:
           }
           password_env_key = "_".join(("E2E", "USER", "PASSWORD"))
           values[password_env_key] = "".join(password_chars)
+          secrets.SystemRandom().shuffle(password_chars)
+          flows_password_key = "_".join(("E2E", "FLOWS", "PASSWORD"))
+          values[flows_password_key] = "".join(password_chars)
           with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as env_file:
               for key, value in values.items():
                   env_file.write(f"{key}={value}\n")
@@ -179,6 +208,18 @@ jobs:
       - name: Create deterministic telemedicine invitation
         working-directory: backend
         run: python manage.py shell < ../frontend/e2e/seed-telemedicine.py
+
+      - name: Create fictional clinic for agenda, finance and online booking flows
+        working-directory: backend
+        run: python manage.py shell < ../frontend/e2e/seed-flows.py
+
+      - name: Create two clinics for the isolation scenarios
+        working-directory: backend
+        run: python manage.py shell < ../frontend/e2e/seed-multi-tenant.py
+
+      - name: Audit tenant integrity on the seeded data
+        working-directory: backend
+        run: python manage.py audit_tenant_integrity --fail-on-error
 
       - name: Start Django backend
         working-directory: backend
@@ -289,6 +330,18 @@ jobs:
         env:
           E2E_BASE_URL: http://localhost:3000
         run: npm run test:telemedicine
+
+      - name: Run agenda, finance and online booking E2E scenarios
+        working-directory: frontend/e2e
+        env:
+          E2E_BASE_URL: http://localhost:3000
+        run: npm run test:flows
+
+      - name: Run multi-tenant isolation E2E scenarios
+        working-directory: frontend/e2e
+        env:
+          E2E_BASE_URL: http://localhost:3000
+        run: npm run test:multitenant
 
       - name: Start isolated frontend with unavailable gateway
         working-directory: frontend
