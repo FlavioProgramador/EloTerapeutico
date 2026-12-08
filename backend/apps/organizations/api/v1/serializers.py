@@ -160,6 +160,8 @@ class OrganizationSettingsSerializer(serializers.ModelSerializer):
             "updated_at",
             "telemedicine_available",
             "telemedicine_unavailable_reason",
+            # Só o dono liga, pela rota própria da Lia (assistant/clinical-drafts/).
+            "ai_clinical_drafts_enabled",
         ]
 
     def _billing_user(self):

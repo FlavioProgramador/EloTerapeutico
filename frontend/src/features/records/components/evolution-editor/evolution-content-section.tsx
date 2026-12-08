@@ -4,6 +4,7 @@ import type { RefObject } from "react";
 import { Button } from "@/components/ui/button";
 import type { EvolutionEditorController } from "../../hooks/use-evolution-editor-controller";
 import { ClinicalMarkdownEditor } from "../clinical-markdown-editor";
+import { LiaDraftButton, LiaDraftReview, useLiaDraft } from "./evolution-lia-draft";
 
 interface EvolutionContentSectionProps {
   controller: EvolutionEditorController;
@@ -14,13 +15,18 @@ export function EvolutionContentSection({
   controller,
   templateButtonRef,
 }: EvolutionContentSectionProps) {
+  const lia = useLiaDraft({
+    content: controller.form.content,
+    onApply: (text) => controller.changeForm("content", text),
+  });
   return (
     <section className="space-y-2">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <label className="text-xs font-semibold text-foreground">
           Evolução / Anotações <span className="text-destructive">*</span>
         </label>
-        <div className="relative">
+        <div className="relative flex flex-wrap items-center gap-2">
+          <LiaDraftButton lia={lia} disabled={controller.busy} />
           <Button
             ref={templateButtonRef}
             type="button"
@@ -72,6 +78,8 @@ export function EvolutionContentSection({
           )}
         </div>
       </div>
+
+      <LiaDraftReview lia={lia} />
 
       {controller.pendingTemplate && (
         <div className="rounded-lg border border-primary/25 bg-primary/5 p-3">

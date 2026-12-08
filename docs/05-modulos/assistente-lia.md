@@ -104,6 +104,33 @@ respondidos para revisar, pacientes sem retorno há 30 dias, aniversários e men
 que falharam). É calculado no banco, **sem IA**, com as mesmas permissões das telas;
 o botão "Pedir à Lia" leva o alerta para a conversa. Código: `services/briefing.py`.
 
+## Rascunho de evolução
+
+No editor de evolução, "Organizar com a Lia" pega o que está escrito e devolve um
+rascunho em quatro seções (relato e temas, intervenções e manejo, observações do
+terapeuta, encaminhamentos e próximos passos). A Lia **só reorganiza**: não acrescenta
+fato, hipótese, diagnóstico, CID nem conduta; seção sem nada nas anotações recebe
+"Não registrado nas anotações.".
+
+- **Desligado por padrão.** Só o dono da clínica liga, em Configurações → Lia e IA,
+  depois de ler o aviso e confirmar. O campo `ai_clinical_drafts_enabled` de
+  `OrganizationSettings` fica fora da rota geral de configurações.
+- **Quem usa:** quem pode escrever no prontuário do paciente (`records.create` e
+  acesso ao paciente). A recepção e os papéis administrativos não usam.
+- **O que sai:** só as anotações, sem nome de pacientes (viram `[P1]`, `[P2]`), CPF,
+  e-mail e telefone. O gênero do paciente não sai; é usado só depois, para o texto
+  dizer "a paciente" ou "o paciente".
+- **Revisão obrigatória:** o rascunho aparece para conferir, com aviso; só entra no
+  editor depois de marcar "Li e conferi". Nada é salvo: a evolução continua sendo
+  salva pelo botão de sempre.
+- **Registro:** cada envio grava uma auditoria `EXPORT` no paciente, sem o conteúdo.
+  Ligar e desligar gravam `UPDATE` na clínica. Anotações e rascunho não vão para log
+  nem para o histórico de conversas.
+- **Limites:** de 20 a 6000 caracteres e o mesmo limite por hora da Lia
+  (`ASSISTANT_RATE_LIMIT`).
+
+Código: `services/evolution_draft.py` e `api/clinical_draft_views.py`.
+
 ## Resposta em tempo real
 
 `POST /api/v1/assistant/chat/stream/` devolve *Server-Sent Events*: `status` (o que
@@ -171,6 +198,8 @@ semana?", "quem está com pagamento vencido?" ou "quais formulários estão sem 
   (ver "Resposta em tempo real"). Entrada inválida volta 400 antes do fluxo.
 - O `chat/` (JSON) também devolve `message_id` e `actions[]`.
 - `GET /api/v1/assistant/briefing/` → `{date, today[], alerts[]}`.
+- `GET|PATCH /api/v1/assistant/clinical-drafts/` → `{enabled, can_manage, available}`; o `PATCH {enabled}` é só do dono.
+- `POST /api/v1/assistant/evolution-draft/` `{patient, notes}` → `{draft, redactions, other_patients, review_required}`; nada é salvo.
 - `POST /api/v1/assistant/conversations/<id>/messages/<message_id>/actions/<action_id>/`
   com `{status: "done"|"dismissed"|"failed", result?}` → registra o desfecho.
 - `GET|PATCH|DELETE /api/v1/assistant/conversations/<id>/` → abrir (com `actions` em
