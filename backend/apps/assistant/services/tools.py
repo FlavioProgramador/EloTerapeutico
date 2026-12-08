@@ -273,6 +273,24 @@ def comparecimento(ctx: ToolContext, args: dict) -> str:
     return text
 
 
+def resumo_semanal(ctx: ToolContext, args: dict) -> str:
+    from .weekly import build_weekly_summary, weekly_text
+
+    # O financeiro só entra se a pessoa deixou a Lia consultá-lo nesta conversa.
+    allowed = {item["key"] for item in available_sources(ctx.membership)} & ctx.sources
+    sections = {"sessions", "current", "patients", "forms"}
+    if "financeiro" in allowed:
+        sections.add("finances")
+    if "pacientes" not in allowed:
+        sections.discard("patients")
+    if "formularios" not in allowed:
+        sections.discard("forms")
+    data = build_weekly_summary(
+        user=ctx.user, organization=ctx.organization, membership=ctx.membership, sections=sections
+    )
+    return weekly_text(data)
+
+
 def resumo_financeiro(ctx: ToolContext, args: dict) -> str:
     from apps.finances.selectors import financial_summary
 
@@ -617,6 +635,16 @@ TOOLS: tuple[Tool, ...] = (
         "agenda",
         "scheduling.view",
         "Calculando o comparecimento",
+    ),
+    Tool(
+        "resumo_semanal",
+        "Números da última semana completa (segunda a domingo) comparados com a anterior: sessões realizadas, faltas, "
+        "comparecimento, recebido, pacientes novos e formulários respondidos, mais o que ainda vem na semana atual.",
+        {"type": "object", "properties": {}},
+        resumo_semanal,
+        "agenda",
+        "scheduling.view",
+        "Montando o resumo da semana",
     ),
     Tool(
         "resumo_financeiro",
