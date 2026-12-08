@@ -17,6 +17,19 @@ from .schedule_communication_automations import format_counters
 logger = logging.getLogger(__name__)
 
 
+def _guarded(name: str, step, default=None):
+    """Roda uma etapa periódica sem deixar um erro derrubar o processador."""
+
+    try:
+        return step()
+    except OperationalError:
+        close_old_connections()
+    except Exception as exc:  # qualquer outra falha: registra e segue para a próxima rodada
+        logger.error("communications_worker_step_failed", extra={"step": name, "error_type": exc.__class__.__name__})
+        close_old_connections()
+    return default
+
+
 class Command(BaseCommand):
     help = (
         "Processa comunicações agendadas ou enfileiradas usando a fila persistente "
@@ -51,50 +64,40 @@ class Command(BaseCommand):
                 last_automation_run is None
                 or now - last_automation_run >= automations_every
             ):
-                counters = schedule_operational_automations()
-                self.stdout.write(self.style.SUCCESS(format_counters(counters)))
+                counters = _guarded("automations", schedule_operational_automations)
+                if counters is not None:
+                    self.stdout.write(self.style.SUCCESS(format_counters(counters)))
                 # Avisos do sino (cobranças vencidas, fim do teste); não duplica.
                 # Mensalidades: cobrança do mês e link de pagamento (idempotente).
-                billed = bill_due_subscriptions()
+                billed = _guarded("subscriptions", bill_due_subscriptions, 0)
                 if billed:
                     self.stdout.write(f"Mensalidades cobradas: {billed}.")
                 # Repasses: só rascunhos, e só de quem ligou a rotina (idempotente).
-                drafts = generate_automatic_drafts()
+                drafts = _guarded("payout_drafts", generate_automatic_drafts, 0)
                 if drafts:
                     self.stdout.write(f"Rascunhos de repasse: {drafts}.")
-                notices = run_scheduled_system_notifications()
-                self.stdout.write(
-                    f"Avisos do sistema: {notices['overdue_charges']} cobrança(s) vencida(s), "
-                    f"{notices['trials_ending']} teste(s) perto do fim."
-                )
+                notices = _guarded("system_notifications", run_scheduled_system_notifications)
+                if notices is not None:
+                    self.stdout.write(
+                        f"Avisos do sistema: {notices['overdue_charges']} cobrança(s) vencida(s), "
+                        f"{notices['trials_ending']} teste(s) perto do fim."
+                    )
                 last_automation_run = now
             if payments_every and (last_payments_run is None or now - last_payments_run >= payments_every):
                 # Sem Celery beat: confere os pagamentos online em aberto (caso o webhook não chegue).
-                try:
-                    checked = reconcile_open_payments()
-                except OperationalError:
-                    close_old_connections()
-                    checked = 0
+                checked = _guarded("payments", reconcile_open_payments, 0)
                 if checked:
                     self.stdout.write(f"Pagamentos online conferidos: {checked} cobrança(s).")
                 last_payments_run = now
             if reversals_every and (last_reversals_run is None or now - last_reversals_run >= reversals_every):
                 # Estornos e contestações feitos no Mercado Pago depois da baixa.
-                try:
-                    reviewed = reconcile_reversals()
-                except OperationalError:
-                    close_old_connections()
-                    reviewed = 0
+                reviewed = _guarded("reversals", reconcile_reversals, 0)
                 if reviewed:
                     self.stdout.write(f"Estornos conferidos: {reviewed} pagamento(s).")
                 last_reversals_run = now
             if calendars_every and (last_calendars_run is None or now - last_calendars_run >= calendars_every):
                 # Horários ocupados das agendas pessoais conectadas (links iCal).
-                try:
-                    imported = import_all_calendars()
-                except OperationalError:
-                    close_old_connections()
-                    imported = 0
+                imported = _guarded("calendars", import_all_calendars, 0)
                 if imported:
                     self.stdout.write(f"Agendas externas atualizadas: {imported}.")
                 last_calendars_run = now
@@ -104,6 +107,15 @@ class Command(BaseCommand):
                 # Banco ocupado ou conexão perdida: o lote volta para a fila e o
                 # processador segue vivo na próxima rodada.
                 logger.warning("communications_worker_db_busy", extra={"error_type": exc.__class__.__name__})
+                close_old_connections()
+                if options["once"]:
+                    raise
+                time.sleep(max(options["sleep"], 1))
+                continue
+            except Exception as exc:
+                # Erro inesperado fora do envio de cada mensagem (que já tem a própria
+                # proteção): registra e tenta de novo na próxima rodada.
+                logger.error("communications_worker_batch_failed", extra={"error_type": exc.__class__.__name__})
                 close_old_connections()
                 if options["once"]:
                     raise

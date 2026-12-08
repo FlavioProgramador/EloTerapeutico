@@ -8,6 +8,9 @@ on:
       - "backend/apps/scheduling/**"
       - "backend/apps/organizations/**"
       - "backend/apps/billing/**"
+      - "backend/apps/patients/**"
+      - "backend/apps/records/**"
+      - "backend/apps/finances/**"
       - "frontend/src/app/api/auth/**"
       - "frontend/src/app/api/backend/**"
       - "frontend/src/app/consulta-online/**"
@@ -33,6 +36,9 @@ on:
       - "backend/apps/scheduling/**"
       - "backend/apps/organizations/**"
       - "backend/apps/billing/**"
+      - "backend/apps/patients/**"
+      - "backend/apps/records/**"
+      - "backend/apps/finances/**"
       - "frontend/src/app/api/auth/**"
       - "frontend/src/app/api/backend/**"
       - "frontend/src/app/consulta-online/**"
@@ -207,6 +213,14 @@ jobs:
         working-directory: backend
         run: python manage.py shell < ../frontend/e2e/seed-flows.py
 
+      - name: Create two clinics for the isolation scenarios
+        working-directory: backend
+        run: python manage.py shell < ../frontend/e2e/seed-multi-tenant.py
+
+      - name: Audit tenant integrity on the seeded data
+        working-directory: backend
+        run: python manage.py audit_tenant_integrity --fail-on-error
+
       - name: Start Django backend
         working-directory: backend
         run: |
@@ -322,6 +336,12 @@ jobs:
         env:
           E2E_BASE_URL: http://localhost:3000
         run: npm run test:flows
+
+      - name: Run multi-tenant isolation E2E scenarios
+        working-directory: frontend/e2e
+        env:
+          E2E_BASE_URL: http://localhost:3000
+        run: npm run test:multitenant
 
       - name: Start isolated frontend with unavailable gateway
         working-directory: frontend

@@ -46,7 +46,7 @@ export const settingsService = {
     const { data } = await api.get<OrganizationAttendanceSettings>(`organizations/${organizationId}/settings/`);
     return data;
   },
-  async updateOrganizationSettings(organizationId: string, payload: { allow_telemedicine: boolean }) {
+  async updateOrganizationSettings(organizationId: string, payload: Partial<Pick<OrganizationAttendanceSettings, "allow_telemedicine" | "auto_offer_waitlist">>) {
     const { data } = await api.patch<OrganizationAttendanceSettings>(
       `organizations/${organizationId}/settings/`,
       payload,

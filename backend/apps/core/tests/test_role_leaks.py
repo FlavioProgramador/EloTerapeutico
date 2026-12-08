@@ -13,6 +13,7 @@ from urllib.parse import quote
 
 import pytest
 from django.core.cache import cache
+from django.core.files.base import ContentFile
 from django.urls import URLResolver, get_resolver
 from django.utils import timezone
 from rest_framework.request import ForcedAuthentication
@@ -26,6 +27,7 @@ from apps.communications.tests.test_system_notifications import (
 )
 from apps.documents.models import DocumentTemplate, GeneratedDocument
 from apps.finances.models import FinancialTransaction
+from apps.finances.models.fiscal import FiscalDocument
 from apps.forms.models import FormAnswer, FormField, FormSubmission, TherapeuticForm
 from apps.organizations.authentication import TenantSubscriptionJWTAuthentication
 from apps.organizations.models import OrganizationMembership
@@ -34,6 +36,7 @@ from apps.records.models import (
     Anamnesis,
     AnamnesisProfile,
     ClinicalDocument,
+    ClinicalExport,
     ClinicalFormResponse,
     Evolution,
     EvolutionClinicalData,
@@ -110,7 +113,56 @@ def clinic():
         due_date=day,
         description=MONEY,
     )
-    ids = {item.pk for item in (patient, appointment, secret, evolution, anamnesis, goal, document, response, charge)}
+    # Arquivos de verdade: sem eles, as rotas de download respondem 404 para todos
+    # e a varredura não teria como ver um vazamento.
+    attachment = ClinicalDocument.objects.create(
+        organization=organization,
+        patient=patient,
+        evolution=evolution,
+        original_name="anexo.txt",
+        content_type="text/plain",
+        size_bytes=len(RECORD),
+        checksum="1" * 64,
+        uploaded_by=owner,
+        scan_status=ClinicalDocument.ScanStatus.CLEAN,
+        file=ContentFile(RECORD.encode(), name="anexo.txt"),
+    )
+    export = ClinicalExport.objects.create(
+        organization=organization,
+        patient=patient,
+        export_type="Completo",
+        filename="prontuario.pdf",
+        created_by=owner,
+        status=ClinicalExport.Status.COMPLETED,
+        expires_at=timezone.now() + timedelta(days=1),
+        file=ContentFile(RECORD.encode(), name="prontuario.pdf"),
+    )
+    FiscalDocument.objects.create(
+        organization=organization,
+        transaction=charge,
+        kind=FiscalDocument.Kind.choices[0][0],
+        number="NF-1",
+        issued_on=day,
+        amount=100,
+        recorded_by=owner,
+        file=ContentFile(MONEY.encode(), name="nota.pdf"),
+    )
+    ids = {
+        item.pk
+        for item in (
+            patient,
+            appointment,
+            secret,
+            evolution,
+            anamnesis,
+            goal,
+            document,
+            response,
+            charge,
+            attachment,
+            export,
+        )
+    }
     template = DocumentTemplate.objects.create(
         organization=organization,
         owner=owner,
@@ -212,7 +264,9 @@ def read_everything(client, clinic):
 
 
 def leaks(client, clinic, *marks):
-    return sorted({f"{address} -> {mark}" for address, body in read_everything(client, clinic) for mark in marks if mark in body})
+    return sorted(
+        {f"{address} -> {mark}" for address, body in read_everything(client, clinic) for mark in marks if mark in body}
+    )
 
 
 def member(clinic, role, slug):
@@ -246,6 +300,12 @@ def test_scan_really_finds_the_marks(clinic):
     found = leaks(client_for(clinic["owner"], clinic["organization"]), clinic, *MARKS)
     for mark in (RECORD, CONFIDENTIAL, MONEY, ANSWER, ISSUED):
         assert sum(mark in item for item in found) >= 2, (mark, found)
+    # Os downloads de arquivo também entram na varredura.
+    for route in ("/records/exports/", "/attachments/", "/invoices/"):
+        assert any(route in item and "/download" in item or route in item and "/file/" in item for item in found), (
+            route,
+            found,
+        )
 
 
 @pytest.mark.parametrize("role", [Role.RECEPTIONIST, Role.FINANCE, Role.VIEWER])

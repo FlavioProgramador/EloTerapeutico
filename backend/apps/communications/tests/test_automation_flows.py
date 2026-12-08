@@ -46,19 +46,18 @@ pytestmark = pytest.mark.django_db
 LOCAL_TZ = ZoneInfo("America/Sao_Paulo")
 
 
-@pytest.fixture
-def clinic(db):
+def _make_clinic(slug: str = "automacoes", name: str = "Terapeuta Automações") -> dict:
     therapist = User.objects.create_user(
-        email="automacoes.terapeuta@example.test",
+        email=f"{slug}.terapeuta@example.test",
         password="SenhaForte123!",
-        full_name="Terapeuta Automações",
+        full_name=name,
         role=User.Role.THERAPIST,
         phone="21999990000",
         onboarding_completed_at=timezone.now(),
     )
     organization = Organization.objects.create(
-        name="Consultório Fictício",
-        slug="consultorio-automacoes",
+        name=f"Consultório Fictício {slug}",
+        slug=f"consultorio-{slug}",
         organization_type=Organization.Type.INDIVIDUAL,
         status=Organization.Status.ACTIVE,
         created_by=therapist,
@@ -73,8 +72,8 @@ def clinic(db):
     patient = Patient.objects.create(
         organization=organization,
         therapist=therapist,
-        full_name="Paciente Fictício Automações",
-        email="paciente.automacoes@example.test",
+        full_name=f"Paciente Fictício {slug.title()}",
+        email=f"paciente.{slug}@example.test",
         phone="21988880000",
         whatsapp="21988880000",
         status=Patient.Status.ACTIVE,
@@ -85,6 +84,11 @@ def clinic(db):
     ensure_default_channels(therapist, organization=organization)
     ensure_default_automations(therapist, organization=organization)
     return {"therapist": therapist, "organization": organization, "patient": patient}
+
+
+@pytest.fixture
+def clinic(db):
+    return _make_clinic()
 
 
 def _activate(clinic, *event_types: str) -> None:
@@ -159,9 +163,7 @@ def test_reminders_24h_and_2h_are_scheduled_and_sent(clinic, django_capture_on_c
     # O lembrete de 2 horas usava {{meeting_link}} sem valor e falhava sempre.
     two_hours = reminders.last()
     assert "Atendimento presencial" in two_hours.body or "sala online" in two_hours.body
-    assert not CommunicationAutomationRun.objects.filter(
-        status=CommunicationAutomationRun.Status.FAILED
-    ).exists()
+    assert not CommunicationAutomationRun.objects.filter(status=CommunicationAutomationRun.Status.FAILED).exists()
     # O link de confirmação do lembrete ainda vale no dia da sessão.
     token = PublicCommunicationActionToken.objects.filter(appointment=appointment).first()
     assert token.expires_at >= start - timedelta(hours=1)
@@ -183,9 +185,9 @@ def test_reschedule_cancels_old_reminders_and_notifies(clinic, django_capture_on
         appointment.end_time = new_start + timedelta(minutes=50)
         appointment.save()
 
-    assert set(
-        Communication.objects.filter(id__in=old_ids).values_list("status", flat=True)
-    ) == {Communication.Status.CANCELED}
+    assert set(Communication.objects.filter(id__in=old_ids).values_list("status", flat=True)) == {
+        Communication.Status.CANCELED
+    }
     fresh = _communications(clinic, "appointment.reminder_due").exclude(id__in=old_ids)
     assert fresh.count() == 2
     assert _communications(clinic, "appointment.rescheduled").count() == 1
@@ -199,9 +201,9 @@ def test_cancel_sends_notice_and_cancels_pending(clinic, django_capture_on_commi
         appointment.status = Appointment.Status.CANCELLED
         appointment.save()
 
-    assert not _communications(clinic, "appointment.reminder_due").exclude(
-        status=Communication.Status.CANCELED
-    ).exists()
+    assert (
+        not _communications(clinic, "appointment.reminder_due").exclude(status=Communication.Status.CANCELED).exists()
+    )
     notice = _communications(clinic, "appointment.canceled").get()
     assert notice.status == Communication.Status.QUEUED
 
@@ -213,9 +215,9 @@ def test_completed_session_cancels_pending_reminders(clinic, django_capture_on_c
     with django_capture_on_commit_callbacks(execute=True):
         appointment.status = Appointment.Status.MISSED
         appointment.save()
-    assert set(
-        _communications(clinic, "appointment.reminder_due").values_list("status", flat=True)
-    ) == {Communication.Status.CANCELED}
+    assert set(_communications(clinic, "appointment.reminder_due").values_list("status", flat=True)) == {
+        Communication.Status.CANCELED
+    }
 
 
 def test_scheduler_backfills_reminders_once(clinic, django_capture_on_commit_callbacks):
@@ -235,9 +237,7 @@ def test_scheduler_backfills_reminders_once(clinic, django_capture_on_commit_cal
 
 def test_reminder_pushed_past_session_by_window_is_skipped(clinic, django_capture_on_commit_callbacks):
     _activate(clinic, "appointment.reminder_due")
-    CommunicationAutomation.objects.filter(name="Lembrete 2 horas antes").update(
-        allowed_end_time=time(7, 0)
-    )
+    CommunicationAutomation.objects.filter(name="Lembrete 2 horas antes").update(allowed_end_time=time(7, 0))
     with django_capture_on_commit_callbacks(execute=True):
         _appointment(clinic, _future(days=2, hour=10))
     run = CommunicationAutomationRun.objects.get(automation__name="Lembrete 2 horas antes")
@@ -326,9 +326,7 @@ def test_form_reminder_is_capped_and_keeps_sent_link(clinic):
         patient=clinic["patient"],
         status=FormSubmission.Status.DRAFT,
     )
-    FormSubmission.objects.filter(pk=submission.pk).update(
-        created_at=timezone.now() - timedelta(hours=25)
-    )
+    FormSubmission.objects.filter(pk=submission.pk).update(created_at=timezone.now() - timedelta(hours=25))
     assert schedule_operational_automations()["forms"] == 1
     sent_token = PublicCommunicationActionToken.objects.get(
         form_submission=submission,
@@ -374,9 +372,7 @@ def test_document_available_sends_link(clinic, django_capture_on_commit_callback
 def test_signature_reminder_from_scheduler(clinic):
     _activate(clinic, "document.signature_requested")
     document = _document(clinic, status=GeneratedDocument.Status.COMPLETED)
-    GeneratedDocument.objects.filter(pk=document.pk).update(
-        created_at=timezone.now() - timedelta(hours=30)
-    )
+    GeneratedDocument.objects.filter(pk=document.pk).update(created_at=timezone.now() - timedelta(hours=30))
     assert schedule_operational_automations()["documents"] == 1
     assert schedule_operational_automations()["documents"] == 0
     assert process_due_communications()["processed"] == 1
@@ -553,9 +549,7 @@ def test_twilio_sms_uses_international_format(clinic, monkeypatch):
         {"account_sid": "AC-ficticio", "sender": "21900000000"},
         {"auth_token": "token-ficticio"},
     )
-    result = get_provider(config.channel, config=config).send_test(
-        clinic["therapist"], "5521999990000"
-    )
+    result = get_provider(config.channel, config=config).send_test(clinic["therapist"], "5521999990000")
     assert result.provider_message_id == "SM-ficticio"
     assert sent["To"] == "+5521999990000"
     assert sent["From"] == "+5521900000000"
@@ -580,9 +574,7 @@ def test_whatsapp_cloud_sends_text_message(clinic, monkeypatch):
         {"phone_number_id": "123456", "business_account_id": "654321"},
         {"access_token": "token-ficticio", "verify_token": "verificacao-ficticia"},
     )
-    result = get_provider(config.channel, config=config).send_test(
-        clinic["therapist"], "5521999990000"
-    )
+    result = get_provider(config.channel, config=config).send_test(clinic["therapist"], "5521999990000")
     assert result.provider_message_id == "wamid.ficticio"
     assert sent["to"] == "5521999990000"
     assert sent["type"] == "text"
@@ -595,9 +587,7 @@ def test_whatsapp_manual_prepares_link_for_confirmation(clinic):
         organization=clinic["organization"],
         channel=Communication.Channel.WHATSAPP_MANUAL,
     )
-    result = get_provider(config.channel, config=config).send_test(
-        clinic["therapist"], "5521999990000"
-    )
+    result = get_provider(config.channel, config=config).send_test(clinic["therapist"], "5521999990000")
     assert result.metadata["manual_url"].startswith("https://wa.me/5521999990000?text=")
     assert result.status == Communication.Status.DRAFT
 
@@ -634,3 +624,43 @@ def test_template_api_creates_without_slug_and_blocks_unknown_variable(clinic, m
         format="json",
     )
     assert blocked.status_code == 400
+
+
+# Isolamento entre clínicas -----------------------------------------------------
+
+
+def test_scheduled_automations_never_mix_clinics(django_capture_on_commit_callbacks):
+    """O agendador roda para todas as clínicas de uma vez: cada envio fica na sua."""
+
+    clinics = [_make_clinic("clinica-a", "Terapeuta A"), _make_clinic("clinica-b", "Terapeuta B")]
+    for item in clinics:
+        _activate(item, "appointment.reminder_due", "financial.payment_overdue")
+        with django_capture_on_commit_callbacks(execute=True):
+            _appointment(item, _future(days=3))
+        FinancialTransaction.objects.create(
+            organization=item["organization"],
+            therapist=item["therapist"],
+            patient=item["patient"],
+            transaction_type="income",
+            amount=Decimal("150.00"),
+            payment_status="pending",
+            due_date=timezone.localdate() - timedelta(days=3),
+        )
+
+    schedule_operational_automations()
+    _send_all_due()
+
+    communications = Communication.objects.select_related("patient", "template", "appointment", "financial_transaction")
+    assert communications.count() >= 4
+    for item in communications:
+        organization = item.organization_id
+        assert item.patient.organization_id == organization
+        assert item.template is None or item.template.organization_id in (None, organization)
+        assert item.appointment is None or item.appointment.organization_id == organization
+        assert item.financial_transaction is None or item.financial_transaction.organization_id == organization
+        assert not item.recipients.exclude(patient__organization_id=organization).exists()
+    for message in mail.outbox:
+        clinic_of = {c["patient"].email: c for c in clinics}[message.to[0]]
+        other = next(c for c in clinics if c is not clinic_of)
+        assert other["patient"].full_name not in message.body
+        assert other["therapist"].full_name not in message.body

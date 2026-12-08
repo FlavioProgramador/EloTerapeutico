@@ -53,6 +53,7 @@ urlpatterns = [
     path("admin/", admin.site.urls),
     path("api/v1/", include(api_v1_patterns)),
     path("api/health/", include("apps.users.health_urls")),
+    path("health/queue/", include("apps.communications.health_urls")),
     path("health/", include("apps.core.api.urls")),
 ]
 
