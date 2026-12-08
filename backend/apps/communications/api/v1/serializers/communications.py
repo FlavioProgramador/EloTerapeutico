@@ -63,6 +63,7 @@ class CommunicationListSerializer(serializers.ModelSerializer):
         read_only=True,
     )
     recipient = serializers.SerializerMethodField()
+    failure_reason = serializers.SerializerMethodField()
 
     class Meta:
         model = Communication
@@ -81,11 +82,17 @@ class CommunicationListSerializer(serializers.ModelSerializer):
             "created_by_name",
             "recipient",
             "source_event",
+            "failure_reason",
         ]
 
     def get_recipient(self, obj):
         recipient = next(iter(obj.recipients.all()), None)
         return recipient.destination_masked if recipient else ""
+
+    def get_failure_reason(self, obj) -> str:
+        if obj.status != Communication.Status.FAILED:
+            return ""
+        return str((obj.metadata or {}).get("failure_reason") or "")
 
 
 class CommunicationDetailSerializer(serializers.ModelSerializer):

@@ -5,6 +5,7 @@ from typing import Any, cast
 from django.core.exceptions import ImproperlyConfigured
 
 from apps.core.admin_sql_config import configure_unfold_navigation
+from apps.core.error_reporting import init_error_reporting
 from apps.core.security_config import require_distinct_secrets, require_strong_secret
 
 from .base import *  # noqa: F401,F403
@@ -170,6 +171,18 @@ elif _private_media_required:
     )
 
 HEALTH_CHECK_STORAGE = env.bool("HEALTH_CHECK_STORAGE", default=False)  # noqa: F405
+COMMUNICATIONS_HEALTH_MAX_DELAY_MINUTES = env.int(  # noqa: F405
+    "COMMUNICATIONS_HEALTH_MAX_DELAY_MINUTES", default=15
+)
+
+# Erros no Sentry: opcional, só com SENTRY_DSN. Dados de paciente são filtrados
+# antes do envio (apps.core.error_reporting.scrub_event).
+init_error_reporting(
+    dsn=env("SENTRY_DSN", default=""),  # noqa: F405
+    environment=env("SENTRY_ENVIRONMENT", default="production"),  # noqa: F405
+    release=env("SENTRY_RELEASE", default=""),  # noqa: F405
+    traces_sample_rate=env.float("SENTRY_TRACES_SAMPLE_RATE", default=0.0),  # noqa: F405
+)
 RATELIMIT_ENABLE = True
 # Nunca entregar PDF em branco: sem WeasyPrint a geração falha com erro explícito.
 PDF_ALLOW_DUMMY_FALLBACK = False

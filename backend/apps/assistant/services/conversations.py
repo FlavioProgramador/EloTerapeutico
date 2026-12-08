@@ -57,8 +57,9 @@ TOOL_RULES = (
     "(outro período, um paciente específico, comparação entre meses). Para achar "
     "um paciente pelo nome use buscar_paciente; se vier mais de um, pergunte qual. "
     "Os nomes que o terapeuta digitou já chegam como [Pn]. Nunca invente id de "
-    "sessão: pegue em listar_sessoes. Para agendar, remarcar, desmarcar, cobrar ou "
-    "mandar mensagem use as ferramentas propor_*. Elas não executam nada: criam um "
+    "sessão: pegue em listar_sessoes. Para agendar, remarcar, desmarcar, cobrar, "
+    "mandar mensagem, preparar documento de modelo ou enviar formulário use as "
+    "ferramentas propor_*. Elas não executam nada: criam um "
     "cartão que o terapeuta confirma. Por isso nunca diga que já fez; diga que "
     "preparou e que falta confirmar no cartão. Se faltar dado essencial (dia, hora, "
     "paciente), pergunte antes de propor. Para dúvidas de como usar o sistema, use "
@@ -196,6 +197,10 @@ def _load_actions(message: AssistantMessage) -> list[dict]:
 
 
 STATUS_WORDS = {"proposed": "aguardando confirmação", "done": "confirmada", "dismissed": "descartada", "failed": "falhou"}
+
+
+# A nota acima vai só no histórico para a IA; às vezes o modelo a copia na resposta.
+HISTORY_NOTE = re.compile(r"\s*\[Propostas desta resposta:[^\]]*\]")
 
 
 def _history_content(message: AssistantMessage) -> str:
@@ -361,6 +366,7 @@ def run_turn(turn: Turn, *, streaming: bool = True) -> Iterator[dict]:
         break
 
     actions = turn.ctx.actions if turn.ctx else []
+    final = HISTORY_NOTE.sub("", final or "").strip()
     if not final:
         if not actions:
             raise AssistantProviderError("A Lia não conseguiu concluir agora. Tente de novo.")

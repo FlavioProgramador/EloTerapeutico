@@ -109,7 +109,14 @@ export async function deleteAssistantConversation(id: string) {
 
 // --- ações, resposta em tempo real e resumo do dia -----------------------
 
-export type AssistantActionKind = "agendar" | "remarcar" | "cancelar" | "cobrar" | "mensagem";
+export type AssistantActionKind =
+  | "agendar"
+  | "remarcar"
+  | "cancelar"
+  | "cobrar"
+  | "mensagem"
+  | "documento"
+  | "formulario";
 export type AssistantActionStatus = "proposed" | "done" | "dismissed" | "failed";
 
 /** Proposta da Lia. Nada foi feito: a tela executa pela rota de sempre quando
@@ -233,5 +240,33 @@ export interface AssistantBriefing {
 
 export async function getAssistantBriefing(): Promise<AssistantBriefing> {
   const response = await api.get<AssistantBriefing>("assistant/briefing/");
+  return response.data;
+}
+
+/** Resumo da última semana completa (segunda a domingo), sem IA. Cada bloco
+ * vem nulo quando a pessoa não tem a permissão correspondente. */
+export interface AssistantWeekly {
+  week: { start: string; end: string; label: string };
+  sessions: {
+    completed: number;
+    missed: number;
+    cancelled: number;
+    attendance_rate: number | null;
+    previous_completed: number;
+    completed_change: number | null;
+  } | null;
+  finances: {
+    received: string;
+    received_count: number;
+    previous_received: string;
+    received_change: number | null;
+  } | null;
+  patients: { new: number } | null;
+  forms: { submitted: number } | null;
+  current: { label: string; scheduled: number; unconfirmed: number } | null;
+}
+
+export async function getAssistantWeekly(): Promise<AssistantWeekly> {
+  const response = await api.get<AssistantWeekly>("assistant/weekly/");
   return response.data;
 }

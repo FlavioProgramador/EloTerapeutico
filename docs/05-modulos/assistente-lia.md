@@ -2,8 +2,8 @@
 
 A Lia ajuda o terapeuta no dia a dia: escreve mensagens, textos de documentos,
 anotações organizadas e material psicoeducativo; consulta agenda, financeiro e
-outros módulos sob demanda; prepara agendamentos, remarcações, cobranças e
-mensagens que o terapeuta confirma; mostra o resumo do dia; e explica como usar o
+outros módulos sob demanda; prepara agendamentos, remarcações, cobranças,
+mensagens, documentos de modelo e envios de formulário que o terapeuta confirma; mostra o resumo do dia; e explica como usar o
 sistema. Tudo o que ela devolve é rascunho ou proposta para revisar. Ela não faz
 diagnóstico, não sugere CID/DSM, não fala de medicação e não decide conduta.
 
@@ -73,6 +73,7 @@ mesma permissão da tela e só aparece se a chave do módulo estiver ligada.
 | `buscar_paciente` | achar o marcador `[Pn]` pelo nome | `patients.view` |
 | `listar_sessoes` | sessões de um período, com id | `scheduling.view` |
 | `comparecimento` | sessões por situação e taxa de comparecimento | `scheduling.view` |
+| `resumo_semanal` | números da última semana completa comparados com a anterior, e o que ainda vem na semana atual (o recebido só entra com a chave do financeiro ligada) | `scheduling.view` |
 | `resumo_financeiro` | recebido, despesas, a receber, a pagar e vencido de um período | `finances.view` |
 | `listar_cobrancas` | cobranças abertas, vencidas ou pagas | `finances.view` |
 | `historico_paciente` | sessões, próxima sessão, valores em aberto e formulários pendentes (sem dado clínico) | `patients.view` |
@@ -85,16 +86,32 @@ O resultado volta para a Lia com pacientes como `[Pn]`. Código:
 ## Ações com confirmação
 
 A Lia **não executa nada**. As ferramentas `propor_agendamento`, `propor_remarcacao`,
-`propor_cancelamento`, `propor_cobranca` e `propor_mensagem` (permissões
-`scheduling.manage`, `finances.manage` e `communications.manage`) só montam uma
+`propor_cancelamento`, `propor_cobranca`, `propor_mensagem`, `propor_documento` e
+`propor_formulario` (permissões `scheduling.manage`, `finances.manage`,
+`communications.manage`, `documents.manage` e `forms.manage`) só montam uma
 proposta: um resumo e os dados no formato da rota da tela. Na conversa aparece um
 cartão com **Confirmar** e **Descartar**; na mensagem, o texto pode ser editado antes.
 
 Ao confirmar, a própria tela chama a rota de sempre (`scheduling/appointments/`,
-`.../reschedule/`, `.../cancel/`, `finances/`, `communications/`), com as permissões,
+`.../reschedule/`, `.../cancel/`, `finances/`, `communications/`, `documents/generated/`,
+`forms/patients/<id>/` e `.../<envio>/email/`), com as permissões,
 validações (conflito de horário, por exemplo) e auditoria dela. Depois a tela registra
 o desfecho no histórico (`done` ou `dismissed`), só para a conversa lembrar. A
 proposta já avisa quando o horário escolhido conflita com outra sessão.
+
+**Documento de modelo.** A Lia acha o modelo ativo do próprio terapeuta pelo nome (sem
+acento, parcial); se não achar ou houver mais de um, devolve a lista e pergunta. Ao
+confirmar, nasce só um **rascunho** com os dados do cadastro: o texto é revisado em
+Documentos antes de gerar o PDF. A Lia não escreve conteúdo clínico no documento.
+
+**Formulário.** Vale para os formulários ativos da clínica e os modelos prontos que a
+pessoa pode enviar (os mesmos da tela do paciente). Pelo canal **e-mail**, vai para o
+endereço do cadastro (sem e-mail no cadastro, a Lia propõe o link). Pelo canal
+**link**, o cartão mostra o link e copia para a área de transferência; o link não é
+guardado no histórico da conversa, porque dá acesso ao formulário do paciente.
+
+O histórico enviado à IA anota as propostas de cada resposta. Se o modelo copiar essa
+nota no texto, ela é retirada antes de salvar e mostrar.
 
 ## Resumo do dia
 
@@ -103,6 +120,17 @@ nas próximas 48h, sessões passadas sem registro, cobranças vencidas, formulá
 respondidos para revisar, pacientes sem retorno há 30 dias, aniversários e mensagens
 que falharam). É calculado no banco, **sem IA**, com as mesmas permissões das telas;
 o botão "Pedir à Lia" leva o alerta para a conversa. Código: `services/briefing.py`.
+
+## Resumo da semana
+
+A aba "Semana", ao lado de "Hoje", mostra a última semana completa (segunda a
+domingo): sessões realizadas, faltas, canceladas e comparecimento; recebido; pacientes
+novos; formulários respondidos. Sessões realizadas e recebido trazem a variação sobre
+a semana anterior. Embaixo, quantas sessões ainda vêm na semana atual e quantas estão
+sem confirmação. Também é calculado no banco, **sem IA**: cada bloco só aparece para
+quem tem a permissão correspondente, e não há nome de paciente. "Pedir análise à Lia"
+leva a pergunta para a conversa, onde a Lia usa a ferramenta `resumo_semanal` (os
+mesmos números). Código: `services/weekly.py`.
 
 ## Rascunho de evolução
 
@@ -198,6 +226,7 @@ semana?", "quem está com pagamento vencido?" ou "quais formulários estão sem 
   (ver "Resposta em tempo real"). Entrada inválida volta 400 antes do fluxo.
 - O `chat/` (JSON) também devolve `message_id` e `actions[]`.
 - `GET /api/v1/assistant/briefing/` → `{date, today[], alerts[]}`.
+- `GET /api/v1/assistant/weekly/` → `{week, sessions, finances, patients, forms, current}`; blocos sem permissão vêm `null`.
 - `GET|PATCH /api/v1/assistant/clinical-drafts/` → `{enabled, can_manage, available}`; o `PATCH {enabled}` é só do dono.
 - `POST /api/v1/assistant/evolution-draft/` `{patient, notes}` → `{draft, redactions, other_patients, review_required}`; nada é salvo.
 - `POST /api/v1/assistant/conversations/<id>/messages/<message_id>/actions/<action_id>/`

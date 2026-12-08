@@ -45,6 +45,8 @@ Não gere migrations manualmente em produção. Faça backup e valide rollback a
 
 ## Multi-tenancy
 
-Não existe coluna ou entidade tenant comum a todos os modelos. Chaves para usuário/terapeuta fornecem isolamento parcial, mas não substituem um desenho multi-tenant completo.
+O tenant é a `Organization` (clínica ou consultório). Os modelos de domínio carregam `organization` (FK para `organizations.Organization`) e as consultas são filtradas pela organização ativa da requisição, resolvida por `tenant_context` a partir do cabeçalho `X-Organization-ID` e validada contra a `OrganizationMembership` do usuário. A chave `therapist`/`user` continua existindo para autoria e ownership dentro da clínica, mas não é mais a fronteira de isolamento.
+
+Relações entre registros (por exemplo, agendamento → paciente) devem apontar para a mesma organização. O comando `audit_tenant_integrity` verifica isso no banco inteiro: registros sem organização, relações cruzadas entre clínicas e memberships inconsistentes. Eventos de conta, como o `AuditLog` de um cadastro feito antes da clínica existir, aparecem como aviso, não como erro. Veja [Segurança multi-tenant](../08-seguranca/multi-tenancy.md).
 
 [Voltar](README.md)

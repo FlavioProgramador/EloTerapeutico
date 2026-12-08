@@ -139,3 +139,15 @@ export function leadTimeLabel(minutes: number) {
   }
   return `${minutes} minutos`;
 }
+
+/**
+ * Hora "HH:MM" de um instante no relógio deste navegador. A grade e o
+ * formulário da agenda leem e gravam nesse relógio, então os horários livres
+ * também são mostrados nele: o chip e o campo "Horário" sempre batem.
+ */
+export function localClock(iso: string) {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return "";
+  const pad = (value: number) => String(value).padStart(2, "0");
+  return `${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}

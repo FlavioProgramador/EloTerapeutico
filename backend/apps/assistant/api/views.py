@@ -31,6 +31,7 @@ from apps.assistant.services.providers import (
     AssistantUnavailable,
     provider_config,
 )
+from apps.assistant.services.weekly import build_weekly_summary
 from apps.core.public_errors import public_message
 from apps.organizations.permissions import has_capability
 from apps.organizations.services.tenant_context import ensure_request_organization
@@ -271,6 +272,16 @@ class AssistantBriefingView(APIView):
     def get(self, request):
         organization, membership = _tenant(request)
         return Response(build_briefing(user=request.user, organization=organization, membership=membership))
+
+
+class AssistantWeeklyView(APIView):
+    """Resumo da última semana completa (sem IA)."""
+
+    permission_classes = [CanUseAssistant]
+
+    def get(self, request):
+        organization, membership = _tenant(request)
+        return Response(build_weekly_summary(user=request.user, organization=organization, membership=membership))
 
 
 class AssistantActionView(APIView):
