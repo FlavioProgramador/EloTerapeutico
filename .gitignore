@@ -66,3 +66,8 @@ backend/venv/
 backend/.venv/
 backend/core/
 backend/elo_terapeutico/
+
+# Playwright (E2E)
+frontend/e2e/test-results/
+frontend/e2e/playwright-report/
+frontend/e2e/.e2e-tenant.env

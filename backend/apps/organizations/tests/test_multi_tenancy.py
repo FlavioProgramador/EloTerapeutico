@@ -167,6 +167,7 @@ def test_patient_selector_never_returns_another_tenant():
 
     assert list(queryset.values_list("pk", flat=True)) == [patient_a.pk]
 
+
 def test_tenant_audit_accepts_intentional_global_templates():
     output = StringIO()
 
@@ -179,7 +180,71 @@ def test_tenant_audit_accepts_intentional_global_templates():
     )
 
     report = json.loads(output.getvalue())
-    missing_errors = [
-        item for item in report["errors"] if item["code"] == "MISSING_ORGANIZATION"
-    ]
+    missing_errors = [item for item in report["errors"] if item["code"] == "MISSING_ORGANIZATION"]
     assert missing_errors == []
+
+
+def _audit() -> dict:
+    output = StringIO()
+    call_command("audit_tenant_integrity", "--format", "json", stdout=output)
+    return json.loads(output.getvalue())
+
+
+def test_tenant_audit_is_clean_with_two_populated_clinics_and_catches_a_crossed_record():
+    """Com dados nas duas clínicas a auditoria fica limpa; um registro cruzado aparece."""
+
+    from datetime import timedelta
+
+    from django.utils import timezone
+
+    from apps.scheduling.models import Appointment
+
+    clinics = []
+    for slug in ("a", "b"):
+        owner = create_user(f"auditoria-{slug}@example.test")
+        organization, _ = create_organization(owner=owner, name=f"Auditoria {slug.upper()}")
+        patient = Patient.objects.create(organization=organization, therapist=owner, full_name=f"Paciente {slug}")
+        start = timezone.now() + timedelta(days=1)
+        Appointment.objects.create(
+            organization=organization,
+            therapist=owner,
+            patient=patient,
+            start_time=start,
+            end_time=start + timedelta(minutes=50),
+            session_value=100,
+        )
+        clinics.append((owner, organization, patient))
+
+    assert _audit()["errors"] == []
+
+    (owner_a, organization_a, _), (_, _, patient_b) = clinics
+    start = timezone.now() + timedelta(days=2)
+    # Gravado por baixo das validações, como faria um bug ou um script de dados.
+    Appointment.objects.bulk_create(
+        [
+            Appointment(
+                organization=organization_a,
+                therapist=owner_a,
+                patient=patient_b,
+                start_time=start,
+                end_time=start + timedelta(minutes=50),
+                session_value=100,
+            )
+        ]
+    )
+
+    crossed = [item for item in _audit()["errors"] if item["code"] == "CROSS_TENANT_RELATION"]
+    assert crossed and any(item["model"] == "agenda.appointment" for item in crossed)
+
+
+def test_tenant_audit_treats_account_events_without_clinic_as_warning():
+    """Cadastro e login acontecem antes de existir clínica: alerta, não erro."""
+
+    from apps.audit.models import AuditLog
+
+    AuditLog.objects.create(action=AuditLog.Action.CREATE, object_repr="conta criada")
+
+    report = _audit()
+
+    assert not [item for item in report["errors"] if item["model"] == "audit.auditlog"]
+    assert any(item["code"] == "ACCOUNT_LEVEL_WITHOUT_ORGANIZATION" for item in report["warnings"])
