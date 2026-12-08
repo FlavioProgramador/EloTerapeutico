@@ -34,6 +34,16 @@ export interface PlanFeatures {
   forms: boolean;
   reports: boolean;
   ai: boolean;
+  telemedicine: boolean;
+}
+
+/** Limites de comunicação do plano: `null` é sem limite e 0 é não incluso. */
+export interface PlanCommunications {
+  enabled: boolean;
+  emails_per_month: number | null;
+  custom_templates: number | null;
+  automations: number | null;
+  whatsapp: boolean;
 }
 
 export interface PlanPrice {
@@ -61,6 +71,7 @@ export interface Plan {
   max_patients: number | null;
   max_storage_mb: number | null;
   features: PlanFeatures;
+  communications?: PlanCommunications | null;
   prices: PlanPrice[];
   price?: string;
   currency?: string;
