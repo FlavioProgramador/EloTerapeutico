@@ -73,6 +73,7 @@ mesma permissão da tela e só aparece se a chave do módulo estiver ligada.
 | `buscar_paciente` | achar o marcador `[Pn]` pelo nome | `patients.view` |
 | `listar_sessoes` | sessões de um período, com id | `scheduling.view` |
 | `comparecimento` | sessões por situação e taxa de comparecimento | `scheduling.view` |
+| `resumo_semanal` | números da última semana completa comparados com a anterior, e o que ainda vem na semana atual (o recebido só entra com a chave do financeiro ligada) | `scheduling.view` |
 | `resumo_financeiro` | recebido, despesas, a receber, a pagar e vencido de um período | `finances.view` |
 | `listar_cobrancas` | cobranças abertas, vencidas ou pagas | `finances.view` |
 | `historico_paciente` | sessões, próxima sessão, valores em aberto e formulários pendentes (sem dado clínico) | `patients.view` |
@@ -119,6 +120,17 @@ nas próximas 48h, sessões passadas sem registro, cobranças vencidas, formulá
 respondidos para revisar, pacientes sem retorno há 30 dias, aniversários e mensagens
 que falharam). É calculado no banco, **sem IA**, com as mesmas permissões das telas;
 o botão "Pedir à Lia" leva o alerta para a conversa. Código: `services/briefing.py`.
+
+## Resumo da semana
+
+A aba "Semana", ao lado de "Hoje", mostra a última semana completa (segunda a
+domingo): sessões realizadas, faltas, canceladas e comparecimento; recebido; pacientes
+novos; formulários respondidos. Sessões realizadas e recebido trazem a variação sobre
+a semana anterior. Embaixo, quantas sessões ainda vêm na semana atual e quantas estão
+sem confirmação. Também é calculado no banco, **sem IA**: cada bloco só aparece para
+quem tem a permissão correspondente, e não há nome de paciente. "Pedir análise à Lia"
+leva a pergunta para a conversa, onde a Lia usa a ferramenta `resumo_semanal` (os
+mesmos números). Código: `services/weekly.py`.
 
 ## Resposta em tempo real
 
@@ -187,6 +199,7 @@ semana?", "quem está com pagamento vencido?" ou "quais formulários estão sem 
   (ver "Resposta em tempo real"). Entrada inválida volta 400 antes do fluxo.
 - O `chat/` (JSON) também devolve `message_id` e `actions[]`.
 - `GET /api/v1/assistant/briefing/` → `{date, today[], alerts[]}`.
+- `GET /api/v1/assistant/weekly/` → `{week, sessions, finances, patients, forms, current}`; blocos sem permissão vêm `null`.
 - `POST /api/v1/assistant/conversations/<id>/messages/<message_id>/actions/<action_id>/`
   com `{status: "done"|"dismissed"|"failed", result?}` → registra o desfecho.
 - `GET|PATCH|DELETE /api/v1/assistant/conversations/<id>/` → abrir (com `actions` em
