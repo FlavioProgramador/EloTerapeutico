@@ -9,6 +9,7 @@ import { Modules } from "./components/modules";
 import { PatientSheet } from "./components/patient-sheet";
 import { Patients } from "./components/patients";
 import { LandingNav } from "./components/nav";
+import { SiteMetrics } from "./components/site-metrics";
 import { Plans } from "./components/plans";
 import { Privacy } from "./components/privacy";
 import { landingSans, landingSerif } from "./fonts";
@@ -16,6 +17,7 @@ import { landingSans, landingSerif } from "./fonts";
 export function LandingPage() {
   return (
     <div className={`lp ${landingSans.variable} ${landingSerif.variable}`}>
+      <SiteMetrics />
       <LandingNav />
       <main id="topo">
         <LandingHero />
