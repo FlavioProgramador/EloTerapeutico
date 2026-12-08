@@ -9,6 +9,7 @@ from apps.assistant.api.views import (
     AssistantConversationListView,
     AssistantStatusView,
     AssistantStreamView,
+    AssistantUsageView,
     AssistantWeeklyView,
 )
 
@@ -17,6 +18,7 @@ urlpatterns = [
     path("chat/", AssistantChatView.as_view(), name="assistant-chat"),
     path("chat/stream/", AssistantStreamView.as_view(), name="assistant-chat-stream"),
     path("briefing/", AssistantBriefingView.as_view(), name="assistant-briefing"),
+    path("usage/", AssistantUsageView.as_view(), name="assistant-usage"),
     path("weekly/", AssistantWeeklyView.as_view(), name="assistant-weekly"),
     path("clinical-drafts/", ClinicalDraftsSettingView.as_view(), name="assistant-clinical-drafts"),
     path("evolution-draft/", EvolutionDraftView.as_view(), name="assistant-evolution-draft"),

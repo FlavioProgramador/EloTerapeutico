@@ -67,3 +67,51 @@ class AssistantMessage(models.Model):
 
     class Meta:
         ordering = ["created_at", "id"]
+
+
+class AssistantUsage(models.Model):
+    """Uma chamada ao provedor de IA, para o painel de uso.
+
+    Só metadados: quem, em qual clínica, de qual pedido, modelo, resultado,
+    tokens e tempo. Nenhum texto da conversa, nome ou dado de paciente.
+    """
+
+    class Status(models.TextChoices):
+        OK = "ok", "Respondeu"
+        FAILED = "failed", "Falhou"
+        RATE_LIMITED = "rate_limited", "Limite do provedor"
+
+    organization = models.ForeignKey(
+        "organizations.Organization",
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="assistant_usage",
+    )
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        related_name="assistant_usage",
+    )
+    # Um pedido (uma mensagem) pode fazer várias chamadas, por causa das ferramentas.
+    request = models.UUIDField(db_index=True)
+    feature = models.CharField(max_length=32, default="conversa")
+    provider = models.CharField(max_length=32)
+    model = models.CharField(max_length=120, blank=True)
+    status = models.CharField(max_length=16, choices=Status.choices)
+    error = models.CharField(max_length=40, blank=True)
+    prompt_tokens = models.PositiveIntegerField(null=True, blank=True)
+    completion_tokens = models.PositiveIntegerField(null=True, blank=True)
+    elapsed_ms = models.PositiveIntegerField(default=0)
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        indexes = [
+            models.Index(fields=["organization", "-created_at"], name="assist_usage_org_idx"),
+            models.Index(fields=["user", "-created_at"], name="assist_usage_user_idx"),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.provider}/{self.model} {self.status}"

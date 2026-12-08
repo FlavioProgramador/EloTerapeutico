@@ -227,6 +227,9 @@ URL de retorno a cadastrar no provedor: `{FRONTEND_URL}/api/auth/oauth/<google|m
 | `ASSISTANT_REQUIRE_PLAN_FEATURE` | Não | `True` | Não | Exige plano com a Lia |
 | `ASSISTANT_TOOLS_ENABLED` | Não | `True` | Não | Consultas sob demanda e ações com confirmação |
 | `ASSISTANT_STREAMING` | Não | `True` | Não | Resposta em tempo real |
+| `ASSISTANT_PRICE_INPUT_PER_MTOK` | Não | vazio | Não | Preço por milhão de tokens de entrada, para o custo estimado no painel de uso da Lia |
+| `ASSISTANT_PRICE_OUTPUT_PER_MTOK` | Não | vazio | Não | Preço por milhão de tokens de saída |
+| `ASSISTANT_PRICE_CURRENCY` | Não | `USD` | Não | Moeda dos preços acima (código ISO, como `USD` ou `BRL`) |
 
 ## Pagamento online (Mercado Pago)
 
