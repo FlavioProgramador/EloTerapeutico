@@ -320,6 +320,11 @@ ASSISTANT_BASE_URL = env("ASSISTANT_BASE_URL", default="")
 ASSISTANT_FALLBACK_MODELS = env("ASSISTANT_FALLBACK_MODELS", default="")
 ASSISTANT_TIMEOUT_SECONDS = env.int("ASSISTANT_TIMEOUT_SECONDS", default=40)
 ASSISTANT_RATE_LIMIT = env("ASSISTANT_RATE_LIMIT", default="30/h")
+# Preço do provedor por milhão de tokens, só para estimar custo no painel de uso.
+# Vazio (planos gratuitos): o painel mostra "sem custo configurado".
+ASSISTANT_PRICE_INPUT_PER_MTOK = env("ASSISTANT_PRICE_INPUT_PER_MTOK", default="")
+ASSISTANT_PRICE_OUTPUT_PER_MTOK = env("ASSISTANT_PRICE_OUTPUT_PER_MTOK", default="")
+ASSISTANT_PRICE_CURRENCY = env("ASSISTANT_PRICE_CURRENCY", default="USD")
 # Ferramentas: a Lia consulta dados sob demanda e propõe ações (que o
 # terapeuta confirma). Modelos sem suporte voltam sozinhos ao resumo fixo.
 ASSISTANT_TOOLS_ENABLED = env.bool("ASSISTANT_TOOLS_ENABLED", default=True)

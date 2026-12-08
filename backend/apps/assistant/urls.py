@@ -8,6 +8,7 @@ from apps.assistant.api.views import (
     AssistantConversationListView,
     AssistantStatusView,
     AssistantStreamView,
+    AssistantUsageView,
 )
 
 urlpatterns = [
@@ -15,6 +16,7 @@ urlpatterns = [
     path("chat/", AssistantChatView.as_view(), name="assistant-chat"),
     path("chat/stream/", AssistantStreamView.as_view(), name="assistant-chat-stream"),
     path("briefing/", AssistantBriefingView.as_view(), name="assistant-briefing"),
+    path("usage/", AssistantUsageView.as_view(), name="assistant-usage"),
     path(
         "conversations/<uuid:conversation_id>/messages/<int:message_id>/actions/<str:action_id>/",
         AssistantActionView.as_view(),

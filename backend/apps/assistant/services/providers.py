@@ -58,9 +58,11 @@ class AssistantUnavailable(PublicError, RuntimeError):
 class AssistantProviderError(PublicError, RuntimeError):
     """O provedor recusou ou não respondeu a tempo."""
 
-    def __init__(self, message: str, *, rate_limited: bool = False):
+    def __init__(self, message: str, *, rate_limited: bool = False, kind: str = ""):
         super().__init__(message)
         self.rate_limited = rate_limited
+        # Motivo curto para o painel de uso (nunca texto do provedor).
+        self.kind = kind
 
 
 class ToolsUnsupported(AssistantProviderError):
@@ -95,6 +97,9 @@ class ToolCall:
 class Completion:
     content: str = ""
     tool_calls: list[ToolCall] = field(default_factory=list)
+    # O que o provedor informa (tokens e modelo que respondeu), para o painel de uso.
+    usage: dict = field(default_factory=dict)
+    model: str = ""
 
 
 def provider_config() -> ProviderConfig | None:
@@ -159,6 +164,9 @@ def _payload(
             payload["provider"] = {"require_parameters": True}
     if stream:
         payload["stream"] = True
+        if config.provider == "groq":
+            # Tokens no último pedaço; a OpenRouter já manda sem pedir.
+            payload["stream_options"] = {"include_usage": True}
     return payload
 
 
@@ -177,6 +185,7 @@ def _raise_for_status(config: ProviderConfig, status_code: int, *, with_tools: b
         raise AssistantProviderError(
             "O limite gratuito do serviço de IA foi atingido. Tente em alguns minutos.",
             rate_limited=True,
+            kind="http_429",
         )
     logger.warning(
         "assistant_provider_error",
@@ -184,18 +193,20 @@ def _raise_for_status(config: ProviderConfig, status_code: int, *, with_tools: b
     )
     if with_tools and status_code in (400, 404, 422):
         # Modelo sem suporte a ferramentas ("No endpoints found that support tool use").
-        raise ToolsUnsupported("O modelo configurado não aceita ferramentas.")
+        raise ToolsUnsupported("O modelo configurado não aceita ferramentas.", kind="sem_ferramentas")
     if status_code in (401, 403):
         raise AssistantProviderError(
             "O serviço de IA recusou a chave configurada. Quem administra o sistema "
-            "precisa conferir a conta no provedor."
+            "precisa conferir a conta no provedor.",
+            kind=f"http_{status_code}",
         )
     if status_code == 404:
         raise AssistantProviderError(
             "O modelo de IA configurado não está disponível. Quem administra o "
-            "sistema precisa escolher outro modelo."
+            "sistema precisa escolher outro modelo.",
+            kind="http_404",
         )
-    raise AssistantProviderError("O serviço de IA recusou o pedido. Tente de novo.")
+    raise AssistantProviderError("O serviço de IA recusou o pedido. Tente de novo.", kind=f"http_{status_code}")
 
 
 def _timeout() -> float:
@@ -216,6 +227,34 @@ def _tool_calls_from(message: dict) -> list[ToolCall]:
     return calls
 
 
+def _elapsed(started: float) -> int:
+    return int((time.monotonic() - started) * 1000)
+
+
+def _record_ok(config: ProviderConfig, started: float, result: Completion) -> None:
+    from .usage import record
+
+    record(
+        provider=config.provider,
+        model=result.model or config.model,
+        status="ok",
+        elapsed_ms=_elapsed(started),
+        usage=result.usage,
+    )
+
+
+def _record_failure(config: ProviderConfig, started: float, exc: AssistantProviderError) -> None:
+    from .usage import record
+
+    record(
+        provider=config.provider,
+        model=config.model,
+        status="rate_limited" if exc.rate_limited else "failed",
+        elapsed_ms=_elapsed(started),
+        error=getattr(exc, "kind", "") or exc.__class__.__name__,
+    )
+
+
 def complete(
     messages: list[dict],
     *,
@@ -226,6 +265,23 @@ def complete(
 
     config = _require_config()
     started = time.monotonic()
+    try:
+        result = _complete(config, messages, tools=tools, temperature=temperature, started=started)
+    except AssistantProviderError as exc:
+        _record_failure(config, started, exc)
+        raise
+    _record_ok(config, started, result)
+    return result
+
+
+def _complete(
+    config: ProviderConfig,
+    messages: list[dict],
+    *,
+    tools: list[dict] | None,
+    temperature: float,
+    started: float,
+) -> Completion:
     try:
         response = httpx.post(
             f"{config.base_url}/chat/completions",
@@ -238,18 +294,21 @@ def complete(
             "assistant_provider_unreachable",
             extra={"provider": config.provider, "error_type": exc.__class__.__name__},
         )
-        raise AssistantProviderError("O serviço de IA não respondeu. Tente de novo.") from exc
+        raise AssistantProviderError("O serviço de IA não respondeu. Tente de novo.", kind="sem_resposta") from exc
     _raise_for_status(config, response.status_code, with_tools=bool(tools))
     try:
-        message = response.json()["choices"][0]["message"]
+        data = response.json()
+        message = data["choices"][0]["message"]
     except (ValueError, KeyError, IndexError, TypeError) as exc:
-        raise AssistantProviderError("O serviço de IA devolveu uma resposta inválida.") from exc
+        raise AssistantProviderError("O serviço de IA devolveu uma resposta inválida.", kind="resposta_invalida") from exc
     result = Completion(
         content=str((message or {}).get("content") or "").strip(),
         tool_calls=_tool_calls_from(message or {}) if tools else [],
+        usage=data.get("usage") if isinstance(data.get("usage"), dict) else {},
+        model=str(data.get("model") or ""),
     )
     if not result.content and not result.tool_calls:
-        raise AssistantProviderError("O serviço de IA devolveu uma resposta vazia. Tente de novo.")
+        raise AssistantProviderError("O serviço de IA devolveu uma resposta vazia. Tente de novo.", kind="resposta_vazia")
     logger.info(
         "assistant_reply",
         extra={
@@ -272,7 +331,27 @@ def stream(
 
     config = _require_config()
     started = time.monotonic()
+    try:
+        for kind, value in _stream(config, messages, tools=tools, temperature=temperature, started=started):
+            if kind == "done" and isinstance(value, Completion):
+                _record_ok(config, started, value)
+            yield kind, value
+    except AssistantProviderError as exc:
+        _record_failure(config, started, exc)
+        raise
+
+
+def _stream(
+    config: ProviderConfig,
+    messages: list[dict],
+    *,
+    tools: list[dict] | None,
+    temperature: float,
+    started: float,
+) -> Iterator[tuple[str, object]]:
     content: list[str] = []
+    usage: dict = {}
+    model = ""
     calls: dict[int, ToolCall] = {}
     try:
         with httpx.stream(
@@ -297,7 +376,11 @@ def stream(
                 except ValueError:
                     continue
                 if isinstance(chunk, dict) and chunk.get("error"):
-                    raise AssistantProviderError("O serviço de IA interrompeu a resposta. Tente de novo.")
+                    raise AssistantProviderError("O serviço de IA interrompeu a resposta. Tente de novo.", kind="interrompida")
+                if isinstance(chunk, dict):
+                    if isinstance(chunk.get("usage"), dict):
+                        usage = chunk["usage"]
+                    model = str(chunk.get("model") or model)
                 for choice in (chunk.get("choices") or []) if isinstance(chunk, dict) else []:
                     delta = choice.get("delta") or {}
                     piece = delta.get("content")
@@ -316,14 +399,16 @@ def stream(
             "assistant_provider_unreachable",
             extra={"provider": config.provider, "error_type": exc.__class__.__name__},
         )
-        raise AssistantProviderError("O serviço de IA não respondeu. Tente de novo.") from exc
+        raise AssistantProviderError("O serviço de IA não respondeu. Tente de novo.", kind="sem_resposta") from exc
 
     result = Completion(
         content="".join(content).strip(),
         tool_calls=[call for _, call in sorted(calls.items()) if call.name] if tools else [],
+        usage=usage,
+        model=model,
     )
     if not result.content and not result.tool_calls:
-        raise AssistantProviderError("O serviço de IA devolveu uma resposta vazia. Tente de novo.")
+        raise AssistantProviderError("O serviço de IA devolveu uma resposta vazia. Tente de novo.", kind="resposta_vazia")
     logger.info(
         "assistant_reply",
         extra={

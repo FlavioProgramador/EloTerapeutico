@@ -47,7 +47,8 @@ ações com confirmação), `ASSISTANT_STREAMING` (padrão `True`: resposta em t
 real), `ASSISTANT_BASE_URL` (outro endpoint compatível),
 `ASSISTANT_TIMEOUT_SECONDS` (padrão 40), `ASSISTANT_RATE_LIMIT` (padrão `30/h` por
 usuário, aplicado só com `RATELIMIT_ENABLE=True`) e
-`ASSISTANT_REQUIRE_PLAN_FEATURE` (padrão `True`: só planos com o recurso "IA").
+`ASSISTANT_REQUIRE_PLAN_FEATURE` (padrão `True`: só planos com o recurso "IA"). Os
+preços do custo estimado estão em "Painel de uso".
 
 Os planos gratuitos têm limite de pedidos por minuto e por dia. Quando o limite é
 atingido, a Lia mostra "Tente em alguns minutos".
@@ -145,6 +146,26 @@ semana?", "quem está com pagamento vencido?" ou "quais formulários estão sem 
 - **Prontuário, evoluções e qualquer dado clínico nunca entram.**
 - Código: `apps/assistant/services/context.py`.
 
+## Painel de uso
+
+Em `/dashboard/lia/uso` (botão **Uso** no topo da Lia), só números, nunca conversas:
+
+- **Cada pessoa** vê o próprio uso no período (7, 30 ou 90 dias): mensagens, chamadas
+  à IA, falhas, tokens, custo estimado e quanto já usou do limite
+  (`ASSISTANT_RATE_LIMIT`).
+- **Dono e admin** (`organization.manage_settings`) veem também a clínica inteira:
+  totais, mensagens por dia, tabela por pessoa e por modelo, e as falhas com o nome
+  de quem pediu.
+- Cada chamada ao provedor grava uma linha em `AssistantUsage` (provedor, modelo,
+  situação, motivo curto da falha, tokens informados pelo provedor e tempo), nunca o
+  texto. Uma mensagem pode gerar várias chamadas por causa das consultas sob demanda;
+  elas compartilham o mesmo `request`. Falha ao gravar nunca derruba a resposta.
+- O custo é **estimado** pelos tokens com `ASSISTANT_PRICE_INPUT_PER_MTOK` e
+  `ASSISTANT_PRICE_OUTPUT_PER_MTOK` (moeda em `ASSISTANT_PRICE_CURRENCY`, padrão
+  `USD`). Sem preço configurado, o painel mostra "sem preço configurado". Chamadas em
+  que o provedor não informou tokens são contadas à parte.
+- Código: `apps/assistant/services/usage.py` (registro) e `usage_report.py` (painel).
+
 ## Privacidade
 
 - **Nomes de pacientes nunca vão para o serviço de IA.** No resumo e nas respostas
@@ -171,6 +192,8 @@ semana?", "quem está com pagamento vencido?" ou "quais formulários estão sem 
   (ver "Resposta em tempo real"). Entrada inválida volta 400 antes do fluxo.
 - O `chat/` (JSON) também devolve `message_id` e `actions[]`.
 - `GET /api/v1/assistant/briefing/` → `{date, today[], alerts[]}`.
+- `GET /api/v1/assistant/usage/?days=30` → `{days, provider, price, limit{max, period,
+  used}, mine, failures[], clinic}`; `clinic` só para dono e admin; `days` vai de 1 a 90.
 - `POST /api/v1/assistant/conversations/<id>/messages/<message_id>/actions/<action_id>/`
   com `{status: "done"|"dismissed"|"failed", result?}` → registra o desfecho.
 - `GET|PATCH|DELETE /api/v1/assistant/conversations/<id>/` → abrir (com `actions` em

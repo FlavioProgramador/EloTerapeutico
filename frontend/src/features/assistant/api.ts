@@ -235,3 +235,48 @@ export async function getAssistantBriefing(): Promise<AssistantBriefing> {
   const response = await api.get<AssistantBriefing>("assistant/briefing/");
   return response.data;
 }
+
+export interface AssistantUsageTotals {
+  /** Mensagens enviadas (um pedido pode fazer várias chamadas por causa das consultas). */
+  requests: number;
+  calls: number;
+  failures: number;
+  rate_limited: number;
+  prompt_tokens: number;
+  completion_tokens: number;
+  /** Chamadas em que o provedor não informou tokens. */
+  without_tokens: number;
+  avg_ms: number | null;
+  /** Custo estimado na moeda de `price.currency`; nulo sem preço configurado. */
+  cost: string | null;
+}
+
+export interface AssistantUsageFailure {
+  at: string;
+  status: "failed" | "rate_limited";
+  error: string;
+  model: string;
+  feature: string;
+  person?: string;
+}
+
+/** Painel de uso. `clinic` só vem para dono e admin. */
+export interface AssistantUsageReport {
+  days: number;
+  provider: { label: string; model: string } | null;
+  price: { configured: boolean; currency: string; input_per_mtok: string | null; output_per_mtok: string | null };
+  limit: { max: number; period: string; used: number };
+  mine: AssistantUsageTotals;
+  failures: AssistantUsageFailure[];
+  clinic: {
+    totals: AssistantUsageTotals;
+    people: Array<{ name: string; requests: number; failures: number; tokens: number; cost: string | null }>;
+    models: Array<{ model: string; calls: number; failures: number }>;
+    by_day: Array<{ date: string; requests: number; failures: number }>;
+  } | null;
+}
+
+export async function getAssistantUsage(days: number): Promise<AssistantUsageReport> {
+  const response = await api.get<AssistantUsageReport>("assistant/usage/", { params: { days } });
+  return response.data;
+}

@@ -31,6 +31,8 @@ from apps.assistant.services.providers import (
     AssistantUnavailable,
     provider_config,
 )
+from apps.assistant.services.usage import track
+from apps.assistant.services.usage_report import build_usage_report
 from apps.core.public_errors import public_message
 from apps.organizations.permissions import has_capability
 from apps.organizations.services.tenant_context import ensure_request_organization
@@ -105,19 +107,20 @@ class AssistantChatView(APIView):
                 status=status.HTTP_403_FORBIDDEN,
             )
         task = str(request.data.get("task") or "livre")
+        organization, membership = _tenant(request)
         try:
             if isinstance(request.data.get("message"), str):
-                organization, membership = _tenant(request)
                 sources = request.data.get("sources")
-                result = send_message(
-                    user=request.user,
-                    organization=organization,
-                    membership=membership,
-                    task_key=task,
-                    message=request.data["message"],
-                    conversation_id=request.data.get("conversation_id") or None,
-                    sources=sources if isinstance(sources, list) else [],
-                )
+                with track(user=request.user, organization=organization):
+                    result = send_message(
+                        user=request.user,
+                        organization=organization,
+                        membership=membership,
+                        task_key=task,
+                        message=request.data["message"],
+                        conversation_id=request.data.get("conversation_id") or None,
+                        sources=sources if isinstance(sources, list) else [],
+                    )
             else:
                 messages = request.data.get("messages")
                 if not isinstance(messages, list):
@@ -125,7 +128,8 @@ class AssistantChatView(APIView):
                         {"detail": "Escreva o que você precisa."},
                         status=status.HTTP_400_BAD_REQUEST,
                     )
-                result = reply(task_key=task, messages=messages)
+                with track(user=request.user, organization=organization):
+                    result = reply(task_key=task, messages=messages)
         except AssistantInputError as exc:
             return Response({"detail": public_message(exc)}, status=status.HTTP_400_BAD_REQUEST)
         except AssistantUnavailable as exc:
@@ -250,8 +254,9 @@ class AssistantStreamView(APIView):
         def events():
             yield ": ok\n\n"
             try:
-                for event in run_turn(turn, streaming=streaming):
-                    yield _sse(event)
+                with track(user=request.user, organization=organization):
+                    for event in run_turn(turn, streaming=streaming):
+                        yield _sse(event)
             except AssistantUnavailable as exc:
                 yield _sse({"type": "error", "detail": public_message(exc), "status": 503})
             except AssistantProviderError as exc:
@@ -271,6 +276,24 @@ class AssistantBriefingView(APIView):
     def get(self, request):
         organization, membership = _tenant(request)
         return Response(build_briefing(user=request.user, organization=organization, membership=membership))
+
+
+class AssistantUsageView(APIView):
+    """Painel de uso: o próprio uso e, para dono e admin, o da clínica."""
+
+    permission_classes = [CanUseAssistant]
+
+    def get(self, request):
+        organization, membership = _tenant(request)
+        days = request.query_params.get("days", "30")
+        return Response(
+            build_usage_report(
+                user=request.user,
+                organization=organization,
+                membership=membership,
+                days=int(days) if str(days).isdigit() else 30,
+            )
+        )
 
 
 class AssistantActionView(APIView):
