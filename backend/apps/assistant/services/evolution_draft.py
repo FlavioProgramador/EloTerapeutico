@@ -110,11 +110,9 @@ def clinical_drafts_enabled(organization) -> bool:
 def may_manage_clinical_drafts(membership) -> bool:
     """Só o dono: é ele quem responde pelos dados da clínica."""
 
-    from apps.organizations.models import OrganizationMembership
+    from apps.organizations.permissions import is_owner
 
-    return bool(
-        membership is not None and membership.is_active and membership.role == OrganizationMembership.Role.OWNER
-    )
+    return bool(membership is not None and membership.is_active and is_owner(membership))
 
 
 def set_clinical_drafts(*, organization, enabled: bool) -> bool:
