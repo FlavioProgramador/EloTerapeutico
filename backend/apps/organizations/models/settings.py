@@ -28,6 +28,11 @@ class OrganizationSettings(models.Model):
     business_name_on_documents = models.CharField(max_length=180, blank=True)
     document_header = models.TextField(blank=True)
     document_footer = models.TextField(blank=True)
+    # Rascunho de evolução com IA: as anotações da sessão saem para o provedor
+    # de IA. Desligado por padrão; só o dono da clínica liga.
+    ai_clinical_drafts_enabled = models.BooleanField(
+        default=False, db_default=False, verbose_name="Rascunho de evolução com IA"
+    )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
