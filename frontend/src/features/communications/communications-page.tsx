@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import {
   AlertTriangle,
   CalendarClock,
@@ -88,10 +89,12 @@ function maskRecipient(value?: string | null) {
 }
 
 export function CommunicationsPage() {
-  const [tab, setTab] = useState<Tab>("overview");
+  // O aviso de falha abre direto o histórico filtrado (?aba=historico&status=failed).
+  const searchParams = useSearchParams();
+  const [tab, setTab] = useState<Tab>(() => (searchParams.get("aba") === "historico" ? "history" : "overview"));
   const [period, setPeriod] = useState("30");
   const [search, setSearch] = useState("");
-  const [status, setStatus] = useState("");
+  const [status, setStatus] = useState(() => searchParams.get("status") ?? "");
   const [channel, setChannel] = useState("");
   const [newOpen, setNewOpen] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -444,6 +447,11 @@ export function CommunicationsPage() {
                               >
                                 {statusLabel[item.status]}
                               </span>
+                              {item.failure_reason ? (
+                                <p className="mt-1.5 max-w-[16rem] text-xs leading-snug text-danger">
+                                  {item.failure_reason}
+                                </p>
+                              ) : null}
                             </td>
                             <td className="px-4 py-4 text-muted-foreground">
                               {formatDate(item.scheduled_at || item.created_at)}
