@@ -2,8 +2,8 @@
 
 A Lia ajuda o terapeuta no dia a dia: escreve mensagens, textos de documentos,
 anotações organizadas e material psicoeducativo; consulta agenda, financeiro e
-outros módulos sob demanda; prepara agendamentos, remarcações, cobranças e
-mensagens que o terapeuta confirma; mostra o resumo do dia; e explica como usar o
+outros módulos sob demanda; prepara agendamentos, remarcações, cobranças,
+mensagens, documentos de modelo e envios de formulário que o terapeuta confirma; mostra o resumo do dia; e explica como usar o
 sistema. Tudo o que ela devolve é rascunho ou proposta para revisar. Ela não faz
 diagnóstico, não sugere CID/DSM, não fala de medicação e não decide conduta.
 
@@ -85,16 +85,32 @@ O resultado volta para a Lia com pacientes como `[Pn]`. Código:
 ## Ações com confirmação
 
 A Lia **não executa nada**. As ferramentas `propor_agendamento`, `propor_remarcacao`,
-`propor_cancelamento`, `propor_cobranca` e `propor_mensagem` (permissões
-`scheduling.manage`, `finances.manage` e `communications.manage`) só montam uma
+`propor_cancelamento`, `propor_cobranca`, `propor_mensagem`, `propor_documento` e
+`propor_formulario` (permissões `scheduling.manage`, `finances.manage`,
+`communications.manage`, `documents.manage` e `forms.manage`) só montam uma
 proposta: um resumo e os dados no formato da rota da tela. Na conversa aparece um
 cartão com **Confirmar** e **Descartar**; na mensagem, o texto pode ser editado antes.
 
 Ao confirmar, a própria tela chama a rota de sempre (`scheduling/appointments/`,
-`.../reschedule/`, `.../cancel/`, `finances/`, `communications/`), com as permissões,
+`.../reschedule/`, `.../cancel/`, `finances/`, `communications/`, `documents/generated/`,
+`forms/patients/<id>/` e `.../<envio>/email/`), com as permissões,
 validações (conflito de horário, por exemplo) e auditoria dela. Depois a tela registra
 o desfecho no histórico (`done` ou `dismissed`), só para a conversa lembrar. A
 proposta já avisa quando o horário escolhido conflita com outra sessão.
+
+**Documento de modelo.** A Lia acha o modelo ativo do próprio terapeuta pelo nome (sem
+acento, parcial); se não achar ou houver mais de um, devolve a lista e pergunta. Ao
+confirmar, nasce só um **rascunho** com os dados do cadastro: o texto é revisado em
+Documentos antes de gerar o PDF. A Lia não escreve conteúdo clínico no documento.
+
+**Formulário.** Vale para os formulários ativos da clínica e os modelos prontos que a
+pessoa pode enviar (os mesmos da tela do paciente). Pelo canal **e-mail**, vai para o
+endereço do cadastro (sem e-mail no cadastro, a Lia propõe o link). Pelo canal
+**link**, o cartão mostra o link e copia para a área de transferência; o link não é
+guardado no histórico da conversa, porque dá acesso ao formulário do paciente.
+
+O histórico enviado à IA anota as propostas de cada resposta. Se o modelo copiar essa
+nota no texto, ela é retirada antes de salvar e mostrar.
 
 ## Resumo do dia
 
