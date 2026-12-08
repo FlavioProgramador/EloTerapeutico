@@ -1,14 +1,19 @@
 "use client";
 
 import { useState } from "react";
-import { ChevronRight, Send } from "lucide-react";
+import { Check, ChevronRight, RotateCcw, Send } from "lucide-react";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
 import { SkeletonText } from "@/components/ui/skeleton";
+import { api } from "@/lib/api";
 import { getPublicErrorMessage } from "@/lib/errors/public-error";
 
-import { answerText, type PatientFormSubmission, usePatientFormAnswers, usePatientForms } from "../patient-forms";
+import { type PatientFormSubmission, usePatientFormAnswers, usePatientForms } from "../patient-forms";
+import { AnswerList, AttentionNotice } from "./answer-list";
+import { LiaSummary } from "./lia-summary";
 import { SendFormModal, type SendFormPatient } from "./send-form-modal";
 
 const shortDate = (value: string) => new Date(value).toLocaleDateString("pt-BR");
@@ -63,14 +68,19 @@ export function PatientFormSubmissions({ patient }: { patient: SendFormPatient }
                     {item.score !== null ? ` · ${item.score} ${item.score === 1 ? "ponto" : "pontos"} (${item.score_band})` : ""}
                   </span>
                 </span>
+                {item.attention?.length ? (
+                  <span className="rounded-full bg-danger-soft px-2.5 py-0.5 text-xs text-danger">Atenção</span>
+                ) : null}
                 <span
                   className={
-                    answered
-                      ? "rounded-full bg-success-soft px-2.5 py-0.5 text-xs text-success"
-                      : "rounded-full bg-warning-soft px-2.5 py-0.5 text-xs text-warning"
+                    item.status === "reviewed"
+                      ? "rounded-full bg-secondary px-2.5 py-0.5 text-xs text-muted-foreground"
+                      : answered
+                        ? "rounded-full bg-success-soft px-2.5 py-0.5 text-xs text-success"
+                        : "rounded-full bg-warning-soft px-2.5 py-0.5 text-xs text-warning"
                   }
                 >
-                  {answered ? "Respondido" : "Aguardando"}
+                  {item.status === "reviewed" ? "Revisado" : answered ? "Respondido" : "Aguardando"}
                 </span>
               </>
             );
@@ -109,6 +119,29 @@ function AnswersModal({
   onClose: () => void;
 }) {
   const query = usePatientFormAnswers(patientId, submission.id);
+  const client = useQueryClient();
+  const [reviewed, setReviewed] = useState(submission.status === "reviewed");
+  const review = useMutation({
+    mutationFn: async (next: boolean) =>
+      (await api.post<PatientFormSubmission>(`forms/patients/${patientId}/${submission.id}/review/`, { reviewed: next }))
+        .data,
+    onSuccess: (data) => {
+      setReviewed(data.status === "reviewed");
+      void client.invalidateQueries({ queryKey: ["patient-forms", patientId], exact: true });
+      void client.invalidateQueries({ queryKey: ["form-responses"] });
+      void client.invalidateQueries({ queryKey: ["forms"] });
+    },
+  });
+
+  async function toggle() {
+    try {
+      await review.mutateAsync(!reviewed);
+      toast.success(reviewed ? "De volta para as novas." : "Marcada como revisada.");
+    } catch (error) {
+      toast.error(getPublicErrorMessage(error, "Não foi possível atualizar a resposta."));
+    }
+  }
+
   return (
     <Modal
       isOpen
@@ -116,28 +149,30 @@ function AnswersModal({
       title={submission.form_name}
       description={submission.submitted_at ? `Respondido em ${shortDate(submission.submitted_at)}.` : undefined}
     >
-      {query.isLoading ? (
-        <SkeletonText className="h-24 rounded-xl" />
-      ) : query.isError || !query.data ? (
-        <p role="alert" className="text-sm">
-          {getPublicErrorMessage(query.error, "Não foi possível abrir as respostas.")}
-        </p>
-      ) : (
-        <dl className="space-y-4">
-          {query.data.answers.map((answer) =>
-            answer.type === "heading" ? (
-              <div key={answer.id} className="border-b border-border pb-1 text-sm font-semibold">
-                {answer.label}
-              </div>
-            ) : (
-              <div key={answer.id}>
-                <dt className="text-xs text-muted-foreground">{answer.label}</dt>
-                <dd className="mt-0.5 whitespace-pre-wrap text-sm [overflow-wrap:anywhere]">{answerText(answer)}</dd>
-              </div>
-            ),
-          )}
-        </dl>
-      )}
+      <div className="space-y-4">
+        <AttentionNotice items={submission.attention} />
+        {query.isLoading ? (
+          <SkeletonText className="h-24 rounded-xl" />
+        ) : query.isError || !query.data ? (
+          <p role="alert" className="text-sm">
+            {getPublicErrorMessage(query.error, "Não foi possível abrir as respostas.")}
+          </p>
+        ) : (
+          <AnswerList answers={query.data.answers} />
+        )}
+        <LiaSummary submissionId={submission.id} isScale={submission.score !== null} />
+        <div className="flex justify-end border-t border-border pt-4">
+          <Button
+            size="sm"
+            variant={reviewed ? "outline" : "primary"}
+            leftIcon={reviewed ? <RotateCcw className="size-4" /> : <Check className="size-4" />}
+            isLoading={review.isPending}
+            onClick={() => void toggle()}
+          >
+            {reviewed ? "Voltar para novas" : "Marcar como revisada"}
+          </Button>
+        </div>
+      </div>
     </Modal>
   );
 }

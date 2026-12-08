@@ -1,6 +1,7 @@
 "use client";
 
-import { useDeferredValue, useState } from "react";
+import { useCallback, useDeferredValue, useMemo, useState, useSyncExternalStore } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { ClipboardList, Plus, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 
@@ -18,9 +19,19 @@ import { getPublicErrorMessage } from "@/lib/errors/public-error";
 import { FormBuilder, type BuilderStart } from "./components/form-builder";
 import { type FormMenuAction, FormRow } from "./components/form-list";
 import { FormPreviewModal } from "./components/form-preview-modal";
+import { FormResponsesDrawer } from "./components/form-responses-drawer";
 import { PickPatientModal } from "./components/pick-patient-modal";
 import { TemplatePicker } from "./components/template-picker";
 import { formsService } from "./forms.service";
+import {
+  clearLiaDraft,
+  LIA_DRAFT_PARAM,
+  LIA_DRAFT_VALUE,
+  liaDraftSnapshot,
+  parseLiaDraft,
+  subscribeLiaDraft,
+} from "./lia-form-draft";
+import { type ResponseTab, tabForCounter } from "./responses-format";
 import type { FormTemplate, TherapeuticForm } from "./types";
 import { useFormAction, useForms } from "./use-forms";
 
@@ -39,6 +50,19 @@ export function FormsPage() {
   const [builder, setBuilder] = useState<BuilderStart | null>(null);
   const [preview, setPreview] = useState<TherapeuticForm | null>(null);
   const [sending, setSending] = useState<TherapeuticForm | null>(null);
+  const [responses, setResponses] = useState<{ form: { id: number; name: string }; tab: ResponseTab } | null>(null);
+  const router = useRouter();
+  const pathname = usePathname();
+  const params = useSearchParams();
+  const linked = Number(params.get("respostas")) || null;
+  const [dismissed, setDismissed] = useState<number | null>(null);
+  // Rascunho que a Lia escreveu na conversa: abre o editor preenchido, sem salvar nada.
+  const liaRaw = useSyncExternalStore(subscribeLiaDraft, liaDraftSnapshot, () => null);
+  const [liaClosed, setLiaClosed] = useState<number | null>(null);
+  const liaDraft = useMemo(() => parseLiaDraft(liaRaw), [liaRaw]);
+  const fromLia =
+    canManage && params.get(LIA_DRAFT_PARAM) === LIA_DRAFT_VALUE && liaDraft && liaDraft.savedAt !== liaClosed ? liaDraft : null;
+  const shownBuilder: BuilderStart | null = builder ?? (fromLia ? { initial: fromLia.form } : null);
   const forms = useForms({ search: term, status, page_size: 100 });
   const list = forms.data?.results ?? [];
   const actions = {
@@ -48,6 +72,33 @@ export function FormsPage() {
     remove: useFormAction("remove"),
   };
   const clinicName = activeOrganization?.name;
+
+  // O aviso "Formulário respondido" do sino abre direto o painel de respostas.
+  const fromLink = linked && linked !== dismissed && forms.data ? forms.data.results.find((item) => item.id === linked) : null;
+  const shown =
+    responses ??
+    (linked && linked !== dismissed && forms.data
+      ? fromLink
+        ? { form: fromLink, tab: tabForCounter("answered", fromLink.new_count) }
+        : { form: { id: linked, name: "Formulário" }, tab: "new" as ResponseTab }
+      : null);
+
+  const closeResponses = useCallback(() => {
+    setResponses(null);
+    if (linked) {
+      setDismissed(linked);
+      router.replace(pathname, { scroll: false });
+    }
+  }, [linked, pathname, router]);
+
+  function closeBuilder() {
+    setBuilder(null);
+    if (fromLia && !builder) {
+      setLiaClosed(fromLia.savedAt);
+      clearLiaDraft();
+      router.replace(pathname, { scroll: false });
+    }
+  }
 
   async function edit(form: TherapeuticForm) {
     try {
@@ -151,6 +202,7 @@ export function FormsPage() {
               onOpen={() => setPreview(form)}
               onSend={() => setSending(form)}
               onAction={(action) => void run(form, action)}
+              onResponses={(counter) => setResponses({ form, tab: tabForCounter(counter, form.new_count) })}
             />
           ))}
         </ul>
@@ -180,8 +232,17 @@ export function FormsPage() {
         </Card>
       )}
       {picking ? <TemplatePicker onClose={() => setPicking(false)} onUse={applyTemplate} /> : null}
-      {builder ? <FormBuilder start={builder} clinicName={clinicName} onClose={() => setBuilder(null)} /> : null}
+      {shownBuilder ? <FormBuilder key={builder ? "manual" : `lia-${fromLia?.savedAt}`} start={shownBuilder} clinicName={clinicName} onClose={closeBuilder} /> : null}
       {preview ? <FormPreviewModal form={preview} clinicName={clinicName} onClose={() => setPreview(null)} /> : null}
+      {shown ? (
+        <FormResponsesDrawer
+          key={shown.form.id}
+          form={shown.form}
+          initialTab={shown.tab}
+          canSend={canSend}
+          onClose={closeResponses}
+        />
+      ) : null}
       {sending ? <PickPatientModal form={sending} onClose={() => setSending(null)} /> : null}
     </div>
   );

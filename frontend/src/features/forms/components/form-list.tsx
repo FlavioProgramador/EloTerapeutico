@@ -18,6 +18,8 @@ interface RowProps {
   onOpen: () => void;
   onSend: () => void;
   onAction: (action: FormMenuAction) => void;
+  /** Abre o painel de respostas na aba do contador clicado. */
+  onResponses: (counter: "waiting" | "answered") => void;
 }
 
 const MENU_WIDTH = 200;
@@ -123,8 +125,9 @@ function RowMenu({ form, onAction }: Pick<RowProps, "form" | "onAction">) {
 }
 
 /** Uma linha por formulário: fica alinhada com um ou com cinquenta. */
-export function FormRow({ form, canManage, canSend, onOpen, onSend, onAction }: RowProps) {
+export function FormRow({ form, canManage, canSend, onOpen, onSend, onAction, onResponses }: RowProps) {
   const active = form.status === "active";
+  const fresh = form.new_count ?? 0;
   return (
     <li className="flex flex-wrap items-center gap-x-5 gap-y-3 px-4 py-4 sm:px-5">
       <button
@@ -132,23 +135,42 @@ export function FormRow({ form, canManage, canSend, onOpen, onSend, onAction }: 
         onClick={onOpen}
         className="group min-w-0 flex-1 basis-64 rounded-lg text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
-        <span className="block truncate text-[15px] font-medium group-hover:underline">{form.name}</span>
+        <span className="flex min-w-0 items-center gap-2">
+          <span className="truncate text-[15px] font-medium group-hover:underline">{form.name}</span>
+          {fresh ? (
+            <span className="shrink-0 rounded-full bg-success-soft px-2 py-px text-[11px] font-medium text-success">
+              {fresh} {fresh === 1 ? "nova" : "novas"}
+            </span>
+          ) : null}
+        </span>
         <span className="mt-0.5 block truncate text-[13px] text-muted-foreground">
           {form.category_display} · {form.fields_count} {form.fields_count === 1 ? "pergunta" : "perguntas"} · atualizado em{" "}
           {new Date(form.updated_at).toLocaleDateString("pt-BR")}
         </span>
       </button>
       {form.waiting_count !== null && form.answered_count !== null ? (
-        <dl className="flex gap-6 text-center">
+        <dl className="flex gap-2 text-center">
           {(
             [
-              ["Aguardando", form.waiting_count, "text-warning"],
-              ["Respondidos", form.answered_count, "text-success"],
+              ["waiting", "Aguardando", form.waiting_count, "text-warning"],
+              ["answered", "Respondidos", form.answered_count, "text-success"],
             ] as const
-          ).map(([label, value, tone]) => (
-            <div key={label} className="flex w-20 flex-col-reverse">
-              <dt className="text-xs text-muted-foreground">{label}</dt>
-              <dd className={cn("text-[17px] font-medium tabular-nums", value ? tone : "text-muted-foreground")}>{value}</dd>
+          ).map(([counter, label, value, tone]) => (
+            <div key={label} className="w-24">
+              <dt className="sr-only">{label}</dt>
+              <dd>
+                <button
+                  type="button"
+                  onClick={() => onResponses(counter)}
+                  aria-label={`${label}: ${value}. Ver ${counter === "waiting" ? "quem não respondeu" : "as respostas"} de ${form.name}`}
+                  className="flex w-full flex-col items-center rounded-xl border border-transparent py-1 transition hover:border-border hover:bg-secondary/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <span className={cn("text-[17px] font-medium tabular-nums", value ? tone : "text-muted-foreground")}>{value}</span>
+                  <span aria-hidden="true" className="text-xs text-muted-foreground">
+                    {label}
+                  </span>
+                </button>
+              </dd>
             </div>
           ))}
         </dl>

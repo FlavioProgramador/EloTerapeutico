@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useOrganization } from "@/contexts/organization";
 import { api } from "@/lib/api";
 
-/** Chave da clínica para o rascunho de evolução com IA. Desligada por padrão. */
+/** Chave da clínica para os rascunhos clínicos com IA (evolução e resumo de anamnese). Desligada por padrão. */
 export interface ClinicalDraftsState {
   enabled: boolean;
   /** Só o dono da clínica liga ou desliga. */
@@ -47,5 +47,21 @@ export function useEvolutionDraft() {
   return useMutation({
     mutationFn: async ({ patient, notes }: { patient: number; notes: string }) =>
       (await api.post<EvolutionDraft>("assistant/evolution-draft/", { patient, notes })).data,
+  });
+}
+
+export interface AnamnesisSummary {
+  summary: string;
+  redactions: number;
+  other_patients: boolean;
+  /** Perguntas sem resposta, listadas pelo sistema (sem IA). */
+  unanswered: string[];
+  review_required: true;
+}
+
+export function useAnamnesisSummary() {
+  return useMutation({
+    mutationFn: async (submission: number) =>
+      (await api.post<AnamnesisSummary>("assistant/anamnesis-summary/", { submission })).data,
   });
 }

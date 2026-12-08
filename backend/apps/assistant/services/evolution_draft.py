@@ -48,7 +48,7 @@ _MARKER = re.compile(r"\[P\d+\]")
 _SENTENCE_START = re.compile(r"(^|[.!?:]\s+|\n\s*)$")
 
 
-def _refer(draft: str, marker: str, gender: str) -> str:
+def refer_to_patient(draft: str, marker: str, gender: str) -> str:
     """Troca o marcador do paciente por "a paciente"/"o paciente"/"paciente",
     com maiúscula no começo de frase. O gênero fica aqui; não vai para a IA."""
 
@@ -88,7 +88,7 @@ def build_evolution_draft(*, notes: str, patient, user, organization, membership
     if not draft:
         raise AssistantInputError("A Lia não conseguiu montar o rascunho. Tente de novo.")
     # Outros marcadores ficam como estão, para o terapeuta conferir de quem se trata.
-    draft = _refer(draft, own, getattr(patient, "gender", ""))
+    draft = refer_to_patient(draft, own, getattr(patient, "gender", ""))
     return {
         "draft": draft,
         "redactions": redactions + named,

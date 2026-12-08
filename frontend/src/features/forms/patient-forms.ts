@@ -16,6 +16,9 @@ export interface PatientFormSubmission {
   submitted_at: string | null;
   score: number | null;
   score_band: string;
+  reviewed_at?: string | null;
+  /** Itens de escala que pedem atenção (regra fixa, não é IA). */
+  attention?: string[];
 }
 
 export interface PatientForms {

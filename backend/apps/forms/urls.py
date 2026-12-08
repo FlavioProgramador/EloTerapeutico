@@ -20,6 +20,7 @@ from apps.forms.views.patient_forms import (
     PatientFormLinkView,
     PatientFormsView,
 )
+from apps.forms.views.responses import FormResponsesView, PatientFormReviewView
 from apps.forms.views.scales import ApplyScaleView, PatientScaleHistoryView, ScaleDefinitionsView
 
 urlpatterns = [
@@ -33,6 +34,7 @@ urlpatterns = [
         FormSubmissionListCreateView.as_view(),
         name="forms-submissions",
     ),
+    path("<int:form_id>/responses/", FormResponsesView.as_view(), name="forms-responses"),
     path("patients/<int:patient_id>/", PatientFormsView.as_view(), name="patient-forms"),
     path(
         "patients/<int:patient_id>/<int:submission_id>/",
@@ -53,6 +55,11 @@ urlpatterns = [
         "patients/<int:patient_id>/<int:submission_id>/cancel/",
         PatientFormCancelView.as_view(),
         name="patient-form-cancel",
+    ),
+    path(
+        "patients/<int:patient_id>/<int:submission_id>/review/",
+        PatientFormReviewView.as_view(),
+        name="patient-form-review",
     ),
     path("scales/", ScaleDefinitionsView.as_view(), name="form-scales"),
     path("scales/apply/", ApplyScaleView.as_view(), name="form-scale-apply"),

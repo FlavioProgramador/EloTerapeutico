@@ -11,13 +11,13 @@ import { getPublicErrorMessage } from "@/lib/errors/public-error";
 import { ReadOnlyNotice, SectionError, SectionSkeleton, SettingsCard } from "../components/settings-ui";
 
 const RISKS = [
-  "As anotações da sessão que o terapeuta escolher organizar saem do Elo para o provedor de IA configurado.",
-  "Antes de sair, o texto perde o nome dos pacientes, CPF, e-mail e telefone, mas outros detalhes da sessão vão como foram escritos.",
-  "A Lia só reorganiza o que foi escrito. Mesmo assim pode errar, omitir ou mudar o sentido: o terapeuta revisa e confirma antes de usar.",
-  "Nada é salvo sem o terapeuta salvar a evolução. Cada envio fica na auditoria, sem o conteúdo.",
+  "As anotações da sessão e as respostas de anamnese que o terapeuta escolher organizar saem do Elo para o provedor de IA configurado.",
+  "Antes de sair, o texto perde o nome dos pacientes, CPF, e-mail e telefone, mas outros detalhes vão como foram escritos.",
+  "A Lia só reorganiza o que foi escrito ou respondido. Mesmo assim pode errar, omitir ou mudar o sentido: o terapeuta revisa e confirma antes de usar.",
+  "Nada é salvo pela Lia. Cada envio fica na auditoria, sem o conteúdo.",
 ];
 
-/** Liga o rascunho de evolução com a Lia para a clínica. Só o dono muda. */
+/** Liga os rascunhos clínicos com a Lia (evolução e resumo de anamnese). Só o dono muda. */
 export function LiaSection() {
   const state = useClinicalDrafts();
   const update = useSetClinicalDrafts();
@@ -32,8 +32,8 @@ export function LiaSection() {
   async function toggle() {
     if (!enabled) {
       const ok = await confirm({
-        title: "Ligar o rascunho de evolução com IA?",
-        description: "As anotações que cada terapeuta escolher organizar vão para o provedor de IA. Combine o uso com a equipe e, se for o caso, informe os pacientes.",
+        title: "Ligar os rascunhos clínicos com IA?",
+        description: "As anotações e as respostas de anamnese que cada terapeuta escolher organizar vão para o provedor de IA. Combine o uso com a equipe e, se for o caso, informe os pacientes.",
         confirmLabel: "Ligar",
       });
       if (!ok) return;
@@ -46,8 +46,8 @@ export function LiaSection() {
 
   return (
     <SettingsCard
-      title="Rascunho de evolução com a Lia"
-      description="No editor de evolução, a Lia organiza as anotações da sessão em seções, sem acrescentar nada. Fica desligado até você ligar."
+      title="Rascunhos clínicos com a Lia"
+      description="A Lia organiza as anotações da sessão no editor de evolução e resume anamneses respondidas pelos pacientes, sem acrescentar nada. Fica desligado até você ligar."
       action={
         can_manage ? (
           <Button type="button" variant={enabled ? "outline" : "primary"} onClick={toggle} isLoading={update.isPending} disabled={!available && !enabled}>
