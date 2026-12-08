@@ -11,7 +11,7 @@ import { Logo } from "./logo";
 import { HERO_PHOTO } from "./mocks";
 
 const FOOTER_COLUMNS = [
-  { title: "Produto", links: [["Módulos", "/modulos"], ["Recursos", "/recursos"], ["Para pacientes", "/para-pacientes"], ["Segurança", "/seguranca"], ["Planos", "/#planos"]] },
+  { title: "Produto", links: [["Módulos", "/modulos"], ["Recursos", "/recursos"], ["Para pacientes", "/para-pacientes"], ["Segurança", "/seguranca"], ["Preços", "/precos"]] },
   { title: "Conta", links: [["Entrar", "/login"], ["Criar conta", "/register"], ["Recuperar senha", "/forgot-password"]] },
   { title: "Legal", links: [["Termos de uso", "/termos-de-uso"], ["Privacidade", "/politica-de-privacidade"]] },
 ] as const;

@@ -126,7 +126,12 @@ export function Plans() {
               );
             })}
           </div>
-          <p className="lp-plans-note">Preços em reais. A cobrança é feita pelo Asaas, por PIX, boleto ou cartão.</p>
+          <p className="lp-plans-note">
+            Preços em reais. A cobrança é feita pelo Asaas, por PIX, boleto ou cartão.{" "}
+            <Link href="/precos" className="lp-plans-compare">
+              Comparar recurso por recurso
+            </Link>
+          </p>
         </>
       )}
     </section>

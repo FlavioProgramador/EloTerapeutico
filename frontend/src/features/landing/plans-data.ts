@@ -11,6 +11,7 @@ const featureLabels: Record<keyof Plan["features"], string> = {
   forms: "Formulários",
   reports: "Relatórios",
   ai: "Recursos de IA revisáveis",
+  telemedicine: "Teleatendimento",
 };
 
 export const PLAN_ORDER = ["essencial", "profissional", "premium"];

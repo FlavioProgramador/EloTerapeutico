@@ -263,6 +263,7 @@
 .lp-plan.is-featured .lp-btn:hover { background: transparent; color: var(--lp-paper); }
 .lp-plan-skeleton { min-height: 420px; border-radius: 12px; background: #e6e6e1; animation: lp-pulse 1.4s ease-in-out infinite; }
 .lp-plans-note { margin-top: 18px; color: var(--lp-muted); font-size: 14px; }
+.lp-plans-compare { color: var(--lp-ink); text-decoration: underline; text-decoration-color: var(--lp-accent); text-underline-offset: 4px; }
 @keyframes lp-pulse { 50% { opacity: .55; } }
 
 /* ---------- fechamento e rodapé ---------- */

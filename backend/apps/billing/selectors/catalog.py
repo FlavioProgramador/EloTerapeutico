@@ -4,7 +4,12 @@ from apps.billing.models import Plan, PlanPrice
 
 
 def get_active_plans() -> QuerySet[Plan]:
-    return Plan.objects.filter(is_active=True).prefetch_related("prices").order_by("name")
+    return (
+        Plan.objects.filter(is_active=True)
+        .select_related("communication_entitlement")
+        .prefetch_related("prices")
+        .order_by("name")
+    )
 
 
 def get_active_plan_prices(

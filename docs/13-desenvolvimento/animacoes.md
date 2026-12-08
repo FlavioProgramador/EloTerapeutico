@@ -83,7 +83,7 @@ A landing fica em `src/features/landing/`. Tudo dela é escopado pela classe `.l
 | Processo | `growth.tsx` | Árvore em SVG cresce em quatro etapas presas à rolagem. No desktop a seção fica fixa; no celular ela rola normalmente e a árvore cresce enquanto passa pela tela |
 | Por dentro | `gallery.tsx` | Desktop: seção fixa (`pin`) que corre na horizontal. Celular: rolagem lateral nativa com `scroll-snap`. O contador acompanha os dois |
 | Números | `facts.tsx` | Contagem até o número ao aparecer |
-| Planos | `plans.tsx` | Só a entrada do título. Os preços vêm de `billing/plans/`, com estados de carregamento e erro |
+| Planos | `plans.tsx` | Só a entrada do título. Os preços vêm de `billing/plans/`, com estados de carregamento e erro; leva à página `/precos`, que compara os planos recurso por recurso |
 | Fechamento e rodapé | `closing.tsx` | Paralaxe da foto e entrada da palavra "elo" |
 
 As telas mostradas (agenda, prontuário, cobranças etc.) ficam em `components/mocks.tsx` e usam nomes fictícios.
