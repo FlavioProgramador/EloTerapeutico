@@ -1,21 +1,28 @@
 """Views de documentos gerados."""
 
+from django.core.exceptions import PermissionDenied as DjangoPermissionDenied
+from django.core.exceptions import ValidationError as DjangoValidationError
 from django.http import FileResponse
+from django.utils.decorators import method_decorator
+from django_ratelimit.decorators import ratelimit
 from rest_framework import status, viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
 
 from apps.audit.models import AuditLog
 from apps.audit.services import log_access
+from apps.core.public_errors import public_message
 from apps.documents.exceptions import DocumentDomainError
 from apps.documents.filters import GeneratedDocumentFilter
-from apps.documents.selectors import generated_documents_for_user
+from apps.documents.selectors import generated_documents_for_user, with_delivery
 from apps.documents.services import (
     archive_document,
     cancel_document,
     generate_pdf,
+    issue_document_link,
     prepare_document_download,
     remove_or_archive_document,
+    send_document_by_email,
 )
 from apps.organizations.services.tenant_context import ensure_request_organization
 
@@ -44,9 +51,11 @@ class GeneratedDocumentViewSet(viewsets.ModelViewSet):
         return organization
 
     def get_queryset(self):
-        return generated_documents_for_user(
-            user=self.request.user,
-            organization=self._organization(),
+        return with_delivery(
+            generated_documents_for_user(
+                user=self.request.user,
+                organization=self._organization(),
+            )
         )
 
     def get_serializer_class(self):
@@ -205,4 +214,41 @@ class GeneratedDocumentViewSet(viewsets.ModelViewSet):
                 document,
                 context=self.get_serializer_context(),
             ).data
+        )
+
+    @method_decorator(ratelimit(key="user", rate="30/h", block=True, method="POST"))
+    @action(detail=True, methods=["post"], url_path="send-email")
+    def send_email(self, request, public_id=None):
+        document = self.get_object()
+        try:
+            communication = send_document_by_email(actor=request.user, document=document)
+        except DocumentDomainError as exc:
+            return Response({"detail": str(exc)}, status=status.HTTP_409_CONFLICT)
+        except (DjangoPermissionDenied, DjangoValidationError) as exc:
+            # Inclui o bloqueio por preferência de contato do paciente.
+            return Response({"detail": public_message(exc)}, status=status.HTTP_409_CONFLICT)
+        log_access(
+            request,
+            AuditLog.Action.UPDATE,
+            obj=document,
+            obj_repr=f"Documento #{document.pk} enviado por e-mail ao paciente #{document.patient_id}",
+        )
+        return Response({"status": communication.status}, status=status.HTTP_202_ACCEPTED)
+
+    @action(detail=True, methods=["post"], url_path="share-link")
+    def share_link(self, request, public_id=None):
+        document = self.get_object()
+        try:
+            url = issue_document_link(actor=request.user, document=document)
+        except DocumentDomainError as exc:
+            return Response({"detail": str(exc)}, status=status.HTTP_409_CONFLICT)
+        log_access(
+            request,
+            AuditLog.Action.UPDATE,
+            obj=document,
+            obj_repr=f"Link do documento #{document.pk} gerado para o paciente #{document.patient_id}",
+        )
+        return Response(
+            {"url": url, "hours": 72},
+            headers={"Cache-Control": "no-store, private, max-age=0"},
         )

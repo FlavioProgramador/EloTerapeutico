@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, useSyncExternalStore } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
   Archive,
@@ -58,6 +58,8 @@ import {
   EvolutionTemplateModal,
 } from "./document-template-modal";
 import { GenerateDocumentModal } from "./generate-document-modal";
+import { DeliveryState, SendToPatientMenu } from "./send-to-patient-menu";
+import { LIA_DRAFT_PARAM, LIA_DRAFT_VALUE, liaTemplateDraft } from "../lia-template-draft";
 import { useConfirm } from "@/components/ui/confirm-dialog";
 
 type Tab = "templates" | "generated" | "evolution";
@@ -177,6 +179,15 @@ export function DocumentsWorkspace() {
   const searchParams = useSearchParams();
   const { activeMembership } = useOrganization();
   const seesIssued = can(activeMembership, "documents.view_issued");
+  const canSend = can(activeMembership, "documents.manage");
+  // Modelo que a Lia escreveu na conversa: abre o editor preenchido, sem salvar nada.
+  const liaRaw = useSyncExternalStore(liaTemplateDraft.subscribe, liaTemplateDraft.snapshot, () => null);
+  const [liaClosed, setLiaClosed] = useState<number | null>(null);
+  const liaDraft = useMemo(() => liaTemplateDraft.parse(liaRaw), [liaRaw]);
+  const fromLia =
+    canSend && searchParams.get(LIA_DRAFT_PARAM) === LIA_DRAFT_VALUE && liaDraft && liaDraft.savedAt !== liaClosed
+      ? liaDraft
+      : null;
   const requestedTab = (searchParams.get("tab") as Tab) || "templates";
   const tab: Tab = requestedTab === "generated" && !seesIssued ? "templates" : requestedTab;
   const libraryOpen = searchParams.get("library") === "true";
@@ -287,6 +298,18 @@ export function DocumentsWorkspace() {
     }
   };
 
+  const closeTemplateModal = () => {
+    setTemplateModalOpen(false);
+    setEditingTemplate(null);
+    if (fromLia && !templateModalOpen) {
+      setLiaClosed(fromLia.savedAt);
+      liaTemplateDraft.clear();
+      const params = new URLSearchParams(searchParams.toString());
+      params.delete(LIA_DRAFT_PARAM);
+      router.replace(`/dashboard/documentos?${params.toString()}`);
+    }
+  };
+
   const saveTemplate = async (payload: DocumentTemplatePayload) => {
     if (editingTemplate) {
       await updateTemplate.mutateAsync({
@@ -296,8 +319,7 @@ export function DocumentsWorkspace() {
     } else {
       await createTemplate.mutateAsync(payload);
     }
-    setTemplateModalOpen(false);
-    setEditingTemplate(null);
+    closeTemplateModal();
   };
 
   const saveEvolution = async (payload: EvolutionTemplatePayload) => {
@@ -748,7 +770,7 @@ export function DocumentsWorkspace() {
           ) : (
             <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-[0_1px_0_rgba(0,0,0,0.03),0_12px_32px_-24px_rgba(0,0,0,0.28)]">
               <div className="overflow-x-auto">
-                <table className="w-full min-w-[62rem] text-left text-xs">
+                <table className="w-full min-w-[70rem] text-left text-xs">
                   <thead className="border-b border-border bg-secondary/30 text-xs font-medium text-muted-foreground">
                     <tr>
                       <th className="px-4 py-3">Documento</th>
@@ -757,6 +779,7 @@ export function DocumentsWorkspace() {
                       <th className="px-4 py-3">Tipo</th>
                       <th className="px-4 py-3">Emissão</th>
                       <th className="px-4 py-3">Status</th>
+                      <th className="px-4 py-3">Com o paciente</th>
                       <th className="px-4 py-3 text-right">Ações</th>
                     </tr>
                   </thead>
@@ -793,6 +816,9 @@ export function DocumentsWorkspace() {
                             status={document.status}
                             label={document.status_display}
                           />
+                        </td>
+                        <td className="px-4 py-3">
+                          <DeliveryState document={document} />
                         </td>
                         <td className="px-4 py-3">
                           <div className="flex justify-end gap-1">
@@ -838,6 +864,9 @@ export function DocumentsWorkspace() {
                               >
                                 <Download className="h-4 w-4" />
                               </button>
+                            )}
+                            {document.status === "completed" && canSend && (
+                              <SendToPatientMenu document={document} />
                             )}
                             {document.status !== "archived" && (
                               <button
@@ -1057,12 +1086,10 @@ export function DocumentsWorkspace() {
       )}
 
       <DocumentTemplateModal
-        open={templateModalOpen}
-        onClose={() => {
-          setTemplateModalOpen(false);
-          setEditingTemplate(null);
-        }}
+        open={templateModalOpen || Boolean(fromLia)}
+        onClose={closeTemplateModal}
         initial={editingTemplate}
+        draft={templateModalOpen ? null : fromLia?.value}
         placeholders={placeholdersQuery.data ?? []}
         submitting={createTemplate.isPending || updateTemplate.isPending}
         onSubmit={saveTemplate}

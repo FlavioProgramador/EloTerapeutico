@@ -13,10 +13,12 @@ import {
   CircleDollarSign,
   ClipboardList,
   Copy,
+  FilePlus2,
   FileText,
   Loader2,
   ListPlus,
   MessageCircle,
+  Send,
   X,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -24,6 +26,7 @@ import { toast } from "sonner";
 import { agendaService } from "@/features/agenda/services/agenda.service";
 import type { CreateAppointmentPayload } from "@/features/agenda/types";
 import { communicationsService } from "@/features/communications/communications.service";
+import { LIA_TEMPLATE_DRAFT_URL, liaTemplateDraft, type LiaTemplateDraft } from "@/features/documents/lia-template-draft";
 import { documentsService } from "@/features/documents/services/documents.service";
 import { LIA_DRAFT_URL, saveLiaDraft } from "@/features/forms/lia-form-draft";
 import { emailPatientForm, sendPatientForm, type FormChoice } from "@/features/forms/patient-forms";
@@ -47,6 +50,8 @@ const ICONS: Record<AssistantActionKind, React.ComponentType<{ className?: strin
   formulario: ClipboardList,
   lembrete_formulario: BellRing,
   criar_formulario: ListPlus,
+  enviar_documento: Send,
+  criar_modelo_documento: FilePlus2,
 };
 
 const CONFIRM_LABEL: Record<AssistantActionKind, string> = {
@@ -59,6 +64,8 @@ const CONFIRM_LABEL: Record<AssistantActionKind, string> = {
   formulario: "Enviar formulário",
   lembrete_formulario: "Enviar lembrete",
   criar_formulario: "Abrir no editor",
+  enviar_documento: "Enviar por e-mail",
+  criar_modelo_documento: "Abrir no editor",
 };
 
 const DONE_LINK: Record<AssistantActionKind, { href: string; label: string }> = {
@@ -71,6 +78,8 @@ const DONE_LINK: Record<AssistantActionKind, { href: string; label: string }> = 
   formulario: { href: "/dashboard/patients", label: "Ver no cadastro do paciente" },
   lembrete_formulario: { href: "/dashboard/formularios", label: "Ver em formulários" },
   criar_formulario: { href: "/dashboard/formularios", label: "Ver formulários" },
+  enviar_documento: { href: "/dashboard/documentos?tab=generated", label: "Ver em documentos emitidos" },
+  criar_modelo_documento: { href: "/dashboard/documentos?tab=templates", label: "Ver modelos de documento" },
 };
 
 function doneLink(action: AssistantAction) {
@@ -139,6 +148,17 @@ async function execute(action: AssistantAction, edits: { body?: string; subject?
       saveLiaDraft(payload as unknown as FormPayload);
       return { go: LIA_DRAFT_URL };
     }
+    case "enviar_documento": {
+      // Mesmo envio da aba Emitidos: e-mail do cadastro com link pessoal de 72 horas.
+      const publicId = String(payload.document_public_id);
+      await documentsService.sendGeneratedByEmail(publicId);
+      return { id: publicId };
+    }
+    case "criar_modelo_documento": {
+      // Só leva o texto ao editor de modelos; o modelo nasce quando o terapeuta salvar lá.
+      liaTemplateDraft.save(payload as unknown as LiaTemplateDraft);
+      return { go: LIA_TEMPLATE_DRAFT_URL };
+    }
   }
 }
 
@@ -147,6 +167,7 @@ const SUCCESS: Partial<Record<AssistantActionKind, string>> = {
   documento: "Rascunho criado. Revise antes de gerar o PDF.",
   formulario: "Formulário enviado por e-mail.",
   lembrete_formulario: "Lembrete enviado por e-mail.",
+  enviar_documento: "Documento enviado por e-mail.",
 };
 
 async function copyLink(link: string) {

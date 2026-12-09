@@ -1,3 +1,4 @@
+from .delivery import issue_document_link, send_document_by_email
 from .document_templates import (
     TemplateRemovalResult,
     activate_template,
@@ -37,9 +38,11 @@ __all__ = [
     "duplicate_template",
     "generate_pdf",
     "import_library_template",
+    "issue_document_link",
     "prepare_document_download",
     "remove_or_archive_document",
     "remove_or_archive_template",
+    "send_document_by_email",
     "update_document_draft",
     "update_template",
 ]

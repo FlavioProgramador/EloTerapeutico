@@ -75,6 +75,12 @@ export interface GeneratedDocument {
   created_at: string;
   updated_at: string;
   download_url?: string | null;
+  /** Quando o link pessoal saiu por último (e-mail, link copiado ou automação). */
+  shared_at?: string | null;
+  /** Quando o paciente baixou o PDF pelo link. */
+  downloaded_at?: string | null;
+  /** O último link enviado já venceu (72 horas). */
+  link_expired?: boolean;
   template_public_id?: string | null;
   template_name?: string;
   template_version_snapshot?: number;
