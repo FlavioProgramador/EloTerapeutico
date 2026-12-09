@@ -58,7 +58,7 @@ Documento concluído (com PDF) pode ir ao paciente por duas actions de `generate
 
 O link é `/comunicacoes/acao/<token>` (propósito `document_access`): vale 72 horas e baixa o PDF uma vez. Os dois envios ficam na auditoria.
 
-A listagem traz `shared_at` (último link emitido, inclusive pela automação `document.available`), `link_expired` e `downloaded_at` (quando o paciente baixou). A aba Emitidos mostra isso na coluna "Com o paciente" e oferece o menu de envio.
+A listagem traz `shared_at` (último link enviado pela clínica, inclusive pela automação `document.available`; o link que o portal cria quando o paciente abre o documento não conta), `link_expired` e `downloaded_at` (quando o paciente baixou, pelo link ou pelo portal). A aba Emitidos mostra isso na coluna "Com o paciente" e oferece o menu de envio.
 
 ## Frontend
 

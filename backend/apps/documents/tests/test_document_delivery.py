@@ -1,11 +1,13 @@
+from datetime import timedelta
 from unittest.mock import patch
 
 from django.core.files.storage import default_storage
 from django.test import override_settings
+from django.utils import timezone
 from rest_framework import status
 from rest_framework.test import APITestCase
 
-from apps.communications.models import Communication
+from apps.communications.models import Communication, PublicCommunicationActionToken
 from apps.documents.models import DocumentTemplate, GeneratedDocument
 from apps.patients.models import Patient
 from apps.users.models import User
@@ -119,6 +121,44 @@ class DocumentDeliveryTests(APITestCase):
         download.close()  # libera o arquivo (no Windows, o PDF aberto não pode ser apagado)
         self.client.force_authenticate(self.therapist)
         self.assertIsNotNone(self._listed(public_id)["downloaded_at"])
+
+    def test_portal_opening_is_not_a_send_but_counts_as_download(self):
+        public_id = self._completed()
+        document = GeneratedDocument.objects.get(public_id=public_id)
+        self.client.post(f"{URL}{public_id}/send-email/")
+        sent_at = self._listed(public_id)["shared_at"]
+        token, _ = PublicCommunicationActionToken.issue(
+            owner=self.therapist,
+            patient=self.patient,
+            document=document,
+            purpose=PublicCommunicationActionToken.Purpose.DOCUMENT_ACCESS,
+            ttl_hours=1,
+            metadata={"source": "patient_portal"},
+        )
+        PublicCommunicationActionToken.objects.filter(pk=token.pk).update(
+            created_at=timezone.now() + timedelta(hours=1)
+        )
+
+        row = self._listed(public_id)
+        self.assertEqual(row["shared_at"], sent_at)
+        self.assertIsNone(row["downloaded_at"])
+
+        PublicCommunicationActionToken.objects.filter(pk=token.pk).update(used_at=timezone.now())
+        self.assertIsNotNone(self._listed(public_id)["downloaded_at"])
+
+    def test_portal_only_document_stays_not_sent(self):
+        public_id = self._completed()
+        PublicCommunicationActionToken.issue(
+            owner=self.therapist,
+            patient=self.patient,
+            document=GeneratedDocument.objects.get(public_id=public_id),
+            purpose=PublicCommunicationActionToken.Purpose.DOCUMENT_ACCESS,
+            ttl_hours=1,
+            metadata={"source": "patient_portal"},
+        )
+        row = self._listed(public_id)
+        self.assertIsNone(row["shared_at"])
+        self.assertFalse(row["link_expired"])
 
     def test_other_therapist_cannot_send(self):
         public_id = self._completed()
