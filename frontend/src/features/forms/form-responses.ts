@@ -56,25 +56,24 @@ export function useResponseActions(formId: number) {
       client.invalidateQueries({ queryKey: ["forms"] }),
       client.invalidateQueries({ queryKey: ["patient-forms", patientId] }),
     ]);
-  const base = (patientId: number, submissionId: number) => `forms/patients/${patientId}/${submissionId}/`;
-
+  // URLs por extenso: o validador de contrato da API só confere caminhos literais.
   const review = useMutation({
     mutationFn: async ({ patientId, submissionId, reviewed }: Target & { reviewed: boolean }) =>
-      (await api.post<PatientFormSubmission>(`${base(patientId, submissionId)}review/`, { reviewed })).data,
+      (await api.post<PatientFormSubmission>(`forms/patients/${patientId}/${submissionId}/review/`, { reviewed })).data,
     onSuccess: (_data, target) => refresh(target.patientId),
   });
   const link = useMutation({
     mutationFn: async ({ patientId, submissionId }: Target) =>
-      (await api.post<IssuedFormLink>(`${base(patientId, submissionId)}link/`)).data,
+      (await api.post<IssuedFormLink>(`forms/patients/${patientId}/${submissionId}/link/`)).data,
     onSuccess: (_data, target) => refresh(target.patientId),
   });
   const email = useMutation({
     mutationFn: async ({ patientId, submissionId }: Target) =>
-      (await api.post<{ status: string }>(`${base(patientId, submissionId)}email/`)).data,
+      (await api.post<{ status: string }>(`forms/patients/${patientId}/${submissionId}/email/`)).data,
   });
   const cancel = useMutation({
     mutationFn: async ({ patientId, submissionId }: Target) =>
-      (await api.post<PatientFormSubmission>(`${base(patientId, submissionId)}cancel/`)).data,
+      (await api.post<PatientFormSubmission>(`forms/patients/${patientId}/${submissionId}/cancel/`)).data,
     onSuccess: (_data, target) => refresh(target.patientId),
   });
   return { review, link, email, cancel };
