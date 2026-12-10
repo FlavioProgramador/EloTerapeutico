@@ -212,7 +212,7 @@ export function useShareGeneratedLink() {
     },
     onSuccess: (hours) => {
       queryClient.invalidateQueries({ queryKey: ["documents", "generated"] });
-      toast.success(`Link copiado. Vale ${hours} horas e baixa o PDF uma vez.`);
+      toast.success(`Link copiado. Vale ${hours} horas.`);
     },
     onError: (error) => toast.error(extractApiError(error)),
   });

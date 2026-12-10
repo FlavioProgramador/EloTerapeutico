@@ -122,6 +122,70 @@ class DocumentDeliveryTests(APITestCase):
         self.client.force_authenticate(self.therapist)
         self.assertIsNotNone(self._listed(public_id)["downloaded_at"])
 
+    def _public_link(self, public_id: str) -> str:
+        response = self.client.post(f"{URL}{public_id}/share-link/")
+        return response.data["url"].rsplit("/comunicacoes/acao/", 1)[1]
+
+    def _download(self, raw: str):
+        self.client.force_authenticate(None)
+        response = self.client.get(f"/api/v1/public/communications/actions/{raw}/document-download/")
+        if response.status_code == status.HTTP_200_OK:
+            b"".join(response.streaming_content)
+            response.close()  # libera o arquivo (no Windows, o PDF aberto não pode ser apagado)
+        self.client.force_authenticate(self.therapist)
+        return response
+
+    def test_link_downloads_again_and_keeps_the_first_download_date(self):
+        public_id = self._completed()
+        raw = self._public_link(public_id)
+
+        self.assertEqual(self._download(raw).status_code, status.HTTP_200_OK)
+        first = self._listed(public_id)["downloaded_at"]
+        self.assertEqual(self._download(raw).status_code, status.HTTP_200_OK)
+
+        self.assertEqual(self._listed(public_id)["downloaded_at"], first)
+        self.client.force_authenticate(None)
+        page = self.client.get(f"/api/v1/public/communications/actions/{raw}/")
+        self.assertEqual(page.status_code, status.HTTP_200_OK)
+        self.assertEqual(page.data["document"]["name"], GeneratedDocument.objects.get(public_id=public_id).title)
+
+    def test_link_stops_after_the_download_limit(self):
+        from apps.communications.services.public_actions import DOCUMENT_MAX_DOWNLOADS
+
+        public_id = self._completed()
+        raw = self._public_link(public_id)
+        token = PublicCommunicationActionToken.objects.get(document__public_id=public_id)
+        PublicCommunicationActionToken.objects.filter(pk=token.pk).update(
+            metadata={"downloads": DOCUMENT_MAX_DOWNLOADS - 1}
+        )
+
+        self.assertEqual(self._download(raw).status_code, status.HTTP_200_OK)
+        self.assertEqual(self._download(raw).status_code, status.HTTP_404_NOT_FOUND)
+        self.client.force_authenticate(None)
+        self.assertEqual(
+            self.client.get(f"/api/v1/public/communications/actions/{raw}/").status_code,
+            status.HTTP_404_NOT_FOUND,
+        )
+
+    def test_archived_document_link_stops_and_is_not_counted(self):
+        public_id = self._completed()
+        raw = self._public_link(public_id)
+        self.client.post(f"{URL}{public_id}/archive/")
+
+        self.assertEqual(self._download(raw).status_code, status.HTTP_404_NOT_FOUND)
+        token = PublicCommunicationActionToken.objects.get(document__public_id=public_id)
+        self.assertIsNone(token.used_at)
+
+    def test_other_links_stay_single_use(self):
+        token, raw = PublicCommunicationActionToken.issue(
+            owner=self.therapist,
+            patient=self.patient,
+            purpose=PublicCommunicationActionToken.Purpose.ACKNOWLEDGE,
+        )
+        self.assertIsNotNone(PublicCommunicationActionToken.resolve(raw))
+        PublicCommunicationActionToken.objects.filter(pk=token.pk).update(used_at=timezone.now())
+        self.assertIsNone(PublicCommunicationActionToken.resolve(raw))
+
     def test_portal_opening_is_not_a_send_but_counts_as_download(self):
         public_id = self._completed()
         document = GeneratedDocument.objects.get(public_id=public_id)

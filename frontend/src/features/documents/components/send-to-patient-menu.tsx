@@ -101,7 +101,7 @@ export function SendToPatientMenu({ document }: { document: GeneratedDocument })
       style={{ left: position.left, top: position.top, width: WIDTH }}
     >
       <p className="border-b border-border px-3 py-2 text-xs text-muted-foreground">
-        Enviar ao paciente · link pessoal de 72 horas, baixa o PDF uma vez
+        Enviar ao paciente · link pessoal, vale 72 horas
       </p>
       <div className="pt-1">
         <button

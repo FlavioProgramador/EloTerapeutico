@@ -155,7 +155,7 @@ export const documentsService = {
     );
     return response.data;
   },
-  /** E-mail ao paciente com o link pessoal do documento (72 horas, baixa uma vez). */
+  /** E-mail ao paciente com o link pessoal do documento (vale 72 horas). */
   sendGeneratedByEmail: async (publicId: string): Promise<void> => {
     await api.post(`documents/generated/${publicId}/send-email/`);
   },
