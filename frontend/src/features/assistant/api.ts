@@ -116,7 +116,9 @@ export type AssistantActionKind =
   | "cobrar"
   | "mensagem"
   | "documento"
-  | "formulario";
+  | "formulario"
+  | "lembrete_formulario"
+  | "criar_formulario";
 export type AssistantActionStatus = "proposed" | "done" | "dismissed" | "failed";
 
 /** Proposta da Lia. Nada foi feito: a tela executa pela rota de sempre quando

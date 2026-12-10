@@ -70,6 +70,15 @@ class FormSubmission(models.Model):
     score = models.PositiveSmallIntegerField(null=True, blank=True)
     score_band = models.CharField(max_length=40, blank=True, default="")
     score_flags = models.JSONField(default=list, blank=True)
+    # Quem leu a resposta no painel; desmarcar volta os dois para vazio.
+    reviewed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="form_submissions_reviewed",
+    )
+    reviewed_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 

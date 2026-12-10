@@ -247,25 +247,31 @@ def submit_public_form(
     apply_score(submission)
     token.used_at = now
     token.save(update_fields=["used_at"])
+    from apps.forms.selectors import forms_for_user
+
     from .notifications import create_notification
 
+    # Abre o painel de respostas quando quem enviou enxerga o formulário na lista;
+    # senão, o prontuário, onde a resposta também aparece.
+    sees_form = forms_for_user(user=token.owner, organization=submission.organization).filter(
+        pk=submission.form_id
+    )
+    if sees_form.exists():
+        internal_url = f"/dashboard/formularios?respostas={submission.form_id}"
+    elif submission.patient_id:
+        internal_url = f"/dashboard/records/{submission.patient_id}?tab=forms"
+    else:
+        internal_url = "/dashboard/formularios"
     create_notification(
         organization=submission.organization,
         owner=token.owner,
         recipient=token.owner,
         title="Formulário respondido",
-        message=(
-            "Um formulário foi respondido. "
-            "Abra o prontuário do paciente para ler."
-        ),
+        message="Um paciente respondeu um formulário. A resposta está entre as novas para revisar.",
         event_type="forms.submitted",
         category="forms",
         priority="normal",
-        internal_url=(
-            f"/dashboard/records/{submission.patient_id}?tab=forms"
-            if submission.patient_id
-            else "/dashboard/formularios"
-        ),
+        internal_url=internal_url,
         action_label="Ver respostas",
         deduplication_key=f"form-submitted:{submission.pk}",
     )

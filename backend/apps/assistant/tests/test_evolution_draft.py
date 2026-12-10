@@ -70,7 +70,7 @@ def test_only_owner_switches_it(clinic, django_capture_on_commit_callbacks):
 
     with django_capture_on_commit_callbacks(execute=True):
         _enable(clinic)
-    assert AuditLog.objects.filter(action="UPDATE", object_repr__contains="Rascunho de evolução com IA").exists()
+    assert AuditLog.objects.filter(action="UPDATE", object_repr__contains="Rascunhos clínicos com IA").exists()
     assert _client(clinic, "owner").patch(SWITCH, {"enabled": "sim"}, format="json").status_code == 400
 
 
@@ -134,11 +134,11 @@ def test_who_and_what_can_be_drafted(post, clinic):
 
 
 def test_patient_marker_reads_naturally():
-    from apps.assistant.services.evolution_draft import _refer
+    from apps.assistant.services.evolution_draft import refer_to_patient
 
     text = "Relato:\n[P1] chegou cansada. Hoje [P1] falou do trabalho. [P1] combinou anotar o sono."
-    assert _refer(text, "[P1]", "F") == (
+    assert refer_to_patient(text, "[P1]", "F") == (
         "Relato:\nA paciente chegou cansada. Hoje a paciente falou do trabalho. A paciente combinou anotar o sono."
     )
-    assert _refer("Com [P1].", "[P1]", "M") == "Com o paciente."
-    assert _refer("[P1] veio.", "[P1]", "N") == "Paciente veio."
+    assert refer_to_patient("Com [P1].", "[P1]", "M") == "Com o paciente."
+    assert refer_to_patient("[P1] veio.", "[P1]", "N") == "Paciente veio."

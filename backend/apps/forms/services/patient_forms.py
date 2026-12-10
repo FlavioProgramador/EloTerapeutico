@@ -47,7 +47,7 @@ def patient_submissions(patient) -> QuerySet[FormSubmission]:
     submissions = FormSubmission.objects.filter(organization=patient.organization, patient=patient)
     drafts = submissions.filter(status=FormSubmission.Status.DRAFT, pk__in=sent)
     answered = submissions.filter(status__in=[FormSubmission.Status.SUBMITTED, FormSubmission.Status.REVIEWED])
-    return (drafts | answered).select_related("form").order_by("-created_at", "-pk")
+    return (drafts | answered).select_related("form", "reviewed_by").order_by("-created_at", "-pk")
 
 
 def form_from_template(*, actor, organization, template: FormTemplate) -> TherapeuticForm:
@@ -186,6 +186,8 @@ def submission_summary(submission: FormSubmission) -> dict[str, Any]:
         "submitted_at": submission.submitted_at,
         "score": submission.score,
         "score_band": submission.score_band,
+        "reviewed_at": submission.reviewed_at,
+        "attention": list(submission.score_flags or []),
     }
 
 

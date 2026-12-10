@@ -2,8 +2,10 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import {
+  BellRing,
   CalendarClock,
   CalendarPlus,
   CalendarX,
@@ -13,6 +15,7 @@ import {
   Copy,
   FileText,
   Loader2,
+  ListPlus,
   MessageCircle,
   X,
 } from "lucide-react";
@@ -22,7 +25,9 @@ import { agendaService } from "@/features/agenda/services/agenda.service";
 import type { CreateAppointmentPayload } from "@/features/agenda/types";
 import { communicationsService } from "@/features/communications/communications.service";
 import { documentsService } from "@/features/documents/services/documents.service";
+import { LIA_DRAFT_URL, saveLiaDraft } from "@/features/forms/lia-form-draft";
 import { emailPatientForm, sendPatientForm, type FormChoice } from "@/features/forms/patient-forms";
+import type { FormPayload } from "@/features/forms/types";
 import type { CreateCommunicationPayload } from "@/features/communications/types";
 import { financeiroService } from "@/features/financeiro/services/financeiro.service";
 import { getPublicErrorMessage } from "@/lib/errors/public-error";
@@ -40,6 +45,8 @@ const ICONS: Record<AssistantActionKind, React.ComponentType<{ className?: strin
   mensagem: MessageCircle,
   documento: FileText,
   formulario: ClipboardList,
+  lembrete_formulario: BellRing,
+  criar_formulario: ListPlus,
 };
 
 const CONFIRM_LABEL: Record<AssistantActionKind, string> = {
@@ -50,6 +57,8 @@ const CONFIRM_LABEL: Record<AssistantActionKind, string> = {
   mensagem: "Enviar mensagem",
   documento: "Criar rascunho",
   formulario: "Enviar formulário",
+  lembrete_formulario: "Enviar lembrete",
+  criar_formulario: "Abrir no editor",
 };
 
 const DONE_LINK: Record<AssistantActionKind, { href: string; label: string }> = {
@@ -60,6 +69,8 @@ const DONE_LINK: Record<AssistantActionKind, { href: string; label: string }> = 
   mensagem: { href: "/dashboard/comunicacoes", label: "Ver em comunicações" },
   documento: { href: "/dashboard/documentos?tab=generated", label: "Revisar o rascunho em documentos" },
   formulario: { href: "/dashboard/patients", label: "Ver no cadastro do paciente" },
+  lembrete_formulario: { href: "/dashboard/formularios", label: "Ver em formulários" },
+  criar_formulario: { href: "/dashboard/formularios", label: "Ver formulários" },
 };
 
 function doneLink(action: AssistantAction) {
@@ -117,6 +128,17 @@ async function execute(action: AssistantAction, edits: { body?: string; subject?
       // O link carrega o acesso do paciente: fica só nesta tela, fora do histórico.
       return { id: issued.id, link: new URL(issued.path, window.location.origin).toString() };
     }
+    case "lembrete_formulario": {
+      // Reenvia o mesmo pedido com um link novo; a rota recusa se já foi respondido.
+      const submissionId = Number(payload.submission_id);
+      await emailPatientForm(Number(payload.patient_id), submissionId);
+      return { id: submissionId };
+    }
+    case "criar_formulario": {
+      // Só leva o rascunho ao editor; o formulário nasce quando o terapeuta salvar lá.
+      saveLiaDraft(payload as unknown as FormPayload);
+      return { go: LIA_DRAFT_URL };
+    }
   }
 }
 
@@ -124,6 +146,7 @@ const SUCCESS: Partial<Record<AssistantActionKind, string>> = {
   mensagem: "Mensagem registrada.",
   documento: "Rascunho criado. Revise antes de gerar o PDF.",
   formulario: "Formulário enviado por e-mail.",
+  lembrete_formulario: "Lembrete enviado por e-mail.",
 };
 
 async function copyLink(link: string) {
@@ -147,6 +170,7 @@ export function LiaActionCard({
   onChange: (next: AssistantAction) => void;
 }) {
   const queryClient = useQueryClient();
+  const router = useRouter();
   const [running, setRunning] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [body, setBody] = useState(String(action.payload.body ?? ""));
@@ -174,7 +198,7 @@ export function LiaActionCard({
     setError(null);
     try {
       const created = (await execute(action, isMessage ? { body, ...(isEmail ? { subject } : {}) } : {})) as
-        | { id?: number | string; link?: string }
+        | { id?: number | string; link?: string; go?: string }
         | undefined;
       await record("done", created?.id !== undefined ? { id: created.id } : undefined);
       for (const key of [
@@ -185,10 +209,14 @@ export function LiaActionCard({
         ["communications"],
         ["documents"],
         ["patient-forms"],
+        ["form-responses"],
+        ["forms"],
       ]) {
         void queryClient.invalidateQueries({ queryKey: key });
       }
-      if (created?.link) {
+      if (created?.go) {
+        router.push(created.go);
+      } else if (created?.link) {
         setLink(created.link);
         await copyLink(created.link);
       } else {

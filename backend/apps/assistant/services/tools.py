@@ -667,6 +667,157 @@ def propor_formulario(ctx: ToolContext, args: dict) -> str:
         payload={"patient_id": patient.pk, "choice": {kind: pk}, "by_email": by_email},
     )
 
+
+def _waiting(ctx: ToolContext):
+    from apps.forms.services.responses import waiting_submissions
+
+    return waiting_submissions(user=ctx.user, organization=ctx.organization)
+
+
+def _link_state(expires_at, now: datetime) -> str:
+    if expires_at is None or expires_at <= now:
+        return "link vencido ou cancelado"
+    return f"link vale até {timezone.localtime(expires_at):%d/%m}"
+
+
+def formularios_pendentes(ctx: ToolContext, args: dict) -> str:
+    from apps.forms.services.responses import tab_filter, visible_submissions
+
+    rows = _waiting(ctx)
+    patient = _patient(ctx, args.get("paciente"), required=False)
+    if patient is not None:
+        rows = rows.filter(patient=patient)
+    wanted = " ".join(str(args.get("formulario") or "").split())
+    if wanted:
+        rows = rows.filter(form__name__icontains=wanted)
+    now = timezone.now()
+    total = rows.count()
+    lines = []
+    for submission in rows[:MAX_ROWS]:
+        days = (now - submission.created_at).days
+        lines.append(
+            f"- {ctx.tokens.token(submission.patient_id)} · {submission.form.name} (envio {submission.pk}) · "
+            f"enviado em {timezone.localtime(submission.created_at):%d/%m/%Y} (há {days} dia(s)) · "
+            f"{_link_state(submission.link_expires_at, now)} · "
+            + ("tem e-mail" if (submission.patient.email or "").strip() else "sem e-mail no cadastro")
+        )
+    new = visible_submissions(user=ctx.user, organization=ctx.organization).filter(tab_filter("new")).count()
+    footer = f"Respostas novas esperando revisão do terapeuta (em Formulários): {new}."
+    if not lines:
+        return "Nenhum formulário enviado aguardando resposta.\n" + footer
+    shown = f" (mostrando {len(lines)})" if total > len(lines) else ""
+    return f"Formulários enviados sem resposta: {total}{shown}\n" + "\n".join(lines) + "\n" + footer
+
+
+def propor_lembrete_formulario(ctx: ToolContext, args: dict) -> str:
+    patient = _patient(ctx, args.get("paciente"))
+    pending = list(_waiting(ctx).filter(patient=patient)[:MAX_ROWS])
+    if not pending:
+        raise ToolError("Esse paciente não tem formulário aguardando resposta.")
+    submission = pending[0]
+    wanted = str(args.get("formulario") or "")
+    if len(pending) > 1 or wanted.strip():
+        submission = _pick_by_name([(item.form.name, item) for item in pending], wanted, what="formulário pendente")
+    if not (patient.email or "").strip():
+        raise ToolError(
+            "Esse paciente não tem e-mail no cadastro. Sugira copiar um link novo no painel de respostas, em Formulários."
+        )
+    return _propose(
+        ctx,
+        kind="lembrete_formulario",
+        title="Lembrar do formulário",
+        summary=[
+            f"Para: {ctx.tokens.token(patient.pk)}",
+            f"Formulário: {submission.form.name}",
+            f"Enviado em {timezone.localtime(submission.created_at):%d/%m/%Y}",
+            "Canal: e-mail para o endereço do cadastro, com um link novo válido por 7 dias",
+        ],
+        payload={"patient_id": patient.pk, "submission_id": submission.pk},
+    )
+
+
+
+QUESTION_TYPES = {
+    "texto_curto": "short_text",
+    "texto_longo": "long_text",
+    "numero": "number",
+    "data": "date",
+    "lista": "select",
+    "escolha_unica": "radio",
+    "escolha_multipla": "checkbox",
+    "escala": "scale",
+    "titulo": "heading",
+}
+OPTION_TYPES = {"select", "radio", "checkbox"}
+FORM_CATEGORIES = ("anamnese", "avaliacao", "evolucao", "questionario", "outro")
+MAX_QUESTIONS = 40
+
+
+def _clean(value, limit: int) -> str:
+    return " ".join(str(value or "").split())[:limit]
+
+
+def _question(raw: Any, order: int) -> dict:
+    if not isinstance(raw, dict):
+        raise ToolError("Cada pergunta precisa de tipo e texto.")
+    kind = QUESTION_TYPES.get(fold(str(raw.get("tipo") or "")).replace(" ", "_"))
+    label = _clean(raw.get("texto"), 180)
+    if kind is None:
+        raise ToolError(f"Tipo de pergunta inválido. Use: {', '.join(QUESTION_TYPES)}.")
+    if not label:
+        raise ToolError("Uma das perguntas está sem texto.")
+    field: dict[str, Any] = {
+        "type": kind,
+        "label": label,
+        "help_text": _clean(raw.get("ajuda"), 255),
+        "required": bool(raw.get("obrigatoria")) and kind != "heading",
+        "order": order,
+        "config": {},
+    }
+    if kind in OPTION_TYPES:
+        given = raw.get("opcoes")
+        options: list[Any] = given if isinstance(given, list) else []
+        cleaned = list(dict.fromkeys(_clean(item, 120) for item in options[:20] if _clean(item, 120)))
+        if len(cleaned) < 2:
+            raise ToolError(f'A pergunta "{label}" precisa de pelo menos duas opções.')
+        field["config"] = {"options": cleaned}
+    if kind == "scale":
+        field["config"] = {"min": 0, "max": 10, "step": 1}
+    return field
+
+
+def propor_formulario_novo(ctx: ToolContext, args: dict) -> str:
+    name = _clean(args.get("nome"), 120)
+    if len(name) < 3:
+        raise ToolError("Dê um nome ao formulário.")
+    raw = args.get("perguntas")
+    if not isinstance(raw, list) or not raw:
+        raise ToolError("Escreva as perguntas do formulário.")
+    fields = [_question(item, index) for index, item in enumerate(raw[:MAX_QUESTIONS], start=1)]
+    if all(field["type"] == "heading" for field in fields):
+        raise ToolError("O formulário precisa de ao menos uma pergunta além dos títulos.")
+    category = str(args.get("categoria") or "outro")
+    questions = [field for field in fields if field["type"] != "heading"]
+    return _propose(
+        ctx,
+        kind="criar_formulario",
+        title="Novo formulário",
+        summary=[
+            f"Nome: {name}",
+            f"{len(questions)} pergunta(s)" + (f", {len(fields) - len(questions)} título(s)" if len(fields) > len(questions) else ""),
+            *[f"• {field['label']}" for field in questions[:6]],
+            *(["• …"] if len(questions) > 6 else []),
+            "Abre no editor de formulários para você revisar. Nada é salvo antes disso.",
+        ],
+        payload={
+            "name": name,
+            "description": _clean(args.get("descricao"), 500),
+            "category": category if category in FORM_CATEGORIES else "outro",
+            "fields": fields,
+        },
+    )
+
+
 # --- registro --------------------------------------------------------------
 
 _PATIENT = {"type": "string", "description": "Marcador do paciente, por exemplo P3."}
@@ -774,6 +925,22 @@ TOOLS: tuple[Tool, ...] = (
         None,
         None,
         "Consultando o guia do sistema",
+    ),
+    Tool(
+        "formularios_pendentes",
+        "Lista formulários enviados que o paciente ainda não respondeu: paciente, formulário, há quantos dias, "
+        "se o link ainda vale e se há e-mail no cadastro. Também conta as respostas novas a revisar. Nunca mostra respostas.",
+        {
+            "type": "object",
+            "properties": {
+                "paciente": _PATIENT,
+                "formulario": {"type": "string", "description": "Parte do nome do formulário, para filtrar."},
+            },
+        },
+        formularios_pendentes,
+        "formularios",
+        "forms.view",
+        "Vendo quem não respondeu",
     ),
     Tool(
         "propor_agendamento",
@@ -906,6 +1073,63 @@ TOOLS: tuple[Tool, ...] = (
         "formularios",
         "forms.manage",
         "Preparando o formulário",
+        is_action=True,
+    ),
+    Tool(
+        "propor_lembrete_formulario",
+        "Propõe reenviar por e-mail um formulário que o paciente ainda não respondeu, com um link novo. "
+        "Use depois de formularios_pendentes. Não envia: o terapeuta confirma.",
+        {
+            "type": "object",
+            "properties": {
+                "paciente": _PATIENT,
+                "formulario": {
+                    "type": "string",
+                    "description": "Nome do formulário, se o paciente tiver mais de um pendente.",
+                },
+            },
+            "required": ["paciente"],
+        },
+        propor_lembrete_formulario,
+        "formularios",
+        "forms.manage",
+        "Preparando o lembrete",
+        is_action=True,
+    ),
+    Tool(
+        "propor_formulario_novo",
+        "Rascunha um formulário novo a partir do que o terapeuta descreveu (anamnese, cadastro, avaliação de "
+        "satisfação...). Escreva perguntas claras, neutras e acolhedoras, sem pontuação nem conclusão diagnóstica, e "
+        "não reproduza escalas validadas (elas já estão na biblioteca de modelos). Não salva: abre no editor para o "
+        "terapeuta revisar.",
+        {
+            "type": "object",
+            "properties": {
+                "nome": {"type": "string"},
+                "descricao": {"type": "string", "description": "Uma frase para o paciente, no topo do formulário."},
+                "categoria": {"type": "string", "enum": list(FORM_CATEGORIES)},
+                "perguntas": {
+                    "type": "array",
+                    "maxItems": MAX_QUESTIONS,
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "tipo": {"type": "string", "enum": list(QUESTION_TYPES)},
+                            "texto": {"type": "string"},
+                            "obrigatoria": {"type": "boolean"},
+                            "opcoes": {"type": "array", "items": {"type": "string"}},
+                            "ajuda": {"type": "string"},
+                        },
+                        "required": ["tipo", "texto"],
+                    },
+                },
+            },
+            "required": ["nome", "perguntas"],
+        },
+        propor_formulario_novo,
+        "formularios",
+        "forms.manage",
+        "Rascunhando o formulário",
         is_action=True,
     ),
 )

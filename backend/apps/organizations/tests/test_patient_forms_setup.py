@@ -94,7 +94,8 @@ def test_therapist_sends_form_and_reads_the_answer(team):
     assert AuditLog.objects.filter(action="VIEW", object_repr__contains="Respostas do formulário").exists()
     notice = InAppNotification.objects.get(title="Formulário respondido")
     assert notice.recipient == team["therapist"]
-    assert notice.internal_url == f"/dashboard/records/{team['patient'].pk}?tab=forms"
+    # Quem enviou vê o formulário na lista: o aviso abre o painel de respostas dele.
+    assert notice.internal_url == f"/dashboard/formularios?respostas={form.pk}"
 
 
 def test_sending_twice_reuses_the_pending_submission_and_both_links_work(team):

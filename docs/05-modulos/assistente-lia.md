@@ -79,6 +79,7 @@ mesma permissão da tela e só aparece se a chave do módulo estiver ligada.
 | `listar_cobrancas` | cobranças abertas, vencidas ou pagas | `finances.view` |
 | `historico_paciente` | sessões, próxima sessão, valores em aberto e formulários pendentes (sem dado clínico) | `patients.view` |
 | `pacientes_sem_retorno` | ativos sem sessão há N dias | `patients.view` |
+| `formularios_pendentes` | formulários enviados sem resposta (paciente, há quantos dias, se o link vale, se há e-mail) e quantas respostas novas esperam revisão; nunca o conteúdo das respostas. Usa o recorte do painel de respostas (só pacientes cujo prontuário a pessoa abre) | `forms.view` |
 | `ajuda_sistema` | artigos do Suporte (`apps/support/content.py`) | — |
 
 O resultado volta para a Lia com pacientes como `[Pn]`. Código:
@@ -87,9 +88,10 @@ O resultado volta para a Lia com pacientes como `[Pn]`. Código:
 ## Ações com confirmação
 
 A Lia **não executa nada**. As ferramentas `propor_agendamento`, `propor_remarcacao`,
-`propor_cancelamento`, `propor_cobranca`, `propor_mensagem`, `propor_documento` e
-`propor_formulario` (permissões `scheduling.manage`, `finances.manage`,
-`communications.manage`, `documents.manage` e `forms.manage`) só montam uma
+`propor_cancelamento`, `propor_cobranca`, `propor_mensagem`, `propor_documento`,
+`propor_formulario`, `propor_lembrete_formulario` e `propor_formulario_novo`
+(permissões `scheduling.manage`, `finances.manage`, `communications.manage`,
+`documents.manage` e `forms.manage`) só montam uma
 proposta: um resumo e os dados no formato da rota da tela. Na conversa aparece um
 cartão com **Confirmar** e **Descartar**; na mensagem, o texto pode ser editado antes.
 
@@ -110,6 +112,22 @@ pessoa pode enviar (os mesmos da tela do paciente). Pelo canal **e-mail**, vai p
 endereço do cadastro (sem e-mail no cadastro, a Lia propõe o link). Pelo canal
 **link**, o cartão mostra o link e copia para a área de transferência; o link não é
 guardado no histórico da conversa, porque dá acesso ao formulário do paciente.
+
+**Lembrete de formulário.** Depois de `formularios_pendentes`, a Lia pode propor
+reenviar por e-mail um envio que ainda não voltou (com mais de um pendente, pergunta
+qual). Ao confirmar, a tela chama `forms/patients/<id>/<envio>/email/`, que emite um
+link novo de 7 dias e recusa envio já respondido ou cancelado. Sem e-mail no cadastro,
+a Lia sugere copiar um link novo no painel de respostas.
+
+**Formulário novo pela descrição.** `propor_formulario_novo` transforma o que o
+terapeuta descreveu em nome, categoria e perguntas (texto, data, número, escolhas,
+escala de 0 a 10 e títulos de seção; até 40). O backend normaliza e confere o rascunho
+(tipo válido, ao menos duas opções nas perguntas de escolha). Ao confirmar, **nada é
+salvo**: o rascunho vai para o `sessionStorage` da aba e a tela de Formulários abre o
+editor preenchido (`/dashboard/formularios?rascunho=lia`). O formulário só nasce quando
+o terapeuta revisa e salva no editor; fechar descarta o rascunho. A Lia é orientada a
+escrever perguntas neutras, sem pontuação diagnóstica, e a não reproduzir escalas
+validadas (elas estão na biblioteca de modelos).
 
 O histórico enviado à IA anota as propostas de cada resposta. Se o modelo copiar essa
 nota no texto, ela é retirada antes de salvar e mostrar.
@@ -159,6 +177,19 @@ fato, hipótese, diagnóstico, CID nem conduta; seção sem nada nas anotações
   (`ASSISTANT_RATE_LIMIT`).
 
 Código: `services/evolution_draft.py` e `api/clinical_draft_views.py`.
+
+## Resumo de anamnese
+
+No painel de respostas dos formulários e na aba Formulários do prontuário, "Resumir com a Lia" transforma uma anamnese respondida pelo paciente num resumo para ler antes da primeira sessão, em quatro seções (motivo da procura, histórico e contexto relatados, rotina, saúde e hábitos relatados, o que espera da terapia). A Lia **só reorganiza** o que o paciente respondeu, atribuindo tudo a ele: não interpreta, não levanta hipótese, diagnóstico, CID, risco nem conduta, e não sugere temas.
+
+- **Mesma chave do rascunho de evolução** (`ai_clinical_drafts_enabled`). Em Configurações → Lia e IA ela passou a se chamar "Rascunhos clínicos com a Lia" e o aviso diz que respostas de anamnese também saem para o provedor.
+- **Quem usa:** quem acessa o prontuário do paciente (`records.view`). Só para respostas enviadas; escalas ficam de fora porque já têm pontuação.
+- **O que sai:** as perguntas e respostas, sem nome de pacientes (viram `[P1]`), CPF, e-mail e telefone. O gênero do paciente não sai.
+- **Sem IA:** a lista de perguntas sem resposta é montada pelo sistema.
+- **Revisão obrigatória:** o resumo só pode ser copiado depois de marcar "Li e conferi". Nada é salvo nem muda o status da resposta.
+- **Registro:** cada envio grava auditoria `EXPORT` no paciente, sem o conteúdo, e conta no painel de uso como `resumo_anamnese`. O rascunho de evolução passou a contar como `rascunho_evolucao`.
+
+Código: `services/anamnesis_summary.py` e `api/clinical_draft_views.py`.
 
 ## Resposta em tempo real
 
@@ -252,6 +283,7 @@ Em `/dashboard/lia/uso` (botão **Uso** no topo da Lia), só números, nunca con
 - `GET /api/v1/assistant/weekly/` → `{week, sessions, finances, patients, forms, current}`; blocos sem permissão vêm `null`.
 - `GET|PATCH /api/v1/assistant/clinical-drafts/` → `{enabled, can_manage, available}`; o `PATCH {enabled}` é só do dono.
 - `POST /api/v1/assistant/evolution-draft/` `{patient, notes}` → `{draft, redactions, other_patients, review_required}`; nada é salvo.
+- `POST /api/v1/assistant/anamnesis-summary/` `{submission}` → `{summary, redactions, other_patients, unanswered[], review_required}`; nada é salvo.
 - `POST /api/v1/assistant/conversations/<id>/messages/<message_id>/actions/<action_id>/`
   com `{status: "done"|"dismissed"|"failed", result?}` → registra o desfecho.
 - `GET|PATCH|DELETE /api/v1/assistant/conversations/<id>/` → abrir (com `actions` em

@@ -21,6 +21,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
         </ConfirmProvider>
         <Toaster
           position="bottom-right"
+          closeButton
           theme="system"
           toastOptions={{
             classNames: {
@@ -28,6 +29,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
                 "bg-popover text-popover-foreground border border-border shadow-xl shadow-black/10",
               title: "font-semibold text-sm",
               description: "text-muted-foreground text-sm",
+              closeButton: "!bg-popover !border-border !text-muted-foreground hover:!text-foreground",
               success: "border-l-4 border-l-success",
               error: "border-l-4 border-l-destructive",
               warning: "border-l-4 border-l-warning",

@@ -60,6 +60,8 @@ export interface TherapeuticForm {
   /** Enviados sem resposta; nulo para quem não vê respostas. */
   waiting_count: number | null;
   answered_count: number | null;
+  /** Respondidos que ninguém marcou como revisados. */
+  new_count: number | null;
   fields: FormField[];
   created_by_name: string;
   updated_by_name: string;

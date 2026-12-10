@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Plus, RotateCcw, Save, X } from "lucide-react";
+import { ArrowLeft, Plus, RotateCcw, Save } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -174,17 +174,20 @@ export function FormBuilder({ start, clinicName, onClose }: { start: BuilderStar
         event.preventDefault();
         (event.shiftKey ? items[items.length - 1] : items[0])?.focus();
       }}
-      className="fixed inset-0 z-40 flex flex-col bg-background outline-none"
+      // Acima da barra lateral (z-50) e abaixo das confirmações (z-60).
+      className="fixed inset-0 z-[55] flex flex-col bg-background outline-none"
     >
       <header className="flex shrink-0 items-center gap-3 border-b border-border px-4 py-3 sm:px-6">
         <button
           type="button"
-          aria-label="Fechar"
+          aria-label="Voltar para Formulários"
           onClick={() => void requestClose()}
-          className="grid size-10 shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-secondary hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="inline-flex h-10 shrink-0 items-center gap-2 rounded-full pl-2.5 pr-3.5 text-[13.5px] font-medium text-muted-foreground hover:bg-secondary hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
-          <X className="size-5" />
+          <ArrowLeft className="size-5" />
+          <span className="max-sm:sr-only">Formulários</span>
         </button>
+        <span aria-hidden className="h-5 w-px shrink-0 bg-border max-sm:hidden" />
         <h2 className="min-w-0 flex-1 truncate text-[15px] font-medium">{name.trim() || (editing ? "Editar formulário" : "Novo formulário")}</h2>
         <Button isLoading={saving} leftIcon={<Save className="size-4" />} onClick={() => void save()}>
           Salvar

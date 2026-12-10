@@ -11,6 +11,7 @@ class TherapeuticFormSerializer(serializers.ModelSerializer):
     fields_count = serializers.SerializerMethodField()
     waiting_count = serializers.SerializerMethodField()
     answered_count = serializers.SerializerMethodField()
+    new_count = serializers.SerializerMethodField()
     status_display = serializers.CharField(source="get_status_display", read_only=True)
     category_display = serializers.CharField(source="get_category_display", read_only=True)
     created_by_name = serializers.CharField(
@@ -36,6 +37,7 @@ class TherapeuticFormSerializer(serializers.ModelSerializer):
             "fields_count",
             "waiting_count",
             "answered_count",
+            "new_count",
             "fields",
             "created_by_name",
             "updated_by_name",
@@ -66,6 +68,11 @@ class TherapeuticFormSerializer(serializers.ModelSerializer):
 
     def get_answered_count(self, obj) -> int | None:
         return self._count(obj, "answered")
+
+    def get_new_count(self, obj) -> int | None:
+        """Respondidos que ninguém marcou como revisados."""
+
+        return self._count(obj, "new")
 
     def _count(self, obj, name: str) -> int | None:
         counts = self.context.get("submission_counts")

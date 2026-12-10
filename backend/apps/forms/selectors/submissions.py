@@ -1,6 +1,6 @@
 """Selectors de submissões de formulários."""
 
-from django.db.models import Count, Exists, OuterRef, Q, QuerySet
+from django.db.models import Q, QuerySet
 
 from apps.forms.models import FormSubmission, TherapeuticForm
 from apps.organizations.models import OrganizationMembership
@@ -22,31 +22,6 @@ def submissions_for_form(*, form: TherapeuticForm, user) -> QuerySet[FormSubmiss
     """Ser dono do formulário não dá acesso às respostas de pacientes de colegas."""
 
     return submissions_for_user(user=user, organization=form.organization).filter(form=form)
-
-
-def submission_counts(*, user, organization, form_ids) -> dict[int, dict[str, int]]:
-    """Quantos esperam resposta e quantos foram respondidos, por formulário, do que a pessoa pode ver."""
-
-    from apps.communications.models import PublicCommunicationActionToken
-
-    sent = PublicCommunicationActionToken.objects.filter(
-        form_submission=OuterRef("pk"), purpose=PublicCommunicationActionToken.Purpose.FORM_ACCESS
-    )
-    status = FormSubmission.Status
-    rows = (
-        submissions_for_user(user=user, organization=organization)
-        .prefetch_related(None)
-        .select_related(None)
-        .filter(form_id__in=form_ids)
-        .annotate(was_sent=Exists(sent))
-        .order_by()
-        .values("form_id")
-        .annotate(
-            waiting=Count("pk", filter=Q(status=status.DRAFT, was_sent=True)),
-            answered=Count("pk", filter=Q(status__in=[status.SUBMITTED, status.REVIEWED])),
-        )
-    )
-    return {row["form_id"]: {"waiting": row["waiting"], "answered": row["answered"]} for row in rows}
 
 
 def submissions_for_owner(*, owner, organization=None) -> QuerySet[FormSubmission]:
