@@ -5,7 +5,8 @@ workflow gera uma senha aleatória a cada execução):
 ``python manage.py shell < ../frontend/e2e/seed-flows.py``.
 
 Cria uma clínica já configurada, uma terapeuta com essa senha, uma paciente
-fictícia e uma grade de agendamento online aberta todos os dias. Não grava
+fictícia, um modelo de declaração e uma grade de agendamento online aberta
+todos os dias. Não grava
 nada em arquivo. Nada aqui é dado real.
 """
 
@@ -16,6 +17,7 @@ from decimal import Decimal
 from django.utils import timezone
 
 from apps.billing.models import Plan, Subscription
+from apps.documents.models import DocumentTemplate
 from apps.organizations.models import (
     Organization,
     OrganizationMembership,
@@ -90,6 +92,28 @@ Patient.objects.get_or_create(
     therapist=user,
     full_name="Paciente Fictícia E2E",
     defaults={"session_value": Decimal("180.00")},
+)
+# O envio de documento por e-mail precisa do e-mail no cadastro (domínio reservado).
+Patient.objects.filter(organization=organization, full_name="Paciente Fictícia E2E").update(
+    email="paciente-fluxos-e2e@example.test"
+)
+
+DocumentTemplate.objects.update_or_create(
+    organization=organization,
+    owner=user,
+    name="Declaração Fictícia E2E",
+    defaults={
+        "created_by": user,
+        "updated_by": user,
+        "category": "Declaração",
+        "document_type": DocumentTemplate.DocumentType.DECLARATION,
+        "content": (
+            "# Declaração\n\nDeclaro que **{{paciente.nome_completo}}** está em acompanhamento.\n\n"
+            "{{documento.data_emissao}}."
+        ),
+        "status": DocumentTemplate.Status.ACTIVE,
+        "archived_at": None,
+    },
 )
 
 profile, _ = OnlineBookingProfile.objects.update_or_create(

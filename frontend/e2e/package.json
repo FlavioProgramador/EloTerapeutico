@@ -7,7 +7,7 @@
     "test:auth": "playwright test auth.spec.ts visual-auth.spec.ts",
     "test:gateway": "playwright test gateway.spec.ts",
     "test:telemedicine": "playwright test telemedicine.spec.ts",
-    "test:flows": "playwright test flows-agenda.spec.ts flows-financeiro.spec.ts flows-agendamento-online.spec.ts",
+    "test:flows": "playwright test flows-agenda.spec.ts flows-financeiro.spec.ts flows-agendamento-online.spec.ts flows-documentos.spec.ts",
     "test:multitenant": "playwright test multi-tenant.spec.ts"
   },
   "devDependencies": {

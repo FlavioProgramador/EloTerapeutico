@@ -22,6 +22,11 @@ on:
       - "frontend/src/app/dashboard/financeiro/**"
       - "frontend/src/features/agenda/**"
       - "frontend/src/features/financeiro/**"
+      - "backend/apps/documents/**"
+      - "backend/apps/communications/**"
+      - "frontend/src/app/dashboard/documentos/**"
+      - "frontend/src/app/comunicacoes/**"
+      - "frontend/src/features/documents/**"
       - "frontend/src/features/patients/components/patient-combobox.tsx"
       - "frontend/src/components/ui/**"
       - "frontend/src/lib/auth-constants.ts"
@@ -50,6 +55,11 @@ on:
       - "frontend/src/app/dashboard/financeiro/**"
       - "frontend/src/features/agenda/**"
       - "frontend/src/features/financeiro/**"
+      - "backend/apps/documents/**"
+      - "backend/apps/communications/**"
+      - "frontend/src/app/dashboard/documentos/**"
+      - "frontend/src/app/comunicacoes/**"
+      - "frontend/src/features/documents/**"
       - "frontend/src/features/patients/components/patient-combobox.tsx"
       - "frontend/src/components/ui/**"
       - "frontend/src/lib/auth-constants.ts"
@@ -209,7 +219,7 @@ jobs:
         working-directory: backend
         run: python manage.py shell < ../frontend/e2e/seed-telemedicine.py
 
-      - name: Create fictional clinic for agenda, finance and online booking flows
+      - name: Create fictional clinic for agenda, finance, online booking and documents flows
         working-directory: backend
         run: python manage.py shell < ../frontend/e2e/seed-flows.py
 
@@ -331,7 +341,7 @@ jobs:
           E2E_BASE_URL: http://localhost:3000
         run: npm run test:telemedicine
 
-      - name: Run agenda, finance and online booking E2E scenarios
+      - name: Run agenda, finance, online booking and documents E2E scenarios
         working-directory: frontend/e2e
         env:
           E2E_BASE_URL: http://localhost:3000
