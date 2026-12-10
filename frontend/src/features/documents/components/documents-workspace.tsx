@@ -58,6 +58,12 @@ import {
   EvolutionTemplateModal,
 } from "./document-template-modal";
 import { GenerateDocumentModal } from "./generate-document-modal";
+import {
+  EMPTY_GENERATED_FILTERS,
+  GeneratedFilters,
+  type GeneratedFilterValues,
+  hasGeneratedFilters,
+} from "./generated-filters";
 import { useAppointment } from "@/features/agenda/hooks/use-agenda";
 import { sessionLabel } from "../session-document";
 import { DeliveryState, SendToPatientMenu } from "./send-to-patient-menu";
@@ -209,6 +215,15 @@ export function DocumentsWorkspace() {
   const [statusFilter, setStatusFilter] = useState("");
   const [typeFilter, setTypeFilter] = useState("");
   const [specialtyFilter, setSpecialtyFilter] = useState("");
+  const [issuedFilters, setIssuedFilters] = useState<GeneratedFilterValues>({
+    ...EMPTY_GENERATED_FILTERS,
+    patient: initialPatientId,
+  });
+  const issuedRangeValid = !(
+    issuedFilters.dateFrom &&
+    issuedFilters.dateTo &&
+    issuedFilters.dateFrom > issuedFilters.dateTo
+  );
   const [page, setPage] = useState(1);
   const [templateModalOpen, setTemplateModalOpen] = useState(false);
   const [evolutionModalOpen, setEvolutionModalOpen] = useState(false);
@@ -247,7 +262,10 @@ export function DocumentsWorkspace() {
     search: search || undefined,
     status: statusFilter || undefined,
     document_type: typeFilter || undefined,
-    patient: initialPatientId,
+    patient: issuedFilters.patient,
+    delivery: issuedFilters.delivery || undefined,
+    date_from: issuedRangeValid ? issuedFilters.dateFrom || undefined : undefined,
+    date_to: issuedRangeValid ? issuedFilters.dateTo || undefined : undefined,
     page,
     page_size: 20,
   }, seesIssued);
@@ -470,6 +488,20 @@ export function DocumentsWorkspace() {
           )}
         </div>
       </div>
+
+      {tab === "generated" && !libraryOpen && (
+        <div className="-mt-3">
+          <GeneratedFilters
+            patients={patientsQuery.data?.results ?? []}
+            values={issuedFilters}
+            fieldClass={`${fieldClass} ${focusRingClass}`}
+            onChange={(next) => {
+              setIssuedFilters(next);
+              setPage(1);
+            }}
+          />
+        </div>
+      )}
 
       {libraryOpen ? (
         <section className="space-y-4">
@@ -772,6 +804,20 @@ export function DocumentsWorkspace() {
             <LoadingState />
           ) : generatedQuery.isError ? (
             <ErrorState onRetry={() => generatedQuery.refetch()} />
+          ) : generatedQuery.data?.results.length === 0 &&
+            (hasGeneratedFilters(issuedFilters) || search || statusFilter || typeFilter) ? (
+            <EmptyState
+              title="Nenhum documento com esses filtros"
+              description="Mude o paciente, a situação ou o período, ou limpe os filtros para ver todos."
+              primaryLabel="Limpar filtros"
+              onPrimary={() => {
+                setIssuedFilters(EMPTY_GENERATED_FILTERS);
+                setStatusFilter("");
+                setTypeFilter("");
+                updateSearch("");
+              }}
+              icon={FileText}
+            />
           ) : generatedQuery.data?.results.length === 0 ? (
             <EmptyState
               title="Nenhum documento gerado"

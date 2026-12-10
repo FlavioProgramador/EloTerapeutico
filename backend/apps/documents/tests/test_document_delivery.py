@@ -237,3 +237,28 @@ class DocumentDeliveryTests(APITestCase):
             response = self.client.post(f"{URL}{public_id}/{action}/")
             self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
         self.assertFalse(Communication.objects.filter(document__public_id=public_id).exists())
+
+    def _delivery(self, value: str) -> set[str]:
+        response = self.client.get(URL, {"delivery": value})
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+        return {row["public_id"] for row in response.data["results"]}
+
+    def test_filter_by_delivery_state(self):
+        draft = self._draft()
+        not_sent = self._completed()
+        waiting = self._completed()
+        expired = self._completed()
+        downloaded = self._completed()
+        self.client.post(f"{URL}{waiting}/share-link/")
+        self.client.post(f"{URL}{expired}/share-link/")
+        PublicCommunicationActionToken.objects.filter(document__public_id=expired).update(
+            expires_at=timezone.now() - timedelta(minutes=1)
+        )
+        self.assertEqual(self._download(self._public_link(downloaded)).status_code, status.HTTP_200_OK)
+
+        self.assertEqual(self._delivery("not_sent"), {not_sent})
+        self.assertEqual(self._delivery("waiting"), {waiting})
+        self.assertEqual(self._delivery("expired"), {expired})
+        self.assertEqual(self._delivery("downloaded"), {downloaded})
+        self.assertNotIn(draft, self._delivery("not_sent"))
+        self.assertEqual(self.client.get(URL, {"delivery": "qualquer"}).status_code, status.HTTP_400_BAD_REQUEST)
