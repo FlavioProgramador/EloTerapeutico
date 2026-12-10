@@ -643,3 +643,42 @@ body {
 @keyframes lia-drift { to { transform: translate(40px, -30px) scale(1.08); } }
 @keyframes lia-shimmer { to { background-position: -200% 0; } }
 @keyframes lia-rise { from { opacity: 0; transform: translateY(8px); } }
+
+/* Dica de botão só com ícone: <button data-hint="Baixar PDF" aria-label="...">.
+   Aparece ao passar o mouse ou focar pelo teclado; leitores de tela já usam o aria-label. */
+[data-hint] {
+  position: relative;
+}
+[data-hint]::after {
+  content: attr(data-hint);
+  position: absolute;
+  bottom: calc(100% + 6px);
+  left: 50%;
+  z-index: 40;
+  translate: -50% 2px;
+  padding: 4px 8px;
+  border-radius: 8px;
+  background: hsl(var(--foreground));
+  color: hsl(var(--background));
+  font-size: 11.5px;
+  font-weight: 500;
+  line-height: 1.3;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 120ms ease, translate 120ms ease;
+}
+[data-hint]:hover::after,
+[data-hint]:focus-visible::after {
+  opacity: 1;
+  translate: -50% 0;
+  transition-delay: 250ms;
+}
+[data-hint][aria-expanded="true"]::after {
+  opacity: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-hint]::after {
+    transition: none;
+  }
+}

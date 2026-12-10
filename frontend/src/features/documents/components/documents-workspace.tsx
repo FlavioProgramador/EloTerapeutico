@@ -693,6 +693,7 @@ export function DocumentsWorkspace() {
                               onClick={() => showTemplatePreview(template)}
                               className={`rounded-md p-2 text-muted-foreground hover:bg-secondary hover:text-foreground ${focusRingClass}`}
                               aria-label={`Visualizar ${template.name}`}
+                              data-hint="Visualizar"
                             >
                               <Eye className="h-4 w-4" />
                             </button>
@@ -701,6 +702,7 @@ export function DocumentsWorkspace() {
                               onClick={() => openTemplateEditor(template)}
                               className={`rounded-md p-2 text-muted-foreground hover:bg-secondary hover:text-foreground ${focusRingClass}`}
                               aria-label={`Editar ${template.name}`}
+                              data-hint="Editar"
                             >
                               <Edit3 className="h-4 w-4" />
                             </button>
@@ -714,6 +716,7 @@ export function DocumentsWorkspace() {
                               }
                               className={`rounded-md p-2 text-muted-foreground hover:bg-secondary hover:text-foreground ${focusRingClass}`}
                               aria-label={`Duplicar ${template.name}`}
+                              data-hint="Duplicar"
                             >
                               <Copy className="h-4 w-4" />
                             </button>
@@ -729,6 +732,9 @@ export function DocumentsWorkspace() {
                                 })
                               }
                               className={`rounded-md p-2 text-muted-foreground hover:bg-secondary hover:text-foreground ${focusRingClass}`}
+                              data-hint={
+                                template.status === "active" ? "Inativar" : "Ativar"
+                              }
                               aria-label={
                                 template.status === "active"
                                   ? "Inativar template"
@@ -760,6 +766,7 @@ export function DocumentsWorkspace() {
                               }}
                               className={`rounded-md p-2 text-muted-foreground hover:bg-danger/10 hover:text-danger ${focusRingClass}`}
                               aria-label={`Arquivar ${template.name}`}
+                              data-hint="Arquivar"
                             >
                               <Archive className="h-4 w-4" />
                             </button>
@@ -886,6 +893,7 @@ export function DocumentsWorkspace() {
                               onClick={() => showDocumentDetail(document)}
                               className={`rounded-md p-2 text-muted-foreground hover:bg-secondary hover:text-foreground ${focusRingClass}`}
                               aria-label={`Visualizar ${document.title}`}
+                              data-hint="Visualizar"
                             >
                               <Eye className="h-4 w-4" />
                             </button>
@@ -901,6 +909,7 @@ export function DocumentsWorkspace() {
                                 }
                                 className={`rounded-md p-2 text-primary hover:bg-primary/10 ${focusRingClass}`}
                                 aria-label={`Gerar PDF de ${document.title}`}
+                                data-hint="Gerar PDF"
                               >
                                 <RefreshCw className="h-4 w-4" />
                               </button>
@@ -920,6 +929,7 @@ export function DocumentsWorkspace() {
                                 }}
                                 className={`rounded-md p-2 text-emerald-300 hover:bg-emerald-500/10 ${focusRingClass}`}
                                 aria-label={`Baixar ${document.title}`}
+                                data-hint="Baixar PDF"
                               >
                                 <Download className="h-4 w-4" />
                               </button>
@@ -947,6 +957,7 @@ export function DocumentsWorkspace() {
                                 }}
                                 className={`rounded-md p-2 text-muted-foreground hover:bg-danger/10 hover:text-danger ${focusRingClass}`}
                                 aria-label={`Arquivar ${document.title}`}
+                                data-hint="Arquivar"
                               >
                                 <Archive className="h-4 w-4" />
                               </button>
@@ -1068,6 +1079,7 @@ export function DocumentsWorkspace() {
                                 disabled={template.is_system}
                                 className={`rounded-md p-2 text-muted-foreground hover:bg-secondary hover:text-foreground disabled:opacity-40 ${focusRingClass}`}
                                 aria-label={`Editar ${template.name}`}
+                                data-hint="Editar"
                               >
                                 <Edit3 className="h-4 w-4" />
                               </button>
@@ -1081,6 +1093,7 @@ export function DocumentsWorkspace() {
                                 }
                                 className={`rounded-md p-2 text-muted-foreground hover:bg-secondary hover:text-foreground ${focusRingClass}`}
                                 aria-label={`Duplicar ${template.name}`}
+                                data-hint="Duplicar"
                               >
                                 <Copy className="h-4 w-4" />
                               </button>
@@ -1096,6 +1109,7 @@ export function DocumentsWorkspace() {
                                     })
                                   }
                                   className={`rounded-md p-2 text-muted-foreground hover:bg-secondary hover:text-foreground ${focusRingClass}`}
+                                  data-hint={template.is_active ? "Inativar" : "Ativar"}
                                   aria-label={
                                     template.is_active ? "Inativar" : "Ativar"
                                   }
@@ -1127,6 +1141,7 @@ export function DocumentsWorkspace() {
                                   }}
                                   className={`rounded-md p-2 text-muted-foreground hover:bg-danger/10 hover:text-danger ${focusRingClass}`}
                                   aria-label={`Arquivar ${template.name}`}
+                                  data-hint="Arquivar"
                                 >
                                   <Archive className="h-4 w-4" />
                                 </button>
