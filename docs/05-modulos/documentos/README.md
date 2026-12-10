@@ -56,7 +56,7 @@ Documento concluído (com PDF) pode ir ao paciente por duas actions de `generate
 - `send-email/` (POST, até 30 por hora por pessoa): cria uma comunicação por e-mail (`document_available`) para o e-mail do cadastro, com link pessoal. Responde 202. Cliques repetidos no mesmo minuto não geram um segundo e-mail. Sem e-mail no cadastro, sem PDF ou com contato bloqueado pelo paciente, responde 409 com a mensagem para a tela;
 - `share-link/` (POST): devolve `{url, hours}` para o terapeuta copiar e enviar por outro canal. Resposta sem cache.
 
-O link é `/comunicacoes/acao/<token>` (propósito `document_access`): vale 72 horas e baixa o PDF uma vez. Os dois envios ficam na auditoria.
+O link é `/comunicacoes/acao/<token>` (propósito `document_access`): vale 72 horas e baixa o PDF até 10 vezes (o primeiro download marca "Baixado"). Os dois envios ficam na auditoria.
 
 A listagem traz `shared_at` (último link enviado pela clínica, inclusive pela automação `document.available`; o link que o portal cria quando o paciente abre o documento não conta), `link_expired` e `downloaded_at` (quando o paciente baixou, pelo link ou pelo portal). A aba Emitidos mostra isso na coluna "Com o paciente" e oferece o menu de envio.
 

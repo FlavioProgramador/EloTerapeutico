@@ -14,7 +14,7 @@ from apps.forms.services.answers import FormAnswerError
 
 from ..models import PublicCommunicationActionToken
 from ..services import handle_public_action, public_action_context, submit_public_form
-from ..services.public_actions import handle_payment_action, handle_waitlist_action
+from ..services.public_actions import document_download_token, handle_payment_action, handle_waitlist_action
 from .common import _rate_limit
 
 
@@ -26,18 +26,15 @@ class PublicCommunicationActionView(APIView):
         token_fingerprint = hashlib.sha256(token.encode()).hexdigest()[:16]
         _rate_limit(f"public-get:{token_fingerprint}", limit=20, window_seconds=300)
         if action == "document-download":
-            action_token = PublicCommunicationActionToken.resolve(token)
-            if action_token is None or action_token.purpose != PublicCommunicationActionToken.Purpose.DOCUMENT_ACCESS or action_token.document_id is None:
+            document = getattr(document_download_token(token), "document", None)
+            if document is None:
                 return Response({"status": "invalid", "message": "Este link é inválido ou expirou."}, status=status.HTTP_404_NOT_FOUND)
-            document = action_token.document
             if document.status != document.Status.COMPLETED or not document.pdf_file:
                 return Response({"status": "invalid", "message": "Este documento não está disponível."}, status=status.HTTP_404_NOT_FOUND)
             try:
                 file_handle = document.pdf_file.open("rb")
             except (FileNotFoundError, OSError):
                 return Response({"status": "invalid", "message": "Este documento não está disponível."}, status=status.HTTP_404_NOT_FOUND)
-            action_token.used_at = timezone.now()
-            action_token.save(update_fields=["used_at"])
             response = FileResponse(file_handle, as_attachment=True, filename=f"documento-{document.public_id}.pdf", content_type="application/pdf")
             response["Cache-Control"] = "private, no-store"
             response["X-Content-Type-Options"] = "nosniff"

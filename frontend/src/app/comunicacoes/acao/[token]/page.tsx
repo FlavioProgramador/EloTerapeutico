@@ -243,7 +243,7 @@ export default function PublicCommunicationActionPage() {
                 Baixar documento
               </a>
               <p className="mt-3 text-xs text-muted-foreground">
-                Link individual, temporário e de uso único.
+                Link pessoal e temporário. Você pode baixar de novo enquanto ele valer.
               </p>
             </div>
           )}

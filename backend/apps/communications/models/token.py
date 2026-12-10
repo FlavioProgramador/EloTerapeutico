@@ -100,12 +100,16 @@ class PublicCommunicationActionToken(models.Model):
 
     @classmethod
     def resolve(cls, raw_token: str):
+        """Link válido. O do documento continua valendo depois do primeiro download,
+        até vencer; os demais valem uma vez."""
+
         token_hash = hashlib.sha256(raw_token.encode()).hexdigest()
+        reusable = models.Q(purpose=cls.Purpose.DOCUMENT_ACCESS)
         return cls.objects.select_related(
             "owner", "patient", "communication", "appointment", "form_submission__form", "document"
         ).filter(
+            models.Q(used_at__isnull=True) | reusable,
             token_hash=token_hash,
-            used_at__isnull=True,
             revoked_at__isnull=True,
             expires_at__gt=timezone.now(),
         ).first()

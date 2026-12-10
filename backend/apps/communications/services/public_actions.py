@@ -84,6 +84,34 @@ def issue_document_access_link(owner, patient, document) -> str:
     return f"{frontend_url}/comunicacoes/acao/{raw}"
 
 
+# Baixar de novo dentro da validade (celular trocado, arquivo perdido), mas com teto:
+# um link vazado não vira download sem fim.
+DOCUMENT_MAX_DOWNLOADS = 10
+
+
+def _downloads(token) -> int:
+    value = (token.metadata or {}).get("downloads", 0)
+    return value if isinstance(value, int) else 0
+
+
+def document_download_token(raw_token: str) -> PublicCommunicationActionToken | None:
+    """Link de documento ainda utilizável; registra o download (o primeiro marca ``used_at``)."""
+
+    token = PublicCommunicationActionToken.resolve(raw_token)
+    if token is None or token.purpose != PublicCommunicationActionToken.Purpose.DOCUMENT_ACCESS:
+        return None
+    document = token.document
+    if document is None or document.status != document.Status.COMPLETED or not document.pdf_file:
+        return None
+    downloads = _downloads(token)
+    if downloads >= DOCUMENT_MAX_DOWNLOADS:
+        return None
+    token.metadata = {**(token.metadata or {}), "downloads": downloads + 1}
+    token.used_at = token.used_at or timezone.now()
+    token.save(update_fields=["metadata", "used_at"])
+    return token
+
+
 def public_action_context(raw_token: str) -> dict[str, object] | None:
     token = PublicCommunicationActionToken.resolve(raw_token)
     if token is None:
@@ -126,6 +154,8 @@ def public_action_context(raw_token: str) -> dict[str, object] | None:
     ):
         document = token.document
         if document.status != document.Status.COMPLETED or not document.pdf_file:
+            return None
+        if _downloads(token) >= DOCUMENT_MAX_DOWNLOADS:
             return None
         payload["document"] = {"name": document.title}
     elif token.purpose in APPOINTMENT_PURPOSES and token.appointment_id:

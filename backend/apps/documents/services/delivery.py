@@ -22,7 +22,7 @@ def _ensure_deliverable(*, actor, document: GeneratedDocument) -> None:
 
 
 def issue_document_link(*, actor, document: GeneratedDocument) -> str:
-    """Link pessoal do paciente para baixar o PDF (vale 72 horas e uma única vez)."""
+    """Link pessoal do paciente para baixar o PDF (vale 72 horas, até 10 downloads)."""
 
     from apps.communications.services import issue_document_access_link
 
@@ -54,7 +54,7 @@ def send_document_by_email(*, actor, document: GeneratedDocument):
             f"Olá, {patient_first_name(patient)}!\n\n"
             f"{clinic_display_name(document.organization)} enviou o documento “{document.title}” para você. "
             f"Baixe com segurança neste link pessoal:\n\n{url}\n\n"
-            f"O link vale por {LINK_HOURS} horas e pode ser usado uma vez. "
+            f"O link vale por {LINK_HOURS} horas. "
             "Se você não reconhece este envio, ignore esta mensagem."
         )
         return create_communication(

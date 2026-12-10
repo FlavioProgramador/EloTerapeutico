@@ -64,7 +64,7 @@ O PostgreSQL mantém os estados oficiais. Redis transporta IDs técnicos e resul
 | `InAppNotification` | Notificação exibida na aplicação |
 | `InboundMessage` | Estrutura preparada para mensagens recebidas |
 | `CommunicationChannelConfig` | Estado operacional dos canais |
-| `PublicCommunicationActionToken` | Token temporário de uso único persistido por hash |
+| `PublicCommunicationActionToken` | Token temporário persistido por hash; de uso único, exceto o de documento (`document_access`), que baixa até 10 vezes enquanto vale |
 | `CommunicationPlanEntitlement` | Features e limites adicionais por plano |
 
 ## Isolamento por organização
