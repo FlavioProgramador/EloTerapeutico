@@ -143,6 +143,8 @@ export interface DocumentFilters {
   patient?: number;
   date_from?: string;
   date_to?: string;
+  /** Só em emitidos: situação com o paciente. */
+  delivery?: string;
   page?: number;
   page_size?: number;
 }

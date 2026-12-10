@@ -85,5 +85,14 @@ test.describe("documentos", () => {
     await expect(
       page.getByRole("row").filter({ hasText: title }).getByText(/Baixado em/),
     ).toBeVisible({ timeout: 15_000 });
+
+    // Filtros pela situação com o paciente.
+    const delivery = page.getByLabel("Filtrar pela situação com o paciente");
+    await delivery.selectOption({ label: "Não enviados" });
+    await expect(page.getByRole("row").filter({ hasText: title })).toHaveCount(0, { timeout: 15_000 });
+    await delivery.selectOption({ label: "Baixados" });
+    await expect(page.getByRole("row").filter({ hasText: title })).toBeVisible({ timeout: 15_000 });
+    await page.getByRole("button", { name: "Limpar filtros" }).first().click();
+    await expect(delivery).toHaveValue("");
   });
 });

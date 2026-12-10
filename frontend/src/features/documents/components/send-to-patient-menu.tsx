@@ -144,6 +144,7 @@ export function SendToPatientMenu({ document }: { document: GeneratedDocument })
         ref={triggerRef}
         type="button"
         aria-label={`Enviar ${document.title} ao paciente`}
+        data-hint="Enviar ao paciente"
         aria-haspopup="menu"
         aria-expanded={open}
         aria-busy={busy}

@@ -60,6 +60,8 @@ O link é `/comunicacoes/acao/<token>` (propósito `document_access`): vale 72 h
 
 A listagem traz `shared_at` (último link enviado pela clínica, inclusive pela automação `document.available`; o link que o portal cria quando o paciente abre o documento não conta), `link_expired` e `downloaded_at` (quando o paciente baixou, pelo link ou pelo portal). A aba Emitidos mostra isso na coluna "Com o paciente" e oferece o menu de envio.
 
+Filtros da listagem de emitidos: `patient`, `date_from`/`date_to` (data de criação), `status`, `document_type`, `search` e `delivery` — `not_sent` (PDF pronto sem link enviado), `waiting` (enviado, link valendo, sem download), `expired` (enviado, link vencido, sem download) e `downloaded`. A aba Emitidos mostra paciente, situação e período numa linha própria, com "Limpar filtros".
+
 ### Documento da sessão
 
 `GeneratedDocument.appointment` (opcional) liga o documento à sessão da agenda a que ele se refere. Na criação, `appointment_id` precisa ser uma sessão do mesmo paciente e da mesma clínica, já realizada; senão a API responde 400.
