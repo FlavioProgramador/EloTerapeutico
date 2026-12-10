@@ -5,7 +5,7 @@ workflow gera uma senha aleatória a cada execução):
 ``python manage.py shell < ../frontend/e2e/seed-flows.py``.
 
 Cria uma clínica já configurada, uma terapeuta com essa senha, uma paciente
-fictícia, um modelo de declaração e uma grade de agendamento online aberta
+fictícia, dois modelos de declaração (um com a data da sessão) e uma grade de agendamento online aberta
 todos os dias. Não grava
 nada em arquivo. Nada aqui é dado real.
 """
@@ -110,6 +110,25 @@ DocumentTemplate.objects.update_or_create(
         "content": (
             "# Declaração\n\nDeclaro que **{{paciente.nome_completo}}** está em acompanhamento.\n\n"
             "{{documento.data_emissao}}."
+        ),
+        "status": DocumentTemplate.Status.ACTIVE,
+        "archived_at": None,
+    },
+)
+
+# Modelo com a data da sessão: sai pela sessão realizada na agenda.
+DocumentTemplate.objects.update_or_create(
+    organization=organization,
+    owner=user,
+    name="Declaração de Comparecimento E2E",
+    defaults={
+        "created_by": user,
+        "updated_by": user,
+        "category": "Declaração",
+        "document_type": DocumentTemplate.DocumentType.DECLARATION,
+        "content": (
+            "# Declaração de comparecimento\n\n**{{paciente.nome}}** compareceu em {{sessao.data}}, "
+            "das {{sessao.horario}} ({{sessao.modalidade}})."
         ),
         "status": DocumentTemplate.Status.ACTIVE,
         "archived_at": None,

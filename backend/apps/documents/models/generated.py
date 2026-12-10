@@ -57,6 +57,14 @@ class GeneratedDocument(models.Model):
         on_delete=models.SET_NULL,
         related_name="generated_documents",
     )
+    # Sessão a que o documento se refere (declaração de comparecimento, por exemplo).
+    appointment = models.ForeignKey(
+        "agenda.Appointment",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="generated_documents",
+    )
     title = models.CharField(max_length=200)
     document_type = models.CharField(
         max_length=32,

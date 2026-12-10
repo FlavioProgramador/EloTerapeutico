@@ -34,6 +34,8 @@ export interface DocumentTemplate {
   created_at: string;
   updated_at: string;
   archived_at?: string | null;
+  /** Só na lista: o modelo usa dados da sessão ({{sessao.*}}). */
+  uses_session?: boolean;
 }
 
 export interface DocumentTemplatePayload {
@@ -61,6 +63,8 @@ export type GeneratedDocumentStatus =
 
 export interface GeneratedDocument {
   public_id: string;
+  /** Sessão da agenda a que o documento se refere, quando emitido por ela. */
+  appointment?: number | null;
   document_number: string;
   title: string;
   patient: number;

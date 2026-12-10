@@ -48,6 +48,9 @@ PLACEHOLDER_DEFINITIONS = (
     PlaceholderDefinition("clinica.nome", "Nome da clínica", "Clínica", "Nome em Configurações, Clínica."),
     PlaceholderDefinition("clinica.endereco", "Endereço da clínica", "Clínica", "Endereço em Configurações, Clínica."),
     PlaceholderDefinition("clinica.telefone", "Telefone da clínica", "Clínica", "Telefone em Configurações, Clínica."),
+    PlaceholderDefinition("sessao.data", "Data da sessão", "Sessão", "Data da sessão, para documento emitido pela agenda."),
+    PlaceholderDefinition("sessao.horario", "Horário da sessão", "Sessão", "Início e término, como 14h às 14h50."),
+    PlaceholderDefinition("sessao.modalidade", "Modalidade da sessão", "Sessão", "Presencial, online ou híbrida."),
     PlaceholderDefinition(
         "documento.data_emissao",
         "Data de emissão",
@@ -69,6 +72,7 @@ PLACEHOLDER_DEFINITIONS = (
 )
 
 ALLOWED_PLACEHOLDERS = {definition.key for definition in PLACEHOLDER_DEFINITIONS}
+SESSION_PREFIX = "sessao."
 
 
 def list_placeholders() -> list[dict[str, str]]:
@@ -100,6 +104,28 @@ def validate_template_content(content: str) -> str:
     return content
 
 
+def uses_session(*contents: str) -> bool:
+    """O modelo usa dados da sessão: sem ela, o documento sairia com campos vazios."""
+
+    return any(key.startswith(SESSION_PREFIX) for content in contents for key in extract_placeholders(content))
+
+
+def _format_time(value) -> str:
+    return f"{value.hour}h" if value.minute == 0 else f"{value.hour}h{value.minute:02d}"
+
+
+def session_context(appointment) -> dict[str, str]:
+    if appointment is None:
+        return {"sessao.data": "", "sessao.horario": "", "sessao.modalidade": ""}
+    start = timezone.localtime(appointment.start_time)
+    end = timezone.localtime(appointment.end_time)
+    return {
+        "sessao.data": _format_date(start.date()),
+        "sessao.horario": f"{_format_time(start)} às {_format_time(end)}",
+        "sessao.modalidade": appointment.get_modality_display().lower(),
+    }
+
+
 def _format_date(value: date | None) -> str:
     return value.strftime("%d/%m/%Y") if value else ""
 
@@ -121,7 +147,9 @@ def _clinic_context(organization) -> dict[str, str]:
     }
 
 
-def build_document_context(*, patient, professional, document_number: str, local_emissao: str = "") -> dict[str, str]:
+def build_document_context(
+    *, patient, professional, document_number: str, local_emissao: str = "", appointment=None
+) -> dict[str, str]:
     """Monta apenas os valores explicitamente autorizados pela whitelist."""
 
     today = timezone.localdate()
@@ -137,6 +165,7 @@ def build_document_context(*, patient, professional, document_number: str, local
         "profissional.registro_profissional": professional.crp_number or "",
         "profissional.especialidade": professional.specialty or "",
         **_clinic_context(patient.organization),
+        **session_context(appointment),
         "documento.data_emissao": _format_date(today),
         "documento.local_emissao": local_emissao.strip(),
         "documento.numero": document_number,
@@ -218,6 +247,9 @@ def sample_document_context(organization=None) -> dict[str, str]:
         "profissional.registro_profissional": "00/000000",
         "profissional.especialidade": "Especialidade",
         **_clinic_context(organization),
+        "sessao.data": _format_date(timezone.localdate()),
+        "sessao.horario": "14h às 14h50",
+        "sessao.modalidade": "presencial",
         "documento.data_emissao": _format_date(timezone.localdate()),
         "documento.local_emissao": "Cidade/UF",
         "documento.numero": "DOC-AAAA-000000",

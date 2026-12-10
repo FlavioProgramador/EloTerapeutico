@@ -19,6 +19,7 @@ from apps.documents.services.access import (
 from apps.documents.services.placeholders import (
     build_document_context,
     render_safe_markdown,
+    uses_session,
     validate_template_content,
 )
 from apps.documents.services.sequences import reserve_document_number
@@ -45,6 +46,19 @@ class DocumentDownload:
     content_type: str = "application/pdf"
 
 
+def _ensure_session(*, patient: Patient, template: DocumentTemplate, appointment) -> None:
+    """A sessão precisa ser do mesmo paciente e já ter acontecido."""
+
+    if appointment is None:
+        if uses_session(template.content, template.header_content, template.footer_content):
+            raise DocumentDomainError("Este modelo usa dados da sessão. Emita pela sessão na agenda.")
+        return
+    if appointment.patient_id != patient.pk or appointment.organization_id != patient.organization_id:
+        raise DocumentDomainError("A sessão não é deste paciente.")
+    if appointment.status != appointment.Status.COMPLETED:
+        raise DocumentDomainError("Marque a sessão como realizada antes de emitir o documento dela.")
+
+
 @transaction.atomic
 def create_generated_document(
     *,
@@ -54,6 +68,7 @@ def create_generated_document(
     title: str,
     local_emissao: str = "",
     idempotency_key: str | None = None,
+    appointment=None,
 ) -> GeneratedDocumentResult:
     organization = patient.organization
     ensure_patient_access(actor=actor, patient=patient)
@@ -62,6 +77,7 @@ def create_generated_document(
         template=template,
         organization=organization,
     )
+    _ensure_session(patient=patient, template=template, appointment=appointment)
 
     normalized_key = (idempotency_key or "").strip() or None
     if normalized_key and len(normalized_key) > 128:
@@ -83,6 +99,7 @@ def create_generated_document(
         professional=actor,
         document_number=number,
         local_emissao=local_emissao,
+        appointment=appointment,
     )
     validate_template_content(template.content)
     rendered = render_safe_markdown(template.content, context)
@@ -93,6 +110,7 @@ def create_generated_document(
             owner=actor,
             professional=actor,
             patient=patient,
+            appointment=appointment,
             template=template,
             title=title.strip() or template.name,
             document_type=template.document_type,

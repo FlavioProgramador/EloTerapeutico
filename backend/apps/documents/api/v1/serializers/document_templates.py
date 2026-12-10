@@ -7,7 +7,7 @@ from rest_framework import serializers
 from apps.documents.models import DocumentTemplate
 from apps.documents.selectors import template_name_exists
 from apps.documents.services import create_template, update_template
-from apps.documents.services.placeholders import validate_template_content
+from apps.documents.services.placeholders import uses_session, validate_template_content
 
 
 class DocumentTemplateSerializer(serializers.ModelSerializer):
@@ -135,13 +135,18 @@ class DocumentTemplateSerializer(serializers.ModelSerializer):
 
 class DocumentTemplateListSerializer(DocumentTemplateSerializer):
     content_preview = serializers.SerializerMethodField()
+    # A lista não traz o conteúdo: diz se o modelo precisa de uma sessão da agenda.
+    uses_session = serializers.SerializerMethodField()
 
     class Meta(DocumentTemplateSerializer.Meta):
         fields = tuple(
             field
             for field in DocumentTemplateSerializer.Meta.fields
             if field not in {"content", "header_content", "footer_content"}
-        ) + ("content_preview",)
+        ) + ("content_preview", "uses_session")
+
+    def get_uses_session(self, obj) -> bool:
+        return uses_session(obj.content or "", obj.header_content or "", obj.footer_content or "")
 
     def get_content_preview(self, obj) -> str:
         content = " ".join((obj.content or "").split())

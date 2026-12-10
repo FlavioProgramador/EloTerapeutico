@@ -622,6 +622,14 @@ def propor_documento(ctx: ToolContext, args: dict) -> str:
         str(args.get("modelo") or ""),
         what="modelo de documento",
     )
+    from apps.documents.services.placeholders import uses_session
+
+    if uses_session(template.content, template.header_content, template.footer_content):
+        # Precisa da data de uma sessão realizada: sem ela o documento sairia em branco.
+        raise ToolError(
+            f'O modelo "{template.name}" usa a data da sessão. '
+            "Emita pela sessão realizada na agenda, em Gerar declaração."
+        )
     title = " ".join(str(args.get("titulo") or "").split())[:200]
     payload: dict[str, Any] = {"template_public_id": str(template.public_id), "patient_id": patient.pk}
     if title:

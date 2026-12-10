@@ -29,3 +29,15 @@ def get_accessible_patient(
     return queryset.filter(
         patient_access_q(owner, membership=membership)
     ).distinct().first()
+
+
+def get_patient_appointment(*, patient: Patient, appointment_id: int):
+    """Sessão do próprio paciente, na mesma clínica. Quem vê o paciente pode citá-la."""
+
+    from apps.scheduling.models import Appointment
+
+    return Appointment.objects.filter(
+        pk=appointment_id,
+        patient=patient,
+        organization_id=patient.organization_id,
+    ).first()

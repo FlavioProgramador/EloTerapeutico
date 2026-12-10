@@ -46,8 +46,7 @@ def _template(clinic, name: str, **extra) -> DocumentTemplate:
         name=name,
         category="declaracao",
         document_type=DocumentTemplate.DocumentType.OTHER,
-        content="# Declaração\nCompareceu {{paciente.nome}}.",
-        **extra,
+        **{"content": "# Declaração\nCompareceu {{paciente.nome}}.", **extra},
     )
 
 
@@ -79,6 +78,16 @@ def test_document_proposal_picks_template_by_name_and_creates_nothing(clinic):
     assert action["payload"] == {"template_public_id": str(template.public_id), "patient_id": clinic["patient"].pk}
     assert any("rascunho" in line for line in action["summary"])
     assert GeneratedDocument.objects.count() == 0
+
+
+def test_document_proposal_refuses_template_that_needs_a_session(clinic):
+    _template(clinic, "Comparecimento por sessão fictício", content="Compareceu em {{sessao.data}}.")
+    ctx = _ctx(clinic)
+
+    reply = _run(ctx, "propor_documento", {"paciente": "P1", "modelo": "comparecimento por sessao"})
+
+    assert "usa a data da sessão" in reply and "Gerar declaração" in reply
+    assert ctx.actions == []
 
 
 def test_document_proposal_lists_options_when_name_is_unknown_or_ambiguous(clinic):

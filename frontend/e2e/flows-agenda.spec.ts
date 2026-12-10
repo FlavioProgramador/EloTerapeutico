@@ -56,5 +56,14 @@ test.describe("agenda", () => {
     await expect(session).toHaveCount(0, { timeout: 15_000 });
     await situation.selectOption({ label: "Realizada" });
     await expect(session.first()).toBeVisible({ timeout: 15_000 });
+
+    // Da sessão realizada sai a declaração de comparecimento com a data dela.
+    await session.first().click();
+    await details.getByRole("link", { name: "Gerar declaração" }).click();
+    await page.waitForURL(/\/dashboard\/documentos\?.*sessao=\d+/, { timeout: 60_000 });
+    const issue = page.getByRole("dialog", { name: "Gerar documento" });
+    await expect(issue.getByText(/Sessão:/)).toBeVisible({ timeout: 30_000 });
+    await expect(issue.getByLabel(/^Template/)).toHaveValue(/.+/);
+    await expect(issue.getByLabel(/^Template/).locator("option:checked")).toHaveText("Declaração de Comparecimento E2E");
   });
 });
