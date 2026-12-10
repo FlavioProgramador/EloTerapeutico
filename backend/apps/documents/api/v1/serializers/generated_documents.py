@@ -2,6 +2,7 @@
 """Serializers de documentos gerados."""
 
 from django.core.exceptions import ValidationError as DjangoValidationError
+from django.utils import timezone
 from rest_framework import serializers
 
 from apps.documents.exceptions import DocumentDomainError
@@ -76,6 +77,10 @@ class GeneratedDocumentListSerializer(serializers.ModelSerializer):
     )
     status_display = serializers.CharField(source="get_status_display", read_only=True)
     download_url = serializers.SerializerMethodField()
+    # Anotados por ``with_delivery``: quando o link saiu por último e quando o paciente baixou.
+    shared_at = serializers.SerializerMethodField()
+    downloaded_at = serializers.SerializerMethodField()
+    link_expired = serializers.SerializerMethodField()
 
     class Meta:
         model = GeneratedDocument
@@ -95,8 +100,25 @@ class GeneratedDocumentListSerializer(serializers.ModelSerializer):
             "created_at",
             "updated_at",
             "download_url",
+            "shared_at",
+            "downloaded_at",
+            "link_expired",
         )
         read_only_fields = fields
+
+    def _moment(self, obj, name):
+        value = getattr(obj, name, None)
+        return serializers.DateTimeField().to_representation(value) if value else None
+
+    def get_shared_at(self, obj):
+        return self._moment(obj, "shared_at")
+
+    def get_downloaded_at(self, obj):
+        return self._moment(obj, "downloaded_at")
+
+    def get_link_expired(self, obj):
+        expires_at = getattr(obj, "link_expires_at", None)
+        return bool(expires_at and expires_at <= timezone.now())
 
     def get_download_url(self, obj):
         if obj.status != GeneratedDocument.Status.COMPLETED or not obj.pdf_file:

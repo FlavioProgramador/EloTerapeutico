@@ -192,3 +192,28 @@ export function useEvolutionTemplateAction() {
       }),
   );
 }
+
+export function useSendGeneratedByEmail() {
+  return useDocumentMutation<string, void>(
+    documentsService.sendGeneratedByEmail,
+    "Documento enviado por e-mail.",
+    (client) =>
+      client.invalidateQueries({ queryKey: ["documents", "generated"] }),
+  );
+}
+
+export function useShareGeneratedLink() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (publicId: string) => {
+      const { url, hours } = await documentsService.shareGeneratedLink(publicId);
+      await navigator.clipboard.writeText(url);
+      return hours;
+    },
+    onSuccess: (hours) => {
+      queryClient.invalidateQueries({ queryKey: ["documents", "generated"] });
+      toast.success(`Link copiado. Vale ${hours} horas e baixa o PDF uma vez.`);
+    },
+    onError: (error) => toast.error(extractApiError(error)),
+  });
+}

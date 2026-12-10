@@ -65,3 +65,27 @@ def find_by_idempotency_key(
         organization=organization,
         idempotency_key=idempotency_key,
     ).first()
+
+
+def with_delivery(queryset: QuerySet[GeneratedDocument]) -> QuerySet[GeneratedDocument]:
+    """Anota quando o link do paciente saiu por último, até quando ele vale e quando o PDF foi baixado."""
+
+    from django.db.models import OuterRef, Q, Subquery
+
+    from apps.communications.models import PublicCommunicationActionToken
+
+    tokens = PublicCommunicationActionToken.objects.filter(
+        document=OuterRef("pk"),
+        purpose=PublicCommunicationActionToken.Purpose.DOCUMENT_ACCESS,
+    )
+    # O portal cria um link na hora em que o próprio paciente abre o documento: não é
+    # um envio da clínica. Conta só para "baixado".
+    sent = tokens.filter(~Q(metadata__has_key="source") | ~Q(metadata__source="patient_portal"))
+    latest = sent.order_by("-created_at")
+    return queryset.annotate(
+        shared_at=Subquery(latest.values("created_at")[:1]),
+        link_expires_at=Subquery(latest.values("expires_at")[:1]),
+        downloaded_at=Subquery(
+            tokens.filter(used_at__isnull=False).order_by("-used_at").values("used_at")[:1]
+        ),
+    )

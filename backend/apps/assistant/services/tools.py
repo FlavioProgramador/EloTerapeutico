@@ -818,6 +818,178 @@ def propor_formulario_novo(ctx: ToolContext, args: dict) -> str:
     )
 
 
+# --- documentos emitidos ---------------------------------------------------
+
+DOCUMENT_LINK_HOURS = 72
+DOCUMENT_TYPES = {
+    "declaracao": "declaration",
+    "relatorio": "report",
+    "encaminhamento": "referral",
+    "atestado": "certificate",
+    "termo": "consent",
+    "recibo": "receipt",
+    "outro": "other",
+}
+DOCUMENT_TYPE_LABELS = {
+    "declaration": "Declaração",
+    "report": "Relatório",
+    "referral": "Encaminhamento",
+    "certificate": "Atestado",
+    "consent": "Termo de consentimento",
+    "receipt": "Recibo",
+    "other": "Outro",
+}
+MAX_TEMPLATE_CHARS = 12_000
+
+
+def _issued(ctx: ToolContext):
+    from apps.documents.models import GeneratedDocument
+    from apps.documents.selectors import generated_documents_for_user, with_delivery
+
+    return with_delivery(
+        generated_documents_for_user(user=ctx.user, organization=ctx.organization).exclude(
+            status__in=(GeneratedDocument.Status.ARCHIVED, GeneratedDocument.Status.CANCELLED)
+        )
+    ).filter(patient__isnull=False)
+
+
+def _email_state(patient) -> str:
+    return "tem e-mail" if (patient.email or "").strip() else "sem e-mail no cadastro"
+
+
+def documentos_pendentes(ctx: ToolContext, args: dict) -> str:
+    from apps.documents.models import GeneratedDocument
+
+    Status = GeneratedDocument.Status
+    rows = _issued(ctx)
+    patient = _patient(ctx, args.get("paciente"), required=False)
+    if patient is not None:
+        rows = rows.filter(patient=patient)
+    now = timezone.now()
+    link_limit = now - timedelta(hours=DOCUMENT_LINK_HOURS)
+
+    def line(document, detail: str) -> str:
+        return f"- {ctx.tokens.token(document.patient_id)} · {document.title} ({document.document_number}) · {detail}"
+
+    drafts = rows.filter(status__in=(Status.DRAFT, Status.FAILED)).order_by("updated_at")
+    unsent = rows.filter(status=Status.COMPLETED, shared_at__isnull=True).order_by("generated_at")
+    waiting = rows.filter(status=Status.COMPLETED, shared_at__isnull=False, downloaded_at__isnull=True).order_by(
+        "shared_at"
+    )
+    sections = []
+    draft_lines = [
+        line(
+            item,
+            ("falhou ao gerar o PDF" if item.status == Status.FAILED else "rascunho")
+            + f" desde {timezone.localtime(item.updated_at):%d/%m/%Y} (há {(now - item.updated_at).days} dia(s))",
+        )
+        for item in drafts[:MAX_ROWS]
+    ]
+    if draft_lines:
+        sections.append(f"Rascunhos sem PDF: {drafts.count()}\n" + "\n".join(draft_lines))
+    unsent_lines = [
+        line(
+            item,
+            f"PDF gerado em {timezone.localtime(item.generated_at or item.updated_at):%d/%m/%Y}, ainda não enviado · "
+            + _email_state(item.patient),
+        )
+        for item in unsent[:MAX_ROWS]
+    ]
+    if unsent_lines:
+        sections.append(f"PDFs não enviados ao paciente: {unsent.count()}\n" + "\n".join(unsent_lines))
+    waiting_lines = [
+        line(
+            item,
+            f"link enviado em {timezone.localtime(item.shared_at):%d/%m/%Y}, ainda não baixado · "
+            + ("link vencido" if item.shared_at <= link_limit else "link ainda vale")
+            + " · "
+            + _email_state(item.patient),
+        )
+        for item in waiting[:MAX_ROWS]
+    ]
+    if waiting_lines:
+        sections.append(f"Enviados e não baixados pelo paciente: {waiting.count()}\n" + "\n".join(waiting_lines))
+    if not sections:
+        return "Nenhum documento pendente: não há rascunho parado nem PDF esperando envio ou download."
+    return "\n\n".join(sections)
+
+
+def propor_envio_documento(ctx: ToolContext, args: dict) -> str:
+    from apps.documents.models import GeneratedDocument
+
+    patient = _patient(ctx, args.get("paciente"))
+    ready = list(
+        _issued(ctx)
+        .filter(patient=patient, status=GeneratedDocument.Status.COMPLETED)
+        .exclude(pdf_file="")
+        .order_by("-generated_at")[:MAX_ROWS]
+    )
+    if not ready:
+        raise ToolError("Esse paciente não tem documento com PDF gerado. Gere o PDF em Documentos antes de enviar.")
+    document = ready[0]
+    wanted = str(args.get("documento") or "")
+    if len(ready) > 1 or wanted.strip():
+        document = _pick_by_name(
+            [(f"{item.title} {item.document_number}", item) for item in ready], wanted, what="documento"
+        )
+    if not (patient.email or "").strip():
+        raise ToolError(
+            "Esse paciente não tem e-mail no cadastro. Sugira copiar o link do documento em Documentos, aba Emitidos."
+        )
+    summary = [
+        f"Para: {ctx.tokens.token(patient.pk)}",
+        f"Documento: {document.title} ({document.document_number})",
+        f"Canal: e-mail com link pessoal, válido por {DOCUMENT_LINK_HOURS} horas",
+    ]
+    if document.shared_at:
+        summary.append(f"Já enviado antes, em {timezone.localtime(document.shared_at):%d/%m/%Y}")
+    return _propose(
+        ctx,
+        kind="enviar_documento",
+        title="Enviar documento",
+        summary=summary,
+        payload={"patient_id": patient.pk, "document_public_id": str(document.public_id)},
+    )
+
+
+def propor_modelo_documento(ctx: ToolContext, args: dict) -> str:
+    from django.core.exceptions import ValidationError
+
+    from apps.documents.services.placeholders import ALLOWED_PLACEHOLDERS, validate_template_content
+
+    name = _clean(args.get("nome"), 160)
+    if len(name) < 3:
+        raise ToolError("Dê um nome ao modelo.")
+    content = str(args.get("conteudo") or "").replace("\r\n", "\n").strip()
+    if len(content) > MAX_TEMPLATE_CHARS:
+        raise ToolError(f"O texto passou de {MAX_TEMPLATE_CHARS} caracteres. Resuma.")
+    try:
+        content = validate_template_content(content)
+    except ValidationError as exc:
+        allowed = ", ".join("{{" + key + "}}" for key in sorted(ALLOWED_PLACEHOLDERS))
+        raise ToolError(f"{exc.messages[0]} Campos automáticos aceitos: {allowed}.") from exc
+    document_type = DOCUMENT_TYPES.get(fold(str(args.get("tipo") or "")), "other")
+    fields = sorted(set(re.findall(r"{{\s*([a-zA-Z0-9_.]+)\s*}}", content)))
+    return _propose(
+        ctx,
+        kind="criar_modelo_documento",
+        title="Novo modelo de documento",
+        summary=[
+            f"Nome: {name}",
+            f"Tipo: {DOCUMENT_TYPE_LABELS[document_type]}",
+            f"Campos automáticos: {', '.join(fields)}" if fields else "Sem campos automáticos",
+            "Abre no editor de modelos para você revisar. Nada é salvo antes disso.",
+        ],
+        payload={
+            "name": name,
+            "description": _clean(args.get("descricao"), 500),
+            "category": DOCUMENT_TYPE_LABELS[document_type],
+            "document_type": document_type,
+            "content": content,
+        },
+    )
+
+
 # --- registro --------------------------------------------------------------
 
 _PATIENT = {"type": "string", "description": "Marcador do paciente, por exemplo P3."}
@@ -1130,6 +1302,62 @@ TOOLS: tuple[Tool, ...] = (
         "formularios",
         "forms.manage",
         "Rascunhando o formulário",
+        is_action=True,
+    ),
+    Tool(
+        "documentos_pendentes",
+        "Lista documentos emitidos que pedem atenção: rascunhos sem PDF, PDFs ainda não enviados ao paciente e "
+        "enviados que o paciente ainda não baixou. Mostra se o paciente tem e-mail.",
+        {"type": "object", "properties": {"paciente": _PATIENT}},
+        documentos_pendentes,
+        "documentos",
+        "documents.view",
+        "Conferindo os documentos",
+    ),
+    Tool(
+        "propor_envio_documento",
+        "Propõe enviar ao paciente, por e-mail, um documento com PDF já gerado (link pessoal de 72 horas). "
+        "Não envia: o terapeuta confirma.",
+        {
+            "type": "object",
+            "properties": {
+                "paciente": _PATIENT,
+                "documento": {
+                    "type": "string",
+                    "description": "Título ou número do documento, se o paciente tiver mais de um.",
+                },
+            },
+            "required": ["paciente"],
+        },
+        propor_envio_documento,
+        "documentos",
+        "documents.manage",
+        "Preparando o envio",
+        is_action=True,
+    ),
+    Tool(
+        "propor_modelo_documento",
+        "Rascunha um modelo de documento novo (declaração, contrato terapêutico, termo, recibo...) a partir do que o "
+        "terapeuta descreveu. Escreva em Markdown (# título, **negrito**, listas) e use campos automáticos como "
+        "{{paciente.nome_completo}}, {{paciente.cpf}}, {{paciente.responsavel_nome}}, {{profissional.nome}}, "
+        "{{profissional.registro_profissional}}, {{clinica.nome}}, {{documento.data_emissao}} e "
+        "{{documento.local_emissao}}. Onde o terapeuta precisa completar, use colchetes, como [valor da sessão]. "
+        "Não inclua diagnóstico, CID nem informação clínica, e não invente regras ou valores que ele não disse. "
+        "Não salva: abre no editor para o terapeuta revisar.",
+        {
+            "type": "object",
+            "properties": {
+                "nome": {"type": "string"},
+                "descricao": {"type": "string", "description": "Uma frase sobre quando usar o modelo."},
+                "tipo": {"type": "string", "enum": list(DOCUMENT_TYPES)},
+                "conteudo": {"type": "string", "description": "Texto do modelo em Markdown."},
+            },
+            "required": ["nome", "tipo", "conteudo"],
+        },
+        propor_modelo_documento,
+        "documentos",
+        "documents.manage",
+        "Rascunhando o modelo",
         is_action=True,
     ),
 )

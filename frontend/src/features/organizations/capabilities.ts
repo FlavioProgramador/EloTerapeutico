@@ -46,6 +46,7 @@ export type Capability =
   | "records.create"
   | "finances.view"
   | "documents.view"
+  | "documents.manage"
   | "documents.view_issued"
   | "forms.view"
   | "forms.manage"

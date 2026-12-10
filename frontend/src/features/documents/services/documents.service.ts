@@ -155,6 +155,19 @@ export const documentsService = {
     );
     return response.data;
   },
+  /** E-mail ao paciente com o link pessoal do documento (72 horas, baixa uma vez). */
+  sendGeneratedByEmail: async (publicId: string): Promise<void> => {
+    await api.post(`documents/generated/${publicId}/send-email/`);
+  },
+  /** Link pessoal do documento para o terapeuta enviar por outro canal. */
+  shareGeneratedLink: async (
+    publicId: string,
+  ): Promise<{ url: string; hours: number }> => {
+    const response = await api.post<{ url: string; hours: number }>(
+      `documents/generated/${publicId}/share-link/`,
+    );
+    return response.data;
+  },
   downloadGenerated: async (
     publicId: string,
     filename: string,

@@ -62,7 +62,7 @@ export function FormsPage() {
   const liaDraft = useMemo(() => parseLiaDraft(liaRaw), [liaRaw]);
   const fromLia =
     canManage && params.get(LIA_DRAFT_PARAM) === LIA_DRAFT_VALUE && liaDraft && liaDraft.savedAt !== liaClosed ? liaDraft : null;
-  const shownBuilder: BuilderStart | null = builder ?? (fromLia ? { initial: fromLia.form } : null);
+  const shownBuilder: BuilderStart | null = builder ?? (fromLia ? { initial: fromLia.value } : null);
   const forms = useForms({ search: term, status, page_size: 100 });
   const list = forms.data?.results ?? [];
   const actions = {

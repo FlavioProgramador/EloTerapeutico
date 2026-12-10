@@ -11,6 +11,7 @@ import type {
   EvolutionTemplatePayload,
   PlaceholderDefinition,
 } from "../types";
+import type { LiaTemplateDraft } from "../lia-template-draft";
 import { fieldControlClass, fieldTextareaClass } from "@/lib/form-styles";
 import { cn } from "@/lib/utils";
 
@@ -33,6 +34,8 @@ interface DocumentTemplateModalProps {
   open: boolean;
   onClose: () => void;
   initial?: DocumentTemplate | null;
+  /** Texto que a Lia rascunhou: preenche um template novo, ainda não salvo. */
+  draft?: LiaTemplateDraft | null;
   placeholders: PlaceholderDefinition[];
   submitting?: boolean;
   onSubmit: (payload: DocumentTemplatePayload) => Promise<void>;
@@ -42,6 +45,7 @@ export function DocumentTemplateModal({
   open,
   onClose,
   initial,
+  draft,
   placeholders,
   submitting,
   onSubmit,
@@ -76,13 +80,14 @@ export function DocumentTemplateModal({
   useEffect(() => {
     if (!open) return;
     setError("");
+    const start = initial ?? draft;
     setForm({
-      name: initial?.name ?? "",
-      description: initial?.description ?? "",
-      category: initial?.category ?? "Declaração",
-      document_type: initial?.document_type ?? "declaration",
+      name: start?.name ?? "",
+      description: start?.description ?? "",
+      category: start?.category ?? "Declaração",
+      document_type: start?.document_type ?? "declaration",
       specialty: initial?.specialty ?? "",
-      content: initial?.content ?? "",
+      content: start?.content ?? "",
       header_content: initial?.header_content ?? "",
       footer_content: initial?.footer_content ?? "",
       include_professional_identification:
@@ -92,7 +97,7 @@ export function DocumentTemplateModal({
       requires_signature: initial?.requires_signature ?? true,
       status: initial?.status ?? "active",
     });
-  }, [initial, open]);
+  }, [draft, initial, open]);
 
   const grouped = useMemo(() => {
     return placeholders.reduce<Record<string, PlaceholderDefinition[]>>(
@@ -141,6 +146,12 @@ export function DocumentTemplateModal({
       className="max-w-4xl"
     >
       <div className="space-y-5">
+        {draft && !initial ? (
+          <p className="rounded-xl border border-primary/20 bg-primary/5 px-4 py-3 text-xs leading-relaxed text-foreground">
+            <strong className="font-semibold">Rascunho da Lia.</strong> Revise o texto e complete o que está entre
+            colchetes antes de criar o template. Nada foi salvo ainda.
+          </p>
+        ) : null}
         <div className="grid gap-4 md:grid-cols-2">
           <div className="space-y-1.5">
             <label htmlFor={nameId} className="block text-xs font-semibold text-foreground">

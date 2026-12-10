@@ -80,6 +80,7 @@ mesma permissão da tela e só aparece se a chave do módulo estiver ligada.
 | `historico_paciente` | sessões, próxima sessão, valores em aberto e formulários pendentes (sem dado clínico) | `patients.view` |
 | `pacientes_sem_retorno` | ativos sem sessão há N dias | `patients.view` |
 | `formularios_pendentes` | formulários enviados sem resposta (paciente, há quantos dias, se o link vale, se há e-mail) e quantas respostas novas esperam revisão; nunca o conteúdo das respostas. Usa o recorte do painel de respostas (só pacientes cujo prontuário a pessoa abre) | `forms.view` |
+| `documentos_pendentes` | documentos emitidos que pedem atenção: rascunhos sem PDF, PDFs não enviados e enviados que o paciente não baixou (com data, se o link venceu e se há e-mail); nunca o texto do documento. Usa o recorte da aba Emitidos | `documents.view` |
 | `ajuda_sistema` | artigos do Suporte (`apps/support/content.py`) | — |
 
 O resultado volta para a Lia com pacientes como `[Pn]`. Código:
@@ -89,7 +90,8 @@ O resultado volta para a Lia com pacientes como `[Pn]`. Código:
 
 A Lia **não executa nada**. As ferramentas `propor_agendamento`, `propor_remarcacao`,
 `propor_cancelamento`, `propor_cobranca`, `propor_mensagem`, `propor_documento`,
-`propor_formulario`, `propor_lembrete_formulario` e `propor_formulario_novo`
+`propor_formulario`, `propor_lembrete_formulario`, `propor_formulario_novo`,
+`propor_envio_documento` e `propor_modelo_documento`
 (permissões `scheduling.manage`, `finances.manage`, `communications.manage`,
 `documents.manage` e `forms.manage`) só montam uma
 proposta: um resumo e os dados no formato da rota da tela. Na conversa aparece um
@@ -97,7 +99,7 @@ cartão com **Confirmar** e **Descartar**; na mensagem, o texto pode ser editado
 
 Ao confirmar, a própria tela chama a rota de sempre (`scheduling/appointments/`,
 `.../reschedule/`, `.../cancel/`, `finances/`, `communications/`, `documents/generated/`,
-`forms/patients/<id>/` e `.../<envio>/email/`), com as permissões,
+`documents/generated/<id>/send-email/`, `forms/patients/<id>/` e `.../<envio>/email/`), com as permissões,
 validações (conflito de horário, por exemplo) e auditoria dela. Depois a tela registra
 o desfecho no histórico (`done` ou `dismissed`), só para a conversa lembrar. A
 proposta já avisa quando o horário escolhido conflita com outra sessão.
@@ -128,6 +130,21 @@ editor preenchido (`/dashboard/formularios?rascunho=lia`). O formulário só nas
 o terapeuta revisa e salva no editor; fechar descarta o rascunho. A Lia é orientada a
 escrever perguntas neutras, sem pontuação diagnóstica, e a não reproduzir escalas
 validadas (elas estão na biblioteca de modelos).
+
+**Envio de documento.** Depois de `documentos_pendentes`, a Lia pode propor enviar por
+e-mail um documento com PDF já gerado (com mais de um, pergunta qual, pelo título ou
+número). Ao confirmar, a tela chama `documents/generated/<id>/send-email/`, o mesmo
+envio da aba Emitidos (link pessoal de 72 horas). Sem e-mail no cadastro, a Lia sugere
+copiar o link na aba Emitidos.
+
+**Modelo de documento pela descrição.** `propor_modelo_documento` escreve o texto de um
+modelo (declaração, contrato terapêutico, termo, recibo...) em Markdown, com os campos
+automáticos de Documentos e colchetes no que o terapeuta precisa completar. O backend
+confere os campos com a mesma validação do editor e devolve a lista dos aceitos quando
+há um desconhecido. Como no formulário, **nada é salvo**: o texto vai para o
+`sessionStorage` e a aba Modelos abre o editor preenchido
+(`/dashboard/documentos?tab=templates&rascunho=lia`). A Lia é orientada a não incluir
+diagnóstico, CID nem regra ou valor que o terapeuta não disse.
 
 O histórico enviado à IA anota as propostas de cada resposta. Se o modelo copiar essa
 nota no texto, ela é retirada antes de salvar e mostrar.

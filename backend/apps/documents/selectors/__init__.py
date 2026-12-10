@@ -10,6 +10,7 @@ from .generated_documents import (
     find_by_idempotency_key,
     generated_documents_for_owner,
     generated_documents_for_user,
+    with_delivery,
 )
 from .patients import get_accessible_patient
 
@@ -24,4 +25,5 @@ __all__ = [
     "organization_templates",
     "owned_templates",
     "template_name_exists",
+    "with_delivery",
 ]
