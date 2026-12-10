@@ -53,7 +53,7 @@ weasyprint>=70.0,<71.0
 fpdf2>=2.8,<3.0
 
 # Upload para Azure Blob Storage
-azure-storage-blob>=12.19,<12.20
+azure-storage-blob>=12.30.0,<12.31
 
 # Rate limiting
 django-ratelimit>=4.1,<4.2
