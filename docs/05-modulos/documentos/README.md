@@ -60,6 +60,16 @@ O link é `/comunicacoes/acao/<token>` (propósito `document_access`): vale 72 h
 
 A listagem traz `shared_at` (último link enviado pela clínica, inclusive pela automação `document.available`; o link que o portal cria quando o paciente abre o documento não conta), `link_expired` e `downloaded_at` (quando o paciente baixou, pelo link ou pelo portal). A aba Emitidos mostra isso na coluna "Com o paciente" e oferece o menu de envio.
 
+### Documento da sessão
+
+`GeneratedDocument.appointment` (opcional) liga o documento à sessão da agenda a que ele se refere. Na criação, `appointment_id` precisa ser uma sessão do mesmo paciente e da mesma clínica, já realizada; senão a API responde 400.
+
+Os marcadores `{{sessao.data}}`, `{{sessao.horario}}` (como "14h às 14h50", no fuso da clínica) e `{{sessao.modalidade}}` ("presencial", "online", "híbrida") vêm dessa sessão. Modelo que usa algum deles não sai sem sessão: a API recusa com "Este modelo usa dados da sessão. Emita pela sessão na agenda.", para não emitir documento com data em branco. A lista de modelos traz `uses_session` para a tela saber disso sem baixar o conteúdo.
+
+A "Declaração de Comparecimento" da biblioteca usa a data da sessão (migration `0008`; antes dizia "nesta data" e saía com a data da emissão). Cópias que as clínicas já fizeram não mudam.
+
+Na agenda, o detalhe de uma sessão realizada mostra "Gerar declaração" para quem tem `documents.manage` e `documents.view_issued`. O botão abre `/dashboard/documentos?tab=generated&patient=<id>&sessao=<id>`: o modal vem com paciente fixo, a sessão descrita e o primeiro modelo ativo que usa a sessão. Fora da agenda, esses modelos aparecem desabilitados no modal.
+
 ## Frontend
 
 Rota `/dashboard/documentos` e feature associada oferecem biblioteca, modelos e documentos gerados.

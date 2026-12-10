@@ -1,13 +1,15 @@
 "use client";
 
 import { useEffect, useState, useId } from "react";
-import { FileCheck2, Save } from "lucide-react";
+import Link from "next/link";
+import { CalendarCheck2, FileCheck2, Save } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
 import type { Patient } from "@/types";
 import type { DocumentTemplate, GeneratedDocument } from "../types";
 import { PatientCombobox } from "@/features/patients/components/patient-combobox";
 import { fieldControlClass } from "@/lib/form-styles";
+import { type DocumentSession, usesSession } from "../session-document";
 
 interface Props {
   open: boolean;
@@ -15,6 +17,8 @@ interface Props {
   patients: Patient[];
   templates: DocumentTemplate[];
   initialPatientId?: number;
+  /** Sessão da agenda: fixa o paciente e libera os modelos com dados da sessão. */
+  session?: DocumentSession;
   submitting?: boolean;
   onCreate: (
     payload: {
@@ -22,6 +26,7 @@ interface Props {
       patient_id: number;
       title?: string;
       local_emissao?: string;
+      appointment_id?: number;
     },
     generateNow: boolean,
   ) => Promise<GeneratedDocument | void>;
@@ -35,6 +40,7 @@ export function GenerateDocumentModal({
   patients,
   templates,
   initialPatientId,
+  session,
   submitting,
   onCreate,
 }: Props) {
@@ -50,15 +56,21 @@ export function GenerateDocumentModal({
   const titleFieldId = `${baseId}-title`;
   const localFieldId = `${baseId}-local`;
 
+  const activeTemplates = templates.filter((template) => template.status === "active");
+  const sessionTemplate = session ? activeTemplates.find(usesSession) : undefined;
+
   useEffect(() => {
     if (!open) return;
-    setPatientId(initialPatientId ? String(initialPatientId) : "");
-    setTemplateId("");
-    setTitle("");
+    setPatientId(session ? String(session.patientId) : initialPatientId ? String(initialPatientId) : "");
+    // Pela agenda, já vem a declaração que usa a data da sessão.
+    setTemplateId(sessionTemplate?.public_id ?? "");
+    setTitle(sessionTemplate?.name ?? "");
     setLocalEmissao("");
     setError("");
     setPendingAction(null);
-  }, [initialPatientId, open]);
+    // sessionTemplate muda de referência a cada render; o que importa é a sessão aberta.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialPatientId, open, session?.id, sessionTemplate?.public_id]);
 
   const submit = async (generateNow: boolean) => {
     if (!patientId || !templateId) {
@@ -75,6 +87,7 @@ export function GenerateDocumentModal({
           template_public_id: templateId,
           title,
           local_emissao: localEmissao,
+          ...(session ? { appointment_id: session.id } : {}),
         },
         generateNow,
       );
@@ -99,8 +112,29 @@ export function GenerateDocumentModal({
           required
           patients={patients}
           value={patientId}
+          disabled={Boolean(session)}
           onChange={(id) => setPatientId(id === undefined ? "" : String(id))}
         />
+        {session && (
+          <div className="flex items-start gap-2.5 rounded-lg border border-primary/20 bg-primary/5 px-3 py-2.5 text-xs leading-5 text-foreground">
+            <CalendarCheck2 className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
+            <p>
+              <span className="font-semibold">Sessão:</span> {session.label}
+              {!sessionTemplate && (
+                <span className="mt-1 block text-muted-foreground">
+                  Nenhum modelo seu usa a data da sessão.{" "}
+                  <Link
+                    href="/dashboard/documentos?tab=templates&library=true"
+                    className="font-medium text-primary underline-offset-2 hover:underline"
+                  >
+                    Adicione a Declaração de Comparecimento pela biblioteca
+                  </Link>
+                  .
+                </span>
+              )}
+            </p>
+          </div>
+        )}
         <div className="space-y-1.5">
           <label htmlFor={templateFieldId} className="block text-xs font-semibold text-foreground">
             Template <span className="text-danger">*</span>
@@ -119,13 +153,15 @@ export function GenerateDocumentModal({
             }}
           >
             <option value="">Selecione um template ativo</option>
-            {templates
-              .filter((template) => template.status === "active")
-              .map((template) => (
-                <option key={template.public_id} value={template.public_id}>
-                  {template.name}
+            {activeTemplates.map((template) => {
+              // Sem sessão, um modelo com {{sessao.*}} sairia com a data em branco.
+              const needsSession = !session && usesSession(template);
+              return (
+                <option key={template.public_id} value={template.public_id} disabled={needsSession}>
+                  {needsSession ? `${template.name} (emita pela sessão na agenda)` : template.name}
                 </option>
-              ))}
+              );
+            })}
           </select>
         </div>
         <div className="space-y-1.5">

@@ -7,7 +7,7 @@ from rest_framework import serializers
 
 from apps.documents.exceptions import DocumentDomainError
 from apps.documents.models import GeneratedDocument
-from apps.documents.selectors import get_accessible_patient, get_owned_template
+from apps.documents.selectors import get_accessible_patient, get_owned_template, get_patient_appointment
 from apps.documents.services import create_generated_document, update_document_draft
 from apps.documents.services.placeholders import validate_template_content
 
@@ -17,6 +17,7 @@ class GeneratedDocumentCreateSerializer(serializers.Serializer):
     patient_id = serializers.IntegerField(min_value=1)
     title = serializers.CharField(required=False, allow_blank=True, max_length=200)
     local_emissao = serializers.CharField(required=False, allow_blank=True, max_length=160)
+    appointment_id = serializers.IntegerField(required=False, min_value=1)
 
     def validate(self, attrs):
         request = self.context["request"]
@@ -45,6 +46,11 @@ class GeneratedDocumentCreateSerializer(serializers.Serializer):
             )
         attrs["template"] = template
         attrs["patient"] = patient
+        attrs["appointment"] = None
+        if attrs.get("appointment_id"):
+            attrs["appointment"] = get_patient_appointment(patient=patient, appointment_id=attrs["appointment_id"])
+            if attrs["appointment"] is None:
+                raise serializers.ValidationError({"appointment_id": "Sessão não encontrada para este paciente."})
         return attrs
 
     def create(self, validated_data):
@@ -57,6 +63,7 @@ class GeneratedDocumentCreateSerializer(serializers.Serializer):
                 title=validated_data.get("title", ""),
                 local_emissao=validated_data.get("local_emissao", ""),
                 idempotency_key=request.headers.get("Idempotency-Key"),
+                appointment=validated_data["appointment"],
             )
         except DocumentDomainError as exc:
             raise serializers.ValidationError(str(exc)) from exc
@@ -103,6 +110,7 @@ class GeneratedDocumentListSerializer(serializers.ModelSerializer):
             "shared_at",
             "downloaded_at",
             "link_expired",
+            "appointment",
         )
         read_only_fields = fields
 

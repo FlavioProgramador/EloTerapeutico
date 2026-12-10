@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Bell, BellOff, FileText, Hourglass, Repeat2 } from "lucide-react";
+import { Bell, BellOff, FilePlus2, FileText, Hourglass, Repeat2 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
@@ -10,6 +10,7 @@ import { useOrganization } from "@/contexts/organization";
 import { useWhatsApp } from "@/features/settings/whatsapp";
 import { can } from "@/features/organizations/capabilities";
 import { cn } from "@/lib/utils";
+import { sessionDocumentUrl } from "@/features/documents/session-document";
 import {
   useAppointment,
   useAppointmentTransition,
@@ -355,6 +356,19 @@ function DetailContent({ appointment, onClose }: { appointment: AgendaAppointmen
               Marcar realizada
             </Button>
           )}
+          {/* Declaração de comparecimento com a data desta sessão; o backend confere de novo. */}
+          {mode === "view" &&
+            appointment.status === "completed" &&
+            can(activeMembership, "documents.manage") &&
+            can(activeMembership, "documents.view_issued") && (
+              <Link
+                href={sessionDocumentUrl(appointment.patient, appointment.id)}
+                className="inline-flex h-9 items-center gap-2 rounded-full bg-primary px-4 text-sm font-semibold text-primary-foreground transition hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
+              >
+                <FilePlus2 className="size-4" aria-hidden="true" />
+                Gerar declaração
+              </Link>
+            )}
         </div>
       </div>
       <FillSlotModal

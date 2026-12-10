@@ -58,6 +58,8 @@ import {
   EvolutionTemplateModal,
 } from "./document-template-modal";
 import { GenerateDocumentModal } from "./generate-document-modal";
+import { useAppointment } from "@/features/agenda/hooks/use-agenda";
+import { sessionLabel } from "../session-document";
 import { DeliveryState, SendToPatientMenu } from "./send-to-patient-menu";
 import { LIA_DRAFT_PARAM, LIA_DRAFT_VALUE, liaTemplateDraft } from "../lia-template-draft";
 import { useConfirm } from "@/components/ui/confirm-dialog";
@@ -193,6 +195,15 @@ export function DocumentsWorkspace() {
   const libraryOpen = searchParams.get("library") === "true";
   const initialPatientId =
     Number(searchParams.get("patient") || 0) || undefined;
+  const sessionId = Number(searchParams.get("sessao") || 0) || undefined;
+  const sessionQuery = useAppointment(sessionId);
+  const session = sessionQuery.data
+    ? {
+        id: sessionQuery.data.id,
+        patientId: sessionQuery.data.patient,
+        label: sessionLabel(sessionQuery.data.start_time, sessionQuery.data.end_time, sessionQuery.data.modality_display),
+      }
+    : undefined;
 
   const [search, setSearch] = useState(searchParams.get("search") ?? "");
   const [statusFilter, setStatusFilter] = useState("");
@@ -268,6 +279,7 @@ export function DocumentsWorkspace() {
     if (options?.library) params.set("library", "true");
     else params.delete("library");
     params.delete("patient");
+    params.delete("sessao");
     router.replace(`/dashboard/documentos?${params.toString()}`);
     setPage(1);
   };
@@ -366,6 +378,7 @@ export function DocumentsWorkspace() {
       patient_id: number;
       title?: string;
       local_emissao?: string;
+      appointment_id?: number;
     },
     generateNow: boolean,
   ) => {
@@ -1112,6 +1125,7 @@ export function DocumentsWorkspace() {
         patients={patientsQuery.data?.results ?? []}
         templates={activeTemplatesQuery.data?.results ?? []}
         initialPatientId={initialPatientId}
+        session={session}
         submitting={createGenerated.isPending || generatedAction.isPending}
         onCreate={createDocument}
       />

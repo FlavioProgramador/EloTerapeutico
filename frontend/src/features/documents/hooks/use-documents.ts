@@ -131,6 +131,7 @@ export function useCreateGeneratedDocument() {
       patient_id: number;
       title?: string;
       local_emissao?: string;
+      appointment_id?: number;
     },
     { public_id: string }
   >(

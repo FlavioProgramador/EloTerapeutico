@@ -126,6 +126,8 @@ export const documentsService = {
     patient_id: number;
     title?: string;
     local_emissao?: string;
+    /** Sessão da agenda a que o documento se refere. */
+    appointment_id?: number;
   }): Promise<GeneratedDocument> => {
     const response = await api.post<GeneratedDocument>(
       "documents/generated/",
