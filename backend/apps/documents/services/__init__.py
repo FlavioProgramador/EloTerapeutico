@@ -1,4 +1,4 @@
-from .delivery import issue_document_link, send_document_by_email
+from .delivery import BATCH_LIMIT, issue_document_link, send_document_by_email, send_documents_by_email
 from .document_templates import (
     TemplateRemovalResult,
     activate_template,
@@ -24,6 +24,7 @@ from .generated_documents import (
 from .pdf_generation import generate_pdf
 
 __all__ = [
+    "BATCH_LIMIT",
     "DocumentDownload",
     "DocumentRemovalResult",
     "GeneratedDocumentResult",
@@ -43,6 +44,7 @@ __all__ = [
     "remove_or_archive_document",
     "remove_or_archive_template",
     "send_document_by_email",
+    "send_documents_by_email",
     "update_document_draft",
     "update_template",
 ]

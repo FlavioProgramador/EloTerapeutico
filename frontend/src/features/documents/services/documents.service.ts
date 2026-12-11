@@ -1,5 +1,6 @@
 import { api } from "@/lib/api";
 import type {
+  BatchSendResult,
   DocumentFilters,
   DocumentTemplate,
   DocumentTemplatePayload,
@@ -10,6 +11,14 @@ import type {
   PaginatedTemplates,
   PlaceholderDefinition,
 } from "../types";
+
+/**
+ * A API manda o total em `pagination.count`; a tela lê `count`. Normaliza aqui, num lugar só
+ * (sem isso a paginação de Documentos não aparecia e o aviso de link vencido via zero).
+ */
+function withCount<T extends { count?: number; pagination?: { count?: number } }>(data: T) {
+  return { ...data, count: data.count ?? data.pagination?.count ?? 0 };
+}
 
 function paramsFrom(filters?: DocumentFilters) {
   const params = new URLSearchParams();
@@ -29,7 +38,7 @@ export const documentsService = {
     const response = await api.get<PaginatedTemplates>("documents/templates/", {
       params: paramsFrom(filters),
     });
-    return response.data;
+    return withCount(response.data);
   },
   getTemplate: async (publicId: string): Promise<DocumentTemplate> => {
     const response = await api.get<DocumentTemplate>(
@@ -88,7 +97,7 @@ export const documentsService = {
     const response = await api.get<PaginatedTemplates>("documents/library/", {
       params: paramsFrom(filters),
     });
-    return response.data;
+    return withCount(response.data);
   },
   importLibraryTemplate: async (
     publicId: string,
@@ -113,7 +122,7 @@ export const documentsService = {
         params: paramsFrom(filters),
       },
     );
-    return response.data;
+    return withCount(response.data);
   },
   getGenerated: async (publicId: string): Promise<GeneratedDocument> => {
     const response = await api.get<GeneratedDocument>(
@@ -160,6 +169,14 @@ export const documentsService = {
   /** E-mail ao paciente com o link pessoal do documento (vale 72 horas). */
   sendGeneratedByEmail: async (publicId: string): Promise<void> => {
     await api.post(`documents/generated/${publicId}/send-email/`);
+  },
+  /** Manda a cada paciente o link do seu documento (até 50); diz o que não deu para enviar. */
+  sendGeneratedBatch: async (publicIds: string[]): Promise<BatchSendResult> => {
+    const response = await api.post<BatchSendResult>(
+      "documents/generated/send-email-batch/",
+      { public_ids: publicIds },
+    );
+    return response.data;
   },
   /** Link pessoal do documento para o terapeuta enviar por outro canal. */
   shareGeneratedLink: async (

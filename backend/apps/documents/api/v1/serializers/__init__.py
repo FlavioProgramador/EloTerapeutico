@@ -4,6 +4,7 @@ from .generated_documents import (
     GeneratedDocumentDetailSerializer,
     GeneratedDocumentDraftUpdateSerializer,
     GeneratedDocumentListSerializer,
+    SendEmailBatchSerializer,
 )
 from .previews import TemplatePreviewRequestSerializer
 
@@ -14,5 +15,6 @@ __all__ = [
     "GeneratedDocumentDetailSerializer",
     "GeneratedDocumentDraftUpdateSerializer",
     "GeneratedDocumentListSerializer",
+    "SendEmailBatchSerializer",
     "TemplatePreviewRequestSerializer",
 ]

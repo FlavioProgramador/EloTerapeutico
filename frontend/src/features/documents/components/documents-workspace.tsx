@@ -64,6 +64,7 @@ import {
   type GeneratedFilterValues,
   hasGeneratedFilters,
 } from "./generated-filters";
+import { BATCH_LIMIT, BulkSendBar, ExpiredLinksNotice, isSendable } from "./bulk-send";
 import { useAppointment } from "@/features/agenda/hooks/use-agenda";
 import { sessionLabel } from "../session-document";
 import { DeliveryState, SendToPatientMenu } from "./send-to-patient-menu";
@@ -258,6 +259,7 @@ export function DocumentsWorkspace() {
 
   const templatesQuery = useDocumentTemplates(commonFilters);
   const libraryQuery = useDocumentLibrary(commonFilters);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const generatedQuery = useGeneratedDocuments({
     search: search || undefined,
     status: statusFilter || undefined,
@@ -274,6 +276,19 @@ export function DocumentsWorkspace() {
     status: statusFilter || undefined,
     specialty: specialtyFilter || undefined,
   });
+  // Só o que está na página e pode ir ao paciente; trocar filtro ou página limpa o resto sozinho.
+  const sendableIds = (generatedQuery.data?.results ?? []).filter(isSendable).map((item) => item.public_id);
+  const selected = selectedIds.filter((id) => sendableIds.includes(id));
+  const allSelected = sendableIds.length > 0 && selected.length === sendableIds.length;
+  function toggleSelected(id: string) {
+    setSelectedIds((current) =>
+      current.includes(id)
+        ? current.filter((item) => item !== id)
+        : current.length < BATCH_LIMIT
+          ? [...current, id]
+          : current,
+    );
+  }
   const placeholdersQuery = usePlaceholders();
   const patientsQuery = usePatients({ status: "active", page_size: 100 });
   const activeTemplatesQuery = useDocumentTemplates({
@@ -501,6 +516,17 @@ export function DocumentsWorkspace() {
             }}
           />
         </div>
+      )}
+      {tab === "generated" && !libraryOpen && canSend && (
+        <ExpiredLinksNotice
+          onShow={() => {
+            setIssuedFilters({ ...issuedFilters, delivery: "expired" });
+            setPage(1);
+          }}
+        />
+      )}
+      {tab === "generated" && !libraryOpen && canSend && (
+        <BulkSendBar selected={selected} onClear={() => setSelectedIds([])} />
       )}
 
       {libraryOpen ? (
@@ -839,6 +865,20 @@ export function DocumentsWorkspace() {
                 <table className="w-full min-w-[70rem] text-left text-xs">
                   <thead className="border-b border-border bg-secondary/30 text-xs font-medium text-muted-foreground">
                     <tr>
+                      {canSend && (
+                        <th className="w-10 py-3 pl-4">
+                          <input
+                            type="checkbox"
+                            aria-label="Selecionar todos os documentos prontos desta página"
+                            checked={allSelected}
+                            disabled={!sendableIds.length}
+                            onChange={() =>
+                              setSelectedIds(allSelected ? [] : sendableIds.slice(0, BATCH_LIMIT))
+                            }
+                            className={`size-4 accent-primary ${focusRingClass}`}
+                          />
+                        </th>
+                      )}
                       <th className="px-4 py-3">Documento</th>
                       <th className="px-4 py-3">Paciente</th>
                       <th className="px-4 py-3">Profissional</th>
@@ -853,8 +893,21 @@ export function DocumentsWorkspace() {
                     {generatedQuery.data?.results.map((document) => (
                       <tr
                         key={document.public_id}
-                        className="hover:bg-secondary/20"
+                        className={`hover:bg-secondary/20 ${selected.includes(document.public_id) ? "bg-primary/5" : ""}`}
                       >
+                        {canSend && (
+                          <td className="w-10 py-3 pl-4">
+                            {isSendable(document) && (
+                              <input
+                                type="checkbox"
+                                aria-label={`Selecionar ${document.title}`}
+                                checked={selected.includes(document.public_id)}
+                                onChange={() => toggleSelected(document.public_id)}
+                                className={`size-4 accent-primary ${focusRingClass}`}
+                              />
+                            )}
+                          </td>
+                        )}
                         <td className="px-4 py-3">
                           <strong className="block text-foreground">
                             {document.title}

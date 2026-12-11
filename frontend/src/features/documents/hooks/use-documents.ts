@@ -203,6 +203,35 @@ export function useSendGeneratedByEmail() {
   );
 }
 
+/** Envio em lote: um aviso só, com o que foi e o que ficou de fora (e por quê). */
+export function useSendGeneratedBatch() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: documentsService.sendGeneratedBatch,
+    onSuccess: (result) => {
+      queryClient.invalidateQueries({ queryKey: ["documents", "generated"] });
+      const sent = result.sent.length;
+      const sentLabel =
+        sent === 1 ? "1 documento enviado por e-mail." : `${sent} documentos enviados por e-mail.`;
+      if (!result.skipped.length) {
+        toast.success(sentLabel);
+        return;
+      }
+      const description = result.skipped
+        .slice(0, 3)
+        .map((item) => (item.title ? `${item.title}: ${item.reason}` : item.reason))
+        .join(" ");
+      const rest = result.skipped.length > 3 ? ` E mais ${result.skipped.length - 3}.` : "";
+      const notSent =
+        result.skipped.length === 1 ? "1 não foi enviado." : `${result.skipped.length} não foram enviados.`;
+      (sent ? toast.warning : toast.error)(sent ? `${sentLabel} ${notSent}` : notSent, {
+        description: description + rest,
+      });
+    },
+    onError: (error) => toast.error(extractApiError(error)),
+  });
+}
+
 export function useShareGeneratedLink() {
   const queryClient = useQueryClient();
   return useMutation({

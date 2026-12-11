@@ -23,6 +23,7 @@ from apps.documents.services import (
     prepare_document_download,
     remove_or_archive_document,
     send_document_by_email,
+    send_documents_by_email,
 )
 from apps.organizations.services.tenant_context import ensure_request_organization
 
@@ -32,6 +33,7 @@ from ..serializers import (
     GeneratedDocumentDetailSerializer,
     GeneratedDocumentDraftUpdateSerializer,
     GeneratedDocumentListSerializer,
+    SendEmailBatchSerializer,
 )
 
 
@@ -234,6 +236,43 @@ class GeneratedDocumentViewSet(viewsets.ModelViewSet):
             obj_repr=f"Documento #{document.pk} enviado por e-mail ao paciente #{document.patient_id}",
         )
         return Response({"status": communication.status}, status=status.HTTP_202_ACCEPTED)
+
+    @method_decorator(ratelimit(key="user", rate="20/h", block=True, method="POST"))
+    @action(detail=False, methods=["post"], url_path="send-email-batch")
+    def send_email_batch(self, request):
+        """Manda a cada paciente, por e-mail, o link do seu documento (até 50 de uma vez)."""
+
+        payload = SendEmailBatchSerializer(data=request.data)
+        payload.is_valid(raise_exception=True)
+        wanted = list(dict.fromkeys(payload.validated_data["public_ids"]))
+        found = {document.public_id: document for document in self.get_queryset().filter(public_id__in=wanted)}
+        documents = []
+        for public_id in wanted:
+            document = found.get(public_id)
+            if document is not None:
+                self.check_object_permissions(request, document)
+                documents.append(document)
+        result = send_documents_by_email(actor=request.user, documents=documents)
+        for document in result["sent"]:
+            log_access(
+                request,
+                AuditLog.Action.UPDATE,
+                obj=document,
+                obj_repr=f"Documento #{document.pk} enviado por e-mail ao paciente #{document.patient_id} (em lote)",
+            )
+        skipped = [
+            {"public_id": str(document.public_id), "title": document.title, "reason": reason}
+            for document, reason in result["skipped"]
+        ]
+        skipped += [
+            {"public_id": str(public_id), "title": "", "reason": "Documento não encontrado."}
+            for public_id in wanted
+            if public_id not in found
+        ]
+        return Response(
+            {"sent": [str(document.public_id) for document in result["sent"]], "skipped": skipped},
+            status=status.HTTP_200_OK,
+        )
 
     @action(detail=True, methods=["post"], url_path="share-link")
     def share_link(self, request, public_id=None):

@@ -9,6 +9,7 @@ from apps.documents.exceptions import DocumentDomainError
 from apps.documents.models import GeneratedDocument
 from apps.documents.selectors import get_accessible_patient, get_owned_template, get_patient_appointment
 from apps.documents.services import create_generated_document, update_document_draft
+from apps.documents.services.delivery import BATCH_LIMIT
 from apps.documents.services.placeholders import validate_template_content
 
 
@@ -197,3 +198,12 @@ class GeneratedDocumentDraftUpdateSerializer(serializers.ModelSerializer):
             )
         except DocumentDomainError as exc:
             raise serializers.ValidationError(str(exc)) from exc
+
+
+class SendEmailBatchSerializer(serializers.Serializer):
+    public_ids = serializers.ListField(
+        child=serializers.UUIDField(),
+        min_length=1,
+        max_length=BATCH_LIMIT,
+        error_messages={"max_length": f"Envie no máximo {BATCH_LIMIT} documentos de uma vez."},
+    )

@@ -95,4 +95,31 @@ test.describe("documentos", () => {
     await page.getByRole("button", { name: "Limpar filtros" }).first().click();
     await expect(delivery).toHaveValue("");
   });
+
+  test("seleciona documentos prontos e envia de uma vez", async ({ page }) => {
+    test.setTimeout(120_000);
+    const title = `Lote E2E ${Date.now()}`;
+    await loginAs(page, "/dashboard/documentos?tab=generated");
+
+    await page.getByRole("button", { name: "Gerar documento" }).click();
+    const form = page.getByRole("dialog", { name: "Gerar documento" });
+    await form.getByRole("combobox", { name: /Paciente/ }).fill("Fictícia");
+    await form.getByRole("option", { name: new RegExp(flows.patient) }).click();
+    await form.getByLabel(/^Template/).selectOption({ label: TEMPLATE });
+    await form.getByLabel("Título do documento").fill(title);
+    await form.getByRole("button", { name: "Gerar PDF" }).click();
+    await expect(form).toBeHidden({ timeout: 30_000 });
+
+    const row = page.getByRole("row").filter({ hasText: title });
+    await row.getByRole("checkbox", { name: `Selecionar ${title}` }).check();
+    const bar = page.getByRole("region", { name: "Documentos selecionados" });
+    await expect(bar.getByText("1 selecionado")).toBeVisible();
+
+    const batch = page.waitForResponse(finalResponse("send-email-batch"));
+    await bar.getByRole("button", { name: "Enviar por e-mail" }).click();
+    expect((await batch).status()).toBe(200);
+    await expect(page.getByText("1 documento enviado por e-mail.")).toBeVisible();
+    await expect(bar).toBeHidden();
+    await expect(row.getByText(/Enviado em/)).toBeVisible({ timeout: 15_000 });
+  });
 });

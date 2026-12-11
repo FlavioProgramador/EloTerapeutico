@@ -149,5 +149,13 @@ export interface DocumentFilters {
   page_size?: number;
 }
 
-export type PaginatedTemplates = PaginatedResponse<DocumentTemplate>;
-export type PaginatedGeneratedDocuments = PaginatedResponse<GeneratedDocument>;
+/** Resultado do envio em lote: os enviados e, para os outros, o motivo. */
+export interface BatchSendResult {
+  sent: string[];
+  skipped: { public_id: string; title: string; reason: string }[];
+}
+
+/** A API manda `pagination.count`; o serviço copia para `count`. */
+type WithPagination<T> = PaginatedResponse<T> & { pagination?: { count?: number } };
+export type PaginatedTemplates = WithPagination<DocumentTemplate>;
+export type PaginatedGeneratedDocuments = WithPagination<GeneratedDocument>;
