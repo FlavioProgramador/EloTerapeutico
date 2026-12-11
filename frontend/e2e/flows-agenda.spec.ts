@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { flows, isoDate, loginAs } from "./flows-helpers";
+import { flows, isoDate, loginAs, nextWorkdayOffset } from "./flows-helpers";
 
 // Fuso e idioma de quem usa o sistema: o runner do CI roda em UTC, e a agenda
 // mostra os horários no fuso da clínica.
@@ -17,7 +17,9 @@ test.describe("agenda", () => {
 
     await dialog.getByRole("combobox", { name: /Paciente/ }).fill("Fictícia");
     await dialog.getByRole("option", { name: new RegExp(flows.patient) }).click();
-    await dialog.getByLabel("Data *").fill(isoDate(1));
+    // Próximo dia útil: numa sexta, "amanhã" cai no sábado, fora do expediente.
+    const ahead = nextWorkdayOffset();
+    await dialog.getByLabel("Data *").fill(isoDate(ahead));
 
     // O primeiro horário livre evita conflito quando o teste roda de novo.
     const freeSlot = dialog
@@ -33,7 +35,9 @@ test.describe("agenda", () => {
     await expect(dialog).toBeHidden({ timeout: 15_000 });
 
     await page.getByRole("button", { name: "Dia", exact: true }).click();
-    await page.getByRole("button", { name: "Próximo período" }).click();
+    for (let step = 0; step < ahead; step += 1) {
+      await page.getByRole("button", { name: "Próximo período" }).click();
+    }
     const details = page.getByRole("dialog", { name: "Detalhes da consulta" });
     const situation = page.getByRole("combobox", { name: "Situação" });
     // Filtrar pela situação garante que o cartão é desta rodada: um horário
