@@ -1251,10 +1251,10 @@ export function DocumentsWorkspace() {
         description="Prévia com dados demonstrativos ou do paciente selecionado."
         className="max-w-3xl"
       >
-        <article className="min-h-96 rounded-lg bg-white px-8 py-10 text-slate-900 shadow-inner">
+        <article className="min-h-96 document-paper rounded-lg px-8 py-10 shadow-inner">
           {preview?.header_html && (
             <header
-              className="mb-6 border-b border-slate-200 pb-4 text-sm text-slate-600"
+              className="mb-6 border-b border-slate-200 pb-4 text-sm"
               dangerouslySetInnerHTML={{ __html: preview.header_html }}
             />
           )}
@@ -1264,7 +1264,7 @@ export function DocumentsWorkspace() {
           />
           {preview?.footer_html && (
             <footer
-              className="mt-8 border-t border-slate-200 pt-4 text-xs text-slate-500"
+              className="mt-8 border-t border-slate-200 pt-4 text-xs"
               dangerouslySetInnerHTML={{ __html: preview.footer_html }}
             />
           )}
@@ -1306,7 +1306,7 @@ export function DocumentsWorkspace() {
           </div>
           {selectedDocument?.content ? (
             <article
-              className="min-h-72 rounded-lg bg-white px-8 py-10 text-sm leading-7 text-slate-900"
+              className="min-h-72 document-paper rounded-lg px-8 py-10 text-sm leading-7"
               dangerouslySetInnerHTML={{ __html: selectedDocument.content }}
             />
           ) : (

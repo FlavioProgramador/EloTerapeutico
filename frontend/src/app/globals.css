@@ -695,3 +695,28 @@ body {
     transition: none;
   }
 }
+
+/* Papel do documento (prévia de modelo e documento emitido): fundo branco em qualquer tema,
+   então o conteúdo usa tinta escura em vez das cores de texto do tema. */
+@layer components {
+  .document-paper {
+    background: #fff;
+    color: #1c1b19;
+  }
+  .document-paper :where(p, li, span, td, th, small, div) {
+    color: inherit;
+  }
+  .document-paper :where(h1, h2, h3, h4) {
+    color: #141311;
+  }
+  .document-paper :where(h1) {
+    font-size: 1.5rem;
+    margin-bottom: 0.75rem;
+  }
+  .document-paper :where(strong, b) {
+    color: #141311;
+  }
+  .document-paper :where(header, footer) {
+    color: #57534e;
+  }
+}
