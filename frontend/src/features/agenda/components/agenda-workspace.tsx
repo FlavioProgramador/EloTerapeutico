@@ -20,6 +20,7 @@ import { SegmentedTabs } from "@/components/ui/segmented-tabs";
 import { useAgendaSettings } from "../hooks/use-agenda";
 import { AgendaCalendarPanel, type AgendaView } from "./agenda-calendar-panel";
 import { AgendaPreferencesModal } from "./agenda-preferences-modal";
+import { AwaitingOutcomePanel } from "./awaiting-outcome-panel";
 import { AppointmentModal } from "./appointment-modal";
 import { CalendarSyncPanel } from "./calendar-sync-panel";
 import { OnlineBookingPanel } from "./online-booking-panel";
@@ -182,6 +183,7 @@ export function AgendaWorkspace({
         items={tabs.map(({ id, label, href, icon }) => ({ id, label, href, icon }))}
       />
 
+      {tab === "agenda" && <AwaitingOutcomePanel />}
       {tab === "agenda" && (
         <AgendaCalendarPanel
           selectedDate={selectedDate}

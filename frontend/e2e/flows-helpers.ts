@@ -29,6 +29,18 @@ export async function loginAs(page: Page, path: string) {
 }
 
 /** Data local AAAA-MM-DD daqui a `days` dias. */
+/** Dias até o próximo dia útil (segunda a sexta): a clínica do seed não atende no fim de semana. */
+export function nextWorkdayOffset() {
+  let days = 1;
+  const date = new Date();
+  date.setDate(date.getDate() + days);
+  while (date.getDay() === 0 || date.getDay() === 6) {
+    date.setDate(date.getDate() + 1);
+    days += 1;
+  }
+  return days;
+}
+
 export function isoDate(days: number) {
   const date = new Date();
   date.setDate(date.getDate() + days);

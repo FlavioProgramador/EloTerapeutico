@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import calendar
-from datetime import date, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
 from django.core.exceptions import ValidationError
@@ -62,7 +62,9 @@ def recurrence_dates(rule: AppointmentRecurrence, limit: int | None = None):
 
 def combine_local(rule: AppointmentRecurrence, target_date: date) -> datetime:
     tz = ZoneInfo(rule.timezone_name or "America/Sao_Paulo")
-    return datetime.combine(target_date, rule.start_time, tzinfo=tz)
+    # Ida e volta por UTC: um horário que não existe (o relógio pula na entrada do horário
+    # de verão) vira o instante real correspondente, em vez de um horário de parede inválido.
+    return datetime.combine(target_date, rule.start_time, tzinfo=tz).astimezone(UTC).astimezone(tz)
 
 
 def combine_local_date(rule: AppointmentRecurrence, value: datetime) -> date:
@@ -106,7 +108,8 @@ def generate_recurrence_appointments(
         if first_date and target_date == first_date:
             continue
         start = combine_local(rule, target_date)
-        end = start + timedelta(minutes=rule.duration_minutes)
+        # Duração em tempo real (UTC): somar no fuso local erra quando a sessão cruza a virada.
+        end = (start.astimezone(UTC) + timedelta(minutes=rule.duration_minutes)).astimezone(start.tzinfo)
         conflicts = Appointment.conflict_details(
             therapist=rule.therapist,
             patient=rule.patient,

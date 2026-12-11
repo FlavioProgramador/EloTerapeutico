@@ -87,7 +87,7 @@ export function ReminderQueueModal({ open, onClose }: { open: boolean; onClose: 
                     size="icon"
                     variant="ghost"
                     aria-label={`Tirar da fila o lembrete de ${item.patient_name}`}
-                    title="Tirar da fila"
+                    data-hint="Tirar da fila"
                     onClick={() => cancel.mutate(item.id)}
                     disabled={cancel.isPending}
                   >

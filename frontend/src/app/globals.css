@@ -646,8 +646,11 @@ body {
 
 /* Dica de botão só com ícone: <button data-hint="Baixar PDF" aria-label="...">.
    Aparece ao passar o mouse ou focar pelo teclado; leitores de tela já usam o aria-label. */
-[data-hint] {
-  position: relative;
+/* Em camada: uma utilidade como `absolute` no próprio botão continua valendo. */
+@layer base {
+  [data-hint] {
+    position: relative;
+  }
 }
 [data-hint]::after {
   content: attr(data-hint);
@@ -673,6 +676,16 @@ body {
   opacity: 1;
   translate: -50% 0;
   transition-delay: 250ms;
+}
+/* Abaixo do botão, quando em cima não há espaço (topo de um cartão com overflow escondido). */
+[data-hint-side="bottom"]::after {
+  top: calc(100% + 6px);
+  bottom: auto;
+  translate: -50% -2px;
+}
+[data-hint-side="bottom"]:hover::after,
+[data-hint-side="bottom"]:focus-visible::after {
+  translate: -50% 0;
 }
 [data-hint][aria-expanded="true"]::after {
   opacity: 0;

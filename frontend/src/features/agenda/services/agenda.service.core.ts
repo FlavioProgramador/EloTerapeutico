@@ -87,6 +87,13 @@ export const agendaService = {
           payload,
         )
       ).data,
+    /** Sessões que já terminaram sem marcar realizada nem falta (até 20, com o total). */
+    awaitingOutcome: async () =>
+      (
+        await api.get<{ count: number; results: AgendaAppointment[] }>(
+          "scheduling/appointments/awaiting-outcome/",
+        )
+      ).data,
     transition: async (
       id: number,
       action: "confirm" | "cancel" | "complete" | "mark-no-show",

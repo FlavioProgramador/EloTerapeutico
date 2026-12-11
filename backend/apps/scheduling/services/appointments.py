@@ -12,6 +12,7 @@ from django.utils import timezone
 
 from apps.organizations.models import OrganizationMembership
 from apps.organizations.permissions import practicing_q
+from apps.patients.models import Patient
 from apps.scheduling.exceptions import CompletedAppointmentDeletionError
 from apps.scheduling.integrations.finance import (
     apply_attendance_policy_transaction,
@@ -23,6 +24,7 @@ from apps.scheduling.models import (
     AppointmentRecurrence,
     PackageSession,
     PatientPackage,
+    Room,
     TelemedicineRoom,
 )
 from apps.scheduling.services.catalogs import default_service_type
@@ -53,6 +55,23 @@ def _raise_conflict_error(conflicts: dict[str, bool]) -> None:
     }
     active = [labels[key] for key, value in conflicts.items() if value]
     raise ValidationError({"start_time": f"Conflito de horário com: {', '.join(active)}."})
+
+
+def _lock_booking_resources(*, therapist, patient, participants, room):
+    """Trava, sempre na mesma ordem, o que dois agendamentos simultâneos podem disputar.
+
+    Profissional, pacientes (titular e participantes, por id) e sala. Sem isso, dois
+    profissionais diferentes marcando o mesmo paciente ou a mesma sala no mesmo instante
+    passavam os dois pela checagem de conflito.
+    """
+
+    locked_therapist = User.objects.select_for_update().get(pk=therapist.pk)
+    patient_ids = sorted({item.pk for item in [patient, *participants] if item is not None})
+    if patient_ids:
+        list(Patient.objects.select_for_update().filter(pk__in=patient_ids).order_by("pk").values_list("pk", flat=True))
+    if room is not None:
+        list(Room.objects.select_for_update().filter(pk=room.pk).values_list("pk", flat=True))
+    return locked_therapist
 
 
 def _validate_locked_conflicts(
@@ -123,7 +142,12 @@ def create_appointment(*, actor, validated_data: dict) -> Appointment:
     validated_data["created_by"] = actor
     validated_data["updated_by"] = actor
 
-    therapist = User.objects.select_for_update().get(pk=validated_data["therapist"].pk)
+    therapist = _lock_booking_resources(
+        therapist=validated_data["therapist"],
+        patient=validated_data["patient"],
+        participants=participants,
+        room=validated_data.get("room"),
+    )
     validated_data["therapist"] = therapist
     if package:
         package = PatientPackage.objects.select_for_update().get(
@@ -219,13 +243,17 @@ def update_appointment(
     allowed = validated_data.pop("allowed_conflicts", frozenset())
     participants = validated_data.pop("participants", None)
     effective_participants = participants if participants is not None else list(appointment.participants.all())
-    therapist = validated_data.get("therapist", appointment.therapist)
-    therapist = User.objects.select_for_update().get(pk=therapist.pk)
+    patient = validated_data.get("patient", appointment.patient)
+    room = validated_data.get("room", appointment.room)
+    therapist = _lock_booking_resources(
+        therapist=validated_data.get("therapist", appointment.therapist),
+        patient=patient,
+        participants=effective_participants,
+        room=room,
+    )
     validated_data["therapist"] = therapist
     validated_data.pop("updated_by", None)
 
-    patient = validated_data.get("patient", appointment.patient)
-    room = validated_data.get("room", appointment.room)
     package = validated_data.get("package", appointment.package)
     _validate_tenant_relations(
         organization=appointment.organization,
@@ -329,7 +357,8 @@ def update_appointment_status(
         Appointment.Status.MISSED,
     }:
         cancel_pending_reminders(appointment)
-    if new_status == Appointment.Status.CONFIRMED:
+    if new_status in {Appointment.Status.CONFIRMED, Appointment.Status.COMPLETED}:
+        # Realizada sem passar por "confirmada" também gera a cobrança (get_or_create: não duplica).
         create_appointment_transaction(appointment=appointment)
     elif new_status == Appointment.Status.CANCELLED:
         from apps.scheduling.services.booking_public import notify_interests

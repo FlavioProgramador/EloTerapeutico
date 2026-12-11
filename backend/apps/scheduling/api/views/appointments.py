@@ -22,7 +22,7 @@ from apps.scheduling.api.v1.serializers import (
 )
 from apps.scheduling.exceptions import CompletedAppointmentDeletionError
 from apps.scheduling.models import Appointment
-from apps.scheduling.selectors import appointment_queryset
+from apps.scheduling.selectors import appointment_queryset, appointments_awaiting_outcome
 from apps.scheduling.selectors.users import get_accessible_therapist
 from apps.scheduling.services import (
     cancel_appointment_for_deletion,
@@ -32,6 +32,8 @@ from apps.scheduling.services import (
 from apps.scheduling.services.exports import build_appointments_csv
 
 from .base import ScopedAgendaMixin
+
+AWAITING_OUTCOME_LIMIT = 20
 
 
 def _validation_detail(exc: DjangoValidationError):
@@ -44,7 +46,7 @@ class AppointmentViewSet(AuditLogMixin, ScopedAgendaMixin, viewsets.ModelViewSet
     ordering = ["start_time"]
 
     def get_queryset(self):
-        include_details = self.action not in ["list", "today", "export"]
+        include_details = self.action not in ["list", "today", "export", "awaiting_outcome"]
         return self.scope_queryset(appointment_queryset(include_details=include_details))
 
     def get_serializer_class(self):
@@ -209,6 +211,18 @@ class AppointmentViewSet(AuditLogMixin, ScopedAgendaMixin, viewsets.ModelViewSet
             .order_by("start_time")
         )
         return Response(AppointmentListSerializer(queryset, many=True).data)
+
+    @action(detail=False, methods=["get"], url_path="awaiting-outcome")
+    def awaiting_outcome(self, request):
+        """Sessões que já passaram sem marcar realizada nem falta (até as 20 mais antigas)."""
+
+        queryset = appointments_awaiting_outcome(self.get_queryset(), now=timezone.now())
+        return Response(
+            {
+                "count": queryset.count(),
+                "results": AppointmentListSerializer(queryset[:AWAITING_OUTCOME_LIMIT], many=True).data,
+            }
+        )
 
     @action(detail=False, methods=["post"], url_path="check-availability")
     def check_availability(self, request):

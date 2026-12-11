@@ -5,13 +5,13 @@ workflow gera uma senha aleatória a cada execução):
 ``python manage.py shell < ../frontend/e2e/seed-flows.py``.
 
 Cria uma clínica já configurada, uma terapeuta com essa senha, uma paciente
-fictícia, dois modelos de declaração (um com a data da sessão) e uma grade de agendamento online aberta
-todos os dias. Não grava
+fictícia, dois modelos de declaração (um com a data da sessão), uma sessão passada sem desfecho
+e uma grade de agendamento online aberta todos os dias. Não grava
 nada em arquivo. Nada aqui é dado real.
 """
 
 import os
-from datetime import time, timedelta
+from datetime import datetime, time, timedelta
 from decimal import Decimal
 
 from django.utils import timezone
@@ -24,7 +24,7 @@ from apps.organizations.models import (
     OrganizationSettings,
 )
 from apps.patients.models import Patient
-from apps.scheduling.models import OnlineBookingProfile, OnlineBookingWindow
+from apps.scheduling.models import Appointment, OnlineBookingProfile, OnlineBookingWindow
 from apps.users.models import User
 
 EMAIL = "fluxos-e2e@example.test"
@@ -97,6 +97,21 @@ Patient.objects.get_or_create(
 Patient.objects.filter(organization=organization, full_name="Paciente Fictícia E2E").update(
     email="paciente-fluxos-e2e@example.test"
 )
+
+# Sessão que já passou sem desfecho (29 dias atrás, 7h): a mais antiga do painel da agenda.
+# Volta para "agendada" a cada rodada, para o E2E marcar de novo.
+seed_patient = Patient.objects.get(organization=organization, full_name="Paciente Fictícia E2E")
+past_start = datetime.combine(
+    timezone.localdate() - timedelta(days=29), time(7, 0), tzinfo=timezone.get_current_timezone()
+)
+past_session, _ = Appointment.objects.get_or_create(
+    organization=organization,
+    patient=seed_patient,
+    therapist=user,
+    start_time=past_start,
+    defaults={"end_time": past_start + timedelta(minutes=50), "session_value": Decimal("180.00")},
+)
+Appointment.objects.filter(pk=past_session.pk).update(status=Appointment.Status.SCHEDULED)
 
 DocumentTemplate.objects.update_or_create(
     organization=organization,

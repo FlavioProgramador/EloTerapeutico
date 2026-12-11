@@ -116,16 +116,24 @@ Consultas reutilizáveis ficam em `selectors/`. A detecção de conflitos está 
 
 `Appointment.conflict_details()` continua disponível apenas como delegação ao selector canônico.
 
+### Sessões sem desfecho
+
+`GET appointments/awaiting-outcome/` devolve as sessões que já terminaram e seguem agendadas ou confirmadas, dos últimos 30 dias (`selectors/appointments.py`, `appointments_awaiting_outcome`). Vêm as 20 mais antigas e o total (`{"count", "results"}`), no mesmo escopo da lista de consultas: a clínica toda, ou só as do profissional quando o cargo é limitado. A agenda mostra esse painel acima do calendário para quem tem `scheduling.manage`; "Realizada" e "Faltou" usam as rotas de sempre (`complete/` e `mark-no-show/`).
+
 ## Services e concorrência
 
 Services controlam criação, atualização, mudança de status, recorrências, pacotes, telemedicina e lembretes. Operações concorrentes usam `transaction.atomic` e, quando necessário, `select_for_update`, especialmente em:
 
-- criação e atualização de consultas;
+- criação e atualização de consultas: travam, nesta ordem, o profissional, os pacientes (titular e participantes, por id) e a sala antes de checar conflito. Assim, dois profissionais que marcam o mesmo paciente ou a mesma sala no mesmo instante não passam os dois (teste em `tests/test_agenda_outcome_and_time.py`, só no PostgreSQL);
 - consumo e liberação de pacote;
 - remoção de sessão;
 - mudança de status;
 - telemedicina;
 - alterações de recorrência.
+
+## Fuso horário
+
+As datas ficam em UTC; o dia e a hora de parede usam o fuso da clínica (`America/Sao_Paulo`) ou o da série (`AppointmentRecurrence.timezone_name`). Na recorrência, o horário local se mantém quando o fuso muda de horário de verão; a duração é somada em tempo real, e um horário que não existe (o relógio pula) vira o instante real correspondente.
 
 ## Pacotes
 
@@ -141,7 +149,7 @@ A fronteira com o app `financeiro` fica em `integrations/finance.py`. Scheduling
 
 A integração preserva:
 
-- criação idempotente por consulta;
+- criação idempotente por consulta, ao confirmar ou ao marcar realizada (uma sessão realizada direto de "agendada" também gera a cobrança);
 - cancelamento apenas de transação pendente;
 - valor, profissional, paciente e vencimento;
 - cobrança de pacote quando configurada.

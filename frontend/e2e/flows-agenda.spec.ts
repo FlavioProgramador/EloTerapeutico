@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { flows, isoDate, loginAs } from "./flows-helpers";
+import { flows, isoDate, loginAs, nextWorkdayOffset } from "./flows-helpers";
 
 // Fuso e idioma de quem usa o sistema: o runner do CI roda em UTC, e a agenda
 // mostra os horários no fuso da clínica.
@@ -17,7 +17,9 @@ test.describe("agenda", () => {
 
     await dialog.getByRole("combobox", { name: /Paciente/ }).fill("Fictícia");
     await dialog.getByRole("option", { name: new RegExp(flows.patient) }).click();
-    await dialog.getByLabel("Data *").fill(isoDate(1));
+    // Próximo dia útil: numa sexta, "amanhã" cai no sábado, fora do expediente.
+    const ahead = nextWorkdayOffset();
+    await dialog.getByLabel("Data *").fill(isoDate(ahead));
 
     // O primeiro horário livre evita conflito quando o teste roda de novo.
     const freeSlot = dialog
@@ -33,7 +35,9 @@ test.describe("agenda", () => {
     await expect(dialog).toBeHidden({ timeout: 15_000 });
 
     await page.getByRole("button", { name: "Dia", exact: true }).click();
-    await page.getByRole("button", { name: "Próximo período" }).click();
+    for (let step = 0; step < ahead; step += 1) {
+      await page.getByRole("button", { name: "Próximo período" }).click();
+    }
     const details = page.getByRole("dialog", { name: "Detalhes da consulta" });
     const situation = page.getByRole("combobox", { name: "Situação" });
     // Filtrar pela situação garante que o cartão é desta rodada: um horário
@@ -65,5 +69,26 @@ test.describe("agenda", () => {
     await expect(issue.getByText(/Sessão:/)).toBeVisible({ timeout: 30_000 });
     await expect(issue.getByLabel(/^Template/)).toHaveValue(/.+/);
     await expect(issue.getByLabel(/^Template/).locator("option:checked")).toHaveText("Declaração de Comparecimento E2E");
+  });
+
+  test("resolve com um clique a sessão que passou sem desfecho", async ({ page }) => {
+    test.setTimeout(120_000);
+    await loginAs(page, "/dashboard/agenda");
+
+    // O seed deixa uma sessão de 29 dias atrás, às 7h, ainda "agendada": é a mais antiga da lista.
+    const panel = page.getByRole("region", { name: /sem desfecho/ });
+    await expect(panel).toBeVisible({ timeout: 30_000 });
+    const title = panel.getByRole("heading");
+    const before = Number(((await title.textContent()) || "").match(/\d+/)?.[0]);
+    const missed = panel.getByRole("button", {
+      name: new RegExp(`^Marcar falta de ${flows.patient} em .* 07:00$`),
+    });
+    await expect(missed).toBeVisible();
+
+    await missed.click();
+
+    await expect(missed).toHaveCount(0, { timeout: 15_000 });
+    if (before > 1) await expect(title).toContainText(String(before - 1));
+    else await expect(panel).toBeHidden();
   });
 });

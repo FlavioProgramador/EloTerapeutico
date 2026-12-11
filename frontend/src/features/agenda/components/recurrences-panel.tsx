@@ -130,6 +130,7 @@ export function RecurrencesPanel() {
                       variant="ghost"
                       onClick={() => setEditing(row)}
                       aria-label="Editar recorrência"
+                      data-hint="Editar"
                     >
                       <Edit3 className="size-4" />
                     </Button>
@@ -141,6 +142,7 @@ export function RecurrencesPanel() {
                           action.mutate({ id: row.id, action: "pause" })
                         }
                         aria-label="Pausar"
+                        data-hint="Pausar"
                       >
                         <Pause className="size-4" />
                       </Button>
@@ -152,6 +154,7 @@ export function RecurrencesPanel() {
                           action.mutate({ id: row.id, action: "reactivate" })
                         }
                         aria-label="Reativar"
+                        data-hint="Reativar"
                       >
                         <Play className="size-4" />
                       </Button>
@@ -164,6 +167,7 @@ export function RecurrencesPanel() {
                           action.mutate({ id: row.id, action: "end" })
                         }
                         aria-label="Encerrar"
+                        data-hint="Encerrar"
                       >
                         <Square className="size-4 text-destructive" />
                       </Button>

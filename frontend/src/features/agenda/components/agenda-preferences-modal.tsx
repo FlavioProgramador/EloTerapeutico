@@ -185,7 +185,7 @@ function PreferencesForm({ settings, onClose }: { settings: AgendaSettings; onCl
                           />
                           <button
                             type="button"
-                            title="Usar este horário nos outros dias de atendimento"
+                            data-hint="Copiar para os outros dias"
                             aria-label={`Copiar horário de ${long} para os outros dias de atendimento`}
                             onClick={() => copyToWeekdays(day)}
                             className="grid size-8 place-items-center rounded-full text-muted-foreground transition hover:bg-secondary hover:text-foreground"

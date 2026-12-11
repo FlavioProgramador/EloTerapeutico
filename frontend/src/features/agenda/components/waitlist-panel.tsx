@@ -118,6 +118,7 @@ export function WaitlistPanel() {
                   type="button"
                   onClick={() => setEditing(entry)}
                   aria-label={`Editar preferências de ${entry.patient_name}`}
+                  data-hint="Editar preferências"
                   className="grid size-8 place-items-center rounded-lg text-muted-foreground hover:bg-secondary hover:text-foreground"
                 >
                   <Pencil className="h-4 w-4" aria-hidden="true" />
@@ -126,6 +127,7 @@ export function WaitlistPanel() {
                   type="button"
                   onClick={() => void removeEntry(entry)}
                   aria-label={`Tirar ${entry.patient_name} da lista`}
+                  data-hint="Tirar da lista"
                   className="grid size-8 place-items-center rounded-lg text-muted-foreground hover:bg-danger-soft hover:text-danger"
                 >
                   <Trash2 className="h-4 w-4" aria-hidden="true" />
