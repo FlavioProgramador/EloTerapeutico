@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import html
 import json
+import re
 
 from django.core.files.base import ContentFile
 from django.db import transaction
@@ -33,14 +34,8 @@ def build_document_html(document: GeneratedDocument) -> str:
         else ""
     )
     number = html.escape(document.document_number, quote=True)
-    professional_name = html.escape(document.professional_name_snapshot, quote=True)
-    registration = html.escape(document.professional_registration_snapshot, quote=True)
-    signature = ""
-    if document.include_professional_identification_snapshot:
-        signature = (
-            '<div class="signature"><div class="signature-line"></div>'
-            f"<strong>{professional_name}</strong><br>{registration}</div>"
-        )
+    signature = signature_html(document) if document.include_professional_identification_snapshot else ""
+    body = center_titles(document.rendered_content)
     # Modelos que dispensam a identificação da clínica continuam no layout padrão.
     branding = (
         active_branding(document.organization) if document.include_clinic_identification_snapshot else None
@@ -49,34 +44,88 @@ def build_document_html(document: GeneratedDocument) -> str:
         return branded_html(
             identity=Identity.load(branding),
             number=f"Documento {document.document_number}",
-            body=document.rendered_content,
+            body=body,
             signature=signature,
             header=header,
             footer=footer,
         )
+    clinic = clinic_header_html(context) if document.include_clinic_identification_snapshot else ""
+    template_header = f'<div class="template-header">{header}</div>' if header else ""
+    template_footer = f'<div class="template-footer">{footer}</div>' if footer else ""
     return f"""<!doctype html>
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
 <style>
-@page {{ size: A4; margin: 24mm 20mm 22mm; @bottom-center {{ content: "{number}"; font-size: 8pt; color: #64748b; }} }}
-body {{ font-family: DejaVu Sans, sans-serif; color: #172033; font-size: 11pt; line-height: 1.55; }}
-header {{ border-bottom: 1px solid #dbe4f0; margin-bottom: 24px; padding-bottom: 12px; color: #475569; }}
-footer {{ border-top: 1px solid #dbe4f0; margin-top: 28px; padding-top: 12px; color: #64748b; font-size: 9pt; }}
-h1 {{ font-size: 18pt; margin: 0 0 16px; }} h2 {{ font-size: 14pt; margin: 18px 0 8px; }} h3 {{ font-size: 12pt; margin: 14px 0 6px; }}
-p {{ margin: 0 0 10px; }} li {{ margin-bottom: 5px; }} .page-break {{ page-break-before: always; }}
-.signature {{ margin-top: 42px; text-align: center; }} .signature-line {{ border-top: 1px solid #334155; width: 280px; margin: 0 auto 8px; }}
-.meta {{ color: #64748b; font-size: 9pt; margin-bottom: 20px; }}
+@page {{
+  size: A4; margin: 22mm 22mm 24mm;
+  @bottom-center {{ content: "{number}  ·  página " counter(page) " de " counter(pages); font-size: 8pt; color: #8a94a6; }}
+}}
+body {{ font-family: 'DejaVu Sans', Helvetica, Arial, sans-serif; color: #1f2633; font-size: 10.5pt; line-height: 1.65; }}
+header {{ text-align: center; padding-bottom: 5mm; margin-bottom: 9mm; border-bottom: 0.3mm solid #d5dbe5; }}
+.clinic-name {{ font-size: 13pt; font-weight: bold; letter-spacing: 0.04em; color: #1f2633; }}
+.clinic-line {{ font-size: 8.5pt; color: #6b7587; }}
+header p {{ margin: 0; text-align: center; }} header hr, header br:last-child {{ display: none; }}
+.template-header {{ color: #4a5568; margin-bottom: 8mm; }}
+.template-footer {{ color: #6b7587; font-size: 9pt; margin-top: 10mm; }}
+h1 {{ font-size: 15pt; text-align: center; letter-spacing: 0.06em; text-transform: uppercase; margin: 2mm 0 9mm; color: #1f2633; }}
+h2 {{ font-size: 12.5pt; margin: 7mm 0 3mm; color: #1f2633; }}
+h3 {{ font-size: 11pt; margin: 5mm 0 2mm; color: #1f2633; }}
+p {{ margin: 0 0 3.5mm; text-align: justify; }}
+ul {{ margin: 0 0 4mm; padding-left: 6mm; }} li {{ margin-bottom: 1.5mm; }}
+.page-break {{ page-break-before: always; }}
+.signature {{ margin-top: 22mm; text-align: center; page-break-inside: avoid; line-height: 1.4; }}
+.signature .rule {{ display: block; width: 75mm; margin: 0 auto 2.5mm; border-top: 0.3mm solid #1f2633; font-size: 0; line-height: 0; color: transparent; }}
+.signature .registration {{ font-size: 9pt; color: #4a5568; }}
+.doc-number, .after-title {{ display: none; }}
 </style>
 </head>
 <body>
-<header>{header}</header>
-<div class="meta">Documento {number}</div>
-<main>{document.rendered_content}</main>
+<header>{clinic}</header>
+{template_header}
+<main>{body}</main>
 {signature}
-<footer>{footer}</footer>
+{template_footer}
+<p class="doc-number" align="center"><font size="8" color="#8a94a6">{number}</font></p>
 </body>
 </html>"""
+
+
+def clinic_header_html(context: dict) -> str:
+    """Nome da clínica e contato, centralizados (``align`` vale para o gerador simples)."""
+
+    name = html.escape(context.get("clinica.nome", ""), quote=True)
+    contact = " · ".join(
+        html.escape(value, quote=True)
+        for value in (context.get("clinica.endereco", ""), context.get("clinica.telefone", ""))
+        if value
+    )
+    if not name:
+        return ""
+    line = f'<br><font size="8" color="#6b7587"><span class="clinic-line">{contact}</span></font>' if contact else ""
+    return f'<p align="center"><b><span class="clinic-name">{name}</span></b>{line}<br></p><hr><br>'
+
+
+def signature_html(document: GeneratedDocument) -> str:
+    """Linha de assinatura com nome e registro.
+
+    O traço é texto (o gerador simples não tem CSS); no WeasyPrint vira uma borda.
+    """
+
+    name = html.escape(document.professional_name_snapshot, quote=True)
+    registration = html.escape(document.professional_registration_snapshot, quote=True)
+    second = f'<br><span class="registration">{registration}</span>' if registration else ""
+    return (
+        '<p class="signature" align="center"><br><br>'
+        '<span class="rule">_______________________________________</span><br>'
+        f"<b>{name}</b>{second}</p>"
+    )
+
+
+def center_titles(body: str) -> str:
+    """Título do modelo centralizado também no gerador simples."""
+
+    return re.sub(r"<h1>(.*?)</h1>", r'<h1 align="center">\1</h1><br class="after-title">', body)
 
 
 def generate_pdf(*, document: GeneratedDocument, actor) -> GeneratedDocument:
