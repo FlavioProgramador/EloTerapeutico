@@ -66,4 +66,25 @@ test.describe("agenda", () => {
     await expect(issue.getByLabel(/^Template/)).toHaveValue(/.+/);
     await expect(issue.getByLabel(/^Template/).locator("option:checked")).toHaveText("Declaração de Comparecimento E2E");
   });
+
+  test("resolve com um clique a sessão que passou sem desfecho", async ({ page }) => {
+    test.setTimeout(120_000);
+    await loginAs(page, "/dashboard/agenda");
+
+    // O seed deixa uma sessão de 29 dias atrás, às 7h, ainda "agendada": é a mais antiga da lista.
+    const panel = page.getByRole("region", { name: /sem desfecho/ });
+    await expect(panel).toBeVisible({ timeout: 30_000 });
+    const title = panel.getByRole("heading");
+    const before = Number(((await title.textContent()) || "").match(/\d+/)?.[0]);
+    const missed = panel.getByRole("button", {
+      name: new RegExp(`^Marcar falta de ${flows.patient} em .* 07:00$`),
+    });
+    await expect(missed).toBeVisible();
+
+    await missed.click();
+
+    await expect(missed).toHaveCount(0, { timeout: 15_000 });
+    if (before > 1) await expect(title).toContainText(String(before - 1));
+    else await expect(panel).toBeHidden();
+  });
 });

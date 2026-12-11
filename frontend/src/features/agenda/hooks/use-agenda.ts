@@ -92,6 +92,15 @@ export function useAppointments(filters?: AppointmentFilters) {
   });
 }
 
+/** Sessões que passaram sem desfecho; mesma chave das consultas para atualizar junto. */
+export function useAwaitingOutcome(enabled = true) {
+  return useQuery({
+    queryKey: [...AGENDA_QUERY_KEYS.appointments, "awaiting-outcome"],
+    queryFn: agendaService.appointments.awaitingOutcome,
+    enabled,
+  });
+}
+
 export function useTodayAppointments() {
   const today = new Date();
   const start = new Date(today);

@@ -42,6 +42,7 @@ export function SearchInput({
           onClick={() => onChange("")}
           className="absolute right-2.5 top-1/2 flex -translate-y-1/2 items-center justify-center rounded-full p-1 text-muted-foreground transition hover:bg-secondary hover:text-foreground"
           aria-label="Limpar busca"
+          data-hint="Limpar"
         >
           <X className="size-3.5" />
         </button>

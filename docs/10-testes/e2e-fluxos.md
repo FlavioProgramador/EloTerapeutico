@@ -6,14 +6,14 @@ Cenários Playwright que passam pelas telas de verdade (frontend de produção +
 
 | Arquivo | O que comprova |
 |---|---|
-| `frontend/e2e/flows-agenda.spec.ts` | Nova consulta pelo formulário (paciente, data, primeiro horário livre sugerido), depois confirmar e marcar realizada pelo detalhe da sessão; da sessão realizada, "Gerar declaração" abre Documentos com a sessão e o modelo de comparecimento escolhidos. |
+| `frontend/e2e/flows-agenda.spec.ts` | Nova consulta pelo formulário (paciente, data, primeiro horário livre sugerido), depois confirmar e marcar realizada pelo detalhe da sessão; da sessão realizada, "Gerar declaração" abre Documentos com a sessão e o modelo de comparecimento escolhidos. No painel "sessões sem desfecho", marca falta com um clique na sessão passada do seed. |
 | `frontend/e2e/flows-financeiro.spec.ts` | Nova receita ligada à paciente, baixa por "Marcar como Pago" com Pix, e o lançamento sai de Pendentes e aparece em Pagos. |
 | `frontend/e2e/flows-agendamento-online.spec.ts` | Pessoa nova, sem login, pede um horário em `/agendar/<slug>`; a terapeuta vê o pedido como "Paciente novo" e confirma. |
 | `frontend/e2e/flows-documentos.spec.ts` | Emite uma declaração pelo modelo e gera o PDF; envia por e-mail ("Enviado em") e copia o link; a paciente, sem conta, abre o link, baixa o PDF e consegue baixar de novo; a terapeuta vê "Baixado em" e o filtro "Baixados" mostra o documento ("Não enviados" não). |
 
 ## Dados
 
-`frontend/e2e/seed-flows.py` cria a clínica `clinica-e2e-fluxos` já configurada, uma terapeuta, a paciente "Paciente Fictícia E2E" (com e-mail em `example.test`), os modelos ativos "Declaração Fictícia E2E" e "Declaração de Comparecimento E2E" (este com a data da sessão), plano com financeiro e uma grade de agendamento online aberta das 8h às 20h todos os dias (antecedência de 2 horas). A semente pode rodar mais de uma vez.
+`frontend/e2e/seed-flows.py` cria a clínica `clinica-e2e-fluxos` já configurada, uma terapeuta, a paciente "Paciente Fictícia E2E" (com e-mail em `example.test`), os modelos ativos "Declaração Fictícia E2E" e "Declaração de Comparecimento E2E" (este com a data da sessão), uma sessão de 29 dias atrás, às 7h, que volta para "agendada" a cada rodada, plano com financeiro e uma grade de agendamento online aberta das 8h às 20h todos os dias (antecedência de 2 horas). A semente pode rodar mais de uma vez.
 
 A senha da terapeuta vem de `E2E_FLOWS_PASSWORD`. No CI o workflow gera uma senha aleatória a cada execução, junto com as demais credenciais efêmeras; a semente não grava senha em arquivo.
 

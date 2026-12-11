@@ -500,6 +500,7 @@ function WeeklyWindows({ windows, onChange }: { windows: BookingWindow[]; onChan
                   <button
                     type="button"
                     aria-label={`Tirar faixa de ${day}`}
+                    data-hint="Tirar faixa"
                     onClick={() => onChange(windows.filter((_, position) => position !== index))}
                     className="grid size-7 place-items-center rounded-lg text-muted-foreground hover:bg-danger-soft hover:text-danger"
                   >

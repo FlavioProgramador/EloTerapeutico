@@ -166,6 +166,7 @@ export function PackagesPanel() {
                       variant="ghost"
                       onClick={() => setEditing(row)}
                       aria-label="Editar sessões"
+                      data-hint="Editar sessões"
                     >
                       <Edit3 className="size-4" />
                     </Button>
@@ -596,6 +597,7 @@ function PackageSessionsModal({
                 size="icon"
                 variant="ghost"
                 aria-label="Remover sessão"
+                data-hint="Remover sessão"
                 disabled={session.status === "completed"}
                 onClick={() => removeMutation.mutate(session.id)}
               >

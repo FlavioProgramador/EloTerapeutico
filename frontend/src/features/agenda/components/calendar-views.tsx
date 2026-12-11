@@ -273,7 +273,7 @@ function DayCard({
                     : "Dia livre"}
               </p>
             </div>
-            <Button ref={closeRef} size="icon" variant="outline" aria-label="Fechar" onClick={onClose}>
+            <Button ref={closeRef} size="icon" variant="outline" aria-label="Fechar" data-hint="Fechar" data-hint-side="bottom" onClick={onClose}>
               <X className="size-4" />
             </Button>
           </div>

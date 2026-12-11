@@ -1,6 +1,6 @@
 """Selectors públicos do domínio de scheduling."""
 
-from .appointments import appointment_queryset
+from .appointments import appointment_queryset, appointments_awaiting_outcome
 from .availability import available_slots
 from .conflicts import AppointmentConflictResult, get_appointment_conflicts
 from .resources import (
@@ -20,6 +20,7 @@ from .users import get_accessible_therapist
 __all__ = [
     "AppointmentConflictResult",
     "appointment_queryset",
+    "appointments_awaiting_outcome",
     "appointment_reminders_queryset",
     "available_slots",
     "get_accessible_therapist",

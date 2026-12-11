@@ -267,6 +267,8 @@ export function AgendaCalendarPanel({
               type="button"
               onClick={() => navigate(-1)}
               aria-label="Período anterior"
+              data-hint="Anterior"
+              data-hint-side="bottom"
               className="grid h-[38px] w-10 place-items-center transition hover:bg-secondary"
             >
               <ChevronLeft className="size-4" />
@@ -282,6 +284,8 @@ export function AgendaCalendarPanel({
               type="button"
               onClick={() => navigate(1)}
               aria-label="Próximo período"
+              data-hint="Próximo"
+              data-hint-side="bottom"
               className="grid h-[38px] w-10 place-items-center transition hover:bg-secondary"
             >
               <ChevronRight className="size-4" />
@@ -359,7 +363,8 @@ export function AgendaCalendarPanel({
             size="icon"
             variant="outline"
             aria-label="Fila de lembretes"
-            title="Fila de lembretes"
+            data-hint="Fila de lembretes"
+            data-hint-side="bottom"
             onClick={() => setRemindersOpen(true)}
           >
             <BellRing className="size-4" />
@@ -368,7 +373,8 @@ export function AgendaCalendarPanel({
             size="icon"
             variant="outline"
             aria-label="Preferências da agenda"
-            title="Preferências da agenda"
+            data-hint="Preferências"
+            data-hint-side="bottom"
             onClick={onOpenPreferences}
           >
             <SlidersHorizontal className="size-4" />
