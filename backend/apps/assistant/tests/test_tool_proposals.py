@@ -86,7 +86,7 @@ def test_document_proposal_refuses_template_that_needs_a_session(clinic):
 
     reply = _run(ctx, "propor_documento", {"paciente": "P1", "modelo": "comparecimento por sessao"})
 
-    assert "usa a data da sessão" in reply and "Gerar declaração" in reply
+    assert "usa a data da sessão" in reply and "Gerar documento" in reply
     assert ctx.actions == []
 
 

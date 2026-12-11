@@ -56,21 +56,32 @@ Documento concluído (com PDF) pode ir ao paciente por duas actions de `generate
 - `send-email/` (POST, até 30 por hora por pessoa): cria uma comunicação por e-mail (`document_available`) para o e-mail do cadastro, com link pessoal. Responde 202. Cliques repetidos no mesmo minuto não geram um segundo e-mail. Sem e-mail no cadastro, sem PDF ou com contato bloqueado pelo paciente, responde 409 com a mensagem para a tela;
 - `share-link/` (POST): devolve `{url, hours}` para o terapeuta copiar e enviar por outro canal. Resposta sem cache.
 
+Em lote, `generated/send-email-batch/` (POST, `{"public_ids": [...]}`, de 1 a 50, até 20 por hora por pessoa) faz o mesmo `send-email/` para cada documento, cada um ao seu paciente. Um que não dá certo não impede os outros. Responde 200 com `sent` (os enviados) e `skipped` (`public_id`, `title`, `reason`: sem e-mail, sem PDF, contato bloqueado ou "Documento não encontrado." para o que não é da clínica ou do profissional). Cada envio vai para a auditoria.
+
 O link é `/comunicacoes/acao/<token>` (propósito `document_access`): vale 72 horas e baixa o PDF até 10 vezes (o primeiro download marca "Baixado"). Os dois envios ficam na auditoria.
 
 A listagem traz `shared_at` (último link enviado pela clínica, inclusive pela automação `document.available`; o link que o portal cria quando o paciente abre o documento não conta), `link_expired` e `downloaded_at` (quando o paciente baixou, pelo link ou pelo portal). A aba Emitidos mostra isso na coluna "Com o paciente" e oferece o menu de envio.
 
 Filtros da listagem de emitidos: `patient`, `date_from`/`date_to` (data de criação), `status`, `document_type`, `search` e `delivery` — `not_sent` (PDF pronto sem link enviado), `waiting` (enviado, link valendo, sem download), `expired` (enviado, link vencido, sem download) e `downloaded`. A aba Emitidos mostra paciente, situação e período numa linha própria, com "Limpar filtros".
 
+Para quem tem `documents.manage`, a aba Emitidos ainda traz:
+
+- caixas de seleção nos documentos prontos da página (até 50) e a barra "Enviar por e-mail", que usa o envio em lote e avisa, num só aviso, o que foi e o que ficou de fora;
+- o aviso "N documentos com link vencido sem download" (filtro `delivery=expired`), com "Ver quais" (aplica o filtro) e "Reenviar a todos" (envio em lote: link novo de 72 horas, e o documento sai do aviso).
+
+### Biblioteca
+
+Além das declarações, encaminhamentos e relatório da migration `0002`, a `0009` acrescenta cinco pontos de partida editáveis: "Contrato Terapêutico", "Termo de Consentimento Livre e Esclarecido (TCLE)", "Recibo de Sessão", "Atestado sem Diagnóstico" e "Termo de Autorização para Atendimento de Menor". Trechos entre colchetes são para o profissional preencher. Nenhum pede diagnóstico; o atestado diz isso no texto. O recibo usa a sessão (data, horário, modalidade e valor), então sai pela sessão realizada na agenda.
+
 ### Documento da sessão
 
 `GeneratedDocument.appointment` (opcional) liga o documento à sessão da agenda a que ele se refere. Na criação, `appointment_id` precisa ser uma sessão do mesmo paciente e da mesma clínica, já realizada; senão a API responde 400.
 
-Os marcadores `{{sessao.data}}`, `{{sessao.horario}}` (como "14h às 14h50", no fuso da clínica) e `{{sessao.modalidade}}` ("presencial", "online", "híbrida") vêm dessa sessão. Modelo que usa algum deles não sai sem sessão: a API recusa com "Este modelo usa dados da sessão. Emita pela sessão na agenda.", para não emitir documento com data em branco. A lista de modelos traz `uses_session` para a tela saber disso sem baixar o conteúdo.
+Os marcadores `{{sessao.data}}`, `{{sessao.horario}}` (como "14h às 14h50", no fuso da clínica), `{{sessao.modalidade}}` ("presencial", "online", "híbrida") e `{{sessao.valor}}` (valor da sessão, como "R$ 150,00") vêm dessa sessão. Modelo que usa algum deles não sai sem sessão: a API recusa com "Este modelo usa dados da sessão. Emita pela sessão na agenda.", para não emitir documento com data em branco. A lista de modelos traz `uses_session` para a tela saber disso sem baixar o conteúdo.
 
 A "Declaração de Comparecimento" da biblioteca usa a data da sessão (migration `0008`; antes dizia "nesta data" e saía com a data da emissão). Cópias que as clínicas já fizeram não mudam.
 
-Na agenda, o detalhe de uma sessão realizada mostra "Gerar declaração" para quem tem `documents.manage` e `documents.view_issued`. O botão abre `/dashboard/documentos?tab=generated&patient=<id>&sessao=<id>`: o modal vem com paciente fixo, a sessão descrita e o primeiro modelo ativo que usa a sessão. Fora da agenda, esses modelos aparecem desabilitados no modal.
+Na agenda, o detalhe de uma sessão realizada mostra "Gerar documento" para quem tem `documents.manage` e `documents.view_issued`. O botão abre `/dashboard/documentos?tab=generated&patient=<id>&sessao=<id>`: o modal vem com paciente fixo, a sessão descrita e o primeiro modelo ativo que usa a sessão. Fora da agenda, esses modelos aparecem desabilitados no modal.
 
 ## Frontend
 

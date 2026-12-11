@@ -63,7 +63,7 @@ test.describe("agenda", () => {
 
     // Da sessão realizada sai a declaração de comparecimento com a data dela.
     await session.first().click();
-    await details.getByRole("link", { name: "Gerar declaração" }).click();
+    await details.getByRole("link", { name: "Gerar documento" }).click();
     await page.waitForURL(/\/dashboard\/documentos\?.*sessao=\d+/, { timeout: 60_000 });
     const issue = page.getByRole("dialog", { name: "Gerar documento" });
     await expect(issue.getByText(/Sessão:/)).toBeVisible({ timeout: 30_000 });

@@ -72,3 +72,32 @@ def send_document_by_email(*, actor, document: GeneratedDocument):
             source_object_type="documents.GeneratedDocument",
             source_object_id=str(document.pk),
         )
+
+
+BATCH_LIMIT = 50
+
+
+def send_documents_by_email(*, actor, documents) -> dict[str, list]:
+    """Envia cada documento ao seu paciente; um que não dá certo não impede os outros.
+
+    Devolve ``sent`` (os documentos enviados) e ``skipped`` (documento e motivo, como
+    paciente sem e-mail ou PDF ainda não gerado).
+    """
+
+    from django.core.exceptions import PermissionDenied, ValidationError
+
+    from apps.core.public_errors import public_message
+
+    sent: list[GeneratedDocument] = []
+    skipped: list[tuple[GeneratedDocument, str]] = []
+    for document in documents:
+        try:
+            send_document_by_email(actor=actor, document=document)
+        except DocumentDomainError as exc:
+            skipped.append((document, str(exc)))
+        except (PermissionDenied, ValidationError) as exc:
+            # Inclui o paciente que pediu para não receber e-mail.
+            skipped.append((document, public_message(exc)))
+        else:
+            sent.append(document)
+    return {"sent": sent, "skipped": skipped}

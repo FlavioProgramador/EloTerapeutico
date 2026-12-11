@@ -6,7 +6,7 @@ Cenários Playwright que passam pelas telas de verdade (frontend de produção +
 
 | Arquivo | O que comprova |
 |---|---|
-| `frontend/e2e/flows-agenda.spec.ts` | Nova consulta pelo formulário (paciente, próximo dia útil, primeiro horário livre sugerido), depois confirmar e marcar realizada pelo detalhe da sessão; da sessão realizada, "Gerar declaração" abre Documentos com a sessão e o modelo de comparecimento escolhidos. No painel "sessões sem desfecho", marca falta com um clique na sessão passada do seed. |
+| `frontend/e2e/flows-agenda.spec.ts` | Nova consulta pelo formulário (paciente, próximo dia útil, primeiro horário livre sugerido), depois confirmar e marcar realizada pelo detalhe da sessão; da sessão realizada, "Gerar documento" abre Documentos com a sessão e o modelo de comparecimento escolhidos. No painel "sessões sem desfecho", marca falta com um clique na sessão passada do seed. |
 | `frontend/e2e/flows-financeiro.spec.ts` | Nova receita ligada à paciente, baixa por "Marcar como Pago" com Pix, e o lançamento sai de Pendentes e aparece em Pagos. |
 | `frontend/e2e/flows-agendamento-online.spec.ts` | Pessoa nova, sem login, pede um horário em `/agendar/<slug>`; a terapeuta vê o pedido como "Paciente novo" e confirma. |
 | `frontend/e2e/flows-documentos.spec.ts` | Emite uma declaração pelo modelo e gera o PDF; envia por e-mail ("Enviado em") e copia o link; a paciente, sem conta, abre o link, baixa o PDF e consegue baixar de novo; a terapeuta vê "Baixado em" e o filtro "Baixados" mostra o documento ("Não enviados" não). |

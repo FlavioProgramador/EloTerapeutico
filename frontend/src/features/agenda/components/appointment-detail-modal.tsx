@@ -356,7 +356,7 @@ function DetailContent({ appointment, onClose }: { appointment: AgendaAppointmen
               Marcar realizada
             </Button>
           )}
-          {/* Declaração de comparecimento com a data desta sessão; o backend confere de novo. */}
+          {/* Documento desta sessão (declaração de comparecimento, recibo); o backend confere de novo. */}
           {mode === "view" &&
             appointment.status === "completed" &&
             can(activeMembership, "documents.manage") &&
@@ -366,7 +366,7 @@ function DetailContent({ appointment, onClose }: { appointment: AgendaAppointmen
                 className="inline-flex h-9 items-center gap-2 rounded-full bg-primary px-4 text-sm font-semibold text-primary-foreground transition hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
               >
                 <FilePlus2 className="size-4" aria-hidden="true" />
-                Gerar declaração
+                Gerar documento
               </Link>
             )}
         </div>

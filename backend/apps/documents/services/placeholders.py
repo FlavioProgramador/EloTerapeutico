@@ -6,6 +6,7 @@ import html
 import re
 from dataclasses import dataclass
 from datetime import date
+from decimal import Decimal
 from typing import Any
 
 from django.conf import settings
@@ -51,6 +52,7 @@ PLACEHOLDER_DEFINITIONS = (
     PlaceholderDefinition("sessao.data", "Data da sessão", "Sessão", "Data da sessão, para documento emitido pela agenda."),
     PlaceholderDefinition("sessao.horario", "Horário da sessão", "Sessão", "Início e término, como 14h às 14h50."),
     PlaceholderDefinition("sessao.modalidade", "Modalidade da sessão", "Sessão", "Presencial, online ou híbrida."),
+    PlaceholderDefinition("sessao.valor", "Valor da sessão", "Sessão", "Valor cobrado pela sessão, como R$ 150,00."),
     PlaceholderDefinition(
         "documento.data_emissao",
         "Data de emissão",
@@ -116,14 +118,24 @@ def _format_time(value) -> str:
 
 def session_context(appointment) -> dict[str, str]:
     if appointment is None:
-        return {"sessao.data": "", "sessao.horario": "", "sessao.modalidade": ""}
+        return {"sessao.data": "", "sessao.horario": "", "sessao.modalidade": "", "sessao.valor": ""}
     start = timezone.localtime(appointment.start_time)
     end = timezone.localtime(appointment.end_time)
     return {
         "sessao.data": _format_date(start.date()),
         "sessao.horario": f"{_format_time(start)} às {_format_time(end)}",
         "sessao.modalidade": appointment.get_modality_display().lower(),
+        "sessao.valor": format_money(appointment.session_value),
     }
+
+
+def format_money(value) -> str:
+    """R$ no formato brasileiro (R$ 1.234,50); vazio quando não há valor."""
+
+    if value is None:
+        return ""
+    integer, cents = f"{Decimal(value):,.2f}".split(".")
+    return f"R$ {integer.replace(',', '.')},{cents}"
 
 
 def _format_date(value: date | None) -> str:
@@ -250,6 +262,7 @@ def sample_document_context(organization=None) -> dict[str, str]:
         "sessao.data": _format_date(timezone.localdate()),
         "sessao.horario": "14h às 14h50",
         "sessao.modalidade": "presencial",
+        "sessao.valor": "R$ 150,00",
         "documento.data_emissao": _format_date(timezone.localdate()),
         "documento.local_emissao": "Cidade/UF",
         "documento.numero": "DOC-AAAA-000000",
