@@ -142,7 +142,11 @@ h1 {{ font-size: 18pt; margin: 0 0 16px; }} h2 {{ font-size: 14pt; margin: 18px 
 p {{ margin: 0 0 10px; }} li {{ margin-bottom: 5px; }} .page-break {{ page-break-before: always; }}
 .template-header {{ color: #475569; margin-bottom: 18px; }}
 .template-footer {{ color: #64748b; font-size: 9pt; margin-top: 28px; }}
-.signature {{ margin-top: 42px; text-align: center; }} .signature-line {{ border-top: 1px solid #334155; width: 280px; margin: 0 auto 8px; }}
+p {{ text-align: justify; }}
+.signature {{ margin-top: 22mm; text-align: center; page-break-inside: avoid; line-height: 1.4; }}
+.signature .rule {{ display: block; width: 75mm; margin: 0 auto 2.5mm; border-top: 0.3mm solid #1f2633; font-size: 0; line-height: 0; color: transparent; }}
+.signature .registration {{ font-size: 9pt; color: #4a5568; }}
+h1 {{ text-align: center; }} .after-title {{ display: none; }}
 """
 
 

@@ -194,14 +194,46 @@ def replace_placeholders(content: str, context: dict[str, Any]) -> str:
     return PLACEHOLDER_PATTERN.sub(replace, content)
 
 
+_SIMPLE_HTML = re.compile(r"</?(p|br|div|strong|b|em|i|h[1-3]|ul|ol|li)\b[^>]*>", re.I)
+_HTML_TO_MARKDOWN = (
+    (r"<br\s*/?>", "\n"),
+    (r"</(p|div|h[1-3]|li|ul|ol)>", "\n"),
+    (r"<h1\b[^>]*>", "# "),
+    (r"<h2\b[^>]*>", "## "),
+    (r"<h3\b[^>]*>", "### "),
+    (r"<li\b[^>]*>", "- "),
+    (r"</?(strong|b)\b[^>]*>", "**"),
+    (r"</?(em|i)\b[^>]*>", "*"),
+    (r"<[^>]+>", ""),
+)
+
+
+def simple_html_to_markdown(content: str) -> str:
+    """Modelos salvos com HTML simples (``<p>``, ``<strong>``...) viram o markdown do gerador.
+
+    Só o texto do modelo passa por aqui, antes dos marcadores: o que vem do paciente
+    nunca vira tag. Qualquer tag fora da lista é removida, e o resultado ainda é escapado.
+    """
+
+    if not _SIMPLE_HTML.search(content):
+        return content
+    text = content
+    for pattern, replacement in _HTML_TO_MARKDOWN:
+        text = re.sub(pattern, replacement, text, flags=re.I)
+    text = html.unescape(text).replace("\xa0", " ")
+    lines = [line.strip() for line in text.splitlines()]
+    return re.sub(r"\n{2,}", "\n", "\n".join(lines)).strip()
+
+
 def render_safe_markdown(content: str, context: dict[str, Any]) -> str:
     """Renderizador deliberadamente limitado: sem HTML bruto, scripts ou avaliação dinâmica."""
 
-    text = replace_placeholders(content, context)
+    text = replace_placeholders(simple_html_to_markdown(content), context)
     escaped = html.escape(text, quote=True)
     lines = escaped.splitlines()
     rendered: list[str] = []
     list_open = False
+    previous_blank = False
 
     def close_list() -> None:
         nonlocal list_open
@@ -211,6 +243,7 @@ def render_safe_markdown(content: str, context: dict[str, Any]) -> str:
 
     for raw_line in lines:
         line = raw_line.strip()
+        was_blank, previous_blank = previous_blank, not line
         if line == "[[QUEBRA_DE_PAGINA]]":
             close_list()
             rendered.append('<div class="page-break"></div>')
@@ -235,9 +268,12 @@ def render_safe_markdown(content: str, context: dict[str, Any]) -> str:
             continue
         close_list()
         if not line:
-            rendered.append("<p>&nbsp;</p>")
-        else:
-            rendered.append(f"<p>{line}</p>")
+            # Uma linha em branco só separa parágrafos (a margem já faz isso);
+            # a partir da segunda seguida vira espaço de verdade.
+            if was_blank:
+                rendered.append("<p>&nbsp;</p>")
+            continue
+        rendered.append(f"<p>{line}</p>")
 
     close_list()
     output = "\n".join(rendered)

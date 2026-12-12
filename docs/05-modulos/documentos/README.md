@@ -83,6 +83,20 @@ A "Declaração de Comparecimento" da biblioteca usa a data da sessão (migratio
 
 Na agenda, o detalhe de uma sessão realizada mostra "Gerar documento" para quem tem `documents.manage` e `documents.view_issued`. O botão abre `/dashboard/documentos?tab=generated&patient=<id>&sessao=<id>`: o modal vem com paciente fixo, a sessão descrita e o primeiro modelo ativo que usa a sessão. Fora da agenda, esses modelos aparecem desabilitados no modal.
 
+### Layout do PDF
+
+O texto do modelo é um markdown simples (`#`, `##`, `-`, `**negrito**`, `*itálico*`). Uma linha em branco separa parágrafos; duas seguidas abrem um espaço. Modelos salvos com HTML simples (`<p>`, `<br>`, `<strong>`, `<em>`, `<h1>`–`<h3>`, listas) são convertidos para esse markdown antes dos marcadores, então as tags não aparecem no documento. Outras tags são removidas, e o resultado continua escapado: valor de paciente nunca vira HTML. Documentos já emitidos guardam o texto da época; para corrigir um antigo, emita de novo.
+
+Sem identidade visual configurada, o layout padrão traz:
+
+- o nome da clínica, com endereço e telefone, se o modelo identifica a clínica;
+- o título (`# ...`) centralizado;
+- o texto justificado;
+- a linha de assinatura com nome e registro;
+- no rodapé, o número do documento e "página X de Y".
+
+O mesmo HTML funciona no gerador simples usado sem WeasyPrint (desenvolvimento no Windows), que entende só `align`, `<font>` e `<hr>`.
+
 ## Frontend
 
 Rota `/dashboard/documentos` e feature associada oferecem biblioteca, modelos e documentos gerados.
