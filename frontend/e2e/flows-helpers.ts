@@ -28,22 +28,34 @@ export async function loginAs(page: Page, path: string) {
   await page.waitForLoadState("networkidle");
 }
 
-/** Data local AAAA-MM-DD daqui a `days` dias. */
+/**
+ * Hoje no fuso da clínica, como meia-noite UTC para somar dias sem surpresa.
+ * O runner do CI roda em UTC: à noite, lá já é o dia seguinte, e a agenda ainda está no de hoje.
+ */
+function clinicToday() {
+  const day = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/Sao_Paulo",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date());
+  return new Date(`${day}T00:00:00Z`);
+}
+
 /** Dias até o próximo dia útil (segunda a sexta): a clínica do seed não atende no fim de semana. */
 export function nextWorkdayOffset() {
-  let days = 1;
-  const date = new Date();
-  date.setDate(date.getDate() + days);
-  while (date.getDay() === 0 || date.getDay() === 6) {
-    date.setDate(date.getDate() + 1);
+  const date = clinicToday();
+  let days = 0;
+  do {
+    date.setUTCDate(date.getUTCDate() + 1);
     days += 1;
-  }
+  } while (date.getUTCDay() === 0 || date.getUTCDay() === 6);
   return days;
 }
 
+/** Data AAAA-MM-DD daqui a `days` dias, no fuso da clínica. */
 export function isoDate(days: number) {
-  const date = new Date();
-  date.setDate(date.getDate() + days);
-  const pad = (value: number) => String(value).padStart(2, "0");
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+  const date = clinicToday();
+  date.setUTCDate(date.getUTCDate() + days);
+  return date.toISOString().slice(0, 10);
 }
