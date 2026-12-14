@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import re
 from collections.abc import Mapping, Sequence
 from secrets import token_hex
 
@@ -10,12 +11,29 @@ from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import OperationalError, ProgrammingError
 from django.http import Http404
 from rest_framework import status
+from rest_framework.exceptions import NotFound
 from rest_framework.response import Response
 from rest_framework.views import exception_handler
 
 from apps.core.middleware import resolve_request_id
 
 logger = logging.getLogger(__name__)
+
+NOT_FOUND_MESSAGE = "O recurso solicitado não foi encontrado."
+# Texto do ``get_object_or_404``: traz o nome do modelo consultado.
+_DJANGO_NOT_FOUND = re.compile(r"^No .+ matches the given query\.$")
+
+
+def _hide_model_name(exc):
+    """Registro de outra clínica e registro inexistente dão a mesma resposta.
+
+    Quem busca o objeto e depois confere o paciente respondia "No Patient..." no
+    primeiro caso e "No TreatmentGoal..." no segundo, revelando que o id existe.
+    """
+
+    if isinstance(exc, Http404) and _DJANGO_NOT_FOUND.match(str(exc)):
+        return NotFound(NOT_FOUND_MESSAGE)
+    return exc
 
 
 def _get_request_id(context) -> str:
@@ -38,6 +56,7 @@ def _secure_error_response(response: Response, request_id: str) -> Response:
 
 def custom_exception_handler(exc, context):
     request_id = _get_request_id(context)
+    exc = _hide_model_name(exc)
     response = exception_handler(exc, context)
 
     if response is not None:
@@ -82,7 +101,7 @@ def custom_exception_handler(exc, context):
             {
                 "error": {
                     "code": "NOT_FOUND",
-                    "message": "O recurso solicitado não foi encontrado.",
+                    "message": NOT_FOUND_MESSAGE,
                     "details": None,
                 }
             },

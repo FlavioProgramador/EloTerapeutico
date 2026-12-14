@@ -301,3 +301,12 @@ class TestPatientFiltering:
         results = response.data.get("results", [])
         assert len(results) == 1
         assert results[0]["id"] == p2.id
+
+
+def test_invalid_patient_data_never_reaches_stdout(capsys):
+    from apps.patients.api.serializers.legacy_serializers import PatientCreateUpdateSerializer
+
+    serializer = PatientCreateUpdateSerializer(data={"full_name": "Paciente Fictício", "cpf": "111.111.111-11"})
+
+    assert not serializer.is_valid()
+    assert capsys.readouterr().out == ""

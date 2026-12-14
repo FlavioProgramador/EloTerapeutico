@@ -12,6 +12,8 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.audit.models import AuditLog
+from apps.audit.services import log_access
 from apps.core.pdf_engine import PdfRendererUnavailable
 from apps.organizations.services.tenant_context import ensure_request_organization
 from apps.reports.permissions import CanExportReports
@@ -100,9 +102,17 @@ class ReportExportView(APIView):
             )
 
         if export_format == "pdf":
-            return self._pdf_response(request, organization, report_type, payload)
-        header, rows = self._table(report_type, payload)
-        return self._csv_response(report_type, header, rows)
+            response = self._pdf_response(request, organization, report_type, payload)
+        else:
+            header, rows = self._table(report_type, payload)
+            response = self._csv_response(report_type, header, rows)
+        if response.status_code == status.HTTP_200_OK:
+            log_access(
+                request,
+                AuditLog.Action.EXPORT,
+                obj_repr=f"Relatório exportado: {report_type} ({export_format})",
+            )
+        return response
 
     @staticmethod
     def _builder_params(query_params):

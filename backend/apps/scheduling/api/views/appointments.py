@@ -233,6 +233,8 @@ class AppointmentViewSet(AuditLogMixin, ScopedAgendaMixin, viewsets.ModelViewSet
         serializer.is_valid(raise_exception=True)
         therapist = get_accessible_therapist(
             actor=request.user,
+            organization=request.organization,
+            membership=request.organization_membership,
             therapist_id=serializer.validated_data.get("therapist_id"),
         )
         return Response(

@@ -221,3 +221,43 @@ def test_locked_evolution_update_is_rejected_and_not_saved(owner, patient):
     assert response.status_code == 400
     ev.refresh_from_db()
     assert ev.content == "Texto original"
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(("author", "expected"), [("owner", 201), ("shared", 403), ("other", 404)])
+def test_only_the_author_adds_an_addendum(owner, shared_therapist, other_therapist, patient, link, author, expected):
+    """Aditivo retifica a evolução: segue a mesma regra de autoria da edição."""
+
+    evolution = Evolution.objects.create(
+        patient=patient, content="Nota fictícia", session_date=timezone.localdate(), created_by=owner
+    )
+    evolution.lock()
+    client = APIClient()
+    client.force_authenticate({"owner": owner, "shared": shared_therapist, "other": other_therapist}[author])
+
+    response = client.post(
+        f"/api/v1/records/evolutions/{evolution.pk}/addendum/",
+        {"reason": "Correção fictícia do registro", "content": "Complemento fictício da evolução."},
+        format="json",
+    )
+
+    assert response.status_code == expected, response.content
+    assert evolution.addenda.count() == (1 if expected == 201 else 0)
+
+
+@pytest.mark.django_db
+def test_not_found_does_not_tell_whether_the_record_exists(owner, other_therapist, patient):
+    """Meta de outro paciente e meta inexistente precisam dar a mesma resposta."""
+
+    from apps.records.treatment_models import TreatmentGoal
+
+    goal = TreatmentGoal.objects.create(patient=patient, title="Meta fictícia", created_by=owner)
+    client = APIClient()
+    client.force_authenticate(other_therapist)
+
+    foreign = client.get(f"/api/v1/records/goals/{goal.pk}/")
+    missing = client.get("/api/v1/records/goals/999999/")
+
+    assert foreign.status_code == missing.status_code == 404
+    assert foreign.json() == missing.json()
+    assert "Patient" not in foreign.content.decode()
