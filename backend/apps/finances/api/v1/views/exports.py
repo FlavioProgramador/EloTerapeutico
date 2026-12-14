@@ -3,6 +3,8 @@
 from django.http import HttpResponse
 from rest_framework.decorators import action
 
+from apps.audit.models import AuditLog
+from apps.audit.services import log_access
 from apps.finances.services import transactions_csv
 
 
@@ -14,4 +16,5 @@ class TransactionExportActionsMixin:
         response["Content-Disposition"] = (
             'attachment; filename="fluxo-financeiro.csv"'
         )
+        log_access(request, AuditLog.Action.EXPORT, obj_repr="Fluxo financeiro exportado (csv)")
         return response

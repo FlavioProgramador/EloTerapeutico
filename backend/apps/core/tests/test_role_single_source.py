@@ -65,8 +65,6 @@ ACCOUNT_ROLE = {
     "records/permissions/clinical_templates.py": 2,
     "records/services/evolution_security.py": 1,
     "records/services/evolutions.py": 1,
-    "scheduling/api/serializers/availability.py": 1,
-    "scheduling/selectors/users.py": 3,
     "users/models.py": 3,
     "users/permissions.py": 6,
     "users/services/settings.py": 1,

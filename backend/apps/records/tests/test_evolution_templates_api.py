@@ -93,3 +93,19 @@ def test_create_and_list_evolution_templates(client, therapist):
 def test_secretary_cannot_access_templates(secretary_client):
     response = secretary_client.get(reverse("clinical-evolution-templates"))
     assert response.status_code == status.HTTP_403_FORBIDDEN
+
+
+@pytest.mark.django_db
+def test_therapist_can_use_but_not_change_a_system_template(client):
+    from apps.records.models.templates import ClinicalEvolutionTemplate
+
+    template = ClinicalEvolutionTemplate.objects.create(
+        owner=None, name="Modelo global fictício", category="evaluation", content="# Modelo"
+    )
+    url = reverse("clinical-evolution-template-detail", args=[template.pk])
+
+    assert client.post(url, {"action": "mark_used"}, format="json").status_code == status.HTTP_200_OK
+    template.refresh_from_db()
+    assert template.usage_count == 1
+    for action in ("archive", "deactivate"):
+        assert client.post(url, {"action": action}, format="json").status_code == status.HTTP_403_FORBIDDEN

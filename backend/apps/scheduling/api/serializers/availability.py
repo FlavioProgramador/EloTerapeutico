@@ -1,8 +1,10 @@
 from django.utils import timezone
 from rest_framework import serializers
 
+from apps.organizations.permissions import is_limited
 from apps.scheduling.models import Appointment, ScheduleBlock
 from apps.scheduling.selectors import available_slots
+from apps.scheduling.selectors.users import clinic_professionals
 from apps.scheduling.services import create_schedule_block
 
 
@@ -47,9 +49,14 @@ class ScheduleBlockSerializer(serializers.ModelSerializer):
     def validate(self, attrs):
         request = self.context["request"]
         therapist = attrs.get("therapist", getattr(self.instance, "therapist", None))
-        if request.user.is_therapist:
+        if is_limited(request.organization_membership, "scheduling"):
             therapist = request.user
             attrs["therapist"] = therapist
+        elif (
+            therapist != getattr(self.instance, "therapist", None)
+            and not clinic_professionals(request.organization).filter(pk=getattr(therapist, "pk", None)).exists()
+        ):
+            raise serializers.ValidationError({"therapist": "O profissional não pertence à clínica."})
         start = attrs.get("start_time", getattr(self.instance, "start_time", None))
         end = attrs.get("end_time", getattr(self.instance, "end_time", None))
         if start and end and start >= end:

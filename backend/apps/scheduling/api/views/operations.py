@@ -1,6 +1,9 @@
+from collections.abc import Mapping
+
 from django.utils import timezone
 from rest_framework import status, viewsets
 from rest_framework.decorators import action
+from rest_framework.exceptions import ValidationError
 from rest_framework.permissions import SAFE_METHODS
 from rest_framework.response import Response
 
@@ -114,6 +117,8 @@ class PatientPackageViewSet(ScopedAgendaMixin, viewsets.ModelViewSet):
     @action(detail=True, methods=["post"], url_path="add-session")
     def add_session(self, request, pk=None):
         package = self.get_object()
+        if not isinstance(request.data, Mapping):
+            raise ValidationError({"detail": "Envie os dados da sessão em um objeto."})
         payload = {
             **request.data,
             "patient": package.patient_id,

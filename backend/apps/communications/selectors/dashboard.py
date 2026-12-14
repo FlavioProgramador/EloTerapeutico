@@ -7,8 +7,26 @@ from django.db.models.functions import TruncDate
 from django.utils import timezone
 
 from apps.communications.models import Communication, CommunicationChannelConfig
+from apps.organizations.models import OrganizationMembership
+from apps.organizations.permissions import is_limited
 
 STALLED_AFTER_MINUTES = 10
+
+
+def _visible_to(user, organization):
+    """Mesmo recorte da lista de envios: o terapeuta conta só os próprios."""
+
+    if organization is None:
+        return Communication.objects.filter(owner=user)
+    queryset = Communication.objects.filter(organization=organization)
+    membership = OrganizationMembership.objects.filter(
+        user=user,
+        organization=organization,
+        status=OrganizationMembership.Status.ACTIVE,
+    ).first()
+    if membership is None:
+        return queryset.none()
+    return queryset.filter(owner=user) if is_limited(membership, "communications") else queryset
 
 
 def delivery_health(*, user, organization=None) -> dict:
@@ -17,8 +35,7 @@ def delivery_health(*, user, organization=None) -> dict:
     from apps.communications.integrations.providers.email import platform_email_is_simulated
 
     cutoff = timezone.now() - timedelta(minutes=STALLED_AFTER_MINUTES)
-    base = Communication.objects.all()
-    base = base.filter(organization=organization) if organization is not None else base.filter(owner=user)
+    base = _visible_to(user, organization)
     waiting = base.filter(status=Communication.Status.QUEUED, created_at__lte=cutoff).exclude(
         scheduled_at__gt=cutoff
     ).exclude(next_retry_at__gt=cutoff)
@@ -37,14 +54,10 @@ def delivery_health(*, user, organization=None) -> dict:
 def communication_dashboard(user, start_date=None, end_date=None, *, organization=None):
     end = end_date or timezone.now()
     start = start_date or end - timedelta(days=30)
-    queryset = Communication.objects.filter(
+    queryset = _visible_to(user, organization).filter(
         created_at__gte=start,
         created_at__lte=end,
     )
-    if organization is not None:
-        queryset = queryset.filter(organization=organization)
-    else:
-        queryset = queryset.filter(owner=user)
     total = queryset.count()
     sent_like = queryset.filter(
         status__in=[

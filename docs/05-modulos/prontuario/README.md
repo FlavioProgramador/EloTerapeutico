@@ -27,7 +27,7 @@ Organizar informações clínicas do paciente: anamnese, evoluções, dados estr
 - não aceita data futura;
 - lançamentos retroativos além de sete dias exigem administrador/superusuário ou permissão explícita;
 - pode ser editada por até 48 horas desde a criação, salvo bloqueio anterior;
-- após bloqueio, correções devem ocorrer por aditivo;
+- após bloqueio, correções devem ocorrer por aditivo, escrito pelo autor da evolução;
 - evolução confidencial só é visível ao autor ou a usuário/grupo com permissão explícita `view_confidential_evolution`;
 - superusuário não recebe bypass automático na função de confidencialidade;
 - exportação confidencial possui permissão separada.

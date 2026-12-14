@@ -12,7 +12,7 @@ Impedir que um usuário autenticado de uma organização visualize, altere, expo
 4. Selectors recebem `organization` explicitamente.
 5. Services definem o tenant a partir do contexto autenticado, nunca de um campo livre do payload.
 6. Tasks, relatórios, exportações e arquivos carregam `organization_id`.
-7. Respostas de acesso cruzado não revelam a existência do recurso.
+7. Respostas de acesso cruzado não revelam a existência do recurso. O handler da API troca o texto padrão do `get_object_or_404`, que cita o modelo consultado, por uma mensagem única.
 
 ## Resolução do tenant
 
@@ -72,6 +72,7 @@ Todo novo recurso tenant-owned deve possuir teste com duas organizações:
 
 - `apps/core/tests/test_role_leaks.py`: lê todas as rotas `api/v1`, com todos os ids conhecidos, por papel e a partir de outra clínica, procurando marcas de prontuário e de valores. Inclui downloads de anexo, export clínico e nota fiscal.
 - `apps/core/tests/test_cross_tenant_writes.py`: tenta `POST`, `PUT`, `PATCH` e `DELETE` em toda rota que contenha um id da outra clínica e exige que nada mude no banco.
+- `apps/scheduling/tests/test_agenda_tenant_scope.py`: horários livres e bloqueios só aceitam profissional que atende na clínica ativa, mesmo quando o id vem no corpo da requisição.
 - `apps/communications/tests/test_automation_flows.py`: lembretes e cobranças agendados com duas clínicas nunca misturam paciente, modelo, destinatário ou conteúdo.
 - `frontend/e2e/multi-tenant.spec.ts`: E2E com duas clínicas, dona e recepção, pela BFF e pela tela (workflow `auth-e2e.yml`, semeado por `seed-multi-tenant.py`).
 - `audit_tenant_integrity --fail-on-error`: roda no CI após o seed E2E. Em ambientes implantados, agende-o diariamente (cron ou job da plataforma) com `--format=json --report-file` e trate código de saída diferente de zero como alerta; veja [Backfill de organizações](../12-operacao/backfill-organizacoes.md#validação).
