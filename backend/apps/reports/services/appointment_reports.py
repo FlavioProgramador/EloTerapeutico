@@ -17,7 +17,7 @@ from apps.reports.services.periods import (
     resolve_period,
 )
 from apps.reports.services.tenant import resolve_report_organization
-from apps.reports.services.value_formatting import decimal_to_number, insurance_label
+from apps.reports.services.value_formatting import decimal_to_number, insurance_label, payer_label
 from apps.scheduling.models import Appointment
 
 
@@ -97,9 +97,13 @@ def appointments_report(user, params, organization=None, table_limit=None) -> di
         )
 
     insurance_map: dict[str, int] = {}
-    for appointment in queryset.select_related("patient"):
-        label = insurance_label(appointment.patient)
-        insurance_map[label] = insurance_map.get(label, 0) + 1
+    for payer_type, insurance_name, count in (
+        queryset.order_by()
+        .values_list("patient__payer_type", "patient__insurance_name")
+        .annotate(value=Count("id"))
+    ):
+        label = payer_label(payer_type, insurance_name)
+        insurance_map[label] = insurance_map.get(label, 0) + count
     by_insurance = [
         {"label": key, "value": value}
         for key, value in sorted(insurance_map.items())
@@ -122,8 +126,8 @@ def appointments_report(user, params, organization=None, table_limit=None) -> di
     # Mesmas faixas, separadas por dia da semana (0 = segunda), para o mapa de
     # ocupação da agenda. Usa o mesmo laço, sem consulta extra.
     weekday_hours = [[0] * len(buckets) for _ in range(7)]
-    for appointment in queryset:
-        local_start = timezone.localtime(appointment.start_time)
+    for start_time in queryset.order_by().values_list("start_time", flat=True):
+        local_start = timezone.localtime(start_time)
         hour = local_start.hour
         for index, (start_h, end_h) in enumerate(buckets):
             if start_h <= hour < end_h:

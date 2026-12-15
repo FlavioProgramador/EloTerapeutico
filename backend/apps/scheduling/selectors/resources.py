@@ -1,8 +1,10 @@
 """QuerySets de recursos auxiliares de scheduling."""
 
-from django.db.models import Q
+from django.db.models import Count, F, OuterRef, Q, Subquery
+from django.utils import timezone
 
 from apps.scheduling.models import (
+    Appointment,
     AppointmentRecurrence,
     AppointmentReminder,
     PackageSession,
@@ -46,10 +48,44 @@ def package_sessions_queryset():
 
 def recurrences_queryset():
     return AppointmentRecurrence.objects.select_related(
+        "organization",
         "patient",
         "therapist",
         "room",
-    ).prefetch_related("appointments")
+    )
+
+
+def upcoming_occurrences(appointments):
+    """Sessões da série que ainda vão acontecer, da mais próxima para a mais distante."""
+
+    return appointments.filter(
+        start_time__gte=timezone.now(),
+        status__in=[Appointment.Status.SCHEDULED, Appointment.Status.CONFIRMED],
+    ).order_by("start_time")
+
+
+def annotate_recurrence_progress(queryset):
+    """Totais e próxima sessão na própria consulta da lista, sem carregar as sessões.
+
+    Só para leitura: depois de alterar a série, os valores anotados ficam velhos.
+    """
+
+    upcoming = upcoming_occurrences(
+        Appointment.objects.filter(recurrence=OuterRef("pk"), organization=OuterRef("organization"))
+    )
+    return queryset.annotate(
+        annotated_occurrences=Count("appointments", distinct=True),
+        annotated_completed=Count(
+            "appointments",
+            filter=Q(
+                appointments__organization=F("organization"),
+                appointments__status=Appointment.Status.COMPLETED,
+            ),
+            distinct=True,
+        ),
+        annotated_next_id=Subquery(upcoming.values("pk")[:1]),
+        annotated_next_at=Subquery(upcoming.values("start_time")[:1]),
+    ).order_by("-created_at")  # a contagem descarta a ordem padrão do modelo
 
 
 def telemedicine_rooms_queryset():
@@ -77,7 +113,9 @@ __all__ = [
     "appointment_reminders_queryset",
     "package_sessions_queryset",
     "patient_packages_queryset",
+    "annotate_recurrence_progress",
     "recurrences_queryset",
+    "upcoming_occurrences",
     "rooms_queryset",
     "schedule_blocks_queryset",
     "telemedicine_rooms_queryset",

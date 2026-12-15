@@ -5,7 +5,7 @@ from datetime import date
 from decimal import Decimal
 from typing import Any
 
-from django.db.models import DecimalField, ExpressionWrapper, F, Sum
+from django.db.models import Count, DecimalField, ExpressionWrapper, F, Min, Sum
 from django.utils import timezone
 
 from apps.finances.models import FinancialTransaction
@@ -23,7 +23,7 @@ from apps.reports.services.periods import (
     resolve_period,
 )
 from apps.reports.services.tenant import resolve_report_organization
-from apps.reports.services.value_formatting import decimal_to_number, insurance_label
+from apps.reports.services.value_formatting import decimal_to_number, insurance_label, payer_label
 
 ZERO = Decimal("0.00")
 
@@ -132,49 +132,33 @@ def financial_report(user, params, organization=None, table_limit=None) -> dict[
     net_revenue = gross - cancellations
     operational_result = net_revenue - expenses
 
-    delinquency = []
-    overdue_by_patient: dict[int, dict[str, Any]] = {}
-    for item in overdue.select_related("patient"):
-        key = item.patient_id or 0
-        if key not in overdue_by_patient:
-            overdue_by_patient[key] = {
-                "patient": (
-                    item.patient.display_name if item.patient else "Sem paciente"
-                ),
-                "value": ZERO,
-                "titles": 0,
-                "oldest_due_date": item.due_date,
-            }
-        overdue_by_patient[key]["value"] += item.outstanding
-        overdue_by_patient[key]["titles"] += 1
-        if item.due_date and (
-            not overdue_by_patient[key]["oldest_due_date"]
-            or item.due_date < overdue_by_patient[key]["oldest_due_date"]
-        ):
-            overdue_by_patient[key]["oldest_due_date"] = item.due_date
-    for item in overdue_by_patient.values():
-        oldest = item["oldest_due_date"]
-        delinquency.append(
-            {
-                "patient": item["patient"],
-                "value": decimal_to_number(item["value"]),
-                "titles": item["titles"],
-                "days_overdue": (today - oldest).days if oldest else 0,
-            }
-        )
+    # ``overdue`` só traz títulos com vencimento, então ``oldest`` nunca é nulo.
+    delinquency = [
+        {
+            "patient": row["patient__social_name"] or row["patient__full_name"] or "Sem paciente",
+            "value": decimal_to_number(row["value"]),
+            "titles": row["titles"],
+            "days_overdue": (today - row["oldest"]).days,
+        }
+        for row in overdue.order_by()
+        .values("patient_id", "patient__social_name", "patient__full_name")
+        .annotate(value=Sum("outstanding"), titles=Count("id"), oldest=Min("due_date"))
+        .order_by("patient__full_name", "patient_id")
+    ]
     delinquency.sort(
         key=lambda row: (row["value"], row["days_overdue"]),
         reverse=True,
     )
 
     revenue_by_insurance: dict[str, Decimal] = {}
-    for item in income_base.exclude(
-        payment_status__in=excluded_statuses
-    ).select_related("patient"):
-        label = insurance_label(item.patient)
-        revenue_by_insurance[label] = (
-            revenue_by_insurance.get(label, ZERO) + item.amount
-        )
+    for payer_type, insurance_name, amount in (
+        income_base.exclude(payment_status__in=excluded_statuses)
+        .order_by()
+        .values_list("patient__payer_type", "patient__insurance_name")
+        .annotate(total=Sum("amount"))
+    ):
+        label = payer_label(payer_type, insurance_name)
+        revenue_by_insurance[label] = revenue_by_insurance.get(label, ZERO) + amount
 
     active_subscriptions = active_subscriptions_for_user(
         user=user,

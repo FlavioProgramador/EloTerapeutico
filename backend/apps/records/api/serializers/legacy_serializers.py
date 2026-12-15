@@ -122,7 +122,7 @@ class EvolutionListSerializer(serializers.ModelSerializer):
         help_text="True se a evolução ainda pode ser editada (criada há < 48h e não bloqueada).",
     )
     addenda_count = serializers.IntegerField(
-        source="addenda.count",
+        source="annotated_addenda_count",
         read_only=True,
         label="Quantidade de aditivos",
     )

@@ -9,6 +9,7 @@ from django.db.models.functions import TruncMonth
 from django.utils import timezone
 
 from apps.patients.models import Patient
+from apps.patients.models.mixins import age_on
 from apps.reports.selectors import patients_for_user
 from apps.reports.services.periods import (
     iter_months,
@@ -120,8 +121,8 @@ def patients_report(user, params, organization=None, table_limit=None) -> dict[s
         {"label": label, "value": 0} for _, _, label in age_buckets
     ]
     age_distribution.append({"label": "Sem data", "value": 0})
-    for patient in patients:
-        age = patient.age
+    for birth_date in patients.order_by().values_list("birth_date", flat=True):
+        age = age_on(birth_date, today)
         if age is None:
             age_distribution[-1]["value"] += 1
             continue

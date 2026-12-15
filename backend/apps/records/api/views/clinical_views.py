@@ -421,7 +421,11 @@ class EvolutionDuplicateView(ClinicalPatientMixin, APIView):
 class TreatmentGoalListCreateView(ClinicalPatientMixin, APIView):
     def get(self, request, patient_id):
         patient = self.get_patient(patient_id)
-        queryset = TreatmentGoal.objects.filter(patient=patient).prefetch_related("evolutions")
+        queryset = (
+            TreatmentGoal.objects.filter(patient=patient)
+            .select_related("created_by")
+            .prefetch_related("evolutions")
+        )
         requested_status = request.query_params.get("status")
         if requested_status:
             queryset = queryset.filter(status=requested_status)

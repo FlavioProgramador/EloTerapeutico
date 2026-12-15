@@ -91,13 +91,15 @@ class TelemedicineRoomSerializer(serializers.ModelSerializer):
         }
 
     def get_active_participants(self, obj):
-        return list(
-            obj.participant_sessions.filter(left_at__isnull=True).values(
-                "role",
-                "provider_participant_identity",
-                "joined_at",
-            )
-        )
+        return [
+            {
+                "role": item.role,
+                "provider_participant_identity": item.provider_participant_identity,
+                "joined_at": item.joined_at,
+            }
+            for item in obj.participant_sessions.all()
+            if item.left_at is None
+        ]
 
 
 class TelemedicineInvitationTokenSerializer(serializers.Serializer):
