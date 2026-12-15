@@ -11,6 +11,11 @@ from apps.organizations.models import OrganizationMembership
 from apps.organizations.permissions import is_limited
 
 STALLED_AFTER_MINUTES = 10
+DELIVERED_STATUSES = (
+    Communication.Status.DELIVERED,
+    Communication.Status.READ,
+    Communication.Status.RESPONDED,
+)
 
 
 def _visible_to(user, organization):
@@ -58,21 +63,17 @@ def communication_dashboard(user, start_date=None, end_date=None, *, organizatio
         created_at__gte=start,
         created_at__lte=end,
     )
-    total = queryset.count()
-    sent_like = queryset.filter(
-        status__in=[
-            Communication.Status.SENT,
-            Communication.Status.DELIVERED,
-            Communication.Status.READ,
-            Communication.Status.RESPONDED,
-        ]
-    ).count()
     by_channel = list(
         queryset.values("channel").annotate(total=Count("id")).order_by("channel")
     )
     by_status = list(
         queryset.values("status").annotate(total=Count("id")).order_by("status")
     )
+    # Os números do topo saem da contagem por situação, sem uma consulta para cada um.
+    counts = {item["status"]: item["total"] for item in by_status}
+    total = sum(counts.values())
+    delivered = sum(counts.get(value, 0) for value in DELIVERED_STATUSES)
+    sent_like = delivered + counts.get(Communication.Status.SENT, 0)
     daily = list(
         queryset.annotate(day=TruncDate("created_at"))
         .values("day")
@@ -84,24 +85,12 @@ def communication_dashboard(user, start_date=None, end_date=None, *, organizatio
         "period": {"start": start, "end": end},
         "metrics": {
             "total": total,
-            "scheduled": queryset.filter(
-                status=Communication.Status.SCHEDULED
-            ).count(),
-            "delivered": queryset.filter(
-                status__in=[
-                    Communication.Status.DELIVERED,
-                    Communication.Status.READ,
-                    Communication.Status.RESPONDED,
-                ]
-            ).count(),
-            "failed": queryset.filter(status=Communication.Status.FAILED).count(),
+            "scheduled": counts.get(Communication.Status.SCHEDULED, 0),
+            "delivered": delivered,
+            "failed": counts.get(Communication.Status.FAILED, 0),
             "appointment_confirmations": queryset.filter(
                 category=Communication.Category.APPOINTMENT_CONFIRMATION,
-                status__in=[
-                    Communication.Status.DELIVERED,
-                    Communication.Status.READ,
-                    Communication.Status.RESPONDED,
-                ],
+                status__in=DELIVERED_STATUSES,
             ).count(),
             "success_rate": round((sent_like / total) * 100, 2) if total else 0,
         },

@@ -33,16 +33,13 @@ class BillingOrderSerializer(serializers.ModelSerializer):
         ]
 
     def get_paid_installments(self, obj):
-        return obj.payments.filter(
-            status__in=[Payment.Status.CONFIRMED, Payment.Status.RECEIVED]
-        ).count()
+        # Lê os pagamentos já carregados: filtrar no banco custava uma consulta por pedido.
+        paid = {Payment.Status.CONFIRMED, Payment.Status.RECEIVED}
+        return sum(payment.status in paid for payment in obj.payments.all())
 
     def get_next_due_date(self, obj):
-        payment = (
-            obj.payments.filter(
-                status__in=[Payment.Status.PENDING, Payment.Status.OVERDUE]
-            )
-            .order_by("due_date")
-            .first()
+        open_statuses = {Payment.Status.PENDING, Payment.Status.OVERDUE}
+        due_dates = (
+            payment.due_date for payment in obj.payments.all() if payment.status in open_statuses
         )
-        return payment.due_date if payment else None
+        return min((due_date for due_date in due_dates if due_date), default=None)

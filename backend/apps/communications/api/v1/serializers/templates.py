@@ -7,7 +7,6 @@ from rest_framework import serializers
 
 from apps.communications.models import CommunicationTemplate
 from apps.communications.validators import validate_template_text
-from apps.organizations.models import OrganizationMembership
 from apps.organizations.permissions import ALL, OWN, scope_for
 
 
@@ -44,20 +43,10 @@ class CommunicationTemplateSerializer(serializers.ModelSerializer):
         # O identificador é gerado a partir do nome quando não vem do cliente.
         extra_kwargs = {"slug": {"required": False, "allow_blank": True}}
 
-    def _membership(self):
-        request = self.context.get("request")
-        organization = getattr(request, "organization", None)
-        if request is None or organization is None:
-            return None
-        return OrganizationMembership.objects.filter(
-            user=request.user,
-            organization=organization,
-            status=OrganizationMembership.Status.ACTIVE,
-        ).first()
-
     def get_can_edit(self, obj):
         request = self.context.get("request")
-        membership = self._membership()
+        # O vínculo já foi conferido na requisição; buscá-lo de novo custava uma consulta por modelo.
+        membership = getattr(request, "organization_membership", None)
         if not request or membership is None or obj.is_system_template:
             return False
         if obj.organization_id != membership.organization_id:

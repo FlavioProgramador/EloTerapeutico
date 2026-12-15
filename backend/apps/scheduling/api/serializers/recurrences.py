@@ -1,11 +1,12 @@
-from django.utils import timezone
+from datetime import datetime
+
 from rest_framework import serializers
 
 from apps.organizations.models import OrganizationMembership
 from apps.organizations.permissions import is_limited, practicing_q
 from apps.patients.models import Patient
 from apps.scheduling.models import Appointment, AppointmentRecurrence, Room
-from apps.scheduling.selectors.resources import rooms_for
+from apps.scheduling.selectors.resources import rooms_for, upcoming_occurrences
 from apps.users.models import User
 
 
@@ -13,7 +14,7 @@ class AppointmentRecurrenceSerializer(serializers.ModelSerializer):
     patient_name = serializers.CharField(source="patient.display_name", read_only=True)
     therapist_name = serializers.CharField(source="therapist.full_name", read_only=True)
     frequency_display = serializers.CharField(source="get_frequency_display", read_only=True)
-    occurrences_count = serializers.IntegerField(source="appointments.count", read_only=True)
+    occurrences_count = serializers.SerializerMethodField()
     completed_count = serializers.SerializerMethodField()
     next_occurrence_id = serializers.SerializerMethodField()
     next_occurrence_at = serializers.SerializerMethodField()
@@ -84,27 +85,30 @@ class AppointmentRecurrenceSerializer(serializers.ModelSerializer):
         validated_data["organization"] = self.context["request"].organization
         return super().create(validated_data)
 
-    def get_completed_count(self, obj):
+    def get_occurrences_count(self, obj) -> int:
+        if hasattr(obj, "annotated_occurrences"):
+            return obj.annotated_occurrences
+        return obj.appointments.count()
+
+    def get_completed_count(self, obj) -> int:
+        if hasattr(obj, "annotated_completed"):
+            return obj.annotated_completed
         return obj.appointments.filter(
             organization=obj.organization,
             status=Appointment.Status.COMPLETED,
         ).count()
 
     def _next(self, obj):
-        return (
-            obj.appointments.filter(
-                organization=obj.organization,
-                start_time__gte=timezone.now(),
-                status__in=[Appointment.Status.SCHEDULED, Appointment.Status.CONFIRMED],
-            )
-            .order_by("start_time")
-            .first()
-        )
+        return upcoming_occurrences(obj.appointments.filter(organization=obj.organization)).first()
 
-    def get_next_occurrence_id(self, obj):
+    def get_next_occurrence_id(self, obj) -> int | None:
+        if hasattr(obj, "annotated_next_id"):
+            return obj.annotated_next_id
         item = self._next(obj)
         return item.id if item else None
 
-    def get_next_occurrence_at(self, obj):
+    def get_next_occurrence_at(self, obj) -> datetime | None:
+        if hasattr(obj, "annotated_next_at"):
+            return obj.annotated_next_at
         item = self._next(obj)
         return item.start_time if item else None

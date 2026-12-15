@@ -7,6 +7,14 @@ from django.core.exceptions import ValidationError
 from django.utils import timezone
 
 
+def age_on(birth_date: date | None, day: date) -> int | None:
+    """Idade completa em ``day``."""
+
+    if not birth_date:
+        return None
+    return day.year - birth_date.year - ((day.month, day.day) < (birth_date.month, birth_date.day))
+
+
 class PatientComputedPropertiesMixin:
     """Propriedades calculadas e mascaramento de dados sensíveis."""
 
@@ -16,14 +24,7 @@ class PatientComputedPropertiesMixin:
 
     @property
     def age(self) -> int | None:
-        if not self.birth_date:
-            return None
-        today = date.today()
-        return (
-            today.year
-            - self.birth_date.year
-            - ((today.month, today.day) < (self.birth_date.month, self.birth_date.day))
-        )
+        return age_on(self.birth_date, date.today())
 
     @property
     def is_minor(self) -> bool:

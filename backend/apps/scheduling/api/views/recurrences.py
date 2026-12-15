@@ -16,6 +16,7 @@ from apps.scheduling.api.serializers import (
 )
 from apps.scheduling.exceptions import InvalidRecurrenceScopeError, RecurrenceConflictError
 from apps.scheduling.models import AppointmentRecurrence
+from apps.scheduling.selectors.resources import annotate_recurrence_progress, recurrences_queryset
 from apps.scheduling.services import (
     apply_bulk_recurrence_change,
     end_recurrence,
@@ -32,13 +33,9 @@ class AppointmentRecurrenceViewSet(ScopedAgendaMixin, viewsets.ModelViewSet):
     ordering_fields = ["created_at", "starts_on", "ends_on"]
 
     def get_queryset(self):
-        queryset = AppointmentRecurrence.objects.select_related(
-            "organization",
-            "patient",
-            "therapist",
-            "room",
-        ).prefetch_related("appointments")
-        return self.scope_queryset(queryset)
+        queryset = self.scope_queryset(recurrences_queryset())
+        # Só na lista: as ações alteram a série e precisam responder com os números atuais.
+        return annotate_recurrence_progress(queryset) if self.action == "list" else queryset
 
     def perform_create(self, serializer):
         recurrence = serializer.save(

@@ -52,3 +52,28 @@ def test_dashboard_is_empty_without_active_membership(clinic):
     data = communication_dashboard(stranger, organization=clinic["organization"])
     assert data["metrics"]["total"] == 0
     assert data["delivery"]["queued_waiting"] == 0
+
+
+def test_dashboard_metrics_follow_the_status_counts(clinic, django_assert_max_num_queries):
+    Status = Communication.Status
+    Communication.objects.all().delete()
+    statuses = [Status.SENT, Status.DELIVERED, Status.READ, Status.RESPONDED, Status.FAILED, Status.SCHEDULED]
+    for index, status in enumerate([*statuses, Status.READ, Status.QUEUED]):
+        Communication.objects.create(
+            organization=clinic["organization"],
+            owner=clinic["owner"],
+            channel=Communication.Channel.EMAIL,
+            category=Communication.Category.APPOINTMENT_CONFIRMATION,
+            idempotency_key=f"situacao-{index}",
+            status=status,
+        )
+    with django_assert_max_num_queries(9):
+        metrics = communication_dashboard(clinic["owner"], organization=clinic["organization"])["metrics"]
+    assert metrics == {
+        "total": 8,
+        "scheduled": 1,
+        "delivered": 4,
+        "failed": 1,
+        "appointment_confirmations": 4,
+        "success_rate": 62.5,
+    }
