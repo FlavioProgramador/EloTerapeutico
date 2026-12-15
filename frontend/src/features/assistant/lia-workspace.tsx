@@ -638,7 +638,7 @@ export function LiaWorkspace() {
                   event.preventDefault();
                   void send();
                 }}
-                className="lia-glass rounded-[22px] px-3.5 pb-2.5 pt-3.5 shadow-[0_40px_80px_-30px_rgba(0,0,0,0.45)] transition focus-within:ring-1 focus-within:ring-primary/45"
+                className="lia-glass rounded-[22px] px-3.5 pb-2.5 pt-3.5 shadow-[0_40px_80px_-30px_rgba(0,0,0,0.45)] transition"
               >
                 <label htmlFor="lia-input" className="sr-only">
                   Mensagem para a Lia
@@ -661,7 +661,7 @@ export function LiaWorkspace() {
                   rows={2}
                   maxLength={MAX_CHARS}
                   placeholder={task?.placeholder ?? "Escreva aqui"}
-                  className="max-h-52 min-h-14 w-full resize-none bg-transparent px-1.5 py-1 text-[15px] outline-none placeholder:text-muted-foreground focus-visible:shadow-none focus-visible:outline-none focus-visible:ring-0"
+                  className="max-h-52 min-h-14 w-full resize-none bg-transparent px-1.5 py-1 text-[15px] !outline-none placeholder:text-muted-foreground focus-visible:!outline-none focus-visible:shadow-none focus-visible:ring-0"
                 />
                 <div className="mt-1.5 flex items-center gap-2">
                   <div ref={menuRef} className="relative">
