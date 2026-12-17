@@ -49,9 +49,9 @@ Versões devem ser atualizadas quando `requirements*.txt`, `package.json`, Docke
 | `psycopg2-binary` | `>=2.9,<3.0` | Driver PostgreSQL |
 | `cryptography` | `>=50.0.0,<51.0` | Criptografia de campos e tokens técnicos |
 | `drf-spectacular` | `>=0.29.0,<0.30` | Schema OpenAPI, Swagger e ReDoc |
-| `argon2-cffi` | `>=23.1,<23.2` | Password hashing Argon2 |
+| `argon2-cffi` | `>=25.1,<25.2` | Password hashing Argon2 |
 | `weasyprint` | `>=70.0,<71.0` | PDFs de prontuário, documentos e recibos |
-| `azure-storage-blob` | `>=12.19,<12.20` | SDK de acesso ao Azure Blob |
+| `azure-storage-blob` | `>=12.31,<12.32` | SDK de acesso ao Azure Blob |
 | `django-ratelimit` | `>=4.1,<4.2` | Rate limiting |
 
 ## Dependências de produção
@@ -82,8 +82,8 @@ Elas suportam compilação de dependências, PostgreSQL e renderização do Weas
 | --- | --- | --- |
 | Node.js | 24 na imagem | Runtime de build e servidor Next.js |
 | Next.js | 16.4.6 | App Router, SSR, Route Handlers e BFF |
-| React | 19.2.7 | Interface baseada em componentes |
-| React DOM | 19.2.4 | Renderização web |
+| React | 19.2.9 | Interface baseada em componentes |
+| React DOM | 19.2.9 | Renderização web |
 | TypeScript | 6 | Tipagem estática |
 | Tailwind CSS | 4 | Design tokens e estilos utilitários |
 | TanStack Query | 5.101.2 | Estado remoto, cache e invalidação |
@@ -103,7 +103,7 @@ Elas suportam compilação de dependências, PostgreSQL e renderização do Weas
 | `@radix-ui/react-slot` | `^1.3.0` | Composição de componentes |
 | `@radix-ui/react-tooltip` | `^1.2.12` | Tooltips acessíveis |
 | `lucide-react` | `^1.23.0` | Ícones |
-| `framer-motion` | `^12.41.0` | Animações e transições |
+| `framer-motion` | `^12.43.0` | Animações e transições |
 | `sonner` | `^2.0.7` | Toasts e feedback |
 | `next-themes` | `^0.4.6` | Tema da interface |
 | `cookies-next` | `^6.1.1` | Utilitários de cookie |
