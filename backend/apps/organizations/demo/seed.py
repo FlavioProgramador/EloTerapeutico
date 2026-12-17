@@ -35,7 +35,7 @@ from apps.organizations.services.onboarding import complete_onboarding
 from apps.organizations.services.organizations import create_organization
 from apps.patients.models import Patient
 from apps.records.models import Evolution
-from apps.scheduling.models import Appointment, Room, ServiceType
+from apps.scheduling.models import Appointment, AppointmentRecurrence, Room, ServiceType
 from apps.scheduling.services.catalogs import seed_agenda_catalogs
 from apps.users.models import User
 
@@ -46,6 +46,7 @@ WEEKS_BACK = 6
 WEEKS_AHEAD = 3
 STEP_BY_FREQUENCY = {"weekly": 1, "biweekly": 2, "monthly": 4}
 RULE_BY_STEP = {1: "WEEKLY", 2: "BIWEEKLY", 4: "MONTHLY"}
+FREQUENCY_BY_STEP = {1: "weekly", 2: "biweekly", 4: "monthly"}
 
 
 class DemoClinicExists(Exception):
@@ -69,6 +70,7 @@ def seed_demo_clinic(
     today: date | None = None,
     password_factory: Callable[[], str] = random_password,
     rng_seed: int = 20261215,
+    on_seeded: Callable[[SeedResult], None] | None = None,
 ) -> SeedResult:
     emails = [person.email for person in data.PEOPLE]
     if Organization.objects.filter(slug=data.ORG_SLUG).exists() or User.objects.filter(email__in=emails).exists():
@@ -78,12 +80,17 @@ def seed_demo_clinic(
 
     now = timezone.now()
     today = today or timezone.localdate()
-    rng = random.Random(rng_seed)
+    # Sorteia só dados fictícios (idades, horários, textos); as senhas usam `secrets`.
+    rng = random.Random(rng_seed)  # nosec B311
     users, credentials = _create_users(now=now, password_factory=password_factory)
     try:
         with transaction.atomic():
             result = SeedResult(organization=_create_organization(users, now), credentials=credentials)
             _populate(result, users=users, now=now, today=today, rng=rng)
+            # Ainda dentro da transação: se guardar os acessos falhar, nada fica
+            # gravado e o comando pode rodar de novo.
+            if on_seeded is not None:
+                on_seeded(result)
     except BaseException:
         User.objects.filter(pk__in=[user.pk for user in users.values()]).delete()
         raise
@@ -218,7 +225,8 @@ def _create_patients(organization, *, users, now, today, rng) -> list[tuple[Pati
             organization=organization,
             therapist=users[seed.therapist_key],
             full_name=seed.full_name,
-            birth_date=today.replace(year=today.year - rng.randint(19, 62)) - timedelta(days=rng.randint(0, 300)),
+            # Conta em dias: today.replace(year=...) quebra quando hoje é 29 de fevereiro.
+            birth_date=today - timedelta(days=rng.randint(19 * 365, 62 * 365)),
             treatment_start_date=today - timedelta(days=rng.randint(60, 420)),
             gender=rng.choice(["F", "M", "N"]),
             email=f"{first_name}.paciente{index}@example.test",
@@ -259,7 +267,34 @@ def _create_appointments(organization, patients, *, users, rooms, now, today, rn
         first_week = -1 if seed.status == "evaluation" else -WEEKS_BACK
         last_week = 0 if seed.status == "waiting_return" else WEEKS_AHEAD
         kind = "assessment" if seed.status == "evaluation" else "psychotherapy"
-        for week in range(first_week, last_week + 1, step):
+        weeks = range(first_week, last_week + 1, step)
+        room = in_person_room.get(seed.therapist_key, rooms[0])
+        recurrence = AppointmentRecurrence.objects.create(
+            organization=organization,
+            patient=patient,
+            therapist=patient.therapist,
+            frequency=FREQUENCY_BY_STEP[step],
+            weekdays=[weekday],
+            starts_on=monday + timedelta(weeks=first_week, days=weekday),
+            # Quem aguarda retorno teve a série encerrada na última sessão.
+            ends_on=monday + timedelta(weeks=weeks[-1], days=weekday) if seed.status == "waiting_return" else None,
+            max_occurrences=len(weeks),
+            start_time=time(hour),
+            duration_minutes=50,
+            timezone_name=str(tz),
+            modality="online" if seed.modality == "online" else "in_person",
+            appointment_type=kind,
+            service_type=services.get(kind),
+            room=virtual_room if seed.modality == "online" else room,
+            session_value=patient.session_value,
+            status=(
+                AppointmentRecurrence.Status.ENDED
+                if seed.status == "waiting_return"
+                else AppointmentRecurrence.Status.ACTIVE
+            ),
+            created_by=reception,
+        )
+        for week in weeks:
             start = datetime.combine(monday + timedelta(weeks=week, days=weekday), time(hour), tzinfo=tz)
             online = seed.modality == "online" or (seed.modality == "hybrid" and week % 2 == 0)
             if start < now:
@@ -278,11 +313,12 @@ def _create_appointments(organization, patients, *, users, rooms, now, today, rn
                     modality="online" if online else "in_person",
                     appointment_type=kind,
                     service_type=services.get(kind),
-                    room=virtual_room if online else in_person_room.get(seed.therapist_key, rooms[0]),
+                    room=virtual_room if online else room,
                     session_value=patient.session_value,
-                    origin="manual" if week == first_week else "recurrence",
+                    origin="recurrence",
                     is_recurring=True,
                     recurrence_rule=RULE_BY_STEP[step],
+                    recurrence=recurrence,
                     cancellation_reason="Paciente avisou com antecedência." if status == "cancelled" else "",
                     created_by=reception,
                     updated_by=reception,
@@ -328,7 +364,7 @@ def _create_charges(finished, *, now, rng) -> int:
         elif (now - appointment.start_time).days > 10 or rng.random() < 0.5:
             charge.payment_status = FinancialTransaction.PaymentStatus.PAID
             charge.paid_amount = charge.amount
-            charge.paid_at = appointment.start_time + timedelta(hours=rng.choice([1, 2, 24, 72]))
+            charge.paid_at = _paid_at(appointment, hours=rng.choice([1, 2, 24, 72]), now=now)
             charge.payment_method = rng.choice(["pix", "pix", "pix", "credit_card", "debit_card", "cash"])
             charge.save(update_fields=fields)
         else:
@@ -338,10 +374,16 @@ def _create_charges(finished, *, now, rng) -> int:
         charge = pending[-1]
         charge.payment_status = FinancialTransaction.PaymentStatus.PARTIAL
         charge.paid_amount = (charge.amount / 2).quantize(Decimal("0.01"))
-        charge.paid_at = now - timedelta(days=1)
+        charge.paid_at = _paid_at(charge.appointment, hours=1, now=now)
         charge.payment_method = "pix"
         charge.save(update_fields=fields)
     return len(finished)
+
+
+def _paid_at(appointment, *, hours: int, now):
+    """Pagamento algumas horas depois da sessão, nunca no futuro."""
+
+    return min(appointment.start_time + timedelta(hours=hours), now)
 
 
 def _create_expenses(organization, *, owner, today, rng) -> int:

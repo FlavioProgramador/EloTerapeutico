@@ -29,21 +29,24 @@ class Command(BaseCommand):
     def handle(self, *args, **options):
         if not settings.DEBUG:
             raise CommandError("seed_demo_clinic só roda em desenvolvimento (DEBUG=True).")
+        path = Path(options["credentials_file"])
         try:
-            result = seed_demo_clinic()
+            # Grava os acessos antes do commit: se o arquivo falhar, a clínica não
+            # fica criada com senhas perdidas, e dá para rodar de novo.
+            result = seed_demo_clinic(on_seeded=lambda seeded: write_credentials(path, seeded.credentials))
         except DemoClinicExists as exc:
             raise CommandError(str(exc)) from exc
-
-        path = Path(options["credentials_file"])
-        path.parent.mkdir(parents=True, exist_ok=True)
-        lines = [
-            f"# Acessos da clínica fictícia {data.ORG_NAME}. Só desenvolvimento; não versione.",
-            "",
-        ]
-        for label, email, password in result.credentials:
-            lines += [f"# {label}", f"EMAIL={email}", f"SENHA={password}", ""]
-        path.write_text("\n".join(lines), encoding="utf-8")
+        except OSError as exc:
+            raise CommandError(f"Não foi possível gravar os acessos em {path}: {exc}. Nada foi criado.") from exc
 
         summary = ", ".join(f"{total} {name}" for name, total in result.counts.items())
         self.stdout.write(self.style.SUCCESS(f"{data.ORG_NAME} criada: {summary}."))
         self.stdout.write(f"E-mails e senhas em {path}")
+
+
+def write_credentials(path: Path, credentials: list[tuple[str, str, str]]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    lines = [f"# Acessos da clínica fictícia {data.ORG_NAME}. Só desenvolvimento; não versione.", ""]
+    for label, email, password in credentials:
+        lines += [f"# {label}", f"EMAIL={email}", f"SENHA={password}", ""]
+    path.write_text("\n".join(lines), encoding="utf-8")
