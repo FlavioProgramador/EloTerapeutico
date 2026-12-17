@@ -1,24 +1,11 @@
 import type { FieldPath, FieldPathValue, UseFormReturn } from "react-hook-form";
 
 import type { PatientFormData } from "../schemas/patient.schemas";
-import {
-  formatCep,
-  formatCpf,
-  formatMoney,
-  formatPhone,
-} from "./patient-form-formatters";
+import { applyPatientMask } from "./patient-form-formatters";
 import type { PatientFieldConfig } from "./patient-form-personal-config";
 import { fieldControlClass } from "@/lib/form-styles";
 
 const inputClass = fieldControlClass;
-
-function applyMask(mask: PatientFieldConfig["mask"], value: string) {
-  if (mask === "cpf") return formatCpf(value);
-  if (mask === "phone") return formatPhone(value);
-  if (mask === "cep") return formatCep(value);
-  if (mask === "money") return formatMoney(value);
-  return value;
-}
 
 export function PatientFormFieldGrid({
   form,
@@ -86,7 +73,7 @@ export function PatientFormFieldGrid({
                       ? (event) =>
                           setValue(
                             name,
-                            applyMask(
+                            applyPatientMask(
                               field.mask,
                               event.target.value,
                             ) as FieldPathValue<PatientFormData, typeof name>,

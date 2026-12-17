@@ -30,6 +30,17 @@ export function formatMoney(value: string) {
   });
 }
 
+export type PatientFieldMask = "cpf" | "phone" | "cep" | "money";
+
+/** Aplica a máscara de exibição de um campo do cadastro de paciente. */
+export function applyPatientMask(mask: PatientFieldMask | undefined, value: string) {
+  if (mask === "cpf") return formatCpf(value);
+  if (mask === "phone") return formatPhone(value);
+  if (mask === "cep") return formatCep(value);
+  if (mask === "money") return formatMoney(value);
+  return value;
+}
+
 export function decimalToCurrency(value?: string) {
   if (!value) return "";
   const number = Number(value);
