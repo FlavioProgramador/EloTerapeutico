@@ -59,6 +59,19 @@ python manage.py repair_tenant_integrity --dry-run
 
 O comando de reparo é conservador: somente associa relações determinísticas. Dados ambíguos permanecem para revisão manual.
 
+### Clínica de demonstração (só desenvolvimento)
+
+```bash
+python manage.py seed_demo_clinic
+python manage.py seed_demo_clinic --credentials-file ../.env.demo-acessos
+```
+
+Cria a Clínica Ipê Amarelo, fictícia, com um perfil por papel (proprietária, terapeuta, recepção, administração, financeiro, somente leitura e um terapeuta suspenso), 12 pacientes, sessões de seis semanas atrás a três à frente, evoluções (uma sigilosa), cobranças e despesas. As datas acompanham o dia da execução.
+
+- Recusa rodar com `DEBUG=False` e recusa rodar de novo se a clínica ou algum usuário `@ipeamarelo.example.test` já existir; nada é alterado nesses casos.
+- As senhas são aleatórias e vão só para o arquivo de acessos (padrão `backend/.env.demo-acessos`, ignorado pelo Git), nunca para a saída.
+- Conteúdo em `demo/data.py`, criação em `demo/seed.py`. Os usuários são gravados antes do resto: o sinal que prepara comunicações roda no commit e falharia para papéis sem comunicações. Se o restante falhar, esses usuários são removidos.
+
 ## Billing
 
 O catálogo de planos continua global. Durante esta fase, a assinatura permanece vinculada ao proprietário da organização por uma camada de adaptação. O backfill não cria assinaturas para membros nem duplica cobranças.
