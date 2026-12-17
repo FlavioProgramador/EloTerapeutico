@@ -20,7 +20,7 @@ test("cor inválida nunca vira CSS", () => {
 });
 
 test("o código pedido vale só para o telefone que o recebeu", () => {
-  const page = read("./src/features/agenda/public/public-booking.tsx");
+  const page = read("./src/features/agenda/public/request-form.tsx");
   assert.match(page, /sentTo === digits/);
   assert.match(page, /autoComplete="one-time-code"/);
 });
