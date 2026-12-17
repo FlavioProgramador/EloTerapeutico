@@ -98,9 +98,13 @@ test("falha de câmera ou microfone não derruba a sala nem mostra erro cru", as
 });
 
 test("CSP limita connect-src ao LiveKit configurado", async () => {
-  const source = await readFile(new URL("./next.config.ts", import.meta.url), "utf8");
+  const source = await readFile(
+    new URL("./src/lib/security/csp.ts", import.meta.url),
+    "utf8",
+  );
+  const proxy = await readFile(new URL("./src/proxy.ts", import.meta.url), "utf8");
 
-  assert.match(source, /process\.env\.LIVEKIT_URL/);
+  assert.match(proxy, /process\.env\.LIVEKIT_URL/);
   // Curinga só para os hosts de região do LiveKit Cloud, nunca genérico.
   assert.match(source, /endsWith\("\.livekit\.cloud"\)/);
   assert.doesNotMatch(source, /["'`](?:https|wss):\/\/\*\.livekit\.cloud["'`]/);

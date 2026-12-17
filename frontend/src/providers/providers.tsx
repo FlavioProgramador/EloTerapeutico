@@ -10,9 +10,16 @@ import { OrganizationProvider } from "@/contexts/organization";
 import { ThemeProvider } from "./theme-provider";
 import { queryClient } from "./query-client";
 
-export function Providers({ children }: { children: React.ReactNode }) {
+export function Providers({
+  children,
+  nonce,
+}: {
+  children: React.ReactNode;
+  /** Nonce do CSP para o script inline do next-themes. */
+  nonce?: string;
+}) {
   return (
-    <ThemeProvider>
+    <ThemeProvider nonce={nonce}>
       <QueryClientProvider client={queryClient}>
         <ConfirmProvider>
           <AuthProvider>

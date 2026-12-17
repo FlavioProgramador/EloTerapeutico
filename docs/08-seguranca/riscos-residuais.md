@@ -13,7 +13,7 @@ Revisado em 23/11/2026 contra o código da branch `claude/project-audit-graphify
 | IP do cliente atrás do BFF | Alta se não configurado | Implementado, depende de configuração | `BFF_PROXY_SECRET` e `BFF_CLIENT_IP_HEADER`; sem eles o rate limit vale para o site inteiro |
 | Auditoria fail-open | Média | Aceito no código | alerta e trilha externa |
 | Cobertura de auditoria incompleta | Média | Possível | inventário por endpoint |
-| CSP com `'unsafe-inline'` em scripts | Média | Pendente | nonce por requisição |
+| CSP do Django com `'unsafe-inline'` | Baixa | Conhecido | vale só para o admin e as páginas servidas pelo Django; o app inteiro passa pelo Next |
 | Admin/SQL Explorer | Alta | Implementado | restrição, MFA, menor privilégio; SQL Explorer proibido em produção |
 | Webhook sem token em dev | Alta se exposto | Dev only | nunca publicar dev settings |
 | Frontend com testes limitados | Média | Pendente | unit/integration/E2E |
@@ -23,6 +23,7 @@ Revisado em 23/11/2026 contra o código da branch `claude/project-audit-graphify
 
 Resolvidos e retirados da lista:
 
+- CSP do frontend com `'unsafe-inline'` em scripts: `src/proxy.ts` gera um nonce a cada requisição e a política (`src/lib/security/csp.ts`) usa `'nonce-…'` com `'strict-dynamic'`. Handlers inline (`onerror=`, `onclick=`) em HTML vindo de fora ficam bloqueados. Estilos ainda aceitam `'unsafe-inline'`, e todas as páginas passaram a ser renderizadas por requisição, condição do nonce;
 - tokens acessíveis ao JavaScript: access e refresh ficam em cookies HttpOnly gravados pelo BFF, com CSRF double-submit;
 - ausência de tenant: organizações, membros, papéis e convites em `apps/organizations`;
 - documentação da API pública em produção: `API_DOCS_ENABLED` é forçado `False`;

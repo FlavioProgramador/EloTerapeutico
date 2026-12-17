@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import { IBM_Plex_Mono, Instrument_Serif, Inter_Tight } from "next/font/google";
 
 import { Providers } from "@/providers/providers";
@@ -43,11 +44,16 @@ export const metadata: Metadata = {
   authors: [{ name: "Elo Terapêutico" }],
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  // Ler o cabeçalho torna toda página dinâmica, o que o nonce do CSP exige:
+  // página estática não tem requisição para receber nonce, e seus scripts
+  // seriam bloqueados. O nonce vem de src/proxy.ts.
+  const nonce = (await headers()).get("x-nonce") ?? undefined;
+
   return (
     <html
       lang="pt-BR"
@@ -58,7 +64,7 @@ export default function RootLayout({
         className="flex min-h-full flex-col font-sans"
         suppressHydrationWarning
       >
-        <Providers>{children}</Providers>
+        <Providers nonce={nonce}>{children}</Providers>
       </body>
     </html>
   );

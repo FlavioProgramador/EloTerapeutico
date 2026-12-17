@@ -5,17 +5,27 @@ import {
   AUTH_ACCESS_COOKIE,
   AUTH_REFRESH_COOKIE,
 } from "@/lib/auth-constants";
+import { buildPageCsp, createNonce } from "@/lib/security/csp";
 
-const publicRoutes = [
-  "/login",
-  "/register",
-  "/cadastro",
-  "/forgot-password",
-  "/confirmar-email",
-  "/planos",
-  "/termos-de-uso",
-  "/politica-de-privacidade",
-];
+/**
+ * Segue para a página com um nonce novo. O Next lê o nonce do cabeçalho
+ * Content-Security-Policy da requisição e o aplica aos próprios scripts; o
+ * layout raiz lê `x-nonce` para os scripts inline de bibliotecas (next-themes).
+ */
+function nextWithCsp(request: NextRequest) {
+  const nonce = createNonce();
+  const csp = buildPageCsp({
+    nonce,
+    isDevelopment: process.env.NODE_ENV === "development",
+    liveKitUrl: process.env.LIVEKIT_URL,
+  });
+  const requestHeaders = new Headers(request.headers);
+  requestHeaders.set("x-nonce", nonce);
+  requestHeaders.set("Content-Security-Policy", csp);
+  const response = NextResponse.next({ request: { headers: requestHeaders } });
+  response.headers.set("Content-Security-Policy", csp);
+  return response;
+}
 
 export function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
@@ -30,12 +40,11 @@ export function proxy(request: NextRequest) {
     pathname.startsWith("/favicon.ico") ||
     pathname.includes(".")
   ) {
-    return NextResponse.next();
+    // Sem regra de sessão para arquivos, mas com CSP: um caminho de página com
+    // ponto (um token, por exemplo) também cai aqui e não pode ficar sem política.
+    return nextWithCsp(request);
   }
 
-  const isPublicRoute = publicRoutes.some(
-    (route) => pathname.startsWith(route) || pathname === route,
-  );
   const isDashboardRoute =
     pathname.startsWith("/dashboard") || pathname === "/dashboard";
   const isCheckoutRoute =
@@ -53,9 +62,7 @@ export function proxy(request: NextRequest) {
 
   // Este proxy (antigo middleware) melhora apenas a navegação. Validade da sessão, role,
   // tenant, assinatura e object-level permissions são confirmados pelo backend.
-  if (isPublicRoute) return NextResponse.next();
-
-  return NextResponse.next();
+  return nextWithCsp(request);
 }
 
 export const config = {
