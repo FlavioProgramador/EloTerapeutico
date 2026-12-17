@@ -15,6 +15,7 @@ python manage.py migrate
 python manage.py createsuperuser
 python manage.py spectacular --file schema.yml --validate
 python manage.py runserver
+python manage.py seed_demo_clinic   # clínica fictícia preenchida; só com DEBUG=True
 ```
 
 `run_export_worker` é um comando legado de compatibilidade e não representa o worker atual do Docker Compose. Prefira Celery na fila `exports`.

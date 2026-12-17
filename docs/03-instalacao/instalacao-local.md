@@ -39,6 +39,8 @@ python manage.py createsuperuser
 python manage.py runserver 0.0.0.0:8000
 ```
 
+Para ter uma clínica fictícia já preenchida (equipe com todos os papéis, pacientes, agenda, evoluções e financeiro), rode `python manage.py seed_demo_clinic`. Os acessos ficam em `backend/.env.demo-acessos`. Detalhes no [README de organizações](../../backend/apps/organizations/README.md).
+
 Em outro terminal:
 
 ```bash
