@@ -34,6 +34,8 @@ from apps.audit.services import record_audit_event
 
 Mutações utilizam `transaction.on_commit` quando estão em bloco transacional. Leituras são registradas imediatamente. A política padrão é fail-open para preservar os contratos atuais; operações que exigirem fail-closed devem fornecer `AuditWritePolicy` explícita.
 
+Toda falha de escrita passa por `services/alerts.py`: conta num balde por hora no cache e, na primeira falha de cada hora, registra `audit_log_write_failures_started` em nível `CRITICAL` e agenda um e-mail (`tasks.send_audit_failure_alert`) para `AUDIT_ALERT_EMAILS`. O total das últimas 24 horas aparece no painel do Django Admin para superusuários. Nenhum desses avisos leva conteúdo do evento.
+
 ## Minimização
 
 O padrão de representação é `app.Model#id`. User-Agent é normalizado e truncado. O IP repassado pelo BFF (`X-Elo-Client-IP`) só é aceito com o token `BFF_PROXY_SECRET` correto; outros cabeçalhos de proxy só são aceitos quando `AUDIT_TRUSTED_PROXY_HOPS` ou a configuração legada de proxy confiável estiver habilitada. O rate limit usa o mesmo IP (`apps.core.ratelimit.client_ip_key`). Senhas, tokens, cookies, CPF, conteúdo clínico e payloads completos não devem ser armazenados.

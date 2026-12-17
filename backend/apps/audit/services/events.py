@@ -18,6 +18,7 @@ from apps.audit.models import AuditLog
 from apps.audit.types import AuditWritePolicy, AuditWriteResult
 from apps.organizations.models import OrganizationMembership
 
+from .alerts import report_audit_write_failure
 from .request_context import extract_request_context
 from .sanitization import (
     MAX_REASON_LENGTH,
@@ -115,6 +116,7 @@ def _handle_write_failure(*, action: str, source: str, request_id: str | None, p
             "exception_type": exc.__class__.__name__,
         },
     )
+    report_audit_write_failure(action=action, source=source, exception_type=exc.__class__.__name__)
     if action in policy.fail_closed_for:
         raise AuditWriteError("Não foi possível registrar o evento obrigatório de auditoria.") from None
     return None
