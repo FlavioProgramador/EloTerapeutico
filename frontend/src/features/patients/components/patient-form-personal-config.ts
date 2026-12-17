@@ -1,11 +1,12 @@
 import type { PatientFormData } from "../schemas/patient.schemas";
+import type { PatientFieldMask } from "./patient-form-formatters";
 
 export interface PatientFieldConfig {
   name: keyof PatientFormData;
   label: string;
   type?: "text" | "email" | "date" | "select" | "textarea";
   full?: boolean;
-  mask?: "cpf" | "phone" | "cep" | "money";
+  mask?: PatientFieldMask;
   options?: Array<[string, string]>;
 }
 
