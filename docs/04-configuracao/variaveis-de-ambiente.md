@@ -254,6 +254,7 @@ O Access Token de cada organização fica no banco, criptografado, e não em var
 | `EMAIL_HOST_PASSWORD` | Sim em prod | Prod | vazio | Sim | Senha SMTP |
 | `EMAIL_USE_TLS` | Não | Prod | `True` | Não | TLS |
 | `EMAIL_TIMEOUT` | Não | Todos | `15` | Não | Timeout |
+| `AUDIT_ALERT_EMAILS` | Recomendado em prod | Todos | vazio | Não | E-mails (vírgula) avisados quando a gravação da auditoria começa a falhar; vazio deixa o alerta só no log `CRITICAL`, no Sentry e no painel do admin |
 
 ## Comunicações
 

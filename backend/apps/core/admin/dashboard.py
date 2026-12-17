@@ -11,6 +11,7 @@ from django.contrib.auth import get_user_model
 from django.db.models import Q, Sum
 from django.utils import timezone
 
+from apps.audit.services.alerts import audit_write_failures_last_24h
 from apps.documents.models import GeneratedDocument
 from apps.finances.models import FinancialTransaction
 from apps.patients.models import Patient
@@ -150,9 +151,26 @@ def dashboard_callback(request, context):
         ]
     ).aggregate(total=Sum("amount"))["total"]
 
+    cards = []
+    if request.user.is_superuser:
+        audit_failures = audit_write_failures_last_24h()
+        cards.append(
+            {
+                "label": "Falhas da auditoria (24 h)",
+                "value": audit_failures,
+                "description": (
+                    "Eventos que não foram registrados. Verifique o banco e os logs."
+                    if audit_failures
+                    else "Todos os eventos foram registrados."
+                ),
+                "icon": "gpp_maybe" if audit_failures else "verified_user",
+            }
+        )
+
     context.update(
         {
             "dashboard_cards": [
+                *cards,
                 {
                     "label": "Pacientes cadastrados",
                     "value": patients.count(),

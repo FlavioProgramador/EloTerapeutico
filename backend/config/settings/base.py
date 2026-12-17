@@ -427,6 +427,9 @@ EMAIL_HOST_USER = env("EMAIL_HOST_USER", default="")
 EMAIL_HOST_PASSWORD = env("EMAIL_HOST_PASSWORD", default="")
 EMAIL_USE_TLS = env.bool("EMAIL_USE_TLS", default=True)
 EMAIL_TIMEOUT = env.int("EMAIL_TIMEOUT", default=15)
+# Quem recebe o e-mail quando a auditoria começa a falhar (lista separada por
+# vírgula). Vazio: o alerta fica no log CRITICAL, no Sentry e no painel do admin.
+AUDIT_ALERT_EMAILS = env.list("AUDIT_ALERT_EMAILS", default=[])
 FRONTEND_URL = env("FRONTEND_URL", default="http://localhost:3000")
 # Endereço público do backend (HTTPS) para webhooks de provedores, como o do
 # Mercado Pago. Vazio: o pagamento é conferido quando o paciente volta à página.

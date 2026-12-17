@@ -11,7 +11,7 @@ Revisado em 23/11/2026 contra o código da branch `claude/project-audit-graphify
 | Storage local permitido em prod | Alta | Configurável | `PRIVATE_MEDIA_STORAGE_REQUIRED=True` com Azure privado |
 | Antivírus de anexos | Média/Alta | Implementado, depende de configuração | ClamAV (`CLINICAL_UPLOAD_SCANNER_BACKEND=clamd`); sem ele os anexos ficam em quarentena |
 | IP do cliente atrás do BFF | Alta se não configurado | Implementado, depende de configuração | `BFF_PROXY_SECRET` e `BFF_CLIENT_IP_HEADER`; sem eles o rate limit vale para o site inteiro |
-| Auditoria fail-open | Média | Aceito no código | alerta e trilha externa |
+| Auditoria fail-open | Média | Aceito no código, com alerta | a primeira falha de cada hora gera log `CRITICAL` (Sentry) e e-mail para `AUDIT_ALERT_EMAILS`; o painel do admin mostra as falhas das últimas 24 h. Falta trilha externa |
 | Cobertura de auditoria incompleta | Média | Possível | inventário por endpoint |
 | CSP do Django com `'unsafe-inline'` | Baixa | Conhecido | vale só para o admin e as páginas servidas pelo Django; o app inteiro passa pelo Next |
 | Admin/SQL Explorer | Alta | Implementado | restrição, MFA, menor privilégio; SQL Explorer proibido em produção |
