@@ -27,3 +27,32 @@ test("o app não usa diálogos nativos do navegador", async () => {
   }
   assert.deepEqual(offenders, []);
 });
+
+// A confirmação abre de dentro de gavetas e modais (descartar alterações,
+// arquivar): se ficar numa camada abaixo deles, aparece escondida e o botão
+// não responde. Só os avisos (toasts) podem ficar acima dela.
+test("a confirmação fica acima de toda gaveta e modal fixos", async () => {
+  const layer = (classes) => {
+    const match = classes.match(/(?:^|\s)z-(?:\[(\d+)\]|(\d+))(?=\s|$)/);
+    return match ? Number(match[1] ?? match[2]) : null;
+  };
+  const confirmSource = await readFile(new URL("components/ui/confirm-dialog.tsx", src), "utf8");
+  const confirmLayer = layer(confirmSource.match(/className="(fixed inset-0 [^"]*)"/)[1]);
+  const toastSource = await readFile(new URL("contexts/toast.tsx", src), "utf8");
+  const toastLayer = layer(toastSource.match(/className="(fixed [^"]*)"/)[1]);
+
+  const above = [];
+  for (const file of await sourceFiles(src)) {
+    const name = file.pathname.split("/src/")[1];
+    if (name === "components/ui/confirm-dialog.tsx" || name === "contexts/toast.tsx") continue;
+    const text = await readFile(file, "utf8");
+    // Classes de elementos fixos e também de containers relativos de painel (z-[120] no editor de modelos).
+    for (const [, classes] of text.matchAll(/"([^"]*\b(?:fixed|relative)\b[^"]*)"/g)) {
+      const value = layer(classes);
+      if (value !== null && value >= confirmLayer) above.push(`${name}: z-${value}`);
+    }
+  }
+
+  assert.deepEqual(above, []);
+  assert.ok(confirmLayer < toastLayer, "os avisos continuam acima da confirmação");
+});

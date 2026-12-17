@@ -177,7 +177,9 @@ function ConfirmDialog({
   const Icon = danger ? AlertTriangle : CircleHelp;
 
   return (
-    <div className="fixed inset-0 z-[60] flex items-end justify-center p-4 sm:items-center" onKeyDown={handleKeyDown}>
+    // Acima de qualquer gaveta ou modal (a mais alta usa z-[120]), porque é aberta de dentro deles;
+    // abaixo só dos avisos (z-[9999]). O teste ui-dialogs garante a ordem.
+    <div className="fixed inset-0 z-[200] flex items-end justify-center p-4 sm:items-center" onKeyDown={handleKeyDown}>
       <div
         className="fixed inset-0 bg-slate-950/40 backdrop-blur-sm animate-fade-in"
         onClick={onCancel}
