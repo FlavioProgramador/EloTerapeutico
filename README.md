@@ -64,7 +64,7 @@ flowchart LR
 - **Persistência:** PostgreSQL é a referência do Docker, CI e produção.
 - **Assíncrono:** Redis, quatro filas Celery especializadas e Celery Beat.
 - **Arquivos:** filesystem no desenvolvimento; Azure Blob privado é a opção prevista para produção.
-- **Multi-tenancy:** organização e membership explícitas; em produção, as rotas dos módulos exigem uma organização ativa.
+- **Multi-tenancy:** organização e membership explícitas; em produção, as rotas autenticadas dos módulos exigem uma organização ativa; as públicas identificam a clínica pelo endereço ou pelo token.
 
 Leia a [arquitetura geral](docs/02-arquitetura/arquitetura-geral.md), o [processamento assíncrono](docs/02-arquitetura/filas-e-processamento-assincrono.md) e o [padrão dos apps Django](docs/backend/app-architecture.md).
 
@@ -287,6 +287,6 @@ O portal oficial está em [`docs/README.md`](docs/README.md). Referências princ
 - **Escopo:** documentação técnica, funcional, arquitetural e operacional;
 - **Fonte de verdade:** código, migrations, testes, configurações, Docker, workflows e dependências do commit analisado.
 
-Em 23/12/2026, este README e [`docs/01-visao-geral`](docs/01-visao-geral/README.md) foram conferidos de novo com o código da `main` (`f4b0ebea`). As demais seções seguem a auditoria acima.
+Em 23/12/2026, este README e [`docs/01-visao-geral`](docs/01-visao-geral/README.md) foram conferidos de novo com o código da `main` (`1a011340`). As demais seções seguem a auditoria acima.
 
 Mudanças funcionais devem atualizar a documentação correspondente no mesmo Pull Request.
