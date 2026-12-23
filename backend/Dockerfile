@@ -4,6 +4,11 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     PIP_NO_CACHE_DIR=1
 
+# Data das correções do Alpine, informada pela CI. Parece sem uso, mas é o que
+# renova a camada abaixo: sem mudar o valor, o cache de build devolve o
+# `apk upgrade` antigo e a imagem sai sem as correções mais recentes.
+ARG ALPINE_PATCH_DATE=""
+
 # apk upgrade: traz as correções de segurança publicadas depois da imagem base.
 RUN apk upgrade --no-cache \
     && apk add --no-cache --virtual .build-deps \
