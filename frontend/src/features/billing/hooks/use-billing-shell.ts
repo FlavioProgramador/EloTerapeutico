@@ -48,7 +48,7 @@ export function useBillingShell(mode: BillingMode) {
   const [trialAvailable, setTrialAvailable] = useState(false);
   const { isAuthenticated, isLoading: authLoading, logout } = useAuth();
 
-  const shouldLoadPlans = useMemo(() => ["plans", "subscription", "upgrade"].includes(mode), [mode]);
+  const shouldLoadPlans = useMemo(() => ["plans", "subscription"].includes(mode), [mode]);
 
   // Na página de planos a pessoa pode estar logada sem plano: descobre se o
   // teste gratuito ainda está disponível para oferecer o botão certo.

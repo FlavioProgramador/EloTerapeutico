@@ -1,5 +1,6 @@
 import axios, { AxiosError, InternalAxiosRequestConfig } from "axios";
 
+import { announcePlanRestriction, planRestrictionFrom } from "@/features/billing/plan-access";
 import { getStoredOrganizationId } from "@/features/organizations/storage";
 import {
   createSingleFlight,
@@ -133,6 +134,12 @@ api.interceptors.response.use(
         );
       }
       return Promise.reject(rawError);
+    }
+
+    // Só ações: uma leitura recusada é tratada pela própria tela, sem abrir diálogo sozinha.
+    const restriction = planRestrictionFrom(rawError.response?.status, rawError.response?.data);
+    if (restriction && isUnsafeHttpMethod(originalRequest?.method || "GET")) {
+      announcePlanRestriction(restriction);
     }
 
     if (

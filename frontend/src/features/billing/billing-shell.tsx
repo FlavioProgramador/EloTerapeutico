@@ -29,7 +29,7 @@ export function BillingShell({ mode, embedded = false }: { mode: BillingMode; em
 
   if (mode === "payments") return <PaymentsView billing={billing} />;
   if (mode === "subscription") return <SubscriptionView billing={billing} embedded={embedded} />;
-  if (mode === "pending" || mode === "success" || mode === "upgrade") {
+  if (mode === "pending" || mode === "success") {
     return <StatusView mode={mode} subscription={billing.subscription} />;
   }
   return <PlansView billing={billing} />;

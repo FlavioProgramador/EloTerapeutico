@@ -1,6 +1,6 @@
 import type { BillingInterval, Payment, Plan, PlanPrice } from "../types";
 
-export type BillingMode = "plans" | "subscription" | "payments" | "pending" | "success" | "upgrade";
+export type BillingMode = "plans" | "subscription" | "payments" | "pending" | "success";
 
 /** O que está carregando: um plano (checkout), uma ação da assinatura, um teste ou uma fatura. */
 export type BillingAction =
