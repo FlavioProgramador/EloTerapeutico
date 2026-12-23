@@ -16,6 +16,7 @@ from django.db import connection
 from django.utils import timezone
 
 from apps.billing.models import BillingOrder, Plan, PlanPrice, Subscription
+from apps.billing.services.entitlements import get_entitlement
 from apps.billing.tasks import reconcile_subscription_lifecycle
 from apps.users.models import User
 
@@ -77,9 +78,8 @@ def make_subscription(plan, name, **fields):
 
 def scheduled_cancellation(plan, name="cancelada", *, ended=True, **fields):
     delta = timedelta(minutes=-1) if ended else timedelta(days=3)
-    return make_subscription(
-        plan, name, cancel_at_period_end=True, access_ends_at=timezone.now() + delta, **fields
-    )
+    fields.setdefault("access_ends_at", timezone.now() + delta)
+    return make_subscription(plan, name, cancel_at_period_end=True, **fields)
 
 
 def make_plan_change(subscription, previous_id, status=BillingOrder.Status.PAID):
@@ -235,6 +235,30 @@ def test_suspension_does_not_hide_a_due_cancellation(asaas, plan):
 
     subscription.refresh_from_db()
     assert subscription.status == Status.CANCELED
+    assert asaas.deletes == ["sub_cancelada"]
+
+
+def test_access_after_period_end_does_not_hide_a_due_cancellation(asaas, plan, settings):
+    """O acesso depois do fim do período marca a assinatura como expirada antes da reconciliação."""
+
+    settings.BILLING_REQUIRE_SUBSCRIPTION = True
+    subscription = scheduled_cancellation(plan)
+    get_entitlement(subscription.user)
+    subscription.refresh_from_db()
+    assert subscription.status == Status.EXPIRED
+
+    assert run()["canceled"] == 1
+    assert run()["canceled"] == 0
+
+    subscription.refresh_from_db()
+    assert subscription.status == Status.CANCELED
+    assert asaas.deletes == ["sub_cancelada"]
+
+
+def test_period_end_falls_back_to_the_current_period(asaas, plan):
+    scheduled_cancellation(plan, access_ends_at=None, current_period_end=timezone.now() - timedelta(minutes=1))
+
+    assert run()["canceled"] == 1
     assert asaas.deletes == ["sub_cancelada"]
 
 

@@ -196,7 +196,7 @@ Regras da reconciliação de assinaturas:
 - cada assinatura é travada, reavaliada e gravada sozinha; duas execuções simultâneas não cancelam duas vezes;
 - a assinatura local só vira `CANCELED` depois que o Asaas confirma a remoção. Em caso de falha, ela continua pendente e é tentada na próxima execução, sem impedir as outras;
 - se o Asaas recusar a remoção, o serviço consulta a assinatura e só conclui se ela já constar como removida (`deleted`);
-- uma assinatura suspensa com cancelamento agendado também é encerrada;
+- uma assinatura suspensa ou já expirada com cancelamento agendado também é encerrada no Asaas;
 - falhas geram o log `billing_lifecycle_failed`, com a operação e o ID interno.
 
 ## Frontend

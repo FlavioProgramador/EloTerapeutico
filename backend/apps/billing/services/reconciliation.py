@@ -8,6 +8,7 @@ from dataclasses import dataclass
 
 from celery.exceptions import SoftTimeLimitExceeded
 from django.db import transaction
+from django.db.models.functions import Coalesce
 from django.utils import timezone
 
 from apps.billing.models import BillingOrder, Subscription
@@ -23,11 +24,13 @@ SYNCABLE_ORDER_STATUSES = [
     BillingOrder.Status.PAID,
     BillingOrder.Status.OVERDUE,
 ]
-# Inclui SUSPENDED: quem cancelou e depois ficou em atraso também precisa parar de ser cobrado.
+# SUSPENDED: quem cancelou e ficou em atraso também precisa parar de ser cobrado.
+# EXPIRED: um acesso depois do fim do período expira a assinatura antes de o gateway ser avisado.
 CANCELABLE_STATUSES = [
     Subscription.Status.ACTIVE,
     Subscription.Status.PAST_DUE,
     Subscription.Status.SUSPENDED,
+    Subscription.Status.EXPIRED,
 ]
 
 
@@ -95,9 +98,11 @@ def close_due_cancellations(gateway: PaymentGateway) -> tuple[int, int]:
     retomada ou um pagamento simultâneo espera o resultado em vez de se perder.
     """
 
-    due = Subscription.objects.filter(
+    due = Subscription.objects.annotate(
+        period_end=Coalesce("access_ends_at", "current_period_end"),
+    ).filter(
         cancel_at_period_end=True,
-        access_ends_at__lt=timezone.now(),
+        period_end__lt=timezone.now(),
         status__in=CANCELABLE_STATUSES,
     )
 
@@ -114,7 +119,7 @@ def close_due_cancellations(gateway: PaymentGateway) -> tuple[int, int]:
         subscription.save(update_fields=["status", "canceled_at", "cancel_at_period_end", "updated_at"])
         return True
 
-    ids = list(due.order_by("access_ends_at", "pk").values_list("pk", flat=True))
+    ids = list(due.order_by("period_end", "pk").values_list("pk", flat=True))
     return _run_each(ids, cancel, "cancel")
 
 
