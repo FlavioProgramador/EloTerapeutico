@@ -118,7 +118,7 @@ Outras variáveis específicas do provider antimalware só devem ser documentada
 | `JWT_ACCESS_MINUTES` | Não | Todos | `30` | Não | Vida do access token |
 | `JWT_REFRESH_DAYS` | Não | Todos | `7` | Não | Vida do refresh token |
 | `FIELD_ENCRYPTION_KEY` | Sim | Todos | `configure-chave-de-dados` | Sim | Criptografia de campos |
-| `FIELD_ENCRYPTION_KEY_V2` | Durante rotação | Todos | `configure-chave-nova` | Sim | Nova versão da chave |
+| `FIELD_ENCRYPTION_KEY_V2` | Durante rotação | Todos | `configure-chave-nova` | Sim | Chave nova; usada para gravar enquanto a troca está em andamento |
 
 Em produção, `SECRET_KEY`, `JWT_SECRET`, `FIELD_ENCRYPTION_KEY` e `ASAAS_WEBHOOK_TOKEN` devem ser fortes e distintos.
 

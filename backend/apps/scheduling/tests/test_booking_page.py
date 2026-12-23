@@ -383,7 +383,7 @@ def test_images_are_public_only_by_the_page(team):
     assert data["has_logo"] and data["has_banner"]
     response = APIClient().get(f"{PUBLIC}clinica-pagina/images/banner/")
     assert response["Content-Type"] == "image/png" and response["X-Content-Type-Options"] == "nosniff"
-    response.close()
+    response.getvalue()  # ler até o fim libera o arquivo
     for path in ("clinica-pagina/images/outra/", "nao-existe/images/logo/"):
         assert APIClient().get(f"{PUBLIC}{path}").status_code == 404
     assert api(team).delete(f"{URL}images/banner/").json()["has_banner"] is False
