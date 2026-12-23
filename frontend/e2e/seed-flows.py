@@ -77,6 +77,7 @@ plan, _ = Plan.objects.get_or_create(
         "name": "Plano E2E Fluxos",
         "price": Decimal("99.00"),
         "has_financial": True,
+        "has_documents": True,
     },
 )
 if not Subscription.objects.filter(user=user, status=Subscription.Status.ACTIVE).exists():
