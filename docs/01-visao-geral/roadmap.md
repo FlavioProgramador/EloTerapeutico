@@ -10,7 +10,6 @@ Este roadmap organiza pendências observadas; não representa compromisso de pra
 - configurar segredos em secret manager;
 - validar em sandbox ou staging os webhooks e fluxos do Asaas, do Mercado Pago e do LiveKit;
 - revisar caches, integrações e rotas fora do padrão `api/v1` quanto ao isolamento entre clínicas;
-- corrigir ou remover o formato antigo do chat da Lia, que não protege nomes de pacientes;
 - escolher para a Lia um provedor com contrato e sem retenção de dados, ou mantê-la desligada;
 - obter avaliação jurídica dos termos, da LGPD e dos contratos com operadores.
 

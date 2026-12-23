@@ -10,12 +10,10 @@ from django.conf import settings
 from apps.billing.services.features import can_use_feature
 from apps.core.public_errors import PublicError
 
-from .providers import chat_completion, provider_config
+from .providers import provider_config
 
 ASSISTANT_NAME = "Lia"
-MAX_MESSAGES = 12
 MAX_MESSAGE_CHARS = 6000
-MAX_TOTAL_CHARS = 16000
 
 
 @dataclass(frozen=True)
@@ -161,36 +159,3 @@ def status_for(user) -> dict:
             for task in TASKS.values()
         ],
     }
-
-
-def reply(*, task_key: str, messages: list[dict]) -> dict:
-    task = TASKS.get(task_key or "livre")
-    if task is None:
-        raise AssistantInputError("Escolha uma das tarefas da Lia.")
-    if not messages or len(messages) > MAX_MESSAGES:
-        raise AssistantInputError("A conversa ficou longa demais. Comece uma nova.")
-
-    cleaned: list[dict[str, str]] = []
-    redactions = 0
-    total_chars = 0
-    for message in messages:
-        role = message.get("role") if isinstance(message, dict) else None
-        content = message.get("content") if isinstance(message, dict) else None
-        if role not in ("user", "assistant") or not isinstance(content, str):
-            raise AssistantInputError("Mensagem em formato inválido.")
-        content = content.strip()[:MAX_MESSAGE_CHARS]
-        if not content:
-            continue
-        if role == "user":
-            content, count = redact(content)
-            redactions += count
-        total_chars += len(content)
-        cleaned.append({"role": role, "content": content})
-    if not cleaned or cleaned[-1]["role"] != "user":
-        raise AssistantInputError("Escreva o que você precisa.")
-    if total_chars > MAX_TOTAL_CHARS:
-        raise AssistantInputError("O texto ficou longo demais. Envie em partes menores.")
-
-    system = f"{SYSTEM_PROMPT}\n\nTarefa atual: {task.instruction}"
-    text = chat_completion([{"role": "system", "content": system}, *cleaned])
-    return {"reply": text, "redactions": redactions, "task": task.key}

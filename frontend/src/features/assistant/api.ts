@@ -30,25 +30,8 @@ export interface AssistantMessage {
   content: string;
 }
 
-export interface AssistantReply {
-  reply: string;
-  redactions: number;
-  task: string;
-}
-
 export async function getAssistantStatus(): Promise<AssistantStatus> {
   const response = await api.get<AssistantStatus>("assistant/status/");
-  return response.data;
-}
-
-export async function askAssistant(payload: {
-  task: string;
-  messages: AssistantMessage[];
-}): Promise<AssistantReply> {
-  const response = await api.post<AssistantReply>("assistant/chat/", payload, {
-    // Modelos gratuitos podem levar alguns segundos para responder.
-    timeout: 60_000,
-  });
   return response.data;
 }
 

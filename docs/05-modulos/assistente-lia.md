@@ -280,8 +280,8 @@ Em `/dashboard/lia/uso` (botão **Uso** no topo da Lia), só números, nunca con
 - Nomes de pacientes digitados pelo terapeuta também viram marcadores antes do envio:
   nome completo, nome social, primeiro + último nome e o primeiro nome sozinho quando
   só um paciente ativo tem esse nome. O histórico guarda o texto já com marcadores.
-  O formato antigo do chat (`messages` em `/assistant/chat/`), que a API ainda aceita,
-  não troca os nomes e só remove CPF, telefone e e-mail das mensagens com papel `user`.
+  Só são reconhecidos os pacientes que a pessoa pode ver: o nome de um paciente de outro
+  terapeuta, ou escrito diferente do cadastro, sai como foi digitado.
 - Os logs registram só provedor e tempo de resposta, nunca o conteúdo ou a chave.
 - Atenção ao provedor: planos gratuitos podem usar os dados enviados. Para uso em
   produção com dados reais, prefira um plano sem retenção.
@@ -290,8 +290,8 @@ Em `/dashboard/lia/uso` (botão **Uso** no topo da Lia), só números, nunca con
 
 - `GET /api/v1/assistant/status/` → `{name, configured, allowed, provider, tasks[], sources[]}`.
 - `POST /api/v1/assistant/chat/` com `{task, message, conversation_id?, sources: [...]}`
-  → `{conversation, reply, redactions, task, sources}` (salva no histórico). O formato
-  antigo `{task, messages: [{role, content}]}` continua aceito e não salva nada.
+  → `{conversation, reply, redactions, task, sources}` (salva no histórico). Uma lista
+  `messages` é recusada com 400: ela iria ao provedor sem trocar os nomes de pacientes.
 - `GET /api/v1/assistant/conversations/?q=` → lista com título, prévia e datas.
 - `POST /api/v1/assistant/chat/stream/` → mesma entrada do chat, resposta em eventos
   (ver "Resposta em tempo real"). Entrada inválida volta 400 antes do fluxo.
