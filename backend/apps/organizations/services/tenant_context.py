@@ -7,9 +7,11 @@ from uuid import UUID
 from apps.organizations.exceptions import (
     OrganizationAccessDeniedError,
     OrganizationContextRequiredError,
+    OrganizationMFARequiredError,
     OrganizationSuspendedError,
 )
 from apps.organizations.models import Organization
+from apps.organizations.permissions import mfa_setup_pending
 from apps.organizations.selectors import list_active_memberships_for_user
 
 ORGANIZATION_HEADER = "HTTP_X_ORGANIZATION_ID"
@@ -57,6 +59,17 @@ def resolve_request_organization(*, request, user, required: bool = True):
     return organization, membership
 
 
+def enforce_mfa_policy(membership) -> None:
+    """Barra quem ainda deve ativar a verificação em duas etapas que a clínica exige.
+
+    Vale a cada pedido, então alcança também quem já estava com a sessão aberta
+    quando a exigência foi ligada, seja qual for a forma de login.
+    """
+
+    if mfa_setup_pending(membership):
+        raise OrganizationMFARequiredError()
+
+
 def ensure_request_organization(*, request, required: bool = True):
     """Resolve o tenant quando autenticações de teste ou adapters pulam o JWT canônico."""
 
@@ -69,7 +82,9 @@ def ensure_request_organization(*, request, required: bool = True):
         if required:
             raise OrganizationContextRequiredError()
         return None, None
-    return resolve_request_organization(request=request, user=user, required=required)
+    organization, membership = resolve_request_organization(request=request, user=user, required=required)
+    enforce_mfa_policy(membership)
+    return organization, membership
 
 
 def require_organization_context(request):

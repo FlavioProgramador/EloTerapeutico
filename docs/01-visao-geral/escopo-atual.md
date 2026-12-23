@@ -22,7 +22,7 @@ A organização ativa vem do cabeçalho `X-Organization-ID` e é conferida com o
 
 Limites conhecidos:
 
-- os testes automáticos varrem as rotas `api/v1` entre clínicas, mas caches, integrações externas e rotas fora desse padrão dependem de revisão;
+- os testes entre clínicas cobrem a maior parte das rotas `api/v1`, mas não as públicas nem as escritas que citam outra clínica só no corpo ([limitação 1](limitacoes.md)); esses casos, caches e integrações externas dependem de revisão;
 - no Django Admin, o superusuário vê todas as organizações, por isso esse acesso deve ser restrito;
 - o isolamento é lógico, por coluna, e não por banco ou schema separado ([ADR](../16-decisoes-arquiteturais/ADR-multi-tenancy.md)).
 

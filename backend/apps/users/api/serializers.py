@@ -19,6 +19,7 @@ from rest_framework_simplejwt.utils import get_md5_hash_password
 from apps.core.validators import validate_cpf_or_cnpj, validate_timezone_name
 
 from ..models import AuthSession, PracticeSettings, User, WorkingHours
+from ..services.email_verification import mark_verified
 from ..services.sessions import (
     issue_token_pair,
     revoke_all_user_sessions,
@@ -620,6 +621,8 @@ class PasswordResetConfirmSerializer(serializers.Serializer):
         user = self.validated_data["user"]
         user.set_password(self.validated_data["new_password"])
         user.save(update_fields=["password"])
+        # O link de redefinição só chega no e-mail da conta.
+        mark_verified(user)
         revoke_all_user_sessions(user=user, reason="password_reset")
         return user
 

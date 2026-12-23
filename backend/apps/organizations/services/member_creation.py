@@ -8,6 +8,7 @@ from django.utils import timezone
 
 from apps.organizations.models import OrganizationMembership, ProfessionalProfile
 from apps.organizations.permissions import practices
+from apps.users.services.email_verification import require_verified_email
 
 from .audit import audit_organization_action
 
@@ -16,6 +17,8 @@ from .audit import audit_organization_action
 def add_existing_member(
     *, actor, organization, email: str, role: str, request=None
 ) -> OrganizationMembership:
+    # Entrar direto na equipe é um convite sem aceite: a mesma regra vale aqui.
+    require_verified_email(actor)
     user_model = get_user_model()
     user = user_model.objects.get(email__iexact=email.strip())
     membership, _ = OrganizationMembership.objects.update_or_create(

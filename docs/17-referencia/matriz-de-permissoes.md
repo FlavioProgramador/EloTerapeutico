@@ -11,7 +11,8 @@ A autorização utiliza capacidades da membership ativa. O papel global legado d
 | Transferir propriedade | ✓ |  |  |  |  |  |
 | Gerenciar billing | ✓ | ✓ |  |  |  |  |
 | Visualizar pacientes | ✓ | ✓ | vinculados | administrativo | administrativo | leitura mínima |
-| Criar/alterar pacientes | ✓ | ✓ | vinculados | administrativo |  |  |
+| Criar pacientes | ✓ | ✓ | próprios | administrativo |  |  |
+| Alterar pacientes | ✓ | ✓ | próprios | não¹ |  |  |
 | Visualizar agenda | ✓ | ✓ | própria | ✓ |  | leitura |
 | Gerenciar agenda | ✓ | ✓ | própria | ✓ |  |  |
 | Visualizar prontuário | regras clínicas | regras clínicas | vinculados |  |  |  |
@@ -21,6 +22,8 @@ A autorização utiliza capacidades da membership ativa. O papel global legado d
 | Gerenciar financeiro | ✓ | ✓ | limitado |  | ✓ |  |
 | Gerenciar comunicações | ✓ | ✓ | vinculadas | operacional |  |  |
 | Exportar relatórios | ✓ | ✓ | permitidos |  | financeiros |  |
+
+¹ O cargo tem a capacidade `patients.update`, mas o alcance `patients.manage` não inclui a recepção, então a API responde 403 ao alterar um paciente.
 
 ## Regras invariantes
 

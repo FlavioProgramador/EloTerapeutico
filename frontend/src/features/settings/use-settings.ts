@@ -11,7 +11,25 @@ export const settingsKeys = {
   sessions: ["settings", "sessions"] as const,
   members: (organizationId: string | undefined) => ["settings", "members", organizationId] as const,
   invitations: (organizationId: string | undefined) => ["settings", "invitations", organizationId] as const,
+  teamSecurity: (organizationId: string) => ["settings", "team-security", organizationId] as const,
 };
+
+export function useTeamSecurity(organizationId: string) {
+  // Sem cache: a própria verificação pode ter mudado na seção ao lado.
+  return useQuery({
+    queryKey: settingsKeys.teamSecurity(organizationId),
+    queryFn: () => settingsService.teamSecurity(organizationId),
+    staleTime: 0,
+  });
+}
+
+export function useSetTeamSecurity(organizationId: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (requireMfa: boolean) => settingsService.setTeamSecurity(organizationId, requireMfa),
+    onSuccess: (data) => client.setQueryData(settingsKeys.teamSecurity(organizationId), data),
+  });
+}
 
 export function useSettingsProfile() {
   return useQuery({ queryKey: settingsKeys.profile, queryFn: settingsService.profile });

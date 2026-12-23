@@ -76,8 +76,9 @@ def test_anamnesis_queries_optimized(client, therapist, patient):
     # 4. Select Organization
     # 5. Select content type for audit log
     # 6. Insert into users_auditlog
+    # 7. Select OrganizationSettings (a clínica exige verificação em duas etapas?)
     print(f"\nTotal queries captured: {len(queries_single)}")
     for q in queries_single:
         print(f"QUERY: {q['sql']}\n")
 
-    assert len(queries_single) <= 6
+    assert len(queries_single) <= 7
