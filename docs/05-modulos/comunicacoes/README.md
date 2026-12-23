@@ -158,6 +158,7 @@ Celery Beat publica na fila `communications`:
 | Schedule | Task | Frequência padrão | Finalidade |
 | --- | --- | --- | --- |
 | `communications-dispatch-due` | `apps.communications.tasks.dispatch_due_communications` | 20 segundos | Despachar comunicações vencidas |
+| `communications-dispatch-notifications` | `apps.communications.tasks.dispatch_due_notifications` | 60 segundos | Publicar e-mails de notificação após o horário de silêncio |
 | `communications-schedule-automations` | `apps.communications.tasks.schedule_operational_automations` | 300 segundos | Criar execuções das automações |
 | `communications-cleanup-tokens` | `apps.communications.tasks.cleanup_expired_public_tokens` | diariamente às 03:15 | Expirar ou limpar tokens públicos |
 | `communications-cleanup-notifications` | `apps.communications.tasks.cleanup_expired_notifications` | diariamente às 03:30 | Limpar notificações expiradas |

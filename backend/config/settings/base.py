@@ -471,6 +471,8 @@ COMMUNICATIONS_DEFAULT_TIMEZONE = env(
     "COMMUNICATIONS_DEFAULT_TIMEZONE",
     default="America/Sao_Paulo",
 )
+# Atraso a partir do qual um aviso por e-mail perde o sentido e é encerrado sem envio.
+NOTIFICATION_EMAIL_MAX_DELAY_HOURS = env.int("NOTIFICATION_EMAIL_MAX_DELAY_HOURS", default=12)
 COMMUNICATIONS_REPLY_TO = env("COMMUNICATIONS_REPLY_TO", default="")
 WHATSAPP_PROVIDER = env("WHATSAPP_PROVIDER", default="")
 WHATSAPP_API_BASE_URL = env("WHATSAPP_API_BASE_URL", default="")

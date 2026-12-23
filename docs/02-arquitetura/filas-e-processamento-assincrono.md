@@ -157,6 +157,7 @@ No Compose, o PID e o schedule ficam em `/tmp`, persistidos pelo volume `celery_
 | `exports-recover-stuck` | `apps.records.tasks.recover_stuck_exports` | 300 segundos | `exports` | Recuperar exportações presas |
 | `exports-expire-files` | `apps.records.tasks.expire_clinical_exports` | a cada 15 minutos | `exports` | Expirar e remover arquivos vencidos |
 | `communications-dispatch-due` | `apps.communications.tasks.dispatch_due_communications` | 20 segundos | `communications` | Despachar comunicações vencidas |
+| `communications-dispatch-notifications` | `apps.communications.tasks.dispatch_due_notifications` | 60 segundos | `communications` | Publicar e-mails de notificação após o horário de silêncio |
 | `communications-schedule-automations` | `apps.communications.tasks.schedule_operational_automations` | 300 segundos | `communications` | Criar execuções de automações |
 | `communications-cleanup-tokens` | `apps.communications.tasks.cleanup_expired_public_tokens` | diariamente às 03:15 | `communications` | Remover ou expirar tokens públicos |
 | `communications-cleanup-notifications` | `apps.communications.tasks.cleanup_expired_notifications` | diariamente às 03:30 | `communications` | Limpar notificações expiradas |

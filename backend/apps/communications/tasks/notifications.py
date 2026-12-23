@@ -2,14 +2,22 @@
 
 from __future__ import annotations
 
+import logging
 from datetime import timedelta
 
 from celery import shared_task
 from django.conf import settings
 from django.core.mail import send_mail
+from django.db.models import F
 from django.utils import timezone
 
 from apps.communications.models import NotificationDelivery
+from apps.communications.services.notification_dispatch import (
+    claim_due_notification_deliveries,
+    release_notification_delivery,
+)
+
+logger = logging.getLogger(__name__)
 
 
 @shared_task(
@@ -22,25 +30,32 @@ from apps.communications.models import NotificationDelivery
     time_limit=90,
 )
 def send_notification_delivery(self, delivery_id: int) -> None:
-    delivery = (
-        NotificationDelivery.objects.select_related("notification__recipient")
-        .filter(pk=delivery_id)
-        .first()
+    # A troca de estado é condicional e atômica: se a tarefa repetir ou rodar em
+    # paralelo, só uma execução envia. Um processamento interrompido é devolvido
+    # à fila pelo despacho periódico.
+    claimed = (
+        NotificationDelivery.objects.filter(pk=delivery_id)
+        .exclude(
+            status__in=[
+                NotificationDelivery.Status.PROCESSING,
+                NotificationDelivery.Status.SENT,
+                NotificationDelivery.Status.DELIVERED,
+                NotificationDelivery.Status.SKIPPED,
+            ]
+        )
+        .update(
+            status=NotificationDelivery.Status.PROCESSING,
+            attempt_count=F("attempt_count") + 1,
+            last_error="",
+            updated_at=timezone.now(),
+        )
     )
-    terminal_statuses = {
-        NotificationDelivery.Status.SENT,
-        NotificationDelivery.Status.DELIVERED,
-        NotificationDelivery.Status.SKIPPED,
-    }
-    if delivery is None or delivery.status in terminal_statuses:
+    if not claimed:
         return
 
-    delivery.status = NotificationDelivery.Status.PROCESSING
-    delivery.attempt_count += 1
-    delivery.last_error = ""
-    delivery.save(
-        update_fields=["status", "attempt_count", "last_error", "updated_at"]
-    )
+    delivery = NotificationDelivery.objects.select_related(
+        "notification__recipient"
+    ).get(pk=delivery_id)
     notification = delivery.notification
 
     try:
@@ -107,6 +122,31 @@ def send_notification_delivery(self, delivery_id: int) -> None:
         if not final:
             raise self.retry(exc=exc, countdown=countdown)
         raise
+
+
+@shared_task(
+    name="apps.communications.tasks.dispatch_due_notifications",
+    acks_late=True,
+    ignore_result=True,
+)
+def dispatch_due_notifications() -> int:
+    """Publica os e-mails cujo horário de silêncio terminou."""
+
+    published = 0
+    for delivery_id in claim_due_notification_deliveries():
+        try:
+            send_notification_delivery.apply_async(
+                args=[delivery_id],
+                queue="communications",
+            )
+            published += 1
+        except Exception as exc:
+            release_notification_delivery(delivery_id)
+            logger.warning(
+                "notification_delivery_publish_failed",
+                extra={"exception_type": exc.__class__.__name__},
+            )
+    return published
 
 
 @shared_task(
