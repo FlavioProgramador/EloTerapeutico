@@ -54,7 +54,7 @@ flowchart TB
 - frontend organizado por páginas, componentes e features;
 - serviços/selectors/actions para reduzir lógica nas views;
 - integrações externas encapsuladas em serviços;
-- processamento assíncrono com Celery e Redis; o estado dos jobs fica no PostgreSQL;
+- processamento assíncrono com Celery e Redis; fluxos como exportações e comunicações guardam o estado no PostgreSQL;
 - isolamento por organização (clínica), conferido pelo backend a cada requisição.
 
 ## Limites

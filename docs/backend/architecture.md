@@ -112,7 +112,7 @@ sequenceDiagram
 
 ## Processamento assíncrono
 
-Celery executa exportações, uploads, comunicações, billing e manutenção da telemedicina, com Redis como broker e quatro filas (`default`, `exports`, `uploads` e `communications`). O estado durável, as tentativas e as falhas ficam no PostgreSQL. Detalhes em [Filas e processamento assíncrono](../02-arquitetura/filas-e-processamento-assincrono.md).
+Celery executa exportações, uploads, comunicações, billing e manutenção da telemedicina, com Redis como broker e quatro filas (`default`, `exports`, `uploads` e `communications`). Fluxos com registro próprio, como exportações, comunicações, análise de anexos e webhooks de billing, guardam estado, tentativas e falhas no PostgreSQL. Tarefas simples, como os e-mails de redefinição de senha e de confirmação (`apps.users.tasks`), não têm registro de job: se a tarefa se perder, a pessoa precisa pedir de novo. Detalhes em [Filas e processamento assíncrono](../02-arquitetura/filas-e-processamento-assincrono.md).
 
 ## Arquivos e storage
 
@@ -134,7 +134,7 @@ Celery executa exportações, uploads, comunicações, billing e manutenção da
 
 ## Multi-tenancy atual
 
-Os dados pertencem a uma organização (`apps.organizations`). O backend confere o vínculo ativo da pessoa e aplica o papel dela naquela clínica; dentro da clínica, alguns papéis só veem os próprios pacientes e atendimentos. Consulte [multi-tenancy.md](multi-tenancy.md).
+Os recursos da clínica pertencem a uma organização (`apps.organizations`); preferências pessoais, como o expediente, pertencem ao usuário. O backend confere o vínculo ativo da pessoa e aplica o papel dela naquela clínica; dentro da clínica, alguns papéis só veem os próprios pacientes e atendimentos. Consulte [multi-tenancy.md](multi-tenancy.md).
 
 ## Direção das dependências
 

@@ -4,7 +4,9 @@
 
 ## Situação atual
 
-`apps.organizations` implementa organizações, vínculos (memberships), papéis e convites. Os recursos operacionais guardam a organização dona e o backend confere, a cada requisição, se a pessoa tem vínculo ativo com ela. O isolamento é lógico, por coluna, e não por banco separado.
+`apps.organizations` implementa organizações, vínculos (memberships), papéis e convites. Os recursos da clínica (pacientes, prontuário, agenda, financeiro, documentos, formulários e comunicações) guardam a organização dona, e o backend confere, a cada requisição, se a pessoa tem vínculo ativo com ela. O isolamento é lógico, por coluna, e não por banco separado.
+
+Nem tudo é da clínica. `WorkingHours`, `PracticeSettings` e `AgendaPreferences` pertencem à pessoa, não guardam organização e valem em todas as clínicas dela. Filtre-os pelo usuário autenticado e não os trate como configuração da clínica.
 
 Dentro da mesma clínica continuam valendo outras camadas: o papel da pessoa, o vínculo do terapeuta com o paciente e a autoria nas evoluções confidenciais.
 
