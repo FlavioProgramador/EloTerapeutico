@@ -255,6 +255,7 @@ def validate_billing_architecture(errors: list[str]) -> None:
             "process_webhook_event_task",
             "dispatch_pending_webhook_events",
             "reconcile_asaas_payments",
+            "reconcile_subscriptions",
         }:
             if task_name not in tasks_source:
                 errors.append(

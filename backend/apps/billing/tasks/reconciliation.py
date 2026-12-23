@@ -1,13 +1,15 @@
-"""Task periódica de reconciliação de pagamentos."""
+"""Tasks periódicas de reconciliação de pagamentos e assinaturas."""
 
 from __future__ import annotations
 
 import logging
+from dataclasses import asdict
 
 from celery import shared_task
 from django.conf import settings
 
 from apps.billing.models import Payment
+from apps.billing.services import reconciliation
 from apps.billing.services.payment_sync import (
     PaymentRefreshUnavailable,
     refresh_gateway_payment,
@@ -71,3 +73,18 @@ def reconcile_asaas_payments() -> dict[str, int]:
             if refreshed.status != previous_status:
                 updated += 1
     return {"checked": checked, "updated": updated, "failed": failed}
+
+
+@shared_task(
+    name="apps.billing.tasks.reconcile_subscriptions",
+    acks_late=True,
+    ignore_result=True,
+    soft_time_limit=240,
+    time_limit=300,
+)
+def reconcile_subscriptions() -> dict[str, int | bool]:
+    """Suspende carências vencidas e leva ao gateway os cancelamentos pendentes."""
+
+    if not getattr(settings, "BILLING_RECONCILIATION_ENABLED", True):
+        return asdict(reconciliation.ReconciliationResult(skipped=True))
+    return asdict(reconciliation.reconcile_subscriptions())

@@ -163,9 +163,12 @@ No Compose, o PID e o schedule ficam em `/tmp`, persistidos pelo volume `celery_
 | `communications-cleanup-notifications` | `apps.communications.tasks.cleanup_expired_notifications` | diariamente às 03:30 | `communications` | Limpar notificações expiradas |
 | `billing-dispatch-webhooks` | `apps.billing.tasks.dispatch_pending_webhook_events` | 15 segundos | `default` | Processar webhooks persistidos |
 | `billing-reconcile-payments` | `apps.billing.tasks.reconcile_asaas_payments` | 60 minutos | `default` | Reconciliar pagamentos Asaas |
+| `billing-reconcile-subscriptions` | `apps.billing.tasks.reconcile_subscriptions` | 60 minutos | `default` | Suspender após a carência e efetivar cancelamentos pendentes no Asaas |
 | `telemedicine-expire-stale-rooms` | `apps.scheduling.tasks.expire_stale_telemedicine_rooms` | 300 segundos | `default` | Encerrar salas de telemedicina abandonadas (não compareceu, finalizada ou expirada) |
 
 As frequências podem ser alteradas por variáveis de ambiente. A tabela registra os defaults do commit auditado.
+
+`reconcile_subscriptions` usa uma trava no cache, compartilhada com o comando `reconcile_billing`: se outra rodada estiver em andamento, a nova é pulada. A trava expira sozinha em 10 minutos, acima do limite de tempo da task. A falha em uma assinatura é registrada, não impede as demais e é tentada de novo na rodada seguinte.
 
 ## Execução local
 
@@ -206,7 +209,7 @@ celery -A config beat --loglevel=INFO
 - `CLINICAL_SCAN_DISPATCH_INTERVAL_SECONDS`, `CLINICAL_SCAN_RECOVERY_INTERVAL_SECONDS`;
 - `EXPORT_DISPATCH_INTERVAL_SECONDS`, `EXPORT_RECOVERY_INTERVAL_SECONDS`;
 - `COMMUNICATIONS_DISPATCH_INTERVAL_SECONDS`, `COMMUNICATIONS_AUTOMATION_INTERVAL_SECONDS`;
-- `BILLING_WEBHOOK_DISPATCH_INTERVAL_SECONDS`, `BILLING_RECONCILIATION_INTERVAL_MINUTES`;
+- `BILLING_WEBHOOK_DISPATCH_INTERVAL_SECONDS`, `BILLING_RECONCILIATION_INTERVAL_MINUTES`, `BILLING_SUBSCRIPTION_RECONCILIATION_INTERVAL_MINUTES`;
 - `TELEMEDICINE_MAINTENANCE_INTERVAL_SECONDS`.
 
 ## Observabilidade mínima

@@ -136,6 +136,11 @@ CELERY_BEAT_SCHEDULE = {
         "schedule": env.int("BILLING_RECONCILIATION_INTERVAL_MINUTES", default=60) * 60,  # noqa: F405
         "options": {"queue": "default"},
     },
+    "billing-reconcile-subscriptions": {
+        "task": "apps.billing.tasks.reconcile_subscriptions",
+        "schedule": env.int("BILLING_SUBSCRIPTION_RECONCILIATION_INTERVAL_MINUTES", default=60) * 60,  # noqa: F405
+        "options": {"queue": "default"},
+    },
     "finances-reconcile-online-payments": {
         "task": "apps.finances.tasks.reconcile_online_payments",
         "schedule": env.int("ONLINE_PAYMENTS_RECONCILE_INTERVAL_SECONDS", default=60),  # noqa: F405

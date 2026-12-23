@@ -136,8 +136,10 @@ A connection string é segredo. O container deve ser privado.
 | `BILLING_MAX_INSTALLMENTS` | Não | `12` | Limite de parcelas |
 | `BILLING_WEBHOOK_MAX_RETRIES` | Não | `5` | Limite de reprocessamentos |
 | `BILLING_WEBHOOK_PROCESS_INLINE` | Não | `True` local | Processa webhook inline em dev/testes |
-| `BILLING_RECONCILIATION_ENABLED` | Não | `True` | Habilita reconciliação |
-| `BILLING_RECONCILIATION_INTERVAL_MINUTES` | Não | `60` | Intervalo de reconciliação |
+| `BILLING_RECONCILIATION_ENABLED` | Não | `True` | Habilita as reconciliações periódicas de cobranças e de assinaturas |
+| `BILLING_RECONCILIATION_INTERVAL_MINUTES` | Não | `60` | Intervalo da reconciliação de cobranças |
+| `BILLING_SUBSCRIPTION_RECONCILIATION_INTERVAL_MINUTES` | Não | `60` | Intervalo do fim da carência e dos cancelamentos pendentes no Asaas |
+| `BILLING_RECONCILIATION_BATCH_SIZE` | Não | `50` | Itens por rodada de reconciliação |
 | `BILLING_CHECKOUT_EXPIRATION_MINUTES` | Não | `30` | Expiração do checkout |
 
 Produção deve usar credenciais de produção, webhook autenticado e processamento persistido.

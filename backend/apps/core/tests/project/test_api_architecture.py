@@ -259,6 +259,9 @@ def test_billing_task_names_remain_public():
     assert tasks.reconcile_asaas_payments.name == (
         "apps.billing.tasks.reconcile_asaas_payments"
     )
+    assert tasks.reconcile_subscriptions.name == (
+        "apps.billing.tasks.reconcile_subscriptions"
+    )
 
 
 def test_billing_webhook_facade_preserves_patch_points():

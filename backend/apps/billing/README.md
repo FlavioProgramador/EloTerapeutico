@@ -172,6 +172,7 @@ Os nomes Celery permanecem estáveis:
 apps.billing.tasks.process_webhook_event
 apps.billing.tasks.dispatch_pending_webhook_events
 apps.billing.tasks.reconcile_asaas_payments
+apps.billing.tasks.reconcile_subscriptions
 ```
 
 ## Compatibilidade temporária

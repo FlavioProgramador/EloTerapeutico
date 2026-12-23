@@ -132,7 +132,7 @@ Assim, uma falha no novo checkout não interrompe o plano atual.
 
 ## Cancelamento
 
-- **Ao fim do período:** mantém acesso até `access_ends_at`; a reconciliação cancela a recorrência no gateway e encerra a assinatura local.
+- **Ao fim do período:** mantém acesso até `access_ends_at`; a reconciliação periódica cancela a recorrência no gateway e encerra a assinatura local, mesmo que ela já tenha passado a `EXPIRED` ou `SUSPENDED`.
 - **Imediato:** operação explícita separada; não implica estorno automático.
 - **Retomar renovação:** remove o cancelamento agendado antes do fim do período.
 
@@ -187,13 +187,22 @@ python manage.py reconcile_billing
 python manage.py reconcile_billing --order <uuid-publico>
 ```
 
-O Celery Beat roda `reconcile_asaas_payments`, que só atualiza cobranças em aberto. O restante depende de agendar o comando acima:
+O Celery Beat roda duas tasks, ambas desligadas por `BILLING_RECONCILIATION_ENABLED=False`:
 
-- importa parcelas ausentes;
-- atualiza cobranças recorrentes;
-- suspende assinaturas após carência;
-- efetiva cancelamentos ao final do período;
-- encerra recorrências anteriores após troca de plano.
+| Task | Intervalo | O que faz |
+| --- | --- | --- |
+| `reconcile_asaas_payments` | `BILLING_RECONCILIATION_INTERVAL_MINUTES` (60) | atualiza cobranças em aberto |
+| `reconcile_subscriptions` | `BILLING_SUBSCRIPTION_RECONCILIATION_INTERVAL_MINUTES` (60) | suspende após a carência, efetiva cancelamentos ao final do período e encerra recorrências anteriores após troca de plano |
+
+O comando faz o mesmo que `reconcile_subscriptions` e, além disso, importa parcelas ausentes e atualiza as cobranças de todas as contratações. Essa importação consulta o Asaas uma vez por contratação e por isso não roda no Beat.
+
+Regras de `reconcile_subscriptions`, em `services/reconciliation.py`:
+
+- o cancelamento fica pendente enquanto `cancel_at_period_end` estiver ligado; ele só é desligado depois que o Asaas confirma;
+- cada rodada trata até `BILLING_RECONCILIATION_BATCH_SIZE` cancelamentos agendados e o mesmo número de recorrências anteriores;
+- a falha em uma assinatura não impede as demais, e ela volta ao fim da fila;
+- se o Asaas recusar a remoção, a recorrência é consultada: já removida conta como cancelada; se ainda existir, continua pendente;
+- só uma rodada acontece por vez, inclusive com o comando.
 
 ## Frontend
 
@@ -242,13 +251,16 @@ BILLING_MAX_INSTALLMENTS
 BILLING_WEBHOOK_MAX_RETRIES
 BILLING_RECONCILIATION_ENABLED
 BILLING_RECONCILIATION_INTERVAL_MINUTES
+BILLING_SUBSCRIPTION_RECONCILIATION_INTERVAL_MINUTES
+BILLING_RECONCILIATION_BATCH_SIZE
 BILLING_CHECKOUT_EXPIRATION_MINUTES
 ```
 
 ## Limitações e riscos residuais
 
 - cartão de crédito permanece desabilitado no frontend até integração com checkout hospedado ou tokenização oficial do Asaas;
-- `reconcile_billing` precisa ser agendado no ambiente de produção; sem ele, o fim da carência não muda a assinatura para `SUSPENDED` e o cancelamento agendado não chega ao gateway;
+- produção precisa manter o Celery Beat e um worker da fila `default` ativos; sem eles, o fim da carência bloqueia o acesso, mas não muda a assinatura para `SUSPENDED`, e o cancelamento agendado não chega ao gateway;
+- a recorrência é cancelada na primeira rodada depois do fim do período, então o Asaas pode já ter gerado a cobrança seguinte;
 - estorno automático não é aplicado sem política comercial explícita;
 - pró-rata não é calculado automaticamente;
 - mudanças futuras devem remover os campos legados de preço do `Plan` após a migração completa.
