@@ -3,6 +3,13 @@
 from django.db import migrations, models
 
 
+def _run_pending_fk_checks(schema_editor):
+    """No PostgreSQL, a tabela não pode ser alterada nem indexada com verificações de FK pendentes."""
+
+    if schema_editor.connection.vendor == "postgresql":
+        schema_editor.execute("SET CONSTRAINTS ALL IMMEDIATE")
+
+
 def seed_scales(apps, schema_editor):
     """Modelos do sistema para PHQ-9 e GAD-7 (texto e pontuação em apps.forms.services.scales)."""
 
@@ -23,11 +30,13 @@ def seed_scales(apps, schema_editor):
                 "scale_key": scale.key,
             },
         )
+    _run_pending_fk_checks(schema_editor)
 
 
 def remove_scales(apps, schema_editor):
     FormTemplate = apps.get_model("forms", "FormTemplate")
     FormTemplate.objects.filter(is_system_template=True).exclude(scale_key="").delete()
+    _run_pending_fk_checks(schema_editor)
 
 
 class Migration(migrations.Migration):

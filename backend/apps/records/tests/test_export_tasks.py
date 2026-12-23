@@ -463,3 +463,29 @@ def test_file_is_removed_even_if_the_download_expired_it_first(api_client, clini
     assert export.status == Status.EXPIRED
     assert not export.file
     assert stored_files(media_dir) == []
+
+
+def test_export_generated_again_during_the_cleanup_keeps_the_new_file(clinic, renderer, media_dir):
+    """O novo pedido termina depois da consulta da limpeza e antes da trava."""
+
+    export = make_finished_export(clinic, expires_at=timezone.now() - timedelta(minutes=1))
+    ClinicalExport.objects.filter(pk=export.pk).update(status=Status.EXPIRED)
+    lock = ClinicalExport.objects.select_for_update
+
+    def regenerate_then_lock(*args, **kwargs):
+        interruption.stop()
+        ClinicalExport.objects.filter(pk=export.pk).update(status=Status.PENDING)
+        run_task(generate_clinical_export, export.pk)
+        return lock(*args, **kwargs)
+
+    interruption = patch.object(ClinicalExport.objects, "select_for_update", side_effect=regenerate_then_lock)
+    interruption.start()
+    try:
+        assert expire_clinical_exports() == 0
+    finally:
+        patch.stopall()
+
+    export.refresh_from_db()
+    assert len(renderer.pages) == 1
+    assert export.status == Status.COMPLETED
+    assert stored_files(media_dir) == [export.file.name]

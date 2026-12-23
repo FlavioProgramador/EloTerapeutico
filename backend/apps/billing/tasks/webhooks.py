@@ -39,6 +39,7 @@ def process_webhook_event_task(self, event_id: int) -> None:
             status__in=[
                 WebhookEvent.Status.PROCESSED,
                 WebhookEvent.Status.IGNORED,
+                WebhookEvent.Status.FAILED,
             ]
         ).update(
             status=WebhookEvent.Status.RETRY,
@@ -127,6 +128,7 @@ def dispatch_pending_webhook_events() -> int:
                 status__in=[
                     WebhookEvent.Status.PROCESSED,
                     WebhookEvent.Status.IGNORED,
+                    WebhookEvent.Status.FAILED,
                 ]
             ).update(
                 status=WebhookEvent.Status.RETRY,

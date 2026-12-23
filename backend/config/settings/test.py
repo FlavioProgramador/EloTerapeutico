@@ -30,11 +30,13 @@ configure_unfold_navigation(UNFOLD, enabled=False)  # noqa: F405
 
 ALLOWED_HOSTS = ["testserver", "localhost", "127.0.0.1"]
 
+# SQLite por padrão. Só ``TEST_DATABASE_URL`` troca o banco: ``DATABASE_URL`` pode vir
+# do ``.env`` ou do container e apontar para um banco em uso.
 DATABASES = {
-    "default": {
-        "ENGINE": "django.db.backends.sqlite3",
-        "NAME": BASE_DIR / "test.sqlite3",  # noqa: F405
-    }
+    "default": env.db(  # noqa: F405
+        "TEST_DATABASE_URL",
+        default=f"sqlite:///{(BASE_DIR / 'test.sqlite3').as_posix()}",  # noqa: F405
+    )
 }
 
 PASSWORD_HASHERS = [

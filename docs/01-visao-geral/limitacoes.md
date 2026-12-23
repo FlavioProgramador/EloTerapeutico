@@ -15,7 +15,7 @@ Este documento registra somente limitações ainda vigentes. Relatórios histór
 6. **Storage local não é adequado para produção clínica.** O settings de produção pode exigir Azure Blob privado, porém a infraestrutura, as permissões e a restauração precisam ser validadas no ambiente implantado.
 7. **Uploads clínicos possuem validação estrutural, quarentena e scanner configurável em modo fail-closed.** O arquivo não é liberado quando o scanner está indisponível; ainda falta comprovar um provider antimalware externo ativo em staging e produção.
 8. **Existem limpezas específicas para quarentena, exports, tokens e notificações**, mas não há uma política institucional global de retenção e descarte comprovada para todos os domínios.
-9. **Rotação de chave criptográfica exige procedimento operacional.** O campo suporta versões, porém a migração completa dos dados e o rollback precisam ser ensaiados.
+9. **Rotação de chave criptográfica exige procedimento operacional.** O comando `reencrypt_fields` regrava os dados com a chave nova, mas a troca completa e o rollback precisam ser ensaiados.
 
 ## Integrações e operação
 
