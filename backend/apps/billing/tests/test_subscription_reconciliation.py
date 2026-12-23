@@ -339,20 +339,52 @@ def test_automatic_closing_can_be_turned_off(asaas, plan, settings, caplog):
     assert sorted(asaas.deletes) == ["sub_antiga", "sub_cancelada"]
 
 
-@pytest.mark.parametrize("value", ["True", "False", None])
-def test_switches_are_read_from_the_environment(value):
-    names = ["BILLING_RECONCILIATION_ENABLED", "BILLING_AUTO_CANCEL_ENABLED"]
-    env = {key: content for key, content in os.environ.items() if key not in names}
-    env["DJANGO_SETTINGS_MODULE"] = "config.settings.test"
-    if value:
-        env.update(dict.fromkeys(names, value))
-    code = f"import json; from django.conf import settings; print(json.dumps([getattr(settings, n) for n in {names}]))"
+@pytest.mark.parametrize(
+    "configured, expected",
+    [
+        ({}, [True, False, 50, 3600, 3600]),
+        (
+            {
+                "BILLING_RECONCILIATION_ENABLED": "False",
+                "BILLING_AUTO_CANCEL_ENABLED": "True",
+                "BILLING_RECONCILIATION_BATCH_SIZE": "7",
+                "BILLING_RECONCILIATION_INTERVAL_MINUTES": "15",
+            },
+            [False, True, 7, 900, 900],
+        ),
+    ],
+    ids=["padrão", "definidas no ambiente"],
+)
+def test_reconciliation_settings_are_read_from_the_environment(configured, expected):
+    env = {
+        key: value
+        for key, value in os.environ.items()
+        if not key.startswith("BILLING_RECONCILIATION_") and key != "BILLING_AUTO_CANCEL_ENABLED"
+    }
+    env.update(configured, DJANGO_SETTINGS_MODULE="config.settings.test")
+    code = """
+import json
+from django.conf import settings as s
+beat = s.CELERY_BEAT_SCHEDULE
+print(json.dumps([
+    s.BILLING_RECONCILIATION_ENABLED,
+    s.BILLING_AUTO_CANCEL_ENABLED,
+    s.BILLING_RECONCILIATION_BATCH_SIZE,
+    beat["billing-reconcile-payments"]["schedule"],
+    beat["billing-reconcile-subscriptions"]["schedule"],
+]))
+"""
 
     result = subprocess.run(  # noqa: S603
-        [sys.executable, "-c", code], cwd=django_settings.BASE_DIR, env=env, capture_output=True, text=True, check=True, timeout=60
+        [sys.executable, "-c", code],
+        cwd=django_settings.BASE_DIR,
+        env=env,
+        capture_output=True,
+        text=True,
+        check=True,
+        timeout=60,
     )
 
-    expected = [True, False] if value is None else [value == "True"] * 2
     assert json.loads(result.stdout.strip().splitlines()[-1]) == expected
 
 
