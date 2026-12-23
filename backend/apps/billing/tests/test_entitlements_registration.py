@@ -159,7 +159,7 @@ class SubscriptionRegistrationAndAccessTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
 
-    def test_past_due_user_is_blocked_even_inside_legacy_grace_period(self):
+    def test_past_due_user_keeps_access_inside_the_grace_period(self):
         user = get_user_model().objects.create_user(
             email="past.due@example.com",
             full_name="Pagamento Vencido",
@@ -180,10 +180,10 @@ class SubscriptionRegistrationAndAccessTests(TestCase):
         response = self.client.get("/api/v1/auth/working-hours/")
         decision = get_entitlement(user)
 
-        self.assertEqual(response.status_code, 402)
-        self.assertFalse(decision.allowed)
-        self.assertEqual(decision.code, "PAYMENT_PAST_DUE")
-        self.assertEqual(decision.redirect_to, "/billing/past-due")
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(decision.allowed)
+        self.assertEqual(decision.code, "PAYMENT_GRACE_PERIOD")
+        self.assertEqual(decision.redirect_to, "/onboarding")
         subscription.refresh_from_db()
         self.assertEqual(subscription.status, Subscription.Status.PAST_DUE)
 

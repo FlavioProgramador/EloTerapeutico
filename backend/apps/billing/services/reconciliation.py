@@ -108,6 +108,12 @@ def _renewal_payments(subscription: Subscription) -> QuerySet[Payment]:
     ).exclude(gateway_payment_id=(subscription.metadata or {}).get("last_activated_payment_id", ""))
 
 
+def _can_still_renew(subscription: Subscription) -> bool:
+    """O webhook não ativa assinatura expirada; esperar por ele manteria a cobrança para sempre."""
+
+    return bool(subscription.gateway_subscription_id) and subscription.status in SubscriptionAccessService.ACTIVATABLE
+
+
 def _has_unapplied_renewal(subscription: Subscription) -> bool:
     """Há uma renovação já registrada como paga que ainda não estendeu o acesso."""
 
@@ -209,7 +215,8 @@ def close_due_cancellations(gateway: PaymentGateway) -> tuple[int, int]:
         if subscription is None:
             return False
         if subscription.gateway_subscription_id:
-            _ensure_no_paid_renewal(gateway, subscription)
+            if _can_still_renew(subscription):
+                _ensure_no_paid_renewal(gateway, subscription)
             _close_recurrence(gateway, subscription.gateway_subscription_id)
         subscription.status = Subscription.Status.CANCELED
         subscription.canceled_at = timezone.now()
@@ -278,7 +285,7 @@ def plan_lifecycle(order_public_id: str | None = None) -> list[PlannedAction]:
     for subscription in _due_cancellations().select_related("plan"):
         gateway_id = subscription.gateway_subscription_id
         reason = "cancelamento agendado e período encerrado"
-        postponed = bool(gateway_id) and _has_unapplied_renewal(subscription)
+        postponed = _can_still_renew(subscription) and _has_unapplied_renewal(subscription)
         if postponed:
             reason = "renovação paga à espera do webhook"
         elif not gateway_id:

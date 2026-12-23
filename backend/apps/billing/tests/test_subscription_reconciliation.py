@@ -243,6 +243,20 @@ def test_paid_renewal_waiting_for_the_webhook_is_not_canceled(asaas, plan, alrea
     assert asaas.deletes == []
 
 
+def test_expired_subscription_does_not_wait_for_a_renewal_that_cannot_be_applied(asaas, plan):
+    """O webhook não ativa assinatura expirada: esperar por ele manteria a cobrança para sempre."""
+
+    now = timezone.now()
+    subscription = scheduled_cancellation(plan, status=Status.EXPIRED, access_starts_at=now - timedelta(days=30))
+    make_renewal(subscription, status=Payment.Status.CONFIRMED, paid_at=now)
+    output = StringIO()
+    call_command("reconcile_billing", "--dry-run", stdout=output)
+    assert "1 a encerrar, 0 a suspender, 0 adiadas" in output.getvalue()
+
+    assert run()["canceled"] == 1
+    assert asaas.deletes == ["sub_cancelada"]
+
+
 @pytest.mark.parametrize("gateway_status", ["PENDING", "OVERDUE", None], ids=["pendente", "vencida", "removida"])
 def test_unpaid_renewal_does_not_block_the_cancellation(asaas, plan, gateway_status):
     subscription = scheduled_cancellation(plan, access_starts_at=timezone.now() - timedelta(days=30))

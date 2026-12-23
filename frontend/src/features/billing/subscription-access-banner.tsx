@@ -5,6 +5,7 @@ import { useRouter, usePathname } from "next/navigation";
 import { AlertTriangle, Clock3 } from "lucide-react";
 
 import { api } from "@/lib/api";
+import { GRACE_PERIOD_HREF, gracePeriodMessage } from "./grace-period";
 
 interface EntitlementResponse {
   allowed: boolean;
@@ -15,6 +16,7 @@ interface EntitlementResponse {
   subscription: {
     status: string;
     trial_ends_at: string | null;
+    grace_period_ends_at: string | null;
   } | null;
 }
 
@@ -110,15 +112,14 @@ export function SubscriptionAccessBanner() {
             className="h-4 w-4 text-amber-600"
             aria-hidden="true"
           />
-          Há um pagamento em atraso. Regularize antes do fim do período de
-          tolerância.
+          {gracePeriodMessage(entitlement.subscription?.grace_period_ends_at)}
         </span>
         <button
           type="button"
-          onClick={() => router.push("/billing")}
+          onClick={() => router.push(GRACE_PERIOD_HREF)}
           className="shrink-0 font-semibold text-amber-700 hover:underline dark:text-amber-400"
         >
-          Ver cobrança
+          Ver faturas
         </button>
       </div>
     );
