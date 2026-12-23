@@ -22,6 +22,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { Modal } from "@/components/ui/modal";
 import { Input } from "@/components/ui/input";
 import { toast } from "sonner";
+import { dateTimeInputs } from "@/features/agenda/lib/agenda-rules";
 import { agendaService } from "@/features/agenda/services/agenda.service";
 import type { AgendaAppointment } from "@/features/agenda/types";
 import { useConfirm } from "@/components/ui/confirm-dialog";
@@ -310,9 +311,9 @@ export function AppointmentsTab({
                           className="h-8 w-8"
                           title="Remarcar"
                           onClick={() => {
-                            const d = new Date(appointment.start_time);
-                            setRescheduleDate(d.toISOString().split('T')[0]);
-                            setRescheduleTime(d.toTimeString().substring(0, 5));
+                            const { date, time } = dateTimeInputs(appointment.start_time);
+                            setRescheduleDate(date);
+                            setRescheduleTime(time);
                             setRescheduleAppointment(appointment);
                           }}
                         >

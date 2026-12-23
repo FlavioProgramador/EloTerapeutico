@@ -9,6 +9,7 @@ from rest_framework.response import Response
 
 from apps.audit.models import AuditLog
 from apps.audit.services import log_access
+from apps.core.public_errors import public_message
 from apps.organizations.permissions import is_limited
 from apps.scheduling.api.v1.filters import PackageFilter, ScheduleBlockFilter
 from apps.scheduling.api.v1.serializers import (
@@ -205,7 +206,7 @@ class PackageSessionViewSet(ScopedAgendaMixin, viewsets.ModelViewSet):
             )
         except CompletedPackageSessionRemovalError as exc:
             return Response(
-                {"detail": str(exc)},
+                {"detail": public_message(exc)},
                 status=status.HTTP_409_CONFLICT,
             )
         log_access(

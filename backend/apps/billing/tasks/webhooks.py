@@ -39,6 +39,7 @@ def process_webhook_event_task(self, event_id: int) -> None:
             status__in=[
                 WebhookEvent.Status.PROCESSED,
                 WebhookEvent.Status.IGNORED,
+                WebhookEvent.Status.FAILED,
             ]
         ).update(
             status=WebhookEvent.Status.RETRY,
@@ -122,7 +123,14 @@ def dispatch_pending_webhook_events() -> int:
                     "exception_type": exc.__class__.__name__,
                 },
             )
-            WebhookEvent.objects.filter(pk=event_id).update(
+            # A mensagem pode ter chegado ao worker mesmo sem a confirmação da fila.
+            WebhookEvent.objects.filter(pk=event_id).exclude(
+                status__in=[
+                    WebhookEvent.Status.PROCESSED,
+                    WebhookEvent.Status.IGNORED,
+                    WebhookEvent.Status.FAILED,
+                ]
+            ).update(
                 status=WebhookEvent.Status.RETRY,
                 next_retry_at=timezone.now() + timedelta(seconds=30),
                 last_error="Falha temporária ao publicar o evento.",

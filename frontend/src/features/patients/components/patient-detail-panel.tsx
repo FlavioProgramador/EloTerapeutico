@@ -14,6 +14,7 @@ import { useRouter } from "next/navigation";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { maskEmail, maskPhone } from "@/lib/privacy/masks";
+import { parseDate } from "@/lib/utils";
 import type { PatientPanelData } from "../types";
 
 interface Props {
@@ -39,7 +40,7 @@ function formatDate(value?: string | null, withTime = false) {
     month: "2-digit",
     year: "numeric",
     ...(withTime ? { hour: "2-digit", minute: "2-digit" } : {}),
-  }).format(new Date(value));
+  }).format(parseDate(value));
 }
 
 export function PatientDetailPanel({ data, loading, onClose }: Props) {

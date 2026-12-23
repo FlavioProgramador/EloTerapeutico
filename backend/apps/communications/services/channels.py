@@ -7,6 +7,8 @@ from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.utils import timezone
 
+from apps.core.public_errors import public_message
+
 from ..models import Communication, CommunicationChannelConfig
 from ..providers import ProviderError, ProviderNotConfigured, get_provider
 
@@ -583,10 +585,7 @@ def validate_channel_configuration(
     except ProviderError as exc:
         config.connection_status = CommunicationChannelConfig.ConnectionStatus.ERROR
         config.last_error_code = "CHANNEL_NOT_AVAILABLE"
-        config.last_error_message = (
-            getattr(exc, "public_message", None)
-            or "Não foi possível validar a conexão. Revise os dados e tente novamente."
-        )[:255]
+        config.last_error_message = public_message(exc)[:255]
         config.save(
             update_fields=[
                 "connection_status",

@@ -5,41 +5,42 @@ Este documento registra somente limitações ainda vigentes. Relatórios histór
 ## Arquitetura e acesso
 
 1. **O tenant explícito existe e o isolamento tem verificação automática, mas não prova tudo.** `apps.organizations` implementa organizações, memberships, contexto ativo e autenticação tenant-aware. Testes varrem todas as rotas `api/v1` lendo e escrevendo a partir de outra clínica (incluindo downloads de anexos, exports clínicos e notas fiscais), as automações agendadas são testadas com duas clínicas e `audit_tenant_integrity` roda no CI sobre dados semeados. Caches, integrações externas e rotas novas fora desse padrão ainda dependem de revisão por módulo.
-2. **Access e refresh tokens são protegidos por cookies HttpOnly no BFF**, mas XSS ainda pode executar ações em nome do usuário. CSP, sanitização, dependências atualizadas, CSRF e revisão de frontend permanecem obrigatórios.
+2. **Access e refresh tokens são protegidos por cookies HttpOnly no BFF**, mas XSS ainda pode executar ações em nome do usuário. As páginas usam CSP com nonce em `script-src`; estilos inline ainda são aceitos. Sanitização, dependências atualizadas, CSRF e revisão de frontend permanecem obrigatórios.
 3. **O proxy do Next.js não substitui autorização backend.** A navegação pode usar sinais de sessão, mas role, assinatura, tenant e permissão de objeto devem ser confirmados pelo Django.
-4. **A rota legada de Billing pode ser habilitada em `/api/billing/` além de `/api/v1/billing/`.** A feature flag deve permanecer desabilitada em produção quando não houver consumidor legado comprovado.
-5. **Os fluxos E2E atuais cobrem autenticação, gateway indisponível, telemedicina e isolamento entre duas clínicas** (dona e recepção tentando abrir dados da outra clínica pela BFF e pela tela de pacientes), mas ainda não abrangem todos os módulos críticos, papéis e fluxos mobile.
+4. **A rota legada de Billing em `/api/billing/` vem habilitada por padrão**, além de `/api/v1/billing/`. Sem consumidor legado comprovado, defina `BILLING_LEGACY_ROUTE_ENABLED=false` em produção.
+5. **Os fluxos E2E atuais cobrem autenticação, gateway indisponível, entrada na telemedicina, agenda, agendamento online, financeiro, documentos e isolamento entre duas clínicas** (dona e recepção tentando abrir dados da outra clínica pela BFF e pela tela de pacientes). Ainda não cobrem prontuário, formulários, portal do paciente, Lia, comunicações, assinatura, todos os papéis e o uso no celular além das telas de acesso.
 
 ## Dados e arquivos
 
 6. **Storage local não é adequado para produção clínica.** O settings de produção pode exigir Azure Blob privado, porém a infraestrutura, as permissões e a restauração precisam ser validadas no ambiente implantado.
-7. **Uploads clínicos possuem validação estrutural, quarentena e scanner configurável em modo fail-closed.** O arquivo não é liberado quando o scanner está indisponível; ainda falta comprovar um provider antimalware externo ativo em staging e produção.
+7. **Uploads clínicos possuem validação estrutural, quarentena e scanner configurável em modo fail-closed.** O código tem integração com ClamAV, e o `manage.py check` acusa erro em produção sem ela. O arquivo não é liberado quando o scanner está indisponível; ainda falta comprovar um ClamAV ativo em staging e produção.
 8. **Existem limpezas específicas para quarentena, exports, tokens e notificações**, mas não há uma política institucional global de retenção e descarte comprovada para todos os domínios.
 9. **Rotação de chave criptográfica exige procedimento operacional.** O comando `reencrypt_fields` regrava os dados com a chave nova, mas a troca completa e o rollback precisam ser ensaiados.
 
 ## Integrações e operação
 
 10. **Webhook Asaas sem token pode ser aceito apenas em desenvolvimento controlado.** Produção rejeita inicialização sem segredo forte, mas idempotência, replay e reconciliação devem continuar validados em sandbox.
-11. **Alguns fluxos de e-mail ainda podem executar envio síncrono**, afetando latência e disponibilidade quando o SMTP estiver degradado.
+11. **Três e-mails ainda são enviados dentro da requisição**: as boas-vindas do cadastro e os avisos internos de exclusão de conta e de encerramento de clínica. Com o SMTP lento, essas ações demoram mais. Redefinição de senha, confirmação de e-mail e comunicações já usam a fila.
 12. **Filas assíncronas dependem de Redis, quatro workers e Celery Beat.** Sem esses processos, jobs permanecem pendentes ou entram em recuperação.
-13. **Backup, restauração, monitoramento e alertas dependem da infraestrutura.** Não são garantidos apenas pelo código ou pelos runbooks.
+13. **Backup, restauração, monitoramento e alertas dependem da infraestrutura.** O código oferece health checks, logs JSON, Sentry opcional e alerta de falha da auditoria, mas isso não garante que alguém esteja sendo avisado.
 14. **Não há comprovação de deploy ativo no Azure** no repositório.
 15. **Telemedicina possui áudio e vídeo com LiveKit, E2EE, convites e webhooks**, mas continua desativada por padrão e depende de HTTPS/WSS, credenciais, webhook público protegido e smoke test em staging.
-16. **IA não possui integração funcional.** Enquanto não houver provider, consentimento, governança, auditoria e revisão humana, promessas comerciais de IA devem permanecer indisponíveis.
+16. **A Lia, assistente de IA, está implementada, mas depende de um provedor externo.** Fica desligada até configurar provedor e chave (OpenRouter, Groq, Gemini ou outra API compatível com a da OpenAI). Nas telas, o sistema remove CPF, telefone e e-mail e troca por marcadores os nomes de pacientes que reconhece no cadastro, mas o restante do texto sai para o provedor. **Falha de privacidade conhecida:** o formato antigo de `POST /api/v1/assistant/chat/`, com a lista `messages`, não troca os nomes de pacientes e não filtra as mensagens com papel `assistant`. Nenhuma tela o usa, mas a API ainda o aceita de quem tem acesso à Lia; ele precisa ser corrigido ou removido. Antes do uso com dados reais, faltam contrato, garantia de não retenção e validação do modelo escolhido. O rascunho de evolução e o resumo de anamnese só funcionam se o dono da clínica os ligar. O endpoint antigo de resumo no prontuário continua respondendo como não configurado.
 
 ## Qualidade
 
-17. No baseline da estabilização de 24/07/2026, a suíte backend cobriu **67,61% das linhas instrumentadas**; o número pertence ao commit e ao ambiente medidos, não constitui garantia permanente.
-18. O frontend possui testes estruturais e cobertura alta sobre os arquivos atualmente instrumentados, porém essa instrumentação não representa os 330 arquivos de `frontend/src`.
-19. O baseline do ESLint contém **91 warnings reais**: efeitos com atualização síncrona de estado, `any`, variáveis não utilizadas, dependências de hooks e acessibilidade. O CI ainda não usa `--max-warnings=0`.
+17. Na CI de 23/12/2026 do PR 545 (commit `4cc6b1b9`), a primeira aprovada com a suíte em PostgreSQL, os testes do backend cobriram **83,16% das linhas** (79,53% contando também os desvios), com 1.971 aprovados. O número pertence ao commit e ao ambiente medidos, não constitui garantia permanente.
+18. Na CI da `main` de 23/12/2026 (commit `1a011340`), os 284 testes do frontend cobriram 97,78% das linhas dos 48 arquivos que eles importam. Isso não representa os 590 arquivos `.ts` e `.tsx` de `frontend/src`: componentes e hooks dependem principalmente dos testes E2E.
+19. Na mesma execução, o ESLint apontou **88 avisos** e nenhum erro. Os mais comuns são efeitos com atualização síncrona de estado (27), variáveis não utilizadas (26) e `any` (20). O CI ainda não usa `--max-warnings=0`.
 20. O `mypy` contém exclusões e um override amplo com `ignore_errors`, reduzindo a garantia de tipagem integral.
-21. O CI principal usa PostgreSQL 15, mas cenários de carga, failover e alta concorrência ainda exigem ambiente dedicado.
+21. O CI principal testa em PostgreSQL 15 desde o PR 545, de 23/12/2026; antes, a suíte rodava em SQLite, que ignora travas de linha. Localmente, o padrão continua sendo SQLite, e `TEST_DATABASE_URL` troca o banco. Carga, failover e alta concorrência ainda exigem ambiente dedicado.
 
 ## Produto e conformidade
 
 22. Recursos de IA não devem produzir diagnóstico, prescrição ou decisão clínica autônoma.
 23. A conformidade LGPD depende de processos humanos, contratos, base legal, retenção, atendimento ao titular e segurança operacional.
-24. Portal autenticado do paciente e agendamento público ponta a ponta ainda não estão concluídos como domínios completos.
+24. **Portal do paciente e agendamento online estão implementados, mas não foram validados com pacientes reais.** A entrada no portal depende do canal de e-mail da clínica, e o portal ainda não tem teste E2E. No agendamento online, a proteção contra abuso é o limite por IP, um campo-armadilha e o código por WhatsApp, que é opcional; não há CAPTCHA.
 25. Integrações externas somente podem ser classificadas como operacionais após validação em sandbox ou staging com credenciais próprias.
+26. **O plano contratado ainda não bloqueia todos os módulos.** O backend aplica o plano na Lia, na telemedicina, nas comunicações e no cadastro manual de pacientes. Financeiro, Formulários, Relatórios e Documentos abrem com qualquer assinatura ativa, mesmo que o plano não os inclua. A importação por CSV e o agendamento online não conferem o limite de pacientes, e o limite de armazenamento não é aplicado.
 
 [Voltar](README.md)
