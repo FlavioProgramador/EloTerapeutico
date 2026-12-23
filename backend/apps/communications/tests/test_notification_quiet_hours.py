@@ -138,6 +138,20 @@ def test_quiet_hours_end_accounts_for_daylight_saving():
     assert end == datetime(2026, 3, 8, 11, 0, tzinfo=ZoneInfo("UTC"))
 
 
+def test_silence_covers_the_repeated_hour_when_daylight_saving_ends():
+    preference = NotificationPreference(
+        quiet_hours_enabled=True, quiet_hours_start=time(1, 30), quiet_hours_end=time(2, 30), timezone="America/New_York"
+    )
+    # Às 02:00 o relógio volta para 01:00: 05:45 UTC é 01:45 e 06:15 UTC é 01:15.
+    day = datetime(2026, 11, 1, tzinfo=ZoneInfo("UTC"))
+    end = day.replace(hour=7, minute=30)
+
+    assert quiet_hours_end_at(preference, day.replace(hour=5, minute=15)) is None
+    assert quiet_hours_end_at(preference, day.replace(hour=5, minute=45)) == end
+    assert quiet_hours_end_at(preference, day.replace(hour=6, minute=15)) == end
+    assert quiet_hours_end_at(preference, end) is None
+
+
 def test_invalid_timezone_falls_back_to_the_server_timezone():
     preference = NotificationPreference(
         quiet_hours_enabled=True, quiet_hours_start=time(22), quiet_hours_end=time(7), timezone="Fuso/Inexistente"

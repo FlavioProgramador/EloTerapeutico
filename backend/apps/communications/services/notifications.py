@@ -109,18 +109,17 @@ def quiet_hours_end_at(
     if not preference.quiet_hours_enabled or start is None or end is None:
         return None
     zone = _preference_zone(preference)
-    local = (now or timezone.now()).astimezone(zone)
-    current = local.time()
-    if start <= end:
-        inside = start <= current < end
-    else:
-        inside = current >= start or current < end
-    if not inside:
-        return None
-    end_date = local.date()
-    if current >= end:
-        end_date += timedelta(days=1)
-    return datetime.combine(end_date, end.replace(fold=local.fold), tzinfo=zone).astimezone(UTC)
+    now = now or timezone.now()
+    today = now.astimezone(zone).date()
+    # Compara instantes, não horas do relógio: quando o horário de verão acaba,
+    # uma hora se repete e o silêncio em curso não pode ser interrompido.
+    for first_day in (today - timedelta(days=1), today):
+        last_day = first_day + timedelta(days=1) if end < start else first_day
+        start_at = datetime.combine(first_day, start, tzinfo=zone).astimezone(UTC)
+        end_at = datetime.combine(last_day, end, tzinfo=zone).astimezone(UTC)
+        if start_at <= now < end_at:
+            return end_at
+    return None
 
 
 def _schedule_email_delivery(
