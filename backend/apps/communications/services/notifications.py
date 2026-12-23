@@ -1,8 +1,10 @@
 from __future__ import annotations
 
-from datetime import time
+from datetime import UTC, datetime, timedelta
 from typing import Any
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
+from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.utils import timezone
@@ -86,21 +88,38 @@ def category_channel_enabled(
     return bool(getattr(preference, f"{channel}_enabled", False))
 
 
-def _inside_quiet_hours(
+def _preference_zone(preference: NotificationPreference) -> ZoneInfo:
+    try:
+        return ZoneInfo(preference.timezone or settings.TIME_ZONE)
+    except (ZoneInfoNotFoundError, ValueError):
+        return ZoneInfo(settings.TIME_ZONE)
+
+
+def quiet_hours_end_at(
     preference: NotificationPreference,
-    current: time | None = None,
-) -> bool:
-    if (
-        not preference.quiet_hours_enabled
-        or not preference.quiet_hours_start
-        or not preference.quiet_hours_end
-    ):
-        return False
-    current = current or timezone.localtime().time()
+    now: datetime | None = None,
+) -> datetime | None:
+    """Fim do silêncio em curso, no fuso da preferência, ou ``None`` fora dele.
+
+    O início faz parte do silêncio e o fim não: quem silencia até 07:00 já pode
+    receber às 07:00.
+    """
+
     start, end = preference.quiet_hours_start, preference.quiet_hours_end
-    if start <= end:
-        return start <= current <= end
-    return current >= start or current <= end
+    if not preference.quiet_hours_enabled or start is None or end is None:
+        return None
+    zone = _preference_zone(preference)
+    now = now or timezone.now()
+    today = now.astimezone(zone).date()
+    # Compara instantes, não horas do relógio: quando o horário de verão acaba,
+    # uma hora se repete e o silêncio em curso não pode ser interrompido.
+    for first_day in (today - timedelta(days=1), today):
+        last_day = first_day + timedelta(days=1) if end < start else first_day
+        start_at = datetime.combine(first_day, start, tzinfo=zone).astimezone(UTC)
+        end_at = datetime.combine(last_day, end, tzinfo=zone).astimezone(UTC)
+        if start_at <= now < end_at:
+            return end_at
+    return None
 
 
 def _schedule_email_delivery(
@@ -109,16 +128,21 @@ def _schedule_email_delivery(
 ) -> None:
     if not category_channel_enabled(preference, notification.category, "email"):
         return
+    now = timezone.now()
+    silence_end = quiet_hours_end_at(preference, now)
     delivery, created = NotificationDelivery.objects.get_or_create(
         notification=notification,
         channel=NotificationDelivery.Channel.EMAIL,
         defaults={
             "provider": "django_email",
             "status": NotificationDelivery.Status.PENDING,
-            "scheduled_at": timezone.now(),
+            "scheduled_at": silence_end or now,
+            # Vazio enquanto a tarefa não foi publicada: é assim que o despacho
+            # periódico reconhece o que ainda precisa publicar.
+            "next_retry_at": None if silence_end else now,
         },
     )
-    if not created or _inside_quiet_hours(preference):
+    if not created or silence_end:
         return
     transaction.on_commit(lambda: _enqueue_notification_delivery(delivery.pk))
 

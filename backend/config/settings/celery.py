@@ -101,6 +101,11 @@ CELERY_BEAT_SCHEDULE = {
         "schedule": env.int("COMMUNICATIONS_DISPATCH_INTERVAL_SECONDS", default=20),  # noqa: F405
         "options": {"queue": "communications"},
     },
+    "communications-dispatch-notifications": {
+        "task": "apps.communications.tasks.dispatch_due_notifications",
+        "schedule": env.int("NOTIFICATION_DISPATCH_INTERVAL_SECONDS", default=60),  # noqa: F405
+        "options": {"queue": "communications"},
+    },
     "communications-schedule-automations": {
         "task": "apps.communications.tasks.schedule_operational_automations",
         "schedule": env.int("COMMUNICATIONS_AUTOMATION_INTERVAL_SECONDS", default=300),  # noqa: F405

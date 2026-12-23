@@ -150,6 +150,7 @@ def validate_communications_architecture(errors: list[str]) -> None:
             "schedule_operational_automations_task",
             "cleanup_expired_public_tokens",
             "send_notification_delivery",
+            "dispatch_due_notifications",
             "cleanup_expired_notifications",
         }
         for task_name in required_task_exports:

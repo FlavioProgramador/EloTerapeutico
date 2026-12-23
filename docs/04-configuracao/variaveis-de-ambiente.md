@@ -268,6 +268,8 @@ O Access Token de cada organização fica no banco, criptografado, e não em var
 | `COMMUNICATIONS_REPLY_TO` | vazio | Reply-To padrão |
 | `COMMUNICATIONS_DISPATCH_INTERVAL_SECONDS` | `20` | Frequência do dispatcher |
 | `COMMUNICATIONS_AUTOMATION_INTERVAL_SECONDS` | `300` | Frequência das automações |
+| `NOTIFICATION_DISPATCH_INTERVAL_SECONDS` | `60` | Frequência do despacho de e-mails de notificação adiados |
+| `NOTIFICATION_EMAIL_MAX_DELAY_HOURS` | `12` | Atraso máximo de um e-mail de notificação; acima dele, é encerrado sem envio |
 | `COMMUNICATIONS_PAYMENT_DUE_DAYS` | `3` | Janela de vencimento |
 | `COMMUNICATIONS_FORM_REMINDER_HOURS` | `24` | Lembrete de formulário |
 | `COMMUNICATIONS_DOCUMENT_REMINDER_HOURS` | `24` | Lembrete de documento |

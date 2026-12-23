@@ -65,6 +65,16 @@ Filtros: `is_read`, `archived`, `category`, `priority`, `search`, `start_date`, 
 
 `send_notification_delivery` usa Celery com retry exponencial, limite de tentativas e erro sanitizado. `cleanup_expired_notifications` arquiva notificações expiradas ou antigas conforme retenção configurada.
 
+### Horário de silêncio
+
+O silêncio adia o e-mail; a notificação no sistema aparece na hora. O cálculo usa o fuso de `NotificationPreference.timezone`, inclui o início e exclui o fim do intervalo.
+
+- Durante o silêncio, a entrega fica `pending`, com `scheduled_at` no fim do intervalo e `next_retry_at` vazio.
+- `dispatch_due_notifications` roda a cada `NOTIFICATION_DISPATCH_INTERVAL_SECONDS` e publica as entregas vencidas. Antes, relê a preferência: se o silêncio foi estendido, adia de novo; se o e-mail foi desligado ou a notificação expirou, marca `skipped`.
+- Uma entrega com mais de `NOTIFICATION_EMAIL_MAX_DELAY_HOURS` de atraso é marcada `skipped`, sem envio.
+- `next_retry_at` preenchido indica tarefa já publicada. Tarefas perdidas e processamentos interrompidos voltam à fila após `COMMUNICATIONS_PROCESSING_TIMEOUT_MINUTES`.
+- A tarefa de envio reserva a entrega de forma atômica, então repetições não geram outro e-mail. Se o worker cair depois de o SMTP aceitar a mensagem e antes de gravar `sent`, a recuperação pode reenviá-la.
+
 ## Frontend
 
 - sino no cabeçalho com contador `99+`;

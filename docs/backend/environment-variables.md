@@ -162,6 +162,8 @@ Produção deve usar credenciais de produção, webhook autenticado e processame
 | `COMMUNICATIONS_ENABLED` | Não | `True` | Habilita o módulo |
 | `COMMUNICATIONS_BATCH_SIZE` | Não | `50` | Tamanho do lote do worker |
 | `COMMUNICATIONS_MAX_ATTEMPTS` | Não | `5` | Máximo de tentativas |
+| `NOTIFICATION_DISPATCH_INTERVAL_SECONDS` | Não | `60` | Frequência do despacho de e-mails de notificação adiados |
+| `NOTIFICATION_EMAIL_MAX_DELAY_HOURS` | Não | `12` | Atraso máximo de um e-mail de notificação |
 | `COMMUNICATIONS_PROCESSING_TIMEOUT_MINUTES` | Não | `15` | Detecta itens abandonados |
 | `COMMUNICATIONS_DEFAULT_TIMEZONE` | Não | `America/Sao_Paulo` | Fuso das automações |
 | `COMMUNICATIONS_REPLY_TO` | Não | vazio | Endereço de resposta |
