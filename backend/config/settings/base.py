@@ -406,6 +406,8 @@ SPECTACULAR_SETTINGS = {
 }
 LOCAL_FIELD_ENCRYPTION_KEY = "elo-terapeutico-local-development-key"
 FIELD_ENCRYPTION_KEY = env("FIELD_ENCRYPTION_KEY", default=LOCAL_FIELD_ENCRYPTION_KEY)
+# Só durante a troca de chave: passa a gravar com esta e ainda lê com a anterior.
+FIELD_ENCRYPTION_KEY_V2 = env("FIELD_ENCRYPTION_KEY_V2", default="")
 LANGUAGE_CODE = "pt-br"
 TIME_ZONE = "America/Sao_Paulo"
 USE_I18N = True
