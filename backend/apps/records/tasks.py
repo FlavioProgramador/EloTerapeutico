@@ -285,15 +285,21 @@ def expire_clinical_exports() -> int:
     now = timezone.now()
     expired = 0
     export_ids = list(
-        ClinicalExport.objects.filter(
-            status=ClinicalExport.Status.COMPLETED,
-            expires_at__lte=now,
-        ).values_list("id", flat=True)[:200]
+        ClinicalExport.objects.filter(expires_at__lte=now)
+        .filter(
+            Q(status=ClinicalExport.Status.COMPLETED)
+            # O download de um item vencido já o marca como expirado, sem apagar o arquivo.
+            | Q(status=ClinicalExport.Status.EXPIRED, file__gt="")
+        )
+        .values_list("id", flat=True)[:200]
     )
     for export_id in export_ids:
         with transaction.atomic():
             export_obj = ClinicalExport.objects.select_for_update().get(pk=export_id)
-            if export_obj.status != ClinicalExport.Status.COMPLETED:
+            if export_obj.status not in {
+                ClinicalExport.Status.COMPLETED,
+                ClinicalExport.Status.EXPIRED,
+            }:
                 continue
             if export_obj.file:
                 try:
