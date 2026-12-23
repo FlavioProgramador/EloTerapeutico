@@ -139,7 +139,9 @@ jobs:
         shell: bash
         run: |
           set -o pipefail
-          pip-audit -r requirements-prod.txt 2>&1 | tee /tmp/pip-audit-output.txt
+          # CVE-2026-137940 (Pillow <= 13.0.0): sem correção publicada em 23/12/2026. Só afeta
+          # divisão/módulo do ImageMath, que o projeto não usa. Remova quando houver versão corrigida.
+          pip-audit --ignore-vuln CVE-2026-137940 -r requirements-prod.txt 2>&1 | tee /tmp/pip-audit-output.txt
 
       - name: Publicar relatórios de segurança
         if: always()

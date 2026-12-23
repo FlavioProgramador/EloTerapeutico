@@ -361,7 +361,7 @@ def create_billing_order(
             return existing, _existing_order_subscription(existing, locked_user)
 
         operational = (
-            Subscription.objects.select_for_update()
+            Subscription.objects.select_for_update(of=("self",))
             .select_related("billing_order", "billing_order__plan_price")
             .filter(user=locked_user, status__in=OPERATIONAL_SUBSCRIPTION_STATUSES)
             .first()

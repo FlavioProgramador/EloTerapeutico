@@ -161,7 +161,7 @@ def update_financial_transaction(
     validated_data: dict,
     organization=None,
 ):
-    current = FinancialTransaction.objects.select_for_update().select_related(
+    current = FinancialTransaction.objects.select_for_update(of=("self",)).select_related(
         "organization",
         "patient",
         "appointment",
