@@ -43,6 +43,8 @@ user.is_active = True
 user.failed_login_attempts = 0
 user.locked_until = None
 user.onboarding_completed_at = user.onboarding_completed_at or now
+# Sem e-mail confirmado, o backend recusa o envio de documentos à paciente.
+user.email_verified_at = user.email_verified_at or now
 user.set_password(password)
 user.save()
 
