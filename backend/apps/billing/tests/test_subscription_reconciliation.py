@@ -1,0 +1,327 @@
+"""Fim da carência e cancelamentos agendados, com a API do Asaas falsificada."""
+
+from __future__ import annotations
+
+import threading
+from datetime import timedelta
+from functools import partial
+from io import StringIO
+
+import httpx
+import pytest
+from celery.exceptions import SoftTimeLimitExceeded
+from django.conf import settings as django_settings
+from django.core.management import call_command
+from django.db import connection
+from django.utils import timezone
+
+from apps.billing.models import BillingOrder, Plan, PlanPrice, Subscription
+from apps.billing.tasks import reconcile_subscription_lifecycle
+from apps.users.models import User
+
+pytestmark = pytest.mark.django_db
+
+Status = Subscription.Status
+
+
+class FakeAsaas:
+    """Assinaturas no Asaas, falsificadas na camada HTTP; o cliente é o de produção."""
+
+    def __init__(self):
+        self.deleted: set[str] = set()
+        self.failures: dict[str, int | Exception] = {}
+        self.deletes: list[str] = []
+        self.on_delete = None
+
+    def __call__(self, request: httpx.Request) -> httpx.Response:
+        parts = request.url.path.split("/subscriptions/")[1].split("/")
+        gateway_id = parts[0]
+        if len(parts) > 1:
+            return httpx.Response(200, json={"data": []})
+        if request.method == "GET":
+            return httpx.Response(200, json={"id": gateway_id, "deleted": gateway_id in self.deleted})
+        assert request.method == "DELETE"
+        self.deletes.append(gateway_id)
+        if self.on_delete:
+            self.on_delete()
+        failure = self.failures.get(gateway_id)
+        if isinstance(failure, Exception):
+            raise failure
+        if failure:
+            return httpx.Response(failure, json={"errors": [{"description": "detalhe interno"}]})
+        if gateway_id in self.deleted:
+            return httpx.Response(404, json={})
+        self.deleted.add(gateway_id)
+        return httpx.Response(200, json={"id": gateway_id, "deleted": True})
+
+
+@pytest.fixture(autouse=True)
+def asaas(monkeypatch, settings):
+    settings.ASAAS_API_KEY = "chave-ficticia"
+    fake = FakeAsaas()
+    monkeypatch.setattr(httpx, "Client", partial(httpx.Client, transport=httpx.MockTransport(fake)))
+    monkeypatch.setattr("apps.billing.integrations.asaas.client.time.sleep", lambda _seconds: None)
+    return fake
+
+
+@pytest.fixture
+def plan():
+    return Plan.objects.create(name="Plano fictício", slug="plano-reconciliacao", price="99.90")
+
+
+def make_subscription(plan, name, **fields):
+    user = User.objects.create_user(email=f"{name}@example.test", full_name="Pessoa Fictícia")
+    defaults = {"status": Status.ACTIVE, "gateway_subscription_id": f"sub_{name}"}
+    return Subscription.objects.create(user=user, plan=plan, **{**defaults, **fields})
+
+
+def scheduled_cancellation(plan, name="cancelada", *, ended=True, **fields):
+    delta = timedelta(minutes=-1) if ended else timedelta(days=3)
+    return make_subscription(
+        plan, name, cancel_at_period_end=True, access_ends_at=timezone.now() + delta, **fields
+    )
+
+
+def make_plan_change(subscription, previous_id, status=BillingOrder.Status.PAID):
+    price = PlanPrice.objects.create(
+        plan=subscription.plan,
+        name="Mensal",
+        slug="mensal-reconciliacao",
+        total_amount="99.90",
+        billing_interval=PlanPrice.BillingInterval.MONTHLY,
+        billing_model=PlanPrice.BillingModel.RECURRING,
+    )
+    return BillingOrder.objects.create(
+        user=subscription.user,
+        plan=subscription.plan,
+        plan_price=price,
+        status=status,
+        billing_model=price.billing_model,
+        billing_interval=price.billing_interval,
+        currency="BRL",
+        total_amount=price.total_amount,
+        installment_count=1,
+        installment_amount_estimate=price.total_amount,
+        external_reference="pedido-reconciliacao",
+        idempotency_key="pedido-reconciliacao",
+        gateway_subscription_id=subscription.gateway_subscription_id,
+        metadata={
+            "previous_gateway_subscription_id": previous_id,
+            "previous_subscription_cancel_pending": True,
+        },
+    )
+
+
+def run():
+    return reconcile_subscription_lifecycle.apply().get()
+
+
+def test_due_cancellation_is_done_only_once(asaas, plan):
+    subscription = scheduled_cancellation(plan)
+
+    assert run()["canceled"] == 1
+    assert run()["canceled"] == 0
+
+    subscription.refresh_from_db()
+    assert subscription.status == Status.CANCELED
+    assert subscription.canceled_at is not None
+    assert subscription.cancel_at_period_end is False
+    assert asaas.deletes == ["sub_cancelada"]
+
+
+def test_cancellation_before_period_end_is_untouched(asaas, plan):
+    subscription = scheduled_cancellation(plan, ended=False)
+
+    run()
+
+    subscription.refresh_from_db()
+    assert subscription.status == Status.ACTIVE
+    assert subscription.cancel_at_period_end is True
+    assert asaas.deletes == []
+
+
+def test_ended_period_without_cancellation_request_is_untouched(asaas, plan):
+    subscription = make_subscription(plan, "renova", access_ends_at=timezone.now() - timedelta(days=1))
+
+    run()
+
+    subscription.refresh_from_db()
+    assert subscription.status == Status.ACTIVE
+    assert asaas.deletes == []
+
+
+def test_cancellation_without_recurrence_is_only_local(asaas, plan):
+    subscription = scheduled_cancellation(plan, gateway_subscription_id="")
+
+    assert run()["canceled"] == 1
+
+    subscription.refresh_from_db()
+    assert subscription.status == Status.CANCELED
+    assert asaas.deletes == []
+
+
+@pytest.mark.parametrize("failure", [401, 404, 500, httpx.ConnectTimeout("tempo esgotado"), ValueError("inesperado")])
+def test_gateway_failure_is_isolated_and_retried(asaas, plan, failure):
+    failing = scheduled_cancellation(plan, "falha")
+    healthy = scheduled_cancellation(plan, "saudavel")
+    asaas.failures["sub_falha"] = failure
+
+    result = run()
+
+    assert (result["canceled"], result["failed"]) == (1, 1)
+    failing.refresh_from_db()
+    healthy.refresh_from_db()
+    assert (failing.status, failing.cancel_at_period_end) == (Status.ACTIVE, True)
+    assert failing.canceled_at is None
+    assert healthy.status == Status.CANCELED
+
+    asaas.failures.clear()
+    assert run()["canceled"] == 1
+    failing.refresh_from_db()
+    assert failing.status == Status.CANCELED
+    assert asaas.deletes == ["sub_falha", "sub_saudavel", "sub_falha"]
+
+
+def test_already_removed_in_asaas_is_closed_locally(asaas, plan):
+    """O Asaas removeu, mas a resposta se perdeu antes de gravar o cancelamento."""
+
+    subscription = scheduled_cancellation(plan)
+    asaas.deleted.add("sub_cancelada")
+
+    assert run()["canceled"] == 1
+
+    subscription.refresh_from_db()
+    assert subscription.status == Status.CANCELED
+
+
+def test_time_limit_stops_the_run(asaas, plan):
+    scheduled_cancellation(plan, "primeira")
+    scheduled_cancellation(plan, "segunda")
+    asaas.failures["sub_primeira"] = SoftTimeLimitExceeded()
+
+    with pytest.raises(SoftTimeLimitExceeded):
+        run()
+
+    assert asaas.deletes == ["sub_primeira"]
+
+
+def test_expired_grace_suspends(plan):
+    now = timezone.now()
+    expired = make_subscription(
+        plan, "vencida", status=Status.PAST_DUE, grace_period_ends_at=now - timedelta(minutes=1)
+    )
+    tolerated = make_subscription(
+        plan, "tolerada", status=Status.PAST_DUE, grace_period_ends_at=now + timedelta(days=1)
+    )
+
+    assert run()["suspended"] == 1
+    assert run()["suspended"] == 0
+
+    expired.refresh_from_db()
+    tolerated.refresh_from_db()
+    assert expired.status == Status.SUSPENDED
+    assert expired.suspended_at is not None
+    assert tolerated.status == Status.PAST_DUE
+
+
+def test_suspension_does_not_hide_a_due_cancellation(asaas, plan):
+    """Quem cancelou e entrou em atraso também precisa parar de ser cobrado."""
+
+    subscription = scheduled_cancellation(
+        plan, status=Status.PAST_DUE, grace_period_ends_at=timezone.now() - timedelta(minutes=1)
+    )
+
+    run()
+
+    subscription.refresh_from_db()
+    assert subscription.status == Status.CANCELED
+    assert asaas.deletes == ["sub_cancelada"]
+
+
+@pytest.mark.parametrize("order_status", [BillingOrder.Status.PAID, BillingOrder.Status.CANCELED])
+def test_previous_recurrence_is_closed_after_plan_change(asaas, plan, order_status):
+    order = make_plan_change(make_subscription(plan, "nova"), "sub_antiga", order_status)
+    asaas.failures["sub_antiga"] = 500
+
+    assert run()["failed"] == 1
+    order.refresh_from_db()
+    assert order.metadata["previous_subscription_cancel_pending"] is True
+
+    asaas.failures.clear()
+    assert run()["previous_canceled"] == 1
+    assert run()["previous_canceled"] == 0
+    order.refresh_from_db()
+    assert order.metadata["previous_subscription_cancel_pending"] is False
+    assert order.metadata["previous_subscription_canceled_at"]
+    assert asaas.deletes == ["sub_antiga", "sub_antiga"]
+
+
+def test_current_recurrence_is_never_closed_as_previous(asaas, plan):
+    order = make_plan_change(make_subscription(plan, "nova"), "sub_nova")
+
+    run()
+
+    order.refresh_from_db()
+    assert order.metadata["previous_subscription_cancel_pending"] is False
+    assert asaas.deletes == []
+
+
+def test_disabled_reconciliation_does_nothing(asaas, plan, settings):
+    settings.BILLING_RECONCILIATION_ENABLED = False
+    scheduled_cancellation(plan)
+
+    run()
+
+    assert asaas.deletes == []
+
+
+def test_command_uses_the_same_service(asaas, plan):
+    subscription = scheduled_cancellation(plan)
+    make_plan_change(make_subscription(plan, "nova"), "sub_antiga")
+    output = StringIO()
+
+    call_command("reconcile_billing", stdout=output)
+
+    subscription.refresh_from_db()
+    assert subscription.status == Status.CANCELED
+    assert sorted(asaas.deletes) == ["sub_antiga", "sub_cancelada"]
+    assert "1 contratos, 0 falhas, 0 suspensões, 1 cancelamentos efetivados e 1 recorrências" in output.getvalue()
+
+
+def test_lifecycle_is_scheduled():
+    assert reconcile_subscription_lifecycle.name in {
+        entry["task"] for entry in django_settings.CELERY_BEAT_SCHEDULE.values()
+    }
+
+
+@pytest.mark.skipif(connection.vendor != "postgresql", reason="O SQLite não trava linhas.")
+@pytest.mark.django_db(transaction=True)
+def test_simultaneous_runs_cancel_once(asaas, plan):
+    """A segunda execução começa enquanto a primeira espera o Asaas."""
+
+    subscription = scheduled_cancellation(plan)
+    make_plan_change(make_subscription(plan, "nova"), "sub_antiga")
+    results = []
+
+    def other_worker():
+        try:
+            results.append(run())
+        finally:
+            connection.close()
+
+    def overlap():
+        asaas.on_delete = None
+        worker = threading.Thread(target=other_worker)
+        worker.start()
+        worker.join(timeout=10)
+        assert not worker.is_alive()
+
+    asaas.on_delete = overlap
+    first = run()
+
+    subscription.refresh_from_db()
+    assert subscription.status == Status.CANCELED
+    assert sorted(asaas.deletes) == ["sub_antiga", "sub_cancelada"]
+    assert first["canceled"] + results[0]["canceled"] == 1
+    assert first["previous_canceled"] + results[0]["previous_canceled"] == 1
+    assert first["failed"] + results[0]["failed"] == 0

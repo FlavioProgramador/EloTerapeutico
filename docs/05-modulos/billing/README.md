@@ -180,13 +180,22 @@ python manage.py reconcile_billing
 python manage.py reconcile_billing --order <uuid-publico>
 ```
 
-A reconciliação:
+O Celery Beat roda duas tarefas, a cada 60 minutos por padrão:
 
-- importa parcelas ausentes;
-- atualiza cobranças recorrentes;
-- suspende assinaturas após carência;
-- efetiva cancelamentos ao final do período;
-- encerra recorrências anteriores após troca de plano.
+| Tarefa | O que faz |
+| --- | --- |
+| `reconcile_asaas_payments` | atualiza as cobranças em aberto |
+| `reconcile_subscription_lifecycle` | suspende assinaturas após a carência, efetiva cancelamentos ao final do período e encerra recorrências anteriores após troca de plano |
+
+O comando faz o mesmo que a segunda tarefa, com o mesmo serviço (`services/reconciliation.py`), e também importa parcelas e cobranças ausentes de todas as contratações. Essa importação consulta o Asaas uma vez por contratação e só roda pelo comando. `--order` limita a importação e a troca de plano a uma contratação; suspensões e cancelamentos vencidos são sempre processados.
+
+Regras da reconciliação de assinaturas:
+
+- cada assinatura é travada, reavaliada e gravada sozinha; duas execuções simultâneas não cancelam duas vezes;
+- a assinatura local só vira `CANCELED` depois que o Asaas confirma a remoção. Em caso de falha, ela continua pendente e é tentada na próxima execução, sem impedir as outras;
+- se o Asaas recusar a remoção, o serviço consulta a assinatura e só conclui se ela já constar como removida (`deleted`);
+- uma assinatura suspensa com cancelamento agendado também é encerrada;
+- falhas geram o log `billing_lifecycle_failed`, com a operação e o ID interno.
 
 ## Frontend
 
@@ -241,7 +250,7 @@ BILLING_CHECKOUT_EXPIRATION_MINUTES
 ## Limitações e riscos residuais
 
 - cartão de crédito permanece desabilitado no frontend até integração com checkout hospedado ou tokenização oficial do Asaas;
-- a reconciliação precisa ser agendada no ambiente de produção;
+- o ambiente de produção precisa de um Celery Beat ativo; sem ele, cancelamentos agendados não chegam ao Asaas e o cliente continua sendo cobrado;
 - estorno automático não é aplicado sem política comercial explícita;
 - pró-rata não é calculado automaticamente;
 - mudanças futuras devem remover os campos legados de preço do `Plan` após a migração completa.
