@@ -259,7 +259,6 @@ def read_everything(client, clinic):
         if response.status_code != 200:
             continue
         body = b"".join(response.streaming_content) if response.streaming else response.content
-        response.close()
         yield address, body.decode("utf-8", errors="ignore")
 
 

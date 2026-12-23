@@ -5,7 +5,15 @@ from decimal import Decimal
 from django.db.models import Q
 from django.utils import timezone
 
-from apps.billing.models import BillingOrder, Payment, PlanPrice, Subscription
+from apps.billing.models import BillingOrder, Payment, Plan, PlanPrice, Subscription
+
+
+def _legacy_price_slug(plan: Plan, interval: str) -> str:
+    slug = f"{plan.slug}-{interval.lower()}-recurring-webhook-legacy"
+    if len(slug) <= PlanPrice._meta.get_field("slug").max_length:
+        return slug
+    # O PostgreSQL recusa texto maior que a coluna; o id mantém o valor único e estável.
+    return f"webhook-legacy-{plan.pk}-{interval.lower()}"
 
 
 def legacy_order_for_subscription(
@@ -30,7 +38,7 @@ def legacy_order_for_subscription(
         else PlanPrice.BillingInterval.MONTHLY
     )
     price, _ = PlanPrice.objects.get_or_create(
-        slug=f"{plan.slug}-{interval.lower()}-recurring-webhook-legacy",
+        slug=_legacy_price_slug(plan, interval),
         defaults={
             "plan": plan,
             "name": (
