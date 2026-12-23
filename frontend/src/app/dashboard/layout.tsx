@@ -12,6 +12,8 @@ import { useAuth } from "@/contexts/auth";
 import { useOrganization } from "@/contexts/organization";
 import { PlanReadOnlyNotice, PlanRestrictionListener } from "@/features/billing/plan-restriction";
 import { SubscriptionAccessBanner } from "@/features/billing/subscription-access-banner";
+import { MfaSetupGate } from "@/features/organizations/components/mfa-setup-gate";
+import { needsMfaSetup } from "@/features/organizations/mfa-policy";
 
 export default function DashboardLayout({
   children,
@@ -20,9 +22,11 @@ export default function DashboardLayout({
 }) {
   const { isAuthenticated, isLoading: authLoading } = useAuth();
   const {
+    activeMembership,
     activeOrganization,
     isLoading: organizationLoading,
   } = useOrganization();
+  const mfaSetupRequired = needsMfaSetup(activeMembership);
   const router = useRouter();
   const pathname = usePathname();
   const [menuOpen, setMenuOpen] = useState(false);
@@ -46,6 +50,7 @@ export default function DashboardLayout({
       !authLoading &&
       !organizationLoading &&
       isAuthenticated &&
+      !mfaSetupRequired &&
       (!activeOrganization || activeOrganization.onboarding_status !== "completed")
     ) {
       router.replace("/onboarding");
@@ -54,6 +59,7 @@ export default function DashboardLayout({
     activeOrganization,
     authLoading,
     isAuthenticated,
+    mfaSetupRequired,
     organizationLoading,
     router,
   ]);
@@ -77,6 +83,8 @@ export default function DashboardLayout({
       </div>
     );
   }
+
+  if (isAuthenticated && mfaSetupRequired) return <MfaSetupGate />;
 
   if (
     !isAuthenticated ||

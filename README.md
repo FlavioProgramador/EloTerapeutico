@@ -15,7 +15,7 @@ A existência de código para uma integração não significa que ela esteja ope
 | Módulo | Finalidade | Situação resumida |
 | --- | --- | --- |
 | Autenticação e usuários | Login, cadastro, recuperação, confirmação de e-mail, verificação em duas etapas, sessões revogáveis, cookies HttpOnly, CSRF e perfis | Implementado; login com Google ou Microsoft depende de credenciais |
-| Organizações | Tenant, memberships, papéis, convites, onboarding e configurações | Implementado; testes varrem as rotas `api/v1` entre clínicas, mas caches e integrações ainda dependem de revisão por módulo |
+| Organizações | Tenant, memberships, papéis, convites, onboarding e configurações | Implementado; testes entre clínicas cobrem a maior parte das rotas `api/v1`; rotas públicas, caches e integrações ainda dependem de revisão por módulo |
 | Pacientes | Cadastro, responsáveis, lifecycle, importação e exportação | Implementado parcialmente |
 | Prontuário | Anamnese, evoluções, aditivos, metas, anexos e exportações | Implementado parcialmente; dados clínicos exigem operação endurecida |
 | Agenda | Consultas, recorrências, salas, bloqueios, pacotes, lista de espera, calendários externos por iCal e lembretes | Implementado parcialmente |
@@ -34,7 +34,7 @@ A existência de código para uma integração não significa que ela esteja ope
 | Suporte | Artigos de ajuda, novidades e sugestões com moderação (`/suporte`) | Implementado |
 | Medição do site | Contadores das páginas públicas, sem cookie nem identificação do visitante | Implementado |
 
-Consulte a [matriz de módulos](docs/17-referencia/matriz-de-modulos.md) para testes, integrações e pendências por módulo. As linhas de portal, agendamento público e IA da matriz ainda são da revisão de 23/07/2026; para esses módulos, vale a tabela acima.
+Consulte a [matriz de módulos](docs/17-referencia/matriz-de-modulos.md) para testes, integrações e pendências por módulo.
 
 ## Arquitetura
 
@@ -287,6 +287,6 @@ O portal oficial está em [`docs/README.md`](docs/README.md). Referências princ
 - **Escopo:** documentação técnica, funcional, arquitetural e operacional;
 - **Fonte de verdade:** código, migrations, testes, configurações, Docker, workflows e dependências do commit analisado.
 
-Em 23/12/2026, este README e [`docs/01-visao-geral`](docs/01-visao-geral/README.md) foram conferidos de novo com o código da `main` (`1a011340`). As demais seções seguem a auditoria acima.
+Em 23/12/2026, este README e [`docs/01-visao-geral`](docs/01-visao-geral/README.md) foram conferidos de novo com o código da `main` (`1a011340`). Nas [matrizes de referência](docs/17-referencia/README.md), a parte conferida está listada no [status do projeto](docs/17-referencia/status-do-projeto.md). As demais seções seguem a auditoria acima.
 
 Mudanças funcionais devem atualizar a documentação correspondente no mesmo Pull Request.

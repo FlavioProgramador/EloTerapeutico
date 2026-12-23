@@ -18,6 +18,7 @@ from django.utils.html import escape
 
 from apps.core.pdf_engine import HTML
 from apps.records.models import Evolution
+from apps.records.selectors.evolutions import confidential_omission_notice
 from apps.records.services.evolution_security import has_explicit_records_permission
 from apps.records.services.utils import render_markdown_safely, safe_url_fetcher
 from apps.records.treatment_models import ClinicalExport
@@ -165,6 +166,7 @@ class Command(BaseCommand):
             <p><strong>Terapeuta Responsável:</strong> {escape(patient.therapist.full_name)}</p>
             <p><strong>Exportação Gerada em:</strong> {timezone.now().strftime("%d/%m/%Y %H:%M")}</p>
             <p><strong>Solicitado por:</strong> {escape(created_by.full_name)}</p>
+            {confidential_omission_notice(created_by, patient)}
             <div style="margin-top: 20px;">
             {"".join(sections) or "<p>Nenhum registro clínico encontrado para este paciente.</p>"}
             </div>

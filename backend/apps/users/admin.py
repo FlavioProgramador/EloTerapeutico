@@ -29,6 +29,7 @@ class UserAdmin(BaseUserAdmin, ModelAdmin):
         "is_active",
         "is_staff",
         "is_superuser",
+        "email_verified_at",
         "terms_accepted_at",
         "trial_used_at",
         "onboarding_completed_at",
@@ -39,6 +40,7 @@ class UserAdmin(BaseUserAdmin, ModelAdmin):
     readonly_fields = [
         "date_joined",
         "last_login",
+        "email_verified_at",
         "failed_login_attempts",
         "locked_until",
         "terms_accepted_at",
@@ -72,6 +74,7 @@ class UserAdmin(BaseUserAdmin, ModelAdmin):
             "Ciclo de vida da conta",
             {
                 "fields": (
+                    "email_verified_at",
                     "terms_accepted_at",
                     "privacy_accepted_at",
                     "trial_used_at",

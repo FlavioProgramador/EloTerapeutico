@@ -33,6 +33,7 @@ def create_context(*, suffix: str):
     therapist = User.objects.create_user(
         email=f"terapeuta-{suffix}@example.test",
         full_name=f"Terapeuta {suffix.title()}",
+        email_verified_at=timezone.now(),
         password="TestPass2026!",
         role=User.Role.THERAPIST,
     )
