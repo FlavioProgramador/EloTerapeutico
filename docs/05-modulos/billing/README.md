@@ -67,7 +67,7 @@ Fila persistida de eventos do gateway. Registra estado, tentativas, próxima ten
 2. Cria assinatura mensal no Asaas.
 3. Mantém acesso pendente.
 4. Webhook confirmado ativa um mês de calendário.
-5. O atraso bloqueia o acesso; depois da carência, a assinatura fica suspensa.
+5. No atraso, o acesso continua durante a carência; depois dela, é bloqueado.
 
 ### Anual à vista
 
@@ -142,14 +142,19 @@ Fluxo padrão:
 
 ```text
 Pagamento vencido
-→ PAST_DUE (acesso bloqueado)
-→ fim da carência (BILLING_GRACE_PERIOD_DAYS, 5 dias)
+→ PAST_DUE (acesso mantido durante a carência: BILLING_GRACE_PERIOD_DAYS, 5 dias)
+→ fim da carência (acesso bloqueado)
 → SUSPENDED
 → pagamento confirmado
 → ACTIVE
 ```
 
-**A carência não mantém o acesso.** O backend recusa as rotas dos módulos assim que a assinatura fica `PAST_DUE`, com o código `PAYMENT_PAST_DUE`. A carência só define quando ela passa a `SUSPENDED`. O campo `has_access` do model e da API ainda conta a carência como acesso, então não use esse campo para dizer se a pessoa entra; use `billing/entitlement/`.
+**A carência mantém o acesso** da dona e da equipe, com o código `PAYMENT_GRACE_PERIOD`, e a dona vê um aviso com a data-limite. Depois dela, as rotas dos módulos respondem 402 com `PAYMENT_PAST_DUE`, mesmo que a assinatura ainda não tenha passado a `SUSPENDED`.
+
+- A carência começa no que vier primeiro: o aviso de atraso do Asaas ou o fim do período pago de uma assinatura que renova sozinha. Nesse segundo caso, conta do fim do período.
+- Vale uma vez por atraso: aviso repetido ou fatura nova não a renova nem reabre uma assinatura suspensa.
+- Não há carência para quem nunca pagou, para plano que não renova sozinho nem depois do período pago de quem agendou o cancelamento.
+- O pagamento da renovação reativa a assinatura durante a carência e depois dela.
 
 Dados do usuário não são apagados. Faturas e regularização continuam disponíveis.
 

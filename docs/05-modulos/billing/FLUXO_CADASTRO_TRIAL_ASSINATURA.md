@@ -9,7 +9,7 @@ O Elo Terapêutico separa autenticação de autorização comercial:
 3. uma assinatura local é criada quando aplicável;
 4. o teste gratuito ou checkout é iniciado;
 5. o backend aguarda o webhook do gateway;
-6. o acesso às APIs privadas só é liberado para `ACTIVE` ou `TRIALING` válido;
+6. o acesso às APIs privadas só é liberado para `ACTIVE`, `TRIALING` válido ou `PAST_DUE` dentro da carência;
 7. após a liberação, o usuário conclui o onboarding e entra no dashboard.
 
 Usuários sem acesso comercial continuam autenticáveis e podem abrir planos, checkout, cobrança, perfil, suporte, termos, privacidade e logout.
@@ -21,7 +21,7 @@ Usuários sem acesso comercial continuam autenticáveis e podem abrir planos, ch
 | `PENDING` | bloqueado | `/billing/pending` |
 | `TRIALING` | liberado até `trial_ends_at` | `/onboarding` ou `/dashboard` |
 | `ACTIVE` | liberado durante o período contratado | `/onboarding` ou `/dashboard` |
-| `PAST_DUE` | bloqueado | `/billing/past-due` |
+| `PAST_DUE` | liberado até `grace_period_ends_at`; depois, bloqueado | `/dashboard`; depois, `/billing/past-due` |
 | `SUSPENDED` | bloqueado | `/billing/past-due` |
 | `CANCELED` | bloqueado após a perda do período válido | `/billing/expired` |
 | `EXPIRED` | bloqueado | `/billing/expired` |

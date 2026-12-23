@@ -490,4 +490,6 @@ ASAAS_API_KEY = os.environ.get("ASAAS_API_KEY", "")
 ASAAS_BASE_URL = env("ASAAS_BASE_URL", default="https://api-sandbox.asaas.com/v3")
 ASAAS_WEBHOOK_TOKEN = os.environ.get("ASAAS_WEBHOOK_TOKEN", "")
 BILLING_TRIAL_DAYS = env.int("BILLING_TRIAL_DAYS", default=7)
+# Dias de acesso depois do vencimento, até a assinatura ser bloqueada.
+BILLING_GRACE_PERIOD_DAYS = env.int("BILLING_GRACE_PERIOD_DAYS", default=5)
 BILLING_DEFAULT_CURRENCY = env("BILLING_DEFAULT_CURRENCY", default="BRL")
