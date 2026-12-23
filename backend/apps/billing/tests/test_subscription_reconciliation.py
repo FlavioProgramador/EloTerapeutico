@@ -36,9 +36,15 @@ class FakeAsaas:
         self.deleted: set[str] = set()
         self.failures: dict[str, int | Exception] = {}
         self.deletes: list[str] = []
+        self.payments: dict[str, str] = {}
         self.on_delete = None
 
     def __call__(self, request: httpx.Request) -> httpx.Response:
+        if "/payments/" in request.url.path:
+            payment_id = request.url.path.rsplit("/", 1)[1]
+            if payment_id not in self.payments:
+                return httpx.Response(404, json={})
+            return httpx.Response(200, json={"id": payment_id, "status": self.payments[payment_id]})
         parts = request.url.path.split("/subscriptions/")[1].split("/")
         gateway_id = parts[0]
         if len(parts) > 1:
@@ -196,6 +202,56 @@ def test_already_removed_in_asaas_is_closed_locally(asaas, plan):
 
     subscription.refresh_from_db()
     assert subscription.status == Status.CANCELED
+
+
+def make_renewal(subscription, **fields):
+    defaults = {"status": Payment.Status.PENDING, "gateway_payment_id": "pay_renovacao"}
+    return Payment.objects.create(
+        user=subscription.user,
+        subscription=subscription,
+        amount="99.90",
+        gateway_subscription_id=subscription.gateway_subscription_id,
+        **{**defaults, **fields},
+    )
+
+
+@pytest.mark.parametrize("already_synced", [False, True], ids=["só no Asaas", "já sincronizada"])
+def test_paid_renewal_waiting_for_the_webhook_is_not_canceled(asaas, plan, already_synced):
+    """O pagamento chegou ao Asaas, mas o webhook ainda não renovou o acesso."""
+
+    now = timezone.now()
+    subscription = scheduled_cancellation(plan, access_starts_at=now - timedelta(days=30))
+    paid = {"status": Payment.Status.CONFIRMED, "paid_at": now} if already_synced else {}
+    renewal = make_renewal(subscription, **paid)
+    asaas.payments["pay_renovacao"] = "CONFIRMED"
+
+    result = run()
+
+    assert (result["canceled"], result["failed"], asaas.deletes) == (0, 1, [])
+
+    renewed = SubscriptionAccessService.activate_from_payment(subscription, renewal)
+    assert renewed.status == Status.ACTIVE
+    assert renewed.access_ends_at > now
+    assert run()["failed"] == 0
+    assert asaas.deletes == []
+
+
+@pytest.mark.parametrize("gateway_status", ["PENDING", "OVERDUE", None], ids=["pendente", "vencida", "removida"])
+def test_unpaid_renewal_does_not_block_the_cancellation(asaas, plan, gateway_status):
+    subscription = scheduled_cancellation(plan, access_starts_at=timezone.now() - timedelta(days=30))
+    make_renewal(subscription)
+    if gateway_status:
+        asaas.payments["pay_renovacao"] = gateway_status
+
+    assert run()["canceled"] == 1
+
+
+def test_payment_of_the_finished_period_does_not_block_the_cancellation(asaas, plan):
+    paid_at = timezone.now() - timedelta(days=30)
+    subscription = scheduled_cancellation(plan, access_starts_at=paid_at)
+    make_renewal(subscription, status=Payment.Status.RECEIVED, paid_at=paid_at)
+
+    assert run()["canceled"] == 1
 
 
 def test_time_limit_stops_the_run(asaas, plan):
