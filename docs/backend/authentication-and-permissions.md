@@ -85,9 +85,9 @@ Cadastros por senha recebem um link (`/confirmar-email?token=…`, válido por 3
 Sem confirmar, o backend recusa com `EMAIL_NOT_VERIFIED` (`require_verified_email`):
 
 - convite de equipe, reenvio de convite e inclusão direta de alguém já cadastrado;
-- mensagem a paciente enviada, agendada ou reenviada pela pessoa, também a partir de documentos, formulários e cadastro. Essas telas respondem 409 com a mesma mensagem.
+- mensagem a paciente enviada, agendada ou reenviada pela pessoa, inclusive ao abrir o WhatsApp manual (o link só sai por `open-manual`), também a partir de documentos, formulários e cadastro. Essas telas respondem 409 com a mesma mensagem.
 
-Continuam livres: leitura, prontuário, agenda, rascunhos, automações, resposta a pedido de horário online e atualização de um convite de atendimento online já enviado. `create_communication(automated=True)` marca o que uma automação dispara.
+Continuam livres: leitura, prontuário, agenda, rascunhos, automações, resposta a pedido de horário online e atualização de um convite de atendimento online que o paciente já recebeu. `create_communication(automated=True)` marca o que uma automação dispara.
 
 Também confirmam o e-mail: aceitar um convite, redefinir a senha pelo link e entrar com Google/Microsoft usando o mesmo endereço verificado. Reenviar o link e configurar o TOTP não dependem de plano em dia. Testes em `apps/users/tests/test_unverified_sender.py`.
 

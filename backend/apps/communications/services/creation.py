@@ -70,22 +70,20 @@ def _is_started_by_person(*, organization, created_by, appointment, source_event
     """Alguém da equipe decidiu mandar esta mensagem, e não a agenda ou o próprio paciente.
 
     Ficam de fora a resposta a um pedido de horário feito pelo paciente e a atualização
-    (remarcação, cancelamento, lembrete) de um convite de atendimento online que já saiu:
-    segurar essas deixaria o paciente com a informação antiga.
+    (remarcação, cancelamento, lembrete) de um convite de atendimento online que o paciente
+    já recebeu: segurar essas deixaria a pessoa com a informação antiga. Convite na fila,
+    com falha ou cancelado não conta, porque ninguém recebeu nada.
     """
 
     if created_by is None or source_event.startswith("agenda.online_booking_"):
         return False
     if source_event.startswith("telemedicine.") and appointment is not None:
-        return (
-            not Communication.objects.filter(
-                organization=organization,
-                appointment=appointment,
-                source_event=TELEMEDICINE_INVITATION_EVENT,
-            )
-            .exclude(status=Communication.Status.DRAFT)
-            .exists()
-        )
+        return not Communication.objects.filter(
+            organization=organization,
+            appointment=appointment,
+            source_event=TELEMEDICINE_INVITATION_EVENT,
+            sent_at__isnull=False,
+        ).exists()
     return True
 
 

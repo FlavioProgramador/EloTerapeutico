@@ -149,6 +149,27 @@ def test_person_can_prepare_but_not_send_messages(scene):
     assert client.post(f"{url}send/").status_code == 200
 
 
+def test_manual_whatsapp_link_is_not_a_way_around(scene):
+    """A automação deixa a mensagem pronta; quem abre o link é que envia."""
+
+    link = "https://wa.me/5521999999999?text=ficticio"
+    message = _message(scene, channel=Communication.Channel.WHATSAPP_MANUAL, automated=True)
+    Communication.objects.filter(pk=message.pk).update(
+        status=Communication.Status.DRAFT, metadata={"manual_url": link, "requires_confirmation": True}
+    )
+    url = f"{COMMUNICATIONS}{message.public_id}/"
+    detail = scene["client"].get(url)
+    assert detail.status_code == 200
+    assert detail.json()["metadata"] == {"requires_confirmation": True, "manual_ready": True}
+    assert "wa.me" not in detail.content.decode()
+    _assert_blocked(scene["client"].post(f"{url}open-manual/"))
+    message.refresh_from_db()
+    assert "manual_opened_at" not in message.metadata
+
+    email_verification.mark_verified(scene["owner"])
+    assert scene["client"].post(f"{url}open-manual/").json() == {"url": link}
+
+
 def test_links_sent_from_other_screens_explain_the_reason(scene):
     base = f"/api/v1/patients/{scene['patient'].pk}/"
     created = scene["client"].post(f"{base}registration-link/", {}, format="json")
@@ -239,7 +260,15 @@ def test_online_session_update_goes_out_only_after_a_first_invitation(scene):
 
     colleague = make_user("colega.online@example.test")
     email_verification.mark_verified(colleague)
-    _message(scene, **invitation, created_by=colleague)
+    first = _message(scene, **invitation, created_by=colleague)
+    # Só conta o convite que o paciente recebeu: a remarcação cancela o que estava na fila.
+    for status in ("queued", "scheduled", "processing", "failed", "canceled"):
+        Communication.objects.filter(pk=first.pk).update(status=status)
+        for event in ("telemedicine.invitation.created", "telemedicine.appointment.canceled"):
+            with pytest.raises(EmailNotVerifiedError):
+                _message(scene, appointment=appointment, source_event=event)
+
+    Communication.objects.filter(pk=first.pk).update(status="sent", sent_at=timezone.now())
     # Remarcada por quem não confirmou: o paciente ainda precisa do horário novo.
     assert _message(scene, **invitation).status == Communication.Status.QUEUED
     assert _message(scene, appointment=appointment, source_event="telemedicine.appointment.canceled").pk

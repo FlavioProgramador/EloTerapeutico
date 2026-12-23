@@ -214,7 +214,10 @@ class CommunicationViewSet(
 
     @action(detail=True, methods=["post"], url_path="open-manual")
     def open_manual(self, request, public_id=None):
-        communication = mark_manual_opened(self.get_object())
+        prepared = self.get_object()
+        # Abrir o link é enviar: também vale para o que uma automação deixou pronto.
+        require_verified_email(request.user)
+        communication = mark_manual_opened(prepared)
         _audit(
             request,
             AuditLog.Action.VIEW,
