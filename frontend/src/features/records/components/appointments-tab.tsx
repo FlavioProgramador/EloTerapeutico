@@ -236,7 +236,7 @@ export function AppointmentsTab({
               <div
                 key={appointment.id}
                 className={cn(
-                  "group relative flex flex-col gap-4 rounded-2xl border border-border bg-card p-4 transition-colors sm:flex-row sm:items-center",
+                  "group relative flex flex-col gap-4 rounded-2xl border border-border bg-card p-4 transition-colors lg:flex-row lg:items-center",
                   isCancelledOrMissed ? "opacity-75" : "hover:bg-secondary/40"
                 )}
               >
@@ -273,12 +273,12 @@ export function AppointmentsTab({
                 </div>
 
                 {/* Ações */}
-                <div className="flex items-center gap-2 pt-2 sm:pt-0 sm:pl-4">
+                <div className="flex items-center gap-2 pt-2 lg:pt-0 lg:pl-4">
                   {hasEvolution ? (
                     <Button
                       variant="outline"
                       onClick={() => onViewEvolution(appointment.evolution_id!)}
-                      className="w-full sm:w-auto"
+                      className="w-full lg:w-auto"
                       leftIcon={<Eye className="h-4 w-4" />}
                     >
                       Ver evolução
@@ -286,17 +286,17 @@ export function AppointmentsTab({
                   ) : isCompleted ? (
                     <Button
                       onClick={() => onNewEvolution(appointment.id)}
-                      className="w-full sm:w-auto"
+                      className="w-full lg:w-auto"
                       leftIcon={<FileEdit className="h-4 w-4" />}
                     >
                       Registrar evolução
                     </Button>
                   ) : isCancelledOrMissed ? (
-                    <span className="inline-flex h-9 w-full items-center justify-center rounded-full px-3 text-sm text-muted-foreground sm:w-auto">
+                    <span className="inline-flex h-9 w-full items-center justify-center rounded-full px-3 text-sm text-muted-foreground lg:w-auto">
                       Arquivada
                     </span>
                   ) : (
-                    <span className="inline-flex h-9 w-full items-center justify-center rounded-full px-3 text-sm text-muted-foreground sm:w-auto">
+                    <span className="inline-flex h-9 w-full items-center justify-center rounded-full px-3 text-sm text-muted-foreground lg:w-auto">
                       Aguardando
                     </span>
                   )}

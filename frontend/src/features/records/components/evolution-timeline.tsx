@@ -234,8 +234,8 @@ export function EvolutionTimeline({
   return (
     <div className="space-y-4">
       <section className="rounded-xl border border-border/40 bg-card/40 backdrop-blur-md shadow-sm p-3">
-        <div className="grid gap-2 md:grid-cols-[minmax(12rem,1fr)_repeat(4,minmax(8rem,auto))]">
-          <label className="relative min-w-0">
+        <div className="flex flex-wrap gap-2">
+          <label className="relative min-w-40 basis-full xl:flex-1">
             <span className="sr-only">Buscar evoluções</span>
             <Search className="absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
             <input
@@ -249,7 +249,7 @@ export function EvolutionTimeline({
           <select
             value={period}
             onChange={(event) => setPeriod(event.target.value)}
-            className="h-9 rounded-md border border-border bg-background px-3 text-xs text-foreground"
+            className="h-9 flex-auto rounded-md border border-border bg-background px-3 text-xs text-foreground"
             aria-label="Filtrar por período"
           >
             <option value="all">Todo o período</option>
@@ -263,7 +263,7 @@ export function EvolutionTimeline({
             onChange={(event) =>
               setModality(event.target.value as "all" | EvolutionModality)
             }
-            className="h-9 rounded-md border border-border bg-background px-3 text-xs text-foreground"
+            className="h-9 flex-auto rounded-md border border-border bg-background px-3 text-xs text-foreground"
             aria-label="Filtrar por modalidade"
           >
             <option value="all">Todas as modalidades</option>
@@ -277,7 +277,7 @@ export function EvolutionTimeline({
             onChange={(event) =>
               setStatus(event.target.value as "all" | EvolutionStatus)
             }
-            className="h-9 rounded-md border border-border bg-background px-3 text-xs text-foreground"
+            className="h-9 flex-auto rounded-md border border-border bg-background px-3 text-xs text-foreground"
             aria-label="Filtrar por status"
           >
             <option value="all">Todos os status</option>
