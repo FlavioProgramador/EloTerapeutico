@@ -82,3 +82,10 @@ export function todayISO(date = new Date()): string {
   const day = String(date.getDate()).padStart(2, "0");
   return `${date.getFullYear()}-${month}-${day}`;
 }
+
+/** Lê uma data. "AAAA-MM-DD" sozinha seria meia-noite em UTC e apareceria como
+ * o dia anterior no Brasil; aqui ela vale o próprio dia. */
+export function parseDate(value: string | Date): Date {
+  const dateOnly = typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value);
+  return new Date(dateOnly ? `${value}T12:00:00` : value);
+}
