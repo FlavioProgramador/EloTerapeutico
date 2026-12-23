@@ -18,6 +18,21 @@ def evolutions_visible_to(user, queryset):
     return queryset.filter(Q(is_confidential=False) | Q(created_by=user))
 
 
+def confidential_omission_notice(user, patient) -> str:
+    """HTML que avisa, no PDF exportado, que há evoluções fora do alcance de quem pediu.
+
+    Exportar e ver são permissões distintas. Sem o aviso, o arquivo pareceria completo.
+    """
+
+    omitted = Evolution.objects.filter(patient=patient, is_confidential=True).exclude(created_by=user)
+    if has_explicit_records_permission(user, "view_confidential_evolution") or not omitted.exists():
+        return ""
+    return (
+        "<p><strong>Atenção:</strong> Este documento não inclui evoluções confidenciais de outros "
+        "profissionais, porque quem o gerou não tem permissão para vê-las.</p>"
+    )
+
+
 def evolutions_for_patient(*, patient, user, status: str | None = None):
     active_docs_qs = ClinicalDocument.objects.filter(
         deleted_at__isnull=True,

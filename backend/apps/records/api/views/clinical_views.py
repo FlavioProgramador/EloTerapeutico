@@ -35,7 +35,10 @@ from apps.records.api.serializers.clinical_serializers import (
 )
 from apps.records.extended_models import AnamnesisVersion, EvolutionClinicalData
 from apps.records.models import Anamnesis, Evolution
-from apps.records.selectors.evolutions import evolutions_visible_to
+from apps.records.selectors.evolutions import (
+    confidential_omission_notice,
+    evolutions_visible_to,
+)
 from apps.records.services.evolution_security import (
     can_view_confidential_evolution,
     has_explicit_records_permission,
@@ -698,6 +701,7 @@ class PatientRecordPdfView(ClinicalPatientMixin, APIView):
         <h1>Prontuário eletrônico</h1>
         <p><strong>Paciente:</strong> {escape(patient.full_name)}</p>
         <p><strong>Gerado em:</strong> {timezone.localtime():%d/%m/%Y %H:%M}</p>
+        {confidential_omission_notice(user, patient)}
         {"".join(sections) or "<p>Nenhuma evolução registrada.</p>"}
         </body></html>
         """

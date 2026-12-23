@@ -15,6 +15,7 @@ from django.utils import timezone
 
 from apps.core.pdf_engine import HTML, PdfRendererUnavailable
 from apps.records.models import Evolution
+from apps.records.selectors.evolutions import confidential_omission_notice
 from apps.records.services.evolution_security import has_explicit_records_permission
 from apps.records.services.utils import render_markdown_safely, safe_url_fetcher
 from apps.records.treatment_models import ClinicalExport
@@ -74,6 +75,7 @@ def _render_export_html(export_obj: ClinicalExport) -> str:
         <p><strong>Terapeuta responsável:</strong> {escape(patient.therapist.full_name)}</p>
         <p><strong>Gerado em:</strong> {timezone.localtime():%d/%m/%Y %H:%M}</p>
         <p><strong>Solicitado por:</strong> {escape(requester.full_name)}</p>
+        {confidential_omission_notice(requester, patient)}
         <div>{"".join(sections) or "<p>Nenhum registro clínico encontrado.</p>"}</div>
       </body>
     </html>
