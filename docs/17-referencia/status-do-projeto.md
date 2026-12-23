@@ -8,7 +8,7 @@
 - **estado:** desenvolvimento ativo e pré-produção;
 - **deploy em produção:** não comprovado pelo repositório.
 
-Em 23/12/2026, foram conferidos de novo com a `main` (`f4b0ebea`): isolamento por organização, agendamento público, portal do paciente, Lia, Mercado Pago, WhatsApp Cloud, SMS e ClamAV. O restante segue a revisão de 23/07/2026.
+Em 23/12/2026, foram conferidos de novo com a `main`, com revisão das mudanças até o commit `e35ad571`: isolamento por organização, agendamento público, portal do paciente, Lia, Mercado Pago, WhatsApp Cloud, SMS e ClamAV. O restante segue a revisão de 23/07/2026.
 
 ## Síntese
 
@@ -28,8 +28,8 @@ A telemedicina possui implementação de áudio e vídeo com LiveKit, convites, 
 | Organizações | 🟡 | Isolamento por organização implementado e testado na maior parte das rotas `api/v1`; rotas públicas, caches e integrações ainda dependem de revisão |
 | Pacientes | 🟡 | Cadastro e lifecycle presentes, com organização obrigatória; ampliar E2E |
 | Prontuário | 🟡 / ⚠️ | Fluxos amplos; retenção, storage privado, ClamAV ativo e operação clínica ainda pendentes |
-| Agenda | 🟡 | Consultas, recorrências, bloqueios e pacotes presentes; validar concorrência e timezone |
-| Telemedicina | 🟠 / ⚠️ | LiveKit implementado; depende de configuração e staging |
+| Agenda | 🟡 | Consultas, recorrências, bloqueios e pacotes presentes; séries novas respeitam o expediente; validar concorrência sob carga e o fuso da clínica |
+| Telemedicina | 🟠 / ⚠️ | LiveKit implementado; depende de configuração e staging; sala vazia ainda pode encerrar a consulta antes da hora |
 | Financeiro clínico | 🟡 | Fluxos internos presentes; o pagamento online depende da conta Mercado Pago de cada clínica (🟠) |
 | Documentos | 🟠 / ⚠️ | Geração e hash presentes; produção exige storage privado e política de retenção |
 | Formulários | 🟡 | Construtor, envio por link e respostas presentes; versionamento exige revisão |

@@ -15,6 +15,7 @@ import type {
   PaginatedAgendaResponse,
   PatientPackage,
   ScheduleBlock,
+  SkippedOccurrence,
   TelemedicineRoom,
   TimeSlot,
 } from "../types";
@@ -69,7 +70,12 @@ export const agendaService = {
     get: async (id: number) =>
       (await api.get<AgendaAppointment>(`scheduling/appointments/${id}/`)).data,
     create: async (payload: CreateAppointmentPayload) =>
-      (await api.post<AgendaAppointment>("scheduling/appointments/", payload)).data,
+      (
+        await api.post<AgendaAppointment & { skipped_occurrences?: SkippedOccurrence[] }>(
+          "scheduling/appointments/",
+          payload,
+        )
+      ).data,
     update: async (id: number, payload: Partial<CreateAppointmentPayload>) =>
       (
         await api.patch<AgendaAppointment>(

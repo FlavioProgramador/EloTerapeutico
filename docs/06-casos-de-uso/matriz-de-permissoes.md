@@ -26,7 +26,7 @@
 - permissões de interface não substituem backend;
 - evolução confidencial exige autoria ou permissão explícita; no Django Admin e nos anexos, isso vale também para o superusuário;
 - acesso ao paciente não implica acesso irrestrito ao prontuário;
-- a organização ativa vem do cabeçalho `X-Organization-ID` e é conferida com o vínculo da pessoa; em produção, as rotas dos módulos recusam requisições sem ela;
+- a organização ativa vem do cabeçalho `X-Organization-ID` e é conferida com o vínculo da pessoa; em produção, as rotas autenticadas dos módulos recusam requisições sem ela; as públicas identificam a clínica pelo endereço, token ou chave do link;
 - `test_role_leaks.py` e `test_cross_tenant_writes.py`, em `backend/apps/core/tests/`, tentam ler os dados de uma clínica a partir de outra e escrever nas rotas com um id dela no caminho; rotas públicas e referências só no corpo ficam fora;
 - no Django Admin, o superusuário vê todas as organizações, por isso esse acesso deve ser restrito;
 - a lista completa de papéis e capacidades está na [matriz de permissões por organização](../17-referencia/matriz-de-permissoes.md).

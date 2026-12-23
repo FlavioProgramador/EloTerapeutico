@@ -3,6 +3,8 @@
  * testadas direto pelo `node --test`.
  */
 
+import { toDateInput } from "./calendar.mjs";
+
 export type RecurrenceFrequency = "weekly" | "biweekly" | "monthly" | "custom";
 
 /** Dia da semana no padrão do backend: 0 = segunda ... 6 = domingo. */
@@ -150,4 +152,9 @@ export function localClock(iso: string) {
   if (Number.isNaN(date.getTime())) return "";
   const pad = (value: number) => String(value).padStart(2, "0");
   return `${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
+/** Data e hora de um instante para preencher os campos de um formulário, no mesmo relógio. */
+export function dateTimeInputs(iso: string) {
+  return { date: toDateInput(iso), time: localClock(iso) };
 }

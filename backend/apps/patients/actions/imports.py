@@ -6,6 +6,7 @@ from rest_framework.response import Response
 
 from apps.audit.models import AuditLog
 from apps.audit.services import log_access
+from apps.core.public_errors import public_message
 from apps.organizations.permissions import practices
 from apps.organizations.services.tenant_context import ensure_request_organization
 
@@ -36,7 +37,7 @@ class PatientImportActions:
             )
         except PatientImportError as exc:
             return Response(
-                {"detail": str(exc)},
+                {"detail": public_message(exc)},
                 status=status.HTTP_400_BAD_REQUEST,
             )
         if result.imported:

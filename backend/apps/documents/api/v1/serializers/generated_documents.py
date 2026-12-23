@@ -5,6 +5,7 @@ from django.core.exceptions import ValidationError as DjangoValidationError
 from django.utils import timezone
 from rest_framework import serializers
 
+from apps.core.public_errors import public_message
 from apps.documents.exceptions import DocumentDomainError
 from apps.documents.models import GeneratedDocument
 from apps.documents.selectors import get_accessible_patient, get_owned_template, get_patient_appointment
@@ -67,7 +68,7 @@ class GeneratedDocumentCreateSerializer(serializers.Serializer):
                 appointment=validated_data["appointment"],
             )
         except DocumentDomainError as exc:
-            raise serializers.ValidationError(str(exc)) from exc
+            raise serializers.ValidationError(public_message(exc)) from exc
         self.context["created"] = result.created
         return result.document
 
@@ -197,7 +198,7 @@ class GeneratedDocumentDraftUpdateSerializer(serializers.ModelSerializer):
                 validated_data=validated_data,
             )
         except DocumentDomainError as exc:
-            raise serializers.ValidationError(str(exc)) from exc
+            raise serializers.ValidationError(public_message(exc)) from exc
 
 
 class SendEmailBatchSerializer(serializers.Serializer):

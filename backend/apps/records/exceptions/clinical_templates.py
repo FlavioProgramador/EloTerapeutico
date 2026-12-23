@@ -1,7 +1,9 @@
 """Exceções de domínio para templates clínicos."""
 
+from apps.core.public_errors import PublicError
 
-class ClinicalTemplateDomainError(Exception):
+
+class ClinicalTemplateDomainError(PublicError):
     """Erro controlado do domínio de templates clínicos."""
 
 

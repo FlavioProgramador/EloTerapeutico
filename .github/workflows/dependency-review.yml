@@ -44,7 +44,9 @@ jobs:
         shell: bash
         run: |
           set +e
-          pip-audit --progress-spinner off --ignore-vuln CVE-2026-49452 --format json --output pip-audit.json -r requirements-prod.txt
+          # CVE-2026-137940 (Pillow <= 13.0.0): sem correção publicada em 23/12/2026. Só afeta
+          # divisão/módulo do ImageMath, que o projeto não usa. Remova quando houver versão corrigida.
+          pip-audit --progress-spinner off --ignore-vuln CVE-2026-137940 --format json --output pip-audit.json -r requirements-prod.txt
           audit_status=$?
           if [ ! -f pip-audit.json ]; then
             printf '[]\n' > pip-audit.json

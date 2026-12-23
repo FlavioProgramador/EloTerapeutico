@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
 import { api } from "@/lib/api";
 import { getPublicErrorMessage } from "@/lib/errors/public-error";
-import { cn } from "@/lib/utils";
+import { cn, todayISO } from "@/lib/utils";
 
 const SECTIONS = [
   { id: "profile", label: "Cadastro", note: "Dados pessoais, contatos e responsáveis." },
@@ -54,7 +54,7 @@ function ExportDataContent({
       const url = URL.createObjectURL(blob);
       const link = document.createElement("a");
       link.href = url;
-      link.download = `paciente-${patient.id}-${new Date().toISOString().slice(0, 10)}.zip`;
+      link.download = `paciente-${patient.id}-${todayISO()}.zip`;
       link.click();
       URL.revokeObjectURL(url);
       toast.success("Arquivo baixado.");

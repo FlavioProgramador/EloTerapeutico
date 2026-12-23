@@ -16,6 +16,6 @@ O Elo Terapêutico é uma aplicação web para centralizar atividades clínicas 
 
 A aplicação está em desenvolvimento e ainda requer decisões operacionais, validação jurídica e hardening antes de uso com dados reais em produção.
 
-Conteúdo conferido com o código da `main` em 23/12/2026 (commit `f4b0ebea`).
+Conteúdo conferido com o código da `main` em 23/12/2026 (commit `1a011340`).
 
 [Voltar ao índice](../README.md)
