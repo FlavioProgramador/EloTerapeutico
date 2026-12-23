@@ -10,6 +10,7 @@ from django.utils import timezone
 from apps.core.public_errors import PublicPermissionDenied
 from apps.organizations.models import OrganizationMembership
 from apps.organizations.permissions import has_capability, is_limited
+from apps.users.services.email_verification import require_verified_email
 
 from ..models import Communication, CommunicationChannelConfig, CommunicationRecipient
 from ..validators import plain_text_to_safe_html
@@ -62,6 +63,30 @@ def _resolve_organization(
     return resolved
 
 
+TELEMEDICINE_INVITATION_EVENT = "telemedicine.invitation.created"
+
+
+def _is_started_by_person(*, organization, created_by, appointment, source_event: str) -> bool:
+    """Alguém da equipe decidiu mandar esta mensagem, e não a agenda ou o próprio paciente.
+
+    Ficam de fora a resposta a um pedido de horário feito pelo paciente e a atualização
+    (remarcação, cancelamento, lembrete) de um convite de atendimento online que o paciente
+    já recebeu: segurar essas deixaria a pessoa com a informação antiga. Convite na fila,
+    com falha ou cancelado não conta, porque ninguém recebeu nada.
+    """
+
+    if created_by is None or source_event.startswith("agenda.online_booking_"):
+        return False
+    if source_event.startswith("telemedicine.") and appointment is not None:
+        return not Communication.objects.filter(
+            organization=organization,
+            appointment=appointment,
+            source_event=TELEMEDICINE_INVITATION_EVENT,
+            sent_at__isnull=False,
+        ).exists()
+    return True
+
+
 def _ensure_same_organization(organization, **relations):
     for field_name, relation in relations.items():
         if relation is not None and relation.organization_id != organization.pk:
@@ -99,7 +124,10 @@ def create_communication(
     controlled_destination: str | None = None,
     booking_request=None,
     booking_interest=None,
+    automated: bool = False,
 ):
+    """Cria a comunicação. ``automated`` marca o que uma automação da clínica dispara sozinha."""
+
     if not idempotency_key:
         raise ValidationError("Idempotency key é obrigatória.")
 
@@ -128,6 +156,18 @@ def create_communication(
     ).first()
     if existing is not None:
         return existing
+
+    if (
+        not draft
+        and not automated
+        and _is_started_by_person(
+            organization=organization,
+            created_by=created_by,
+            appointment=appointment,
+            source_event=source_event,
+        )
+    ):
+        require_verified_email(created_by)
 
     if patient is not None and patient.therapist_id != owner.pk:
         membership = OrganizationMembership.objects.filter(

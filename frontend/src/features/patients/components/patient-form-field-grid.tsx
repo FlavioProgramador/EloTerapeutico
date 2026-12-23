@@ -4,6 +4,7 @@ import type { PatientFormData } from "../schemas/patient.schemas";
 import { applyPatientMask } from "./patient-form-formatters";
 import type { PatientFieldConfig } from "./patient-form-personal-config";
 import { fieldControlClass } from "@/lib/form-styles";
+import { todayISO } from "@/lib/utils";
 
 const inputClass = fieldControlClass;
 
@@ -23,7 +24,7 @@ export function PatientFormFieldGrid({
     setValue,
     formState: { errors },
   } = form;
-  const today = new Date().toISOString().split("T")[0];
+  const today = todayISO();
 
   return (
     <section

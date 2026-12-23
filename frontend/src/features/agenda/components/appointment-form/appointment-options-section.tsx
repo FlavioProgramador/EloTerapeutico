@@ -204,7 +204,7 @@ export function AppointmentOptionsSection({
             </div>
           </div>
 
-          <Field label="Se algum horário da série estiver ocupado">
+          <Field label="Se alguma data da série estiver ocupada ou fora do expediente">
             <select
               value={form.conflictStrategy}
               onChange={(event) =>
@@ -216,8 +216,8 @@ export function AppointmentOptionsSection({
               }
               className={fieldClass}
             >
-              <option value="error">Não criar a série e avisar qual data conflita</option>
-              <option value="skip">Pular só as datas ocupadas</option>
+              <option value="error">Não criar a série e avisar a data</option>
+              <option value="skip">Pular só essas datas</option>
             </select>
           </Field>
 

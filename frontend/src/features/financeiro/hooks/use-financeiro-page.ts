@@ -35,20 +35,16 @@ function range(preset: string) {
   const now = new Date();
   if (preset === "previous") {
     return {
-      startDate: new Date(now.getFullYear(), now.getMonth() - 1, 1)
-        .toISOString()
-        .slice(0, 10),
-      endDate: new Date(now.getFullYear(), now.getMonth(), 0)
-        .toISOString()
-        .slice(0, 10),
+      startDate: todayISO(new Date(now.getFullYear(), now.getMonth() - 1, 1)),
+      endDate: todayISO(new Date(now.getFullYear(), now.getMonth(), 0)),
     };
   }
   if (preset === "next30") {
     const end = new Date(now);
     end.setDate(end.getDate() + 30);
     return {
-      startDate: now.toISOString().slice(0, 10),
-      endDate: end.toISOString().slice(0, 10),
+      startDate: todayISO(now),
+      endDate: todayISO(end),
     };
   }
   return currentMonthRange();

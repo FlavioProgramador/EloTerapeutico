@@ -12,6 +12,7 @@ from django.utils import timezone
 
 from apps.scheduling.exceptions import InvalidRecurrenceScopeError, RecurrenceConflictError
 from apps.scheduling.models import Appointment, AppointmentRecurrence, AppointmentReminder, PatientPackage, Room
+from apps.scheduling.services.agenda_settings import active_working_hours, working_hours_exceeded
 from apps.scheduling.services.catalogs import default_service_type
 from apps.scheduling.services.resources import create_appointment_resources, reschedule_pending_reminders
 
@@ -85,6 +86,19 @@ def as_time(value):
     return value
 
 
+def _occurrence_bounds(rule: AppointmentRecurrence, target_date: date) -> tuple[datetime, datetime]:
+    start = combine_local(rule, target_date)
+    # Duração em tempo real (UTC): somar no fuso local erra quando a sessão cruza a virada.
+    end = (start.astimezone(UTC) + timedelta(minutes=rule.duration_minutes)).astimezone(start.tzinfo)
+    return start, end
+
+
+def _raise_outside_working_hours(outside: dict[date, str]) -> None:
+    found = [f"{day:%d/%m/%Y} ({window})" for day, window in outside.items()]
+    extra = f" e mais {len(found) - 5}" if len(found) > 5 else ""
+    raise ValidationError({"start_time": f"A série tem datas fora do expediente: {', '.join(found[:5])}{extra}."})
+
+
 @transaction.atomic
 def generate_recurrence_appointments(
     rule: AppointmentRecurrence,
@@ -93,8 +107,13 @@ def generate_recurrence_appointments(
     conflict_strategy: str = "error",
     send_whatsapp_reminder: bool = False,
     package: PatientPackage | None = None,
+    skipped: list[dict[str, str]] | None = None,
 ) -> list[Appointment]:
-    """Materializa ocorrências futuras de uma série dentro do mesmo tenant."""
+    """Materializa ocorrências futuras de uma série dentro do mesmo tenant.
+
+    Datas fora do expediente ou com conflito impedem a série; com ``conflict_strategy="skip"``
+    só ficam de fora e, se ``skipped`` for passado, são anotadas nele com o motivo.
+    """
 
     if rule.patient.organization_id != rule.organization_id:
         raise ValidationError("A recorrência e o paciente pertencem a organizações diferentes.")
@@ -104,12 +123,28 @@ def generate_recurrence_appointments(
     created: list[Appointment] = []
     first_date = combine_local_date(rule, first_appointment.start_time) if first_appointment else None
 
-    for target_date in recurrence_dates(rule):
-        if first_date and target_date == first_date:
+    occurrences = {
+        target_date: _occurrence_bounds(rule, target_date)
+        for target_date in recurrence_dates(rule)
+        if target_date != first_date
+    }
+    hours = active_working_hours(rule.therapist)
+    outside = {
+        target_date: window
+        for target_date, (start, end) in occurrences.items()
+        if (window := working_hours_exceeded(hours, start, end))
+    }
+    if outside and conflict_strategy != "skip":
+        _raise_outside_working_hours(outside)
+
+    def skip(target_date: date, reason: str) -> None:
+        if skipped is not None:
+            skipped.append({"date": target_date.isoformat(), "reason": reason})
+
+    for target_date, (start, end) in occurrences.items():
+        if target_date in outside:
+            skip(target_date, "working_hours")
             continue
-        start = combine_local(rule, target_date)
-        # Duração em tempo real (UTC): somar no fuso local erra quando a sessão cruza a virada.
-        end = (start.astimezone(UTC) + timedelta(minutes=rule.duration_minutes)).astimezone(start.tzinfo)
         conflicts = Appointment.conflict_details(
             therapist=rule.therapist,
             patient=rule.patient,
@@ -119,6 +154,7 @@ def generate_recurrence_appointments(
         )
         if any(conflicts.values()):
             if conflict_strategy == "skip":
+                skip(target_date, "conflict")
                 continue
             labels = ", ".join(key for key, value in conflicts.items() if value)
             raise ValidationError(f"A recorrência possui conflito em {target_date:%d/%m/%Y}: {labels}.")

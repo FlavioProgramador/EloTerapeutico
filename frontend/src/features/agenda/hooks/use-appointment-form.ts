@@ -4,10 +4,9 @@ import { useEffect, useMemo, useState } from "react";
 import { useAuth } from "@/contexts/auth";
 import { usePatientProfessionals } from "@/features/patients/hooks/use-patients";
 import { useBookingSuggestion, useCatalog } from "@/features/settings/catalogs";
-import { backendWeekday } from "../lib/agenda-rules";
+import { backendWeekday, dateTimeInputs } from "../lib/agenda-rules";
 import {
   appointmentStart,
-  appointmentTimeFromSlot,
   buildAppointmentPayload,
   calculateAppointmentEndTime,
   createInitialAppointmentForm,
@@ -137,7 +136,7 @@ export function useAppointmentForm({
   function applySlot(value: string) {
     const slot = (slotsQuery.data ?? []).find((item) => item.start_datetime === value);
     if (!slot) return;
-    const appointmentTime = appointmentTimeFromSlot(slot.start_datetime);
+    const appointmentTime = dateTimeInputs(slot.start_datetime);
     setForm((current) => ({ ...current, ...appointmentTime }));
   }
 

@@ -4,6 +4,7 @@ import { useId, useMemo } from "react";
 
 import { useOrganization } from "@/contexts/organization";
 import { isOwnOnly } from "@/features/organizations/capabilities";
+import { todayISO } from "@/lib/utils";
 
 import { usePatientFormState } from "../hooks/use-patient-form-state";
 import { usePatientFormSubmit } from "../hooks/use-patient-form-submit";
@@ -31,7 +32,7 @@ interface Props {
 export function PatientFormDrawer(props: Props) {
   const state = usePatientFormState(props.open, props.patientId, false, props.onClose);
   const baseId = useId();
-  const today = useMemo(() => new Date().toISOString().split("T")[0], []);
+  const today = useMemo(() => todayISO(), []);
   const submit = usePatientFormSubmit({
     patientId: props.patientId,
     form: state.form,
