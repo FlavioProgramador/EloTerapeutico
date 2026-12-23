@@ -32,12 +32,18 @@ from .assistant import (
 )
 from .context import WEEKDAYS, PatientTokens, build_context, detokenize, visible_patient_names
 from .help import search_help
-from .providers import AssistantProviderError, ToolsUnsupported
+from .providers import AssistantProviderError, EmptyReply, ToolsUnsupported
 from .tools import TOOLS_BY_NAME, Tool, ToolContext, run_tool, tools_for
 
 HISTORY_MESSAGES = 12
 SEARCH_LIMIT = 300
 MAX_ROUNDS = 5
+# Sem o aviso, o modelo que perdeu as ferramentas tenta chamá-las de novo e termina sem texto.
+FINISH_NOTE = {
+    "role": "user",
+    "content": "Responda agora ao meu pedido com os dados já consultados, sem usar ferramentas. "
+    "Se faltar algum dado, diga qual.",
+}
 MAX_CALLS_PER_ROUND = 6
 ACTION_STATES = {"proposed", "done", "dismissed", "failed"}
 
@@ -323,7 +329,10 @@ def run_turn(turn: Turn, *, streaming: bool = True) -> Iterator[dict]:
 
     final = ""
     for round_index in range(MAX_ROUNDS):
-        offer = [tool.spec() for tool in tools] if tools and round_index < MAX_ROUNDS - 1 else None
+        last_round = round_index == MAX_ROUNDS - 1
+        offer = [tool.spec() for tool in tools] if tools and not last_round else None
+        if last_round:
+            messages.append(FINISH_NOTE)
         try:
             completion = yield from _call(messages, offer, streaming)
         except ToolsUnsupported:
@@ -332,6 +341,13 @@ def run_turn(turn: Turn, *, streaming: bool = True) -> Iterator[dict]:
             # Modelo sem ferramentas: segue só com o resumo fixo.
             tools = []
             yield {"type": "reset"}
+            completion = yield from _call(messages, None, streaming)
+        except EmptyReply:
+            if turn.ctx and turn.ctx.actions:
+                break  # A proposta já está pronta; só faltou o texto.
+            if not last_round:
+                messages.append(FINISH_NOTE)
+            offer = None
             completion = yield from _call(messages, None, streaming)
 
         if completion.tool_calls and offer:

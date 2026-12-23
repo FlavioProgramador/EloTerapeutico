@@ -320,6 +320,8 @@ ASSISTANT_BASE_URL = env("ASSISTANT_BASE_URL", default="")
 # Só OpenRouter: modelos reserva, separados por vírgula (até 2 são usados).
 ASSISTANT_FALLBACK_MODELS = env("ASSISTANT_FALLBACK_MODELS", default="")
 ASSISTANT_TIMEOUT_SECONDS = env.int("ASSISTANT_TIMEOUT_SECONDS", default=40)
+# Limite por resposta. Modelos que raciocinam gastam parte dele antes de escrever.
+ASSISTANT_MAX_TOKENS = env.int("ASSISTANT_MAX_TOKENS", default=4000)
 ASSISTANT_RATE_LIMIT = env("ASSISTANT_RATE_LIMIT", default="30/h")
 # Preço do provedor por milhão de tokens, só para estimar custo no painel de uso.
 # Vazio (planos gratuitos): o painel mostra "sem custo configurado".

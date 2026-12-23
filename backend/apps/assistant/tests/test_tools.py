@@ -274,3 +274,64 @@ def test_tools_for_reception_skip_finances(clinic):
 def test_help_finds_topics_and_admits_gaps():
     assert "Bloquear horário" in search_help("como faço para bloquear minhas férias?")
     assert "Não achei" in search_help("xyz qualquer coisa")
+
+
+@override_settings(**SETTINGS)
+@patch("apps.assistant.services.providers.httpx.post")
+def test_empty_reply_after_lookup_is_retried_without_tools(post, clinic):
+    post.side_effect = [
+        _message(tool_calls=[("listar_cobrancas", {"situacao": "vencidas"})]),
+        _message(""),
+        _message("Nenhuma cobrança vencida."),
+    ]
+
+    response = _client(clinic["owner"], clinic["organization"]).post(
+        CHAT, {"task": "livre", "message": "Quem está com pagamento vencido?", "sources": ALL_SOURCES}, format="json"
+    )
+
+    assert response.status_code == 200, response.data
+    assert response.data["reply"] == "Nenhuma cobrança vencida."
+    retry = _sent(post, 2)
+    assert "tools" not in retry
+    # O que já foi consultado segue junto na nova tentativa.
+    assert any(message["role"] == "tool" for message in retry["messages"])
+
+
+@override_settings(**SETTINGS)
+@patch("apps.assistant.services.providers.httpx.post")
+def test_two_empty_replies_end_with_an_error(post, clinic):
+    post.return_value = _message("")
+
+    response = _client(clinic["owner"], clinic["organization"]).post(
+        CHAT, {"task": "livre", "message": "Oi", "sources": ALL_SOURCES}, format="json"
+    )
+
+    assert response.status_code == 502
+    assert post.call_count == 2
+
+
+@override_settings(**SETTINGS)
+@patch("apps.assistant.services.providers.httpx.post")
+def test_last_round_tells_the_model_to_answer(post, clinic):
+    lookup = _message(tool_calls=[("listar_cobrancas", {"situacao": "vencidas"})])
+    post.side_effect = [lookup, lookup, lookup, lookup, _message("Pronto.")]
+
+    response = _client(clinic["owner"], clinic["organization"]).post(
+        CHAT, {"task": "livre", "message": "Quem está com pagamento vencido?", "sources": ALL_SOURCES}, format="json"
+    )
+
+    assert response.data["reply"] == "Pronto."
+    last = _sent(post, 4)
+    assert "tools" not in last
+    assert last["messages"][-1]["role"] == "user"
+    assert "responda agora" in last["messages"][-1]["content"].lower()
+
+
+@override_settings(**SETTINGS, ASSISTANT_MAX_TOKENS=5000)
+@patch("apps.assistant.services.providers.httpx.post")
+def test_reply_limit_comes_from_settings(post, clinic):
+    post.return_value = _message("Oi!")
+
+    _client(clinic["owner"], clinic["organization"]).post(CHAT, {"task": "livre", "message": "Oi", "sources": []}, format="json")
+
+    assert _sent(post, 0)["max_tokens"] == 5000
