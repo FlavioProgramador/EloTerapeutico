@@ -280,6 +280,8 @@ Em `/dashboard/lia/uso` (botão **Uso** no topo da Lia), só números, nunca con
 - Nomes de pacientes digitados pelo terapeuta também viram marcadores antes do envio:
   nome completo, nome social, primeiro + último nome e o primeiro nome sozinho quando
   só um paciente ativo tem esse nome. O histórico guarda o texto já com marcadores.
+  O formato antigo do chat (`messages` em `/assistant/chat/`), que a API ainda aceita,
+  remove CPF, telefone e e-mail, mas não troca os nomes.
 - Os logs registram só provedor e tempo de resposta, nunca o conteúdo ou a chave.
 - Atenção ao provedor: planos gratuitos podem usar os dados enviados. Para uso em
   produção com dados reais, prefira um plano sem retenção.

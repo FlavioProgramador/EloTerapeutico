@@ -16,7 +16,7 @@ O projeto possui backend e frontend funcionais, migrations, testes, Docker Compo
 
 A autenticação utiliza o Next.js como BFF: access e refresh tokens ficam em cookies `HttpOnly`, métodos mutáveis usam proteção CSRF e o Django permanece responsável pela autorização. A produção configura autenticação tenant-aware e exige organização ativa.
 
-O domínio `apps.organizations` implementa organização, memberships, papéis, convites, onboarding, configurações e perfil profissional. Testes automáticos tentam ler e alterar os dados de uma clínica a partir de outra em todas as rotas `api/v1`. Caches, integrações externas e rotas fora desse padrão ainda dependem de revisão por módulo.
+O domínio `apps.organizations` implementa organização, memberships, papéis, convites, onboarding, configurações e perfil profissional. Testes automáticos tentam ler os dados de uma clínica a partir de outra nas rotas `api/v1` e escrever nas que têm um id dela no caminho. Rotas públicas, escritas que citam outra clínica só no corpo, caches e integrações externas ainda dependem de revisão por módulo.
 
 A telemedicina possui implementação de áudio e vídeo com LiveKit, convites, consentimento, E2EE, webhooks e manutenção de salas. Ela continua indisponível por padrão e depende de credenciais, HTTPS/WSS, webhook público protegido e validação em staging.
 
@@ -25,7 +25,7 @@ A telemedicina possui implementação de áudio e vídeo com LiveKit, convites, 
 | Área | Situação | Observação |
 | --- | --- | --- |
 | Autenticação | ✅ / ⚠️ | Implementada; produção exige secrets, HTTPS, CSP, monitoramento e revisão contínua |
-| Organizações | 🟡 | Isolamento por organização implementado e testado nas rotas `api/v1`; caches e integrações ainda dependem de revisão |
+| Organizações | 🟡 | Isolamento por organização implementado e testado na maior parte das rotas `api/v1`; rotas públicas, caches e integrações ainda dependem de revisão |
 | Pacientes | 🟡 | Cadastro e lifecycle presentes, com organização obrigatória; ampliar E2E |
 | Prontuário | 🟡 / ⚠️ | Fluxos amplos; retenção, storage privado, ClamAV ativo e operação clínica ainda pendentes |
 | Agenda | 🟡 | Consultas, recorrências, bloqueios e pacotes presentes; validar concorrência e timezone |

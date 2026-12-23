@@ -15,7 +15,7 @@ A existência de código para uma integração não significa que ela esteja ope
 | Módulo | Finalidade | Situação resumida |
 | --- | --- | --- |
 | Autenticação e usuários | Login, cadastro, recuperação, confirmação de e-mail, verificação em duas etapas, sessões revogáveis, cookies HttpOnly, CSRF e perfis | Implementado; login com Google ou Microsoft depende de credenciais |
-| Organizações | Tenant, memberships, papéis, convites, onboarding e configurações | Implementado; testes varrem as rotas `api/v1` entre clínicas, mas caches e integrações ainda dependem de revisão por módulo |
+| Organizações | Tenant, memberships, papéis, convites, onboarding e configurações | Implementado; testes entre clínicas cobrem a maior parte das rotas `api/v1`; rotas públicas, caches e integrações ainda dependem de revisão por módulo |
 | Pacientes | Cadastro, responsáveis, lifecycle, importação e exportação | Implementado parcialmente |
 | Prontuário | Anamnese, evoluções, aditivos, metas, anexos e exportações | Implementado parcialmente; dados clínicos exigem operação endurecida |
 | Agenda | Consultas, recorrências, salas, bloqueios, pacotes, lista de espera, calendários externos por iCal e lembretes | Implementado parcialmente |
