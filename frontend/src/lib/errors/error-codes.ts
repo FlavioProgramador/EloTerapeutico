@@ -8,6 +8,8 @@ export const PUBLIC_ERROR_MESSAGES: Readonly<Record<string, string>> = {
   CHANNEL_NOT_AVAILABLE: "Este canal está temporariamente indisponível.",
   INVALID_INPUT: "Revise as informações preenchidas.",
   RATE_LIMITED: "Muitas tentativas foram realizadas. Aguarde e tente novamente.",
+  UNREADABLE_DATA:
+    "Parte deste registro não pôde ser lida, então nada foi alterado para preservar o texto original. Avise o suporte.",
   SERVICE_UNAVAILABLE: "O serviço está temporariamente indisponível. Tente novamente mais tarde.",
 };
 
