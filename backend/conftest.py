@@ -11,6 +11,7 @@ from __future__ import annotations
 from uuid import uuid4
 
 import pytest
+from django.db import connection
 from django.db.models.signals import pre_save
 from rest_framework.test import APIClient
 
@@ -23,6 +24,12 @@ from apps.organizations.models import (
 from apps.users.models import User
 
 TEST_ORGANIZATION_SLUG = "pytest-default-organization"
+
+
+def pytest_report_header() -> str:
+    """Mostra no log em qual banco a suíte roda."""
+
+    return f"banco de testes: {connection.vendor}"
 
 
 def _test_pw(suffix: str = "") -> str:

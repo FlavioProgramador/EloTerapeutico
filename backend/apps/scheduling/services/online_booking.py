@@ -357,7 +357,11 @@ def confirm_request(*, booking: OnlineBookingRequest, actor) -> OnlineBookingReq
     from apps.scheduling.services.appointments import create_appointment
     from apps.users.models import User
 
-    booking = OnlineBookingRequest.objects.select_for_update().select_related("profile", "therapist").get(pk=booking.pk)
+    booking = (
+        OnlineBookingRequest.objects.select_for_update(of=("self",))
+        .select_related("profile", "therapist")
+        .get(pk=booking.pk)
+    )
     if booking.status != OnlineBookingRequest.Status.PENDING:
         raise ValidationError("Este pedido já foi respondido.")
     if booking.start_time <= timezone.now():
