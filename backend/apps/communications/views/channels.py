@@ -7,6 +7,7 @@ from rest_framework.exceptions import ValidationError
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
+from apps.core.public_errors import public_message
 from apps.organizations.services.tenant_context import ensure_request_organization
 
 from ..channel_serializers import CommunicationChannelConfigSerializer
@@ -109,9 +110,7 @@ class CommunicationChannelViewSet(
             config.connection_status = CommunicationChannelConfig.ConnectionStatus.ERROR
             config.last_tested_at = timezone.now()
             config.last_error_code = exc.__class__.__name__[:80]
-            config.last_error_message = (
-                str(exc)[:255] or "Falha ao enviar a mensagem de teste."
-            )
+            config.last_error_message = public_message(exc)[:255]
             config.save(
                 update_fields=[
                     "connection_status",

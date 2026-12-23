@@ -1,11 +1,43 @@
 # mypy: ignore-errors
 """Paginação compartilhada pela API REST."""
 
+from django.db.models import QuerySet
 from rest_framework.pagination import PageNumberPagination
 from rest_framework.response import Response
 
 
-class StandardResultsPagination(PageNumberPagination):
+def with_tiebreaker(queryset):
+    """Completa a ordem da lista com a chave primária.
+
+    Com valores iguais (mesmo dia, mesmo nome), o banco pode devolver uma ordem
+    diferente em cada consulta, e a paginação repete ou pula itens. O desempate
+    segue o sentido do último campo: a lista do mais novo para o mais antigo
+    continua assim entre os empatados.
+    """
+    if not isinstance(queryset, QuerySet) or not queryset.ordered:
+        return queryset
+    query = queryset.query
+    if query.is_sliced or query.combinator or query.distinct_fields or query.extra_order_by or query.values_select:
+        return queryset
+    ordering = tuple(query.order_by or query.get_meta().ordering)
+    if not ordering:  # ``none()`` se declara ordenado mesmo sem ordem
+        return queryset
+    primary_key = query.get_meta().pk.name
+    if {"pk", "-pk", primary_key, f"-{primary_key}"}.intersection(item for item in ordering if isinstance(item, str)):
+        return queryset
+    last = ordering[-1]
+    descending = last.startswith("-") if isinstance(last, str) else getattr(last, "descending", False)
+    return queryset.order_by(*ordering, "-pk" if descending else "pk")
+
+
+class StableOrderingMixin:
+    """Paginador em que itens empatados não se repetem nem somem entre as páginas."""
+
+    def paginate_queryset(self, queryset, request, view=None):
+        return super().paginate_queryset(with_tiebreaker(queryset), request, view=view)
+
+
+class StandardResultsPagination(StableOrderingMixin, PageNumberPagination):
     """Padroniza paginação por número de página em todos os endpoints.
 
     A resposta agrupa os metadados em ``pagination`` e mantém os itens em

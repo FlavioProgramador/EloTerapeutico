@@ -4,8 +4,7 @@ Revisado em 23/11/2026 contra o código da branch `claude/project-audit-graphify
 
 | Risco | Severidade indicativa | Situação | Tratamento recomendado |
 | --- | --- | --- | --- |
-| Verificação em duas etapas opcional | Média | Implementada, opcional | tornar obrigatória para papéis clínicos por política da organização |
-| E-mail não confirmado não bloqueia o uso | Média | Implementado aviso | bloquear ações sensíveis (convites, comunicações) até confirmar |
+| Verificação em duas etapas desligada por padrão | Baixa/Média | Implementada; cada clínica decide se exige | ligar em Configurações › Equipe. Quem perder o celular e os códigos de recuperação depende do suporte: ainda não há tela para remover o TOTP de outra pessoa |
 | Retenção e descarte não automatizados | Alta regulatória | Pendente | política + jobs + aprovação |
 | Backup/restauração não codificados | Alta | Operacional | serviço gerenciado e exercícios |
 | Storage local permitido em prod | Alta | Configurável | `PRIVATE_MEDIA_STORAGE_REQUIRED=True` com Azure privado |
@@ -30,7 +29,8 @@ Resolvidos e retirados da lista:
 - enumeração de contas pelo tempo do reset de senha: o envio passou para o Celery;
 - containers como root: as imagens de produção rodam com usuário sem privilégios;
 - conta só com senha: verificação em duas etapas (TOTP) disponível, inclusive para login com Google/Microsoft;
-- cadastro sem confirmação de e-mail: link de confirmação no cadastro por senha.
+- cadastro sem confirmação de e-mail: link de confirmação no cadastro por senha. Até confirmar, a pessoa não envia convites de equipe nem mensagens a pacientes;
+- verificação em duas etapas sem política de equipe: a clínica pode exigi-la de quem acessa prontuário, e o backend confere a cada pedido.
 
 Severidade é uma triagem técnica, não uma avaliação formal. Reavalie com contexto de implantação, volume, exposição e controles compensatórios.
 

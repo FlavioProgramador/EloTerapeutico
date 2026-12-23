@@ -1,7 +1,7 @@
 "use client";
 
 import { ChevronDown, Search, X } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { cn, parseDate } from "@/lib/utils";
 import type { AgendaPagination, AppointmentStatus } from "../types";
 import { fieldControlClass } from "@/lib/form-styles";
 
@@ -237,7 +237,7 @@ export function PaginationSummary({ page }: { page?: AgendaPagination }) {
 }
 
 export function formatDate(value: string | Date) {
-  return new Date(value).toLocaleDateString("pt-BR");
+  return parseDate(value).toLocaleDateString("pt-BR");
 }
 
 export function formatDateTime(value: string | Date) {

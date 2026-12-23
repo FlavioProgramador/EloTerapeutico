@@ -421,14 +421,13 @@ class LiveKitWebhookView(APIView):
     authentication_classes = []
 
     def post(self, request):
-        raw_body = request.body.decode("utf-8")
         authorization = request.headers.get("Authorization", "")
         try:
             event, processed = process_telemedicine_webhook(
-                raw_body=raw_body,
+                raw_body=request.body.decode("utf-8"),
                 authorization=authorization,
             )
-        except TelemedicineWebhookVerificationError:
+        except (UnicodeDecodeError, TelemedicineWebhookVerificationError):
             return Response(
                 {"detail": "Webhook inválido."},
                 status=status.HTTP_401_UNAUTHORIZED,

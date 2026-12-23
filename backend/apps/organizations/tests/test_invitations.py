@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import pytest
 from django.test import override_settings
+from django.utils import timezone
 from rest_framework.test import APIClient
 
 from apps.communications.models import Communication
@@ -16,7 +17,11 @@ pytestmark = pytest.mark.django_db
 
 def create_user(email: str) -> User:
     return User.objects.create_user(
-        email=email, full_name=email.split("@", 1)[0].title(), password="TestPass2026!", role=User.Role.THERAPIST
+        email=email,
+        full_name=email.split("@", 1)[0].title(),
+        password="TestPass2026!",
+        role=User.Role.THERAPIST,
+        email_verified_at=timezone.now(),
     )
 
 

@@ -104,6 +104,15 @@ class CommunicationDetailSerializer(serializers.ModelSerializer):
         source="created_by.full_name",
         read_only=True,
     )
+    metadata = serializers.SerializerMethodField()
+
+    def get_metadata(self, obj) -> dict[str, object]:
+        """O link do WhatsApp manual só sai por ``open-manual``, que confere quem envia."""
+
+        metadata = dict(obj.metadata or {})
+        if metadata.pop("manual_url", ""):
+            metadata["manual_ready"] = True
+        return metadata
 
     class Meta:
         model = Communication

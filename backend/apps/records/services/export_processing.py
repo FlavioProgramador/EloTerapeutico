@@ -15,6 +15,7 @@ from django.utils import timezone
 
 from apps.core.pdf_engine import HTML, PdfRendererUnavailable
 from apps.records.models import Evolution
+from apps.records.selectors.evolutions import confidential_omission_notice
 from apps.records.services.evolution_security import has_explicit_records_permission
 from apps.records.services.utils import render_markdown_safely, safe_url_fetcher
 from apps.records.treatment_models import ClinicalExport
@@ -74,6 +75,7 @@ def _render_export_html(export_obj: ClinicalExport) -> str:
         <p><strong>Terapeuta responsável:</strong> {escape(patient.therapist.full_name)}</p>
         <p><strong>Gerado em:</strong> {timezone.localtime():%d/%m/%Y %H:%M}</p>
         <p><strong>Solicitado por:</strong> {escape(requester.full_name)}</p>
+        {confidential_omission_notice(requester, patient)}
         <div>{"".join(sections) or "<p>Nenhum registro clínico encontrado.</p>"}</div>
       </body>
     </html>
@@ -140,6 +142,22 @@ def claim_export(export_id: int, *, task_id: str) -> ClinicalExport | None:
         return export_obj
 
 
+def _discard_stored_file(export_id: int, storage, name: str) -> None:
+    """Apaga o PDF gravado quando o banco não confirmou a exportação.
+
+    O arquivo contém o prontuário e, sem referência no banco, nenhuma limpeza
+    periódica o encontraria.
+    """
+
+    try:
+        storage.delete(name)
+    except Exception as exc:
+        logger.error(
+            "clinical_export_orphan_cleanup_failed",
+            extra={"export_id": export_id, "exception_type": exc.__class__.__name__},
+        )
+
+
 def process_clinical_export(export_id: int, *, task_id: str) -> int:
     export_obj = claim_export(export_id, task_id=task_id)
     if export_obj is None:
@@ -149,30 +167,37 @@ def process_clinical_export(export_id: int, *, task_id: str) -> int:
     checksum = hashlib.sha256(pdf_data).hexdigest()
     retention_hours = max(int(getattr(settings, "CLINICAL_EXPORT_RETENTION_HOURS", 24)), 1)
 
-    with transaction.atomic():
-        locked = ClinicalExport.objects.select_for_update().get(pk=export_id)
-        if locked.status == ClinicalExport.Status.CANCELLED:
-            return export_id
-        if locked.file:
-            locked.file.delete(save=False)
-        locked.file.save(locked.filename, ContentFile(pdf_data), save=False)
-        locked.size_bytes = len(pdf_data)
-        locked.content_type = "application/pdf"
-        locked.checksum_sha256 = checksum
-        locked.status = ClinicalExport.Status.COMPLETED
-        locked.progress = 100
-        locked.completed_at = timezone.now()
-        locked.expires_at = locked.completed_at + timedelta(hours=retention_hours)
-        locked.download_url = f"/api/v1/records/exports/{locked.id}/download/"
-        locked.next_attempt_at = None
-        locked.error_code = ""
-        locked.error_message = ""
-        locked.metadata = {
-            **(locked.metadata or {}),
-            "storage_key": locked.file.name,
-            "generated_by": "celery",
-        }
-        locked.save()
+    stored_file = None
+    try:
+        with transaction.atomic():
+            locked = ClinicalExport.objects.select_for_update().get(pk=export_id)
+            if locked.status == ClinicalExport.Status.CANCELLED:
+                return export_id
+            if locked.file:
+                locked.file.delete(save=False)
+            locked.file.save(locked.filename, ContentFile(pdf_data), save=False)
+            stored_file = locked.file
+            locked.size_bytes = len(pdf_data)
+            locked.content_type = "application/pdf"
+            locked.checksum_sha256 = checksum
+            locked.status = ClinicalExport.Status.COMPLETED
+            locked.progress = 100
+            locked.completed_at = timezone.now()
+            locked.expires_at = locked.completed_at + timedelta(hours=retention_hours)
+            locked.download_url = f"/api/v1/records/exports/{locked.id}/download/"
+            locked.next_attempt_at = None
+            locked.error_code = ""
+            locked.error_message = ""
+            locked.metadata = {
+                **(locked.metadata or {}),
+                "storage_key": locked.file.name,
+                "generated_by": "celery",
+            }
+            locked.save()
+    except Exception:
+        if stored_file is not None:
+            _discard_stored_file(export_id, stored_file.storage, stored_file.name)
+        raise
 
     logger.info(
         "clinical_export_completed",

@@ -15,6 +15,7 @@ from apps.scheduling.models import (
     PackageSession,
     PatientPackage,
 )
+from apps.scheduling.services.agenda_settings import active_working_hours, working_hours_exceeded
 from apps.scheduling.services.recurrences import generate_recurrence_appointments
 from apps.scheduling.services.resources import create_appointment_resources
 
@@ -78,6 +79,11 @@ def create_patient_package(*, actor, validated_data: dict) -> PatientPackage:
             raise ValidationError(
                 {"first_appointment_at": "A primeira sessão possui conflito."}
             )
+        window = working_hours_exceeded(
+            active_working_hours(package.therapist), first_at, first_at + timedelta(minutes=duration)
+        )
+        if window:
+            raise ValidationError({"first_appointment_at": f"Horário fora do expediente ({window})."})
         first = Appointment.objects.create(
             organization=organization,
             patient=package.patient,

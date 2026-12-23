@@ -25,6 +25,8 @@ export const PUBLIC_FIELD_LABELS: Readonly<Record<string, string>> = {
   reply_to: "E-mail de resposta",
   amount: "amount",
   due_date: "Vencimento",
+  start_time: "Início",
+  first_appointment_at: "Primeira sessão",
   plan_price_id: "Plano",
   billing_type: "Forma de pagamento",
   non_field_errors: "Validação",

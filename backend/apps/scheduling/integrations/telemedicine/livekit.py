@@ -16,6 +16,19 @@ from .exceptions import (
 from .types import ParticipantCredentials, ProviderRoom, ProviderWebhookEvent
 
 
+def _disconnect_reason(participant) -> str:
+    """Motivo da saída: o LiveKit o envia no participante, não no evento."""
+
+    value = getattr(participant, "disconnect_reason", 0)
+    if not value:
+        return ""
+    try:
+        return api.DisconnectReason.Name(value)
+    except ValueError:
+        # Motivo criado em uma versão do servidor mais nova que o SDK.
+        return str(value)
+
+
 class LiveKitTelemedicineProvider:
     """Adapta o SDK oficial do LiveKit ao domínio de scheduling."""
 
@@ -199,5 +212,5 @@ class LiveKitTelemedicineProvider:
             participant_identity=str(getattr(participant, "identity", "")),
             participant_sid=str(getattr(participant, "sid", "")),
             occurred_at=occurred_at,
-            disconnect_reason=str(getattr(event, "reason", "")),
+            disconnect_reason=_disconnect_reason(participant),
         )

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import logging
 from email.utils import formataddr
 
 from django.conf import settings
@@ -16,6 +17,8 @@ from .base import (
     ProviderResult,
     RetryableProviderError,
 )
+
+logger = logging.getLogger(__name__)
 
 # Backends do Django que não entregam e-mail de verdade.
 TEST_EMAIL_BACKENDS = (
@@ -98,6 +101,7 @@ class EmailProvider(CommunicationProvider):
         try:
             connection.open()
         except Exception as exc:
+            logger.warning("email_connection_failed type=%s", exc.__class__.__name__)
             raise RetryableProviderError(
                 "Não foi possível abrir a conexão de e-mail."
             ) from exc
@@ -129,6 +133,7 @@ class EmailProvider(CommunicationProvider):
         try:
             sent_count = message.send(fail_silently=False)
         except Exception as exc:
+            logger.warning("email_send_failed type=%s", exc.__class__.__name__)
             raise RetryableProviderError("Falha temporária no backend de e-mail.") from exc
         if sent_count != 1:
             raise RetryableProviderError("O backend de e-mail não confirmou o envio.")
@@ -203,10 +208,9 @@ class SMTPEmailProvider(EmailProvider):
         except ProviderError:
             raise
         except Exception as exc:
-            explained = explain_smtp_failure(exc)
-            error = RetryableProviderError(explained or "Não foi possível autenticar no servidor SMTP.")
-            # Mensagem segura para mostrar à pessoa que configura o canal.
-            error.public_message = explained  # type: ignore[attr-defined]
-            raise error from exc
+            logger.warning("email_connection_failed type=%s", exc.__class__.__name__)
+            raise RetryableProviderError(
+                explain_smtp_failure(exc) or "Não foi possível autenticar no servidor SMTP."
+            ) from exc
         finally:
             connection.close()

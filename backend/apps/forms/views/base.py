@@ -4,6 +4,7 @@ from django.shortcuts import get_object_or_404
 from rest_framework.pagination import PageNumberPagination
 from rest_framework.permissions import BasePermission
 
+from apps.core.api.pagination import StableOrderingMixin
 from apps.forms.selectors import forms_for_user
 from apps.organizations.permissions import has_capability
 from apps.organizations.services.tenant_context import ensure_request_organization
@@ -19,7 +20,7 @@ class FormsPermission(BasePermission):
         return has_capability(membership, "forms.manage")
 
 
-class FormsPagination(PageNumberPagination):
+class FormsPagination(StableOrderingMixin, PageNumberPagination):
     page_size = 12
     page_size_query_param = "page_size"
     max_page_size = 100

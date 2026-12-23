@@ -134,7 +134,7 @@ class GeneratedDocumentViewSet(viewsets.ModelViewSet):
         try:
             document = generate_pdf(document=document, actor=request.user)
         except DocumentDomainError as exc:
-            return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+            return Response({"detail": public_message(exc)}, status=status.HTTP_400_BAD_REQUEST)
         log_access(
             request,
             AuditLog.Action.EXPORT,
@@ -158,7 +158,7 @@ class GeneratedDocumentViewSet(viewsets.ModelViewSet):
             )
         except DocumentDomainError as exc:
             return Response(
-                {"detail": str(exc)},
+                {"detail": public_message(exc)},
                 status=status.HTTP_409_CONFLICT,
             )
         log_access(
@@ -204,7 +204,7 @@ class GeneratedDocumentViewSet(viewsets.ModelViewSet):
                 document=self.get_object(),
             )
         except DocumentDomainError as exc:
-            return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+            return Response({"detail": public_message(exc)}, status=status.HTTP_400_BAD_REQUEST)
         log_access(
             request,
             AuditLog.Action.UPDATE,
@@ -224,9 +224,7 @@ class GeneratedDocumentViewSet(viewsets.ModelViewSet):
         document = self.get_object()
         try:
             communication = send_document_by_email(actor=request.user, document=document)
-        except DocumentDomainError as exc:
-            return Response({"detail": str(exc)}, status=status.HTTP_409_CONFLICT)
-        except (DjangoPermissionDenied, DjangoValidationError) as exc:
+        except (DocumentDomainError, DjangoPermissionDenied, DjangoValidationError) as exc:
             # Inclui o bloqueio por preferência de contato do paciente.
             return Response({"detail": public_message(exc)}, status=status.HTTP_409_CONFLICT)
         log_access(
@@ -280,7 +278,7 @@ class GeneratedDocumentViewSet(viewsets.ModelViewSet):
         try:
             url = issue_document_link(actor=request.user, document=document)
         except DocumentDomainError as exc:
-            return Response({"detail": str(exc)}, status=status.HTTP_409_CONFLICT)
+            return Response({"detail": public_message(exc)}, status=status.HTTP_409_CONFLICT)
         log_access(
             request,
             AuditLog.Action.UPDATE,
