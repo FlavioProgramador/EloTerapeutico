@@ -12,7 +12,7 @@ from apps.organizations.models import (
     OrganizationSettings,
     ProfessionalProfile,
 )
-from apps.organizations.permissions import effective_capabilities, effective_scopes
+from apps.organizations.permissions import effective_capabilities, effective_scopes, mfa_setup_pending
 from apps.scheduling.telemedicine_config import get_telemedicine_config
 
 
@@ -89,9 +89,10 @@ class ActiveMembershipSerializer(MembershipSerializer):
 
     capabilities = serializers.SerializerMethodField()
     scopes = serializers.SerializerMethodField()
+    mfa_setup_required = serializers.SerializerMethodField()
 
     class Meta(MembershipSerializer.Meta):
-        fields = [*MembershipSerializer.Meta.fields, "capabilities", "scopes"]
+        fields = [*MembershipSerializer.Meta.fields, "capabilities", "scopes", "mfa_setup_required"]
         read_only_fields = fields
 
     def get_capabilities(self, obj) -> list[str]:
@@ -99,6 +100,9 @@ class ActiveMembershipSerializer(MembershipSerializer):
 
     def get_scopes(self, obj) -> dict[str, str]:
         return effective_scopes(obj)
+
+    def get_mfa_setup_required(self, obj) -> bool:
+        return mfa_setup_pending(obj)
 
 
 class MembershipCreateSerializer(serializers.Serializer):
@@ -162,6 +166,8 @@ class OrganizationSettingsSerializer(serializers.ModelSerializer):
             "telemedicine_unavailable_reason",
             # Só o dono liga, pela rota própria da Lia (assistant/clinical-drafts/).
             "ai_clinical_drafts_enabled",
+            # Só pela rota própria (organizations/<id>/security/), com auditoria.
+            "require_mfa",
         ]
 
     def _billing_user(self):

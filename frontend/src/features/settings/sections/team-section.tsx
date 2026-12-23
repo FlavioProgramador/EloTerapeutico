@@ -19,6 +19,7 @@ import { fieldErrorsFrom } from "../field-errors";
 import { settingsService } from "../settings.service";
 import type { TeamInvitation } from "../types";
 import { settingsKeys } from "../use-settings";
+import { TeamSecurityCard } from "./team-security-card";
 
 const ASSIGNABLE_ROLES: MembershipRole[] = ["admin", "therapist", "receptionist", "finance", "viewer"];
 
@@ -251,6 +252,8 @@ export function TeamSection() {
           </ul>
         )}
       </SettingsCard>
+
+      {can(activeMembership, "organization.manage_settings") ? <TeamSecurityCard organizationId={organizationId} /> : null}
     </div>
   );
 }
