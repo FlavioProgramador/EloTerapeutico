@@ -9,6 +9,7 @@ from io import StringIO
 
 from django.db import transaction
 
+from apps.billing.services.features import enforce_patient_limit
 from apps.patients.api.serializers.form_serializers import PatientFormSerializer
 
 from ..models import Patient
@@ -125,6 +126,9 @@ def import_patients_from_csv(*, uploaded_file, therapist, organization, confirm:
         therapist=therapist,
         organization=organization,
     )
+    # Também na conferência: melhor saber que não cabe antes de confirmar.
+    if payloads:
+        enforce_patient_limit(organization, adding=len(payloads))
     if not confirm or not result.ready:
         return result
 

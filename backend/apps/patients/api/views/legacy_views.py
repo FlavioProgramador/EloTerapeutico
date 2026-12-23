@@ -14,7 +14,6 @@ from rest_framework.response import Response
 
 from apps.audit.integrations import AuditLogMixin
 from apps.audit.models import AuditLog
-from apps.billing.services.features import enforce_patient_limit
 from apps.organizations.permissions import has_capability
 from apps.patients.api.filters import PatientFilter
 from apps.patients.api.serializers.legacy_serializers import (
@@ -71,17 +70,6 @@ class PatientViewSet(AuditLogMixin, viewsets.ModelViewSet):
         if self.action == "list":
             return PatientListSerializer
         return PatientDetailSerializer
-
-    def perform_create(self, serializer):
-        if getattr(self.request.user, "is_therapist", False):
-            try:
-                enforce_patient_limit(self.request.user)
-            except DjangoValidationError as exc:
-                raise DRFValidationError({"detail": exc.messages[0]})
-            serializer.save(therapist=self.request.user)
-        else:
-            serializer.save()
-        self._record_instance(AuditLog.Action.CREATE, serializer.instance, on_commit=True)
 
     def perform_destroy(self, instance):
         """DELETE arquiva o cadastro por exclusão lógica."""

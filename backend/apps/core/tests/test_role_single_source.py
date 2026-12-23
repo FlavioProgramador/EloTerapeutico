@@ -57,7 +57,7 @@ ACCOUNT_ROLE = {
     "patients/api/permissions.py": 4,
     "patients/api/serializers/legacy_serializers.py": 2,
     "patients/api/serializers/workspace_serializers.py": 4,
-    "patients/api/views/legacy_views.py": 8,
+    "patients/api/views/legacy_views.py": 7,
     "records/api/evolution_views.py": 2,
     "records/api/serializers/evolution_flow_serializers.py": 1,
     "records/api/views/clinical_views.py": 7,

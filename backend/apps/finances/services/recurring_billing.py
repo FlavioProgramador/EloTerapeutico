@@ -16,6 +16,7 @@ from datetime import date, timedelta
 from django.db import transaction
 from django.utils import timezone
 
+from apps.billing.services.features import plan_lacks_feature
 from apps.finances.models import MonthlySubscription
 from apps.finances.services.monthly_subscriptions import subscription_charge
 
@@ -52,6 +53,7 @@ def bill_subscription(subscription_id: int, *, today: date) -> list:
             .select_related("organization", "patient", "therapist")
             .get(pk=subscription_id)
         )
+        paused = plan_lacks_feature(subscription.organization, "financial")
         for _ in range(MAX_CATCH_UP):
             due = subscription.next_billing_date
             if (
@@ -64,6 +66,15 @@ def bill_subscription(subscription_id: int, *, today: date) -> list:
                 subscription.status = MonthlySubscription.Status.ENDED
                 subscription.save(update_fields=["status", "updated_at"])
                 break
+            if paused:
+                # O plano da clínica não inclui o Financeiro: ela não conseguiria cancelar
+                # nem editar a mensalidade, então o paciente não é cobrado. O vencimento
+                # avança só quando chega, para a volta ao plano não cobrar atrasados.
+                if due > today:
+                    break
+                subscription.next_billing_date = subscription.next_billing_date_after(due)
+                subscription.save(update_fields=["next_billing_date", "updated_at"])
+                continue
             charge, was_created = subscription_charge(subscription=subscription, due_date=due)
             if was_created:
                 created.append(charge)

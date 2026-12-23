@@ -9,6 +9,7 @@ from django.core.files import File
 from django.db import transaction
 from django.utils import timezone
 
+from apps.billing.services.features import enforce_storage_limit
 from apps.records.services.malware_scanning import MalwareScanResult, scan_clinical_file
 from apps.records.treatment_models import ClinicalDocument
 
@@ -44,6 +45,7 @@ def create_quarantined_document(
     payload = dict(validated_data)
     payload.pop("file", None)
     with transaction.atomic():
+        enforce_storage_limit(patient.organization, adding=uploaded_file.size)
         document = ClinicalDocument.objects.create(
             patient=patient,
             organization=patient.organization,

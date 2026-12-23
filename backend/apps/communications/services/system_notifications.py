@@ -294,7 +294,7 @@ def _warn_financial_team(online_payment, *, kind: str, title: str, message: str,
     return created
 
 
-def notify_online_booking(*, booking, confirmed: bool) -> int:
+def notify_online_booking(*, booking, confirmed: bool, no_room: bool = False) -> int:
     """Avisa terapeuta e recepção de um pedido (ou sessão confirmada) vindo do agendamento online."""
 
     when = _when(booking.start_time)
@@ -305,6 +305,8 @@ def notify_online_booking(*, booking, confirmed: bool) -> int:
     else:
         title = "Pedido de agendamento online"
         message = f"Há um pedido de sessão para {when} aguardando aprovação."
+        if no_room:
+            message += " O limite de pacientes do plano foi atingido: libere uma vaga ou faça upgrade para confirmar."
         event = "agenda.online_booking_requested"
     created = 0
     for person in _agenda_team(booking.organization, booking.therapist):

@@ -3,6 +3,7 @@
 from django.db import transaction
 from django.utils import timezone
 
+from apps.billing.services.features import enforce_patient_limit
 from apps.patients.exceptions import InvalidPatientState
 
 
@@ -21,5 +22,7 @@ def deactivate(instance):
 def restore(instance):
     if instance.is_active:
         raise InvalidPatientState("Paciente já está ativo.")
+    # Voltar um cadastro ocupa uma vaga do plano, como um cadastro novo.
+    enforce_patient_limit(instance.organization)
     instance.restore()
     return instance

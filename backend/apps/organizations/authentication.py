@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from django.conf import settings
 
+from apps.billing.api.access.plan_gate import enforce_plan_gate
 from apps.billing.authentication import SubscriptionJWTAuthentication
 from apps.organizations.services.tenant_context import resolve_request_organization
 
@@ -37,7 +38,8 @@ class TenantSubscriptionJWTAuthentication(SubscriptionJWTAuthentication):
             getattr(settings, "TENANT_ENFORCEMENT_ENABLED", False)
             and not tenant_optional
         )
-        resolve_request_organization(request=request, user=user, required=required)
+        organization, _ = resolve_request_organization(request=request, user=user, required=required)
+        enforce_plan_gate(request=request, organization=organization, user=user)
         return user, token
 
 

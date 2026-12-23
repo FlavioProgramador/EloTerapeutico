@@ -335,19 +335,19 @@ def _activity(*, user, organization, membership, today, can_schedule, can_financ
     return items[:ACTIVITY_LIMIT]
 
 
-def _plan_section(*, user) -> dict[str, Any] | None:
-    from apps.billing.services.entitlements import get_entitlement
-    from apps.billing.services.features import get_plan_limits
-    from apps.patients.models import Patient
+def _plan_section(*, user, organization) -> dict[str, Any] | None:
+    from apps.billing.services.entitlements import get_entitlement, get_organization_entitlement
+    from apps.billing.services.features import patient_usage
 
-    entitlement = get_entitlement(user)
+    entitlement = get_organization_entitlement(organization) or get_entitlement(user)
     subscription = getattr(entitlement, "subscription", None)
     if not entitlement.allowed or subscription is None:
         return None
+    used, limit = patient_usage(organization)
     return {
         "name": subscription.plan.name,
-        "patients": Patient.objects.filter(therapist=user).count(),
-        "max_patients": get_plan_limits(user).get("max_patients"),
+        "patients": used,
+        "max_patients": limit,
     }
 
 
@@ -379,7 +379,7 @@ def overview_report(user, params, *, organization, membership) -> dict[str, Any]
             can_finance=can_finance,
             can_forms=can_forms,
         ),
-        "plan": _plan_section(user=user)
+        "plan": _plan_section(user=user, organization=organization)
         if is_professional(membership)
         else None,
     }

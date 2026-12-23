@@ -1,12 +1,12 @@
 from datetime import timedelta
 
 from django.contrib.auth import get_user_model
-from django.core.exceptions import ValidationError
 from django.test import TestCase, override_settings
 from django.utils import timezone
 
 from apps.billing.models import Plan, Subscription
 from apps.billing.services.features import can_use_feature, enforce_patient_limit
+from apps.billing.services.restrictions import PlanRestriction
 from apps.patients.models import Patient
 
 
@@ -62,7 +62,7 @@ class BillingPermissionTests(TestCase):
             status=Subscription.Status.ACTIVE,
             current_period_end=timezone.now() + timedelta(days=30),
         )
-        Patient.objects.create(full_name="Paciente Um", therapist=self.user)
+        patient = Patient.objects.create(full_name="Paciente Um", therapist=self.user)
 
-        with self.assertRaises(ValidationError):
-            enforce_patient_limit(self.user)
+        with self.assertRaises(PlanRestriction):
+            enforce_patient_limit(patient.organization)
