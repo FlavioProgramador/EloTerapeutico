@@ -18,7 +18,7 @@ Revisado em 23/11/2026 contra o código da branch `claude/project-audit-graphify
 | Frontend com testes limitados | Média | Pendente | unit/integration/E2E |
 | Muitos ignores de mypy | Baixa/Média | Conhecido | redução incremental |
 | Dependência de Asaas | Média | Aceito | retry, reconciliação e alertas |
-| IA clínica incompleta | Alta se mal utilizada | Indisponível/planejada | revisão humana e limites claros |
+| Lia envia texto a um provedor de IA externo | Alta sem contrato | Implementada, desligada por padrão | contrato e garantia de não retenção antes de dados reais; toda saída revisada pelo terapeuta |
 
 Resolvidos e retirados da lista:
 

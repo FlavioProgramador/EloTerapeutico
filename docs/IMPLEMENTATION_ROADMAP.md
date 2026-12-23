@@ -1,5 +1,7 @@
 # Roadmap de implementação — Elo Terapêutico
 
+> **Documento histórico.** Plano de 23/11/2026. Portal do paciente, Lia e outros itens listados como pendentes já existem. Consulte o [Roadmap](01-visao-geral/roadmap.md) e o [Status do projeto](17-referencia/status-do-projeto.md).
+
 ## Estado atual verificado
 
 Atualizado em 23/11/2026. O diagnóstico completo (módulos, segurança, o que falta e plano de IA) está em [quality/DIAGNOSTICO_2026-11-23.md](quality/DIAGNOSTICO_2026-11-23.md).

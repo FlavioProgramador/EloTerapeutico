@@ -39,7 +39,7 @@ O papel administrativo não confere automaticamente permissão explícita para e
 
 ## Frontend
 
-Configurações e contexto de autenticação usam o perfil retornado pela API. O cookie `auth_role` auxilia o middleware, mas não é fonte confiável para autorização.
+Configurações e contexto de autenticação usam o perfil retornado pela API. O proxy do Next.js só confere se há cookie de sessão, para a navegação; papel e permissão são decididos pelo Django.
 
 ## Segurança
 

@@ -272,16 +272,17 @@ Destino padrão:
 
 ## 11. Cookies e renovação
 
-Cookies usados:
+Cookies gravados pelo BFF:
 
 ```text
-auth_token
-auth_refresh_token
-auth_role
+elo_access
+elo_refresh
+elo_csrf
 ```
 
 Configuração:
 
+- `elo_access` e `elo_refresh` são `HttpOnly`; `elo_csrf` é legível para o double-submit;
 - `path=/`;
 - `SameSite=Lax`;
 - `Secure=false` em desenvolvimento;
@@ -293,8 +294,8 @@ O retry:
 
 - ocorre no máximo uma vez;
 - não renova a própria rota de refresh;
-- atualiza Authorization;
-- salva refresh rotacionado;
+- não envia `Authorization` do navegador; o BFF adiciona o token no servidor;
+- recebe do BFF os cookies com o refresh rotacionado;
 - preserva body e headers originais;
 - preserva `Idempotency-Key` durante retry de checkout.
 

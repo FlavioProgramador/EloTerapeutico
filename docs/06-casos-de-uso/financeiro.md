@@ -2,7 +2,7 @@
 
 ## Registrar transação
 
-O profissional registra receita ou despesa no próprio escopo. Paciente e consulta, quando informados, devem pertencer ao mesmo terapeuta.
+O terapeuta registra no próprio escopo; dono, administrador e financeiro registram em nome de quem atendeu. Paciente e consulta, quando informados, devem ser da mesma clínica e do profissional responsável.
 
 ## Registrar pagamento
 

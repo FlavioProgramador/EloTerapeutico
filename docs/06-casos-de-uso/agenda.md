@@ -73,9 +73,9 @@ Implementado.
 4. Acesso é concedido apenas durante condições previstas.
 
 ## Limitação
-A presença de models/rotas não comprova infraestrutura audiovisual completa em produção.
+Áudio e vídeo usam o LiveKit, desativado por padrão. Falta validar com credenciais reais, HTTPS/WSS e webhook público.
 
 ## Status de implementação
-Parcialmente implementado operacionalmente.
+Implementado; depende de configuração do ambiente.
 
 [Voltar](README.md)

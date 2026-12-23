@@ -25,7 +25,7 @@ Campos principais:
 
 ### PatientProfessional
 
-Relaciona outros profissionais ao paciente conforme implementação em `model_parts/professional.py`.
+Relaciona outros profissionais ao paciente conforme implementação em `models/professional.py`.
 
 ### PatientRegistrationInvite
 

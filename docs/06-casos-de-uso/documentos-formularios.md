@@ -15,7 +15,7 @@ Template e paciente acessíveis; dados profissionais configurados.
 1. Usuário escolhe template e paciente.
 2. Backend resolve placeholders permitidos.
 3. Cria snapshot criptografado do template/contexto.
-4. Gera número único por owner.
+4. Gera número único na organização.
 5. Renderiza PDF, calcula hash e marca concluído.
 6. Download exige autorização.
 
@@ -26,7 +26,7 @@ Template da biblioteca é importado como cópia privada antes do uso quando exig
 Placeholder inválido, geração falha ou idempotency key repetida.
 
 ## Regras de segurança
-Sanitização, storage privado, autorização por owner/paciente e não exposição de contexto.
+Sanitização, storage privado, autorização por organização, papel e paciente e não exposição de contexto.
 
 ## Status de implementação
 Implementado.
@@ -55,7 +55,7 @@ Implementado.
 4. Revisão posterior usa transição própria quando disponível.
 
 ## Exceções
-Campo obrigatório/tipo inválido ou acesso fora do owner.
+Campo obrigatório/tipo inválido ou acesso fora da organização ou do alcance do papel.
 
 ## Dados envolvidos
 Respostas potencialmente clínicas; aplicar minimização e retenção.

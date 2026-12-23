@@ -3,7 +3,7 @@
 ## Stack
 
 - Next.js 16.4.6 com App Router;
-- React 19.2.4;
+- React 19.2.9;
 - TypeScript 6;
 - Tailwind CSS 4;
 - TanStack Query 5 para estado remoto;

@@ -1,5 +1,7 @@
 # Especificação Técnica — Autenticação e Permissões
 
+> **Documento histórico.** Especificação da primeira versão; não descreve o sistema atual. Desde então, os tokens passaram para cookies `HttpOnly` gravados pelo BFF, o e-mail de redefinição sai pela fila, os papéis são por clínica e foram implementadas a confirmação de e-mail, a verificação em duas etapas e a lista de sessões. Consulte [Autenticação](../05-modulos/autenticacao/README.md), [Autenticação e autorização](../08-seguranca/autenticacao-autorizacao.md) e [Matriz de permissões](../17-referencia/matriz-de-permissoes.md).
+
 Este documento especifica o módulo de **Autenticação e Permissões (RBAC - Role‑Based Access Control)** do sistema **Elo Terapêutico**. Ele serve como guia para a implementação, testes e validação da segurança da plataforma.
 
 ---

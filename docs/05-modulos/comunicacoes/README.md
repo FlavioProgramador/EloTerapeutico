@@ -19,7 +19,7 @@ O módulo centraliza notificações internas, e-mails, WhatsApp manual, template
 - notificações internas com contador, dropdown e histórico;
 - e-mail por meio do backend do Django;
 - WhatsApp manual por link `wa.me`, com confirmação humana;
-- interfaces desativadas para WhatsApp Business e SMS até configuração completa;
+- WhatsApp oficial (Meta) e SMS (Twilio), inativos até a clínica informar as credenciais;
 - templates de sistema e personalizados;
 - automações operacionais;
 - fila persistente no PostgreSQL e execução por Celery;
@@ -115,17 +115,17 @@ A abertura do link:
 - não comprova leitura;
 - não deve marcar automaticamente a comunicação como entregue.
 
-### WhatsApp Business
+### WhatsApp oficial (Meta Cloud API)
 
-**Status:** 🟡 interface preparada; provider oficial não comprovado como operacional.
+**Status:** 🟠 envio implementado (`meta_cloud`); uso com credenciais reais não comprovado.
 
-A ativação exige provider, token, número, templates aprovados, webhook, assinatura, consentimento, opt-out e observabilidade.
+Cada clínica informa número, token e identificadores em [Configuração de canais](configuracao-de-canais.md). A Meta só aceita mensagem iniciada pela clínica com modelo aprovado. Exige plano com WhatsApp, consentimento e opt-out.
 
-### SMS
+### SMS (Twilio)
 
-**Status:** 🟡 interface preparada; provider não definido.
+**Status:** 🟠 envio implementado (`twilio`); uso com credenciais reais não comprovado.
 
-Exige escolha de provedor, API key, remetente, consentimento, política de conteúdo, custo e monitoramento.
+Cada clínica informa Account SID, Auth Token e remetente. Considere custo, consentimento e política de conteúdo.
 
 ## Fila e worker
 
@@ -416,9 +416,8 @@ Providers reais não devem ser chamados pela suíte. Testes usam doubles, backen
 ## Limitações
 
 - e-mail real depende de SMTP válido;
-- WhatsApp Business depende da escolha do provedor, credenciais oficiais e validação oficial do webhook;
-- SMS depende da escolha do provedor;
-- confirmação de entrega e leitura externa depende do provider configurado;
+- WhatsApp oficial e SMS dependem das credenciais de cada clínica e ainda não foram comprovados com contas reais;
+- o status de entrega da Meta e da Twilio não volta ao sistema;
 - o módulo não responde automaticamente por IA e mensagens recebidas não viram prontuário sem revisão humana.
 - observabilidade externa não é comprovada pelo repositório;
 - quiet hours, DLQ e limites devem permanecer alinhados ao código real;
@@ -432,7 +431,7 @@ comunicação interna e os convites da equipe entram todos na mesma fila persist
 - **Localmente:** `python manage.py process_communications --sleep 5 --automations-every 300`.
   Esse comando também roda o agendador das automações e os avisos diários do sino
   (cobranças vencidas, fim do teste).
-- **Produção:** o serviço `communications-worker` (veja `docs/backend/asynchronous-tasks.md`).
+- **Docker e produção:** os serviços `celery-worker-communications` e `celery-beat` (veja [Filas e processamento assíncrono](../../02-arquitetura/filas-e-processamento-assincrono.md)).
 - A tela de Comunicações avisa quando há envios parados há mais de 10 minutos
   (`delivery.queue_stalled` no `GET communications/dashboard/`).
 
