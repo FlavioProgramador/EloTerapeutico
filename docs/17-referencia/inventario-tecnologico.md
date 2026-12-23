@@ -24,7 +24,7 @@ Versões devem ser atualizadas quando `requirements*.txt`, `package.json`, Docke
 
 | Tecnologia | Versão/faixa | Finalidade | Ambiente |
 | --- | --- | --- | --- |
-| Python | 3.12 | Runtime do backend e workers | Todos |
+| Python | 3.15 na imagem; 3.12 na CI | Runtime do backend e workers | Todos |
 | Django | `>=6.0.7,<6.1` | Framework web, ORM, Admin e configurações | Todos |
 | Django REST Framework | `>=3.18.2,<3.19` | API REST, serializers, permissions e paginação | Todos |
 | PostgreSQL | 15 no Compose/CI | Persistência transacional | Todos |
