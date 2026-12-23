@@ -44,6 +44,7 @@ from apps.organizations.services import (
 )
 from apps.organizations.services.invitations import preview_invitation
 from apps.organizations.services.member_creation import add_existing_member
+from apps.organizations.services.tenant_context import enforce_mfa_policy
 
 from .serializers import (
     ActiveMembershipSerializer,
@@ -62,7 +63,7 @@ from .serializers import (
 )
 
 
-def _get_context(request, organization_id):
+def _get_context(request, organization_id, *, enforce_mfa: bool = True):
     try:
         organization = get_visible_organization(
             user=request.user,
@@ -74,6 +75,8 @@ def _get_context(request, organization_id):
         )
     except ObjectDoesNotExist as exc:
         raise NotFound("Organização não encontrada.") from exc
+    if enforce_mfa:
+        enforce_mfa_policy(membership)
     return organization, membership
 
 
@@ -159,7 +162,8 @@ class OrganizationDetailView(APIView):
 
 class OrganizationActivateView(APIView):
     def post(self, request, organization_id):
-        organization, membership = _get_context(request, organization_id)
+        # Trocar de clínica é o caminho até a tela que pede o TOTP, e também a saída dela.
+        organization, membership = _get_context(request, organization_id, enforce_mfa=False)
         require_capability(membership, "organization.view")
         active_membership = activate_organization(
             actor=request.user,

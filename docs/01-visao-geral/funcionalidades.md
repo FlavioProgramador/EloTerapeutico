@@ -1,51 +1,68 @@
 # Funcionalidades
 
+"Implementada" quer dizer que o fluxo existe no código com testes automatizados. Não quer dizer que foi validada em produção.
+
 ## ✅ Implementadas
 
 ### Identidade e acesso
 
-- cadastro, login e logout;
-- access e refresh tokens JWT;
-- rotação e blacklist de refresh tokens;
+- cadastro, login, logout e confirmação de e-mail;
+- sessão em cookies HttpOnly, com access e refresh tokens JWT, rotação e blacklist;
+- lista de sessões ativas, com encerramento remoto;
+- verificação em duas etapas por aplicativo autenticador, com códigos de recuperação;
 - alteração e redefinição de senha;
 - bloqueio temporário após falhas consecutivas;
-- perfil e horários de atendimento;
-- papéis `therapist`, `secretary` e `admin`.
+- exportação dos dados da conta e pedido de exclusão, analisado por uma pessoa.
+
+### Organização e equipe
+
+- organizações com isolamento entre clínicas;
+- papéis de proprietário, administrador, terapeuta, recepcionista, financeiro e somente leitura;
+- convites, onboarding, dados da clínica, feriados e perfil profissional.
 
 ### Operação clínica
 
-- cadastro e arquivamento lógico de pacientes;
+- cadastro, importação por CSV e arquivamento lógico de pacientes;
+- link para o próprio paciente preencher o cadastro;
 - responsáveis legal e financeiro;
-- consultas, recorrências, salas e bloqueios;
+- consultas, recorrências, pacotes, salas, bloqueios e lista de espera;
+- calendários externos por link iCal;
+- agendamento online em página pública, com aprovação manual ou automática;
 - evoluções com janela de edição de 48 horas;
-- aditivos, versões, anamnese, metas e formulários clínicos;
-- documentos e anexos clínicos com validações de upload;
+- aditivos, versões, anamnese, metas e plano terapêutico;
+- formulários enviados ao paciente e escalas PHQ-9 e GAD-7, com pontuação e faixa publicada, sem interpretação;
 - exportações clínicas em fila persistida no banco.
 
 ### Administração e receita
 
-- receitas, despesas, pagamentos e mensalidades;
+- receitas, despesas, pagamentos parciais, mensalidades recorrentes e repasses;
+- recibos em PDF e arquivo para o Carnê-Leão;
 - modelos e documentos gerados;
-- construtor e submissões de formulários;
-- relatórios por domínio;
-- planos, assinatura e checkout Asaas;
-- auditoria e backoffice Unfold.
+- relatórios e indicadores por domínio;
+- notificações internas, WhatsApp manual, modelos e automações de mensagem;
+- auditoria, com alerta quando a gravação falha, e backoffice Unfold;
+- página de suporte e contadores de visita do site, sem identificar o visitante.
 
-## 🟡 Parcialmente implementadas ou dependentes do ambiente
+## 🟡 Dependentes de credencial, infraestrutura ou validação
 
-- telemedicina: existem modelos, rotas e tokens de acesso, mas operação em produção depende de infraestrutura e validação de privacidade;
-- storage Azure: há configuração, mas o repositório não comprova conta ou container implantado;
-- e-mail: console no desenvolvimento e SMTP configurável em produção;
-- observabilidade: logging JSON está configurado, mas integração efetiva com serviço de monitoramento não é comprovada;
-- IA clínica: há endpoint de status/resumo no prontuário, porém não deve ser tratado como diagnóstico ou automação clínica autônoma.
+- **portal do paciente:** mostra sessões, cobranças, formulários e documentos já enviados. A entrada é por link no e-mail, então depende do canal de e-mail da clínica;
+- **Lia, assistente de IA:** escreve rascunhos, consulta dados do consultório e propõe ações que o terapeuta confirma. Fica desligada até configurar provedor e chave. O rascunho de evolução e o resumo de anamnese também precisam ser ligados pelo dono da clínica. A Lia não faz diagnóstico;
+- **assinatura do Elo pelo Asaas:** exige credenciais e webhook; cartão de crédito ainda não está habilitado na tela;
+- **pagamento online de sessões:** exige a conta Mercado Pago de cada clínica;
+- **telemedicina:** áudio e vídeo com LiveKit, desligada por padrão. Exige credenciais, HTTPS/WSS e validação de privacidade;
+- **documentos e anexos clínicos:** passam por validação e quarentena. Sem um ClamAV acessível, o arquivo não é liberado;
+- **storage Azure:** é exigido por padrão nas configurações de produção, mas o repositório não comprova conta ou container implantado;
+- **e-mail:** console no desenvolvimento e SMTP configurável em produção;
+- **WhatsApp Business (API da Meta) e SMS (Twilio):** integrações escritas, sem comprovação de uso com credenciais reais;
+- **login com Google e Microsoft:** só aparece com credenciais configuradas;
+- **observabilidade:** logs JSON, health checks e Sentry opcional. O repositório não comprova monitoramento ativo.
 
 ## 🔴 Não comprovadas
 
-- tenant/clínica explícito e isolamento multi-clínica completo;
 - política automática de retenção e descarte de dados;
 - backup e restauração automatizados pelo repositório;
-- antivírus/antimalware para uploads;
 - gestão de consentimento jurídico completa;
-- implantação em produção comprovada.
+- bloqueio de todos os módulos conforme o plano contratado ([limitação 26](limitacoes.md));
+- implantação em produção.
 
 [Voltar](README.md)

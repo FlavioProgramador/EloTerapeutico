@@ -35,6 +35,7 @@ from apps.audit.models import AuditLog
 from apps.audit.services import record_audit_event
 
 from ..models import SocialAccount, User
+from .email_verification import mark_verified
 from .sessions import issue_token_pair
 
 logger = logging.getLogger(__name__)
@@ -337,6 +338,8 @@ def resolve_identity(identity: OAuthIdentity, *, request) -> dict[str, Any]:
             account.email = identity.email
             update_fields.append("email")
         account.save(update_fields=update_fields)
+        if identity.email_verified and identity.email.casefold() == user.email.casefold():
+            mark_verified(user)
         return _login_result(user, request)
 
     if not identity.email_verified:
@@ -408,6 +411,8 @@ def link_with_password(token: str, password: str, *, request) -> dict[str, Any]:
             raise SocialAuthError("already_linked")
         if created:
             _audit_link(account, request, "linked")
+        # O pedido de conexão só nasce de um e-mail que o provedor já confirmou.
+        mark_verified(user)
         return _login_result(user, request)
 
 

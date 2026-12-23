@@ -146,7 +146,7 @@ def confirmed_device(user: User) -> MFADevice | None:
 
 
 def is_enabled(user: User) -> bool:
-    return confirmed_device(user) is not None
+    return MFADevice.objects.filter(user=user, confirmed_at__isnull=False).exists()
 
 
 def status_for(user: User) -> dict[str, Any]:

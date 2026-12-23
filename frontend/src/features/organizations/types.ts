@@ -41,6 +41,8 @@ export interface OrganizationMembership {
   capabilities?: string[];
   /** Idem: sobre quais registros, por área (toda a clínica, só o próprio ou nada). */
   scopes?: Record<string, "all" | "own" | "none">;
+  /** Idem: a clínica exige a verificação em duas etapas e falta a desta pessoa. */
+  mfa_setup_required?: boolean;
 }
 
 export interface OrganizationContextPayload {

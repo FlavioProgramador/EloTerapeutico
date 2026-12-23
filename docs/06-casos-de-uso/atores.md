@@ -14,7 +14,7 @@ Usuário com role administrativa e/ou acesso ao backoffice. Role de domínio nã
 
 ## Paciente
 
-Titular dos dados. Não há conta/portal completo de paciente comprovado; participa indiretamente por cadastro, convites, telemedicina, documentos e formulários.
+Titular dos dados. Não tem conta com senha: entra no [portal](../05-modulos/portal-do-paciente/README.md) por um link enviado ao e-mail e vê só as próprias sessões, cobranças, formulários e documentos já enviados. Também participa pelo agendamento online, pela telemedicina e por links de cadastro.
 
 ## Worker de exportação
 

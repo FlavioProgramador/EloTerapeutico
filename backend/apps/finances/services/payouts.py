@@ -25,10 +25,10 @@ from apps.finances.models import (
     PayoutRule,
     PayoutSettings,
 )
+from apps.finances.selectors.ownership import clinic_owner
 from apps.finances.selectors.payouts import organization_tz, unclosed_sessions
 from apps.finances.services.cancellations import cancel_transaction
-from apps.organizations.models import Organization, OrganizationMembership
-from apps.organizations.permissions import owner_q
+from apps.organizations.models import Organization
 from apps.organizations.services.audit import audit_organization_action
 from apps.patients.models import Patient
 
@@ -294,19 +294,10 @@ def outdated_items(closing: PayoutClosing) -> int:
 def _clinic_owner(organization):
     """A despesa é da clínica: fica com o proprietário, não com quem recebe o repasse."""
 
-    membership = (
-        OrganizationMembership.objects.filter(
-            owner_q(),
-            organization=organization,
-            status=OrganizationMembership.Status.ACTIVE,
-        )
-        .select_related("user")
-        .order_by("created_at")
-        .first()
-    )
-    if membership is None:
+    owner = clinic_owner(organization)
+    if owner is None:
         raise ValidationError("A clínica não tem um proprietário ativo.")
-    return membership.user
+    return owner
 
 
 @transaction.atomic

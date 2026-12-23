@@ -23,6 +23,23 @@ class OrganizationSuspendedError(APIException):
     default_code = "organization_suspended"
 
 
+class OrganizationMFARequiredError(APIException):
+    status_code = 403
+    default_detail = "Esta clínica exige a verificação em duas etapas. Ative a sua para continuar."
+    default_code = "mfa_setup_required"
+
+
+class OwnMFARequiredError(APIException):
+    """Quem liga a exigência já precisa cumpri-la, para não ficar de fora da própria clínica."""
+
+    status_code = 409
+    default_detail = (
+        "Ative primeiro a verificação em duas etapas da sua conta, em Configurações → Segurança. "
+        "Depois volte aqui para exigir da equipe."
+    )
+    default_code = "own_mfa_required"
+
+
 class MembershipNotActiveError(APIException):
     status_code = 403
     default_detail = "Seu acesso a esta organização não está ativo."
@@ -87,7 +104,9 @@ __all__ = [
     "OnboardingIncompleteError",
     "OrganizationAccessDeniedError",
     "OrganizationContextRequiredError",
+    "OrganizationMFARequiredError",
     "OrganizationSuspendedError",
+    "OwnMFARequiredError",
 ]
 
 
