@@ -8,13 +8,15 @@
 - **estado:** desenvolvimento ativo e pré-produção;
 - **deploy em produção:** não comprovado pelo repositório.
 
+Em 23/12/2026, foram conferidos de novo com a `main` (`f4b0ebea`): isolamento por organização, agendamento público, portal do paciente, Lia, Mercado Pago, WhatsApp Cloud, SMS e ClamAV. O restante segue a revisão de 23/07/2026.
+
 ## Síntese
 
-O projeto possui backend e frontend funcionais, migrations, testes, Docker Compose, PostgreSQL, Redis, Celery, quatro workers especializados, Celery Beat, integrações configuráveis e Billing com Asaas. A base funcional é ampla, mas não deve ser considerada pronta para armazenar dados clínicos reais sem infraestrutura, operação e validações de produção.
+O projeto possui backend e frontend funcionais, migrations, testes, Docker Compose, PostgreSQL, Redis, Celery, quatro workers especializados, Celery Beat, integrações configuráveis, Billing com Asaas, agendamento público, portal do paciente e a assistente de IA Lia. A base funcional é ampla, mas não deve ser considerada pronta para armazenar dados clínicos reais sem infraestrutura, operação e validações de produção.
 
 A autenticação utiliza o Next.js como BFF: access e refresh tokens ficam em cookies `HttpOnly`, métodos mutáveis usam proteção CSRF e o Django permanece responsável pela autorização. A produção configura autenticação tenant-aware e exige organização ativa.
 
-O domínio `apps.organizations` implementa organização, memberships, papéis, convites, onboarding, configurações e perfil profissional. A principal limitação de multi-tenancy deixou de ser a ausência de tenant explícito e passou a ser a migração transversal de ownership legado e a necessidade de comprovar isolamento em todos os módulos, tasks, relatórios e integrações.
+O domínio `apps.organizations` implementa organização, memberships, papéis, convites, onboarding, configurações e perfil profissional. Testes automáticos tentam ler e alterar os dados de uma clínica a partir de outra em todas as rotas `api/v1`. Caches, integrações externas e rotas fora desse padrão ainda dependem de revisão por módulo.
 
 A telemedicina possui implementação de áudio e vídeo com LiveKit, convites, consentimento, E2EE, webhooks e manutenção de salas. Ela continua indisponível por padrão e depende de credenciais, HTTPS/WSS, webhook público protegido e validação em staging.
 
@@ -23,21 +25,22 @@ A telemedicina possui implementação de áudio e vídeo com LiveKit, convites, 
 | Área | Situação | Observação |
 | --- | --- | --- |
 | Autenticação | ✅ / ⚠️ | Implementada; produção exige secrets, HTTPS, CSP, monitoramento e revisão contínua |
-| Organizações | 🟡 | Tenant explícito presente; ownership legado ainda requer auditoria transversal |
-| Pacientes | 🟡 | Cadastro e lifecycle presentes; ampliar E2E e isolamento por organização |
-| Prontuário | 🟡 / ⚠️ | Fluxos amplos; retenção, storage privado e operação clínica ainda pendentes |
+| Organizações | 🟡 | Isolamento por organização implementado e testado nas rotas `api/v1`; caches e integrações ainda dependem de revisão |
+| Pacientes | 🟡 | Cadastro e lifecycle presentes, com organização obrigatória; ampliar E2E |
+| Prontuário | 🟡 / ⚠️ | Fluxos amplos; retenção, storage privado, ClamAV ativo e operação clínica ainda pendentes |
 | Agenda | 🟡 | Consultas, recorrências, bloqueios e pacotes presentes; validar concorrência e timezone |
 | Telemedicina | 🟠 / ⚠️ | LiveKit implementado; depende de configuração e staging |
-| Financeiro clínico | 🟡 | Fluxos internos presentes; conciliação e ownership precisam de validação ponta a ponta |
+| Financeiro clínico | 🟡 | Fluxos internos presentes; o pagamento online depende da conta Mercado Pago de cada clínica (🟠) |
 | Documentos | 🟠 / ⚠️ | Geração e hash presentes; produção exige storage privado e política de retenção |
-| Formulários | 🟡 | Construtor e submissões presentes; portal público e versionamento exigem revisão |
-| Comunicações | 🟠 | Fila Celery e canais internos presentes; providers oficiais dependem de configuração |
-| Relatórios | 🟡 | Agregações presentes; cobertura e métricas por tenant precisam ser ampliadas |
+| Formulários | 🟡 | Construtor, envio por link e respostas presentes; versionamento exige revisão |
+| Comunicações | 🟠 | Fila Celery e canais internos presentes; WhatsApp Cloud e SMS dependem de credenciais e validação |
+| Relatórios | 🟡 | Agregações presentes; cobertura e métricas precisam ser ampliadas |
 | Billing SaaS | 🟠 | Asaas, checkout, webhooks e reconciliação presentes; credenciais e staging pendentes |
 | Auditoria | 🟡 | Trilha sanitizada presente; revisar retenção e cobertura fora da ORM |
 | Administração | ✅ / ⚠️ | Django Unfold presente; permissões operacionais precisam ser revisadas |
-| Portal do paciente | 🔴 | Não implementado como domínio completo |
-| Inteligência artificial | 📌 | Planejada; sem provedor ou fluxo funcional |
+| Agendamento público | 🟡 | Página `/agendar/<slug>` com pedido e confirmação manual ou automática; sem CAPTCHA e sem validação com pacientes reais |
+| Portal do paciente | 🟡 | Implementado em `/portal`; depende do canal de e-mail da clínica e não tem E2E |
+| Lia (assistente de IA) | 🟠 | Implementada; desligada até configurar provedor e chave; sem diagnóstico nem decisão clínica |
 
 ## Infraestrutura atual
 
@@ -60,13 +63,15 @@ O Compose usa `runserver`, `next dev` e volumes de código, portanto representa 
 | Integração | Situação |
 | --- | --- |
 | Asaas | implementação presente; requer credenciais, webhook e staging |
+| Mercado Pago | implementação presente; requer a conta de cada clínica e validação com credenciais de teste |
 | LiveKit | implementação presente; desativada por padrão |
 | Azure Blob | configurável; infraestrutura implantada não é comprovada |
 | SMTP/SendGrid | configurável; desenvolvimento usa console |
 | WhatsApp manual | implementado por link e confirmação humana |
-| WhatsApp Business | interface preparada; provider oficial não comprovado |
-| SMS | interface preparada; provider não definido |
-| IA | não implementada |
+| WhatsApp Cloud API (Meta) | envio implementado; sem comprovação de uso real; o status de entrega não volta |
+| SMS (Twilio) | envio implementado; sem comprovação de uso real; o status de entrega não volta |
+| ClamAV | integração presente; sem um ClamAV acessível, os anexos clínicos ficam em quarentena |
+| Provedor de IA da Lia | integração presente; desligada por padrão |
 
 ## Requisitos antes de dados reais
 

@@ -34,7 +34,7 @@ A existência de código para uma integração não significa que ela esteja ope
 | Suporte | Artigos de ajuda, novidades e sugestões com moderação (`/suporte`) | Implementado |
 | Medição do site | Contadores das páginas públicas, sem cookie nem identificação do visitante | Implementado |
 
-Consulte a [matriz de módulos](docs/17-referencia/matriz-de-modulos.md) para testes, integrações e pendências por módulo. As linhas de portal, agendamento público e IA da matriz ainda são da revisão de 23/07/2026; para esses módulos, vale a tabela acima.
+Consulte a [matriz de módulos](docs/17-referencia/matriz-de-modulos.md) para testes, integrações e pendências por módulo.
 
 ## Arquitetura
 
@@ -287,6 +287,6 @@ O portal oficial está em [`docs/README.md`](docs/README.md). Referências princ
 - **Escopo:** documentação técnica, funcional, arquitetural e operacional;
 - **Fonte de verdade:** código, migrations, testes, configurações, Docker, workflows e dependências do commit analisado.
 
-Em 23/12/2026, este README e [`docs/01-visao-geral`](docs/01-visao-geral/README.md) foram conferidos de novo com o código da `main` (`f4b0ebea`). As demais seções seguem a auditoria acima.
+Em 23/12/2026, este README e [`docs/01-visao-geral`](docs/01-visao-geral/README.md) foram conferidos de novo com o código da `main` (`f4b0ebea`), assim como portal, agendamento público, Lia, isolamento por organização e parte das integrações nas [matrizes de referência](docs/17-referencia/README.md) (a lista está no [status do projeto](docs/17-referencia/status-do-projeto.md)). As demais seções seguem a auditoria acima.
 
 Mudanças funcionais devem atualizar a documentação correspondente no mesmo Pull Request.
