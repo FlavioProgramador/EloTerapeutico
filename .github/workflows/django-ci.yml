@@ -36,6 +36,8 @@ jobs:
     env:
       DJANGO_SETTINGS_MODULE: config.settings.test
       DATABASE_URL: postgresql://postgres@127.0.0.1:5432/elo_ci
+      # As settings de teste só leem esta variável; sem ela, tudo rodaria em SQLite.
+      TEST_DATABASE_URL: postgresql://postgres@127.0.0.1:5432/elo_ci
       ASAAS_API_KEY: ""
       BILLING_WEBHOOK_PROCESS_INLINE: "True"
 
@@ -94,6 +96,16 @@ jobs:
         run: |
           set -o pipefail
           python manage.py check 2>&1 | tee check-output.txt
+
+      - name: Require PostgreSQL connection
+        run: |
+          python manage.py shell --no-imports -c "
+          from django.db import connection
+          assert connection.vendor == 'postgresql', f'Banco inesperado: {connection.vendor}'
+          with connection.cursor() as cursor:
+              cursor.execute('SELECT version()')
+              print(cursor.fetchone()[0])
+          "
 
       - name: Check for missing migrations
         shell: bash
