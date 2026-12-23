@@ -65,6 +65,13 @@ class AssistantProviderError(PublicError, RuntimeError):
         self.kind = kind
 
 
+class EmptyReply(AssistantProviderError):
+    """O modelo terminou sem texto nem chamada de ferramenta."""
+
+    def __init__(self):
+        super().__init__("O serviço de IA devolveu uma resposta vazia. Tente de novo.", kind="resposta_vazia")
+
+
 class ToolsUnsupported(AssistantProviderError):
     """O modelo configurado não aceita ferramentas; quem chama tenta sem elas."""
 
@@ -149,7 +156,7 @@ def _payload(
         "model": config.model,
         "messages": messages,
         "temperature": temperature,
-        "max_tokens": 1400,
+        "max_tokens": int(getattr(settings, "ASSISTANT_MAX_TOKENS", 4000)),
     }
     # A OpenRouter tenta os modelos da lista em ordem quando o principal está
     # congestionado, o que é comum nos modelos gratuitos.
@@ -308,7 +315,7 @@ def _complete(
         model=str(data.get("model") or ""),
     )
     if not result.content and not result.tool_calls:
-        raise AssistantProviderError("O serviço de IA devolveu uma resposta vazia. Tente de novo.", kind="resposta_vazia")
+        raise EmptyReply()
     logger.info(
         "assistant_reply",
         extra={
@@ -408,7 +415,7 @@ def _stream(
         model=model,
     )
     if not result.content and not result.tool_calls:
-        raise AssistantProviderError("O serviço de IA devolveu uma resposta vazia. Tente de novo.", kind="resposta_vazia")
+        raise EmptyReply()
     logger.info(
         "assistant_reply",
         extra={

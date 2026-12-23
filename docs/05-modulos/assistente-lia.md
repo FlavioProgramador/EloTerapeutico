@@ -45,7 +45,8 @@ nova na conta.
 Outras variáveis: `ASSISTANT_TOOLS_ENABLED` (padrão `True`: consultas sob demanda e
 ações com confirmação), `ASSISTANT_STREAMING` (padrão `True`: resposta em tempo
 real), `ASSISTANT_BASE_URL` (outro endpoint compatível),
-`ASSISTANT_TIMEOUT_SECONDS` (padrão 40), `ASSISTANT_RATE_LIMIT` (padrão `30/h` por
+`ASSISTANT_TIMEOUT_SECONDS` (padrão 40), `ASSISTANT_MAX_TOKENS` (padrão 4000 por
+resposta, incluindo o raciocínio do modelo), `ASSISTANT_RATE_LIMIT` (padrão `30/h` por
 usuário, aplicado só com `RATELIMIT_ENABLE=True`) e
 `ASSISTANT_REQUIRE_PLAN_FEATURE` (padrão `True`: só planos com o recurso "IA"). Os
 preços do custo estimado estão em "Painel de uso".
