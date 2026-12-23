@@ -11,27 +11,38 @@ from apps.finances.exceptions import (
     InvalidPaymentTransitionError,
 )
 from apps.finances.models import FinancialTransaction, FiscalDocument
+from apps.finances.selectors.ownership import clinic_owner
 from apps.organizations.models import OrganizationMembership
 from apps.organizations.permissions import ALL, OWN, is_limited, scope_q
 
 
-def _resolve_therapist(*, actor, patient=None, current=None):
-    if actor.is_therapist:
-        if current is not None and current.therapist_id != actor.pk:
-            raise FinancialOwnershipError(
-                "Esta transação pertence a outro profissional."
-            )
-        return actor
+def _resolve_therapist(*, membership, patient=None, appointment=None, current=None):
+    """Profissional responsável, decidido pelo vínculo na clínica (nunca por ``User.role``).
+
+    Quem só alcança o próprio financeiro responde pelo que lança. Quem alcança a clínica toda
+    lança em nome de quem atendeu a consulta ou acompanha o paciente; sem nenhum dos dois, o
+    lançamento é da clínica e fica com o proprietário, como a despesa de repasse.
+    Na edição o responsável só muda quando a consulta ou o paciente mudam.
+    """
+
+    if is_limited(membership, "finances"):
+        return membership.user
+    if current is not None and (
+        (patient is None and appointment is None)
+        or (patient == current.patient and appointment == current.appointment)
+    ):
+        return current.therapist
+    if appointment is not None:
+        return appointment.therapist
     if patient is not None:
         return patient.therapist
-    if current is not None:
-        return current.therapist
-    raise FinancialOwnershipError(
-        "Não foi possível determinar o profissional responsável pela transação."
-    )
+    owner = clinic_owner(membership.organization)
+    if owner is None:
+        raise FinancialOwnershipError("A clínica não tem um proprietário ativo.")
+    return owner
 
 
-def _resolve_organization(*, actor, organization=None, patient=None, appointment=None, current=None):
+def _resolve_membership(*, actor, organization=None, patient=None, appointment=None, current=None):
     if organization is not None:
         resolved = organization
     elif current is not None:
@@ -59,7 +70,7 @@ def _resolve_organization(*, actor, organization=None, patient=None, appointment
         organization=resolved,
         user=actor,
         status=OrganizationMembership.Status.ACTIVE,
-    ).first()
+    ).select_related("organization", "user").first()
     if membership is None:
         raise FinancialOwnershipError("Você não possui acesso financeiro nesta organização.")
     if (
@@ -68,14 +79,15 @@ def _resolve_organization(*, actor, organization=None, patient=None, appointment
         and current.therapist_id != actor.pk
     ):
         raise FinancialOwnershipError("Esta transação pertence a outro profissional.")
-    return resolved
+    return membership
 
 
-def _validate_relationships(*, organization, therapist, patient=None, appointment=None):
+def _validate_relationships(*, membership, therapist, patient=None, appointment=None):
+    organization = membership.organization
     if patient is not None:
         if patient.organization_id != organization.pk:
             raise FinancialOwnershipError({"patient": "Este paciente pertence a outra organização."})
-        if patient.therapist_id != therapist.pk:
+        if is_limited(membership, "finances") and patient.therapist_id != therapist.pk:
             raise FinancialOwnershipError({"patient": "Este paciente não pertence ao profissional informado."})
     if appointment is not None:
         if appointment.organization_id != organization.pk:
@@ -91,15 +103,15 @@ def create_financial_transaction(*, actor, validated_data: dict, organization=No
     data = dict(validated_data)
     patient = data.get("patient")
     appointment = data.get("appointment")
-    organization = _resolve_organization(
+    membership = _resolve_membership(
         actor=actor,
         organization=organization,
         patient=patient,
         appointment=appointment,
     )
-    therapist = _resolve_therapist(actor=actor, patient=patient)
+    therapist = _resolve_therapist(membership=membership, patient=patient, appointment=appointment)
     _validate_relationships(
-        organization=organization,
+        membership=membership,
         therapist=therapist,
         patient=patient,
         appointment=appointment,
@@ -112,7 +124,7 @@ def create_financial_transaction(*, actor, validated_data: dict, organization=No
     data.pop("subscription", None)
     data.pop("paid_amount", None)
     data.pop("organization", None)
-    data["organization"] = organization
+    data["organization"] = membership.organization
     data["therapist"] = therapist
     data["payment_status"] = FinancialTransaction.PaymentStatus.PENDING
     current = FinancialTransaction(**data)
@@ -154,19 +166,24 @@ def update_financial_transaction(
         "patient",
         "appointment",
     ).get(pk=financial_transaction.pk)
-    organization = _resolve_organization(
+    membership = _resolve_membership(
         actor=actor,
         organization=organization,
         current=current,
     )
-    if current.organization_id != organization.pk:
+    if current.organization_id != membership.organization_id:
         raise FinancialOwnershipError("Esta transação pertence a outra organização.")
     data = dict(validated_data)
     patient = data.get("patient", current.patient)
     appointment = data.get("appointment", current.appointment)
-    therapist = _resolve_therapist(actor=actor, patient=patient, current=current)
+    therapist = _resolve_therapist(
+        membership=membership,
+        patient=patient,
+        appointment=appointment,
+        current=current,
+    )
     _validate_relationships(
-        organization=organization,
+        membership=membership,
         therapist=therapist,
         patient=patient,
         appointment=appointment,
@@ -180,6 +197,8 @@ def update_financial_transaction(
         "paid_amount",
     ):
         data.pop(protected, None)
+    if therapist.pk != current.therapist_id:
+        data["therapist"] = therapist
     for field, value in data.items():
         setattr(current, field, value)
     current.full_clean()
@@ -213,12 +232,12 @@ def delete_financial_transaction(*, actor, financial_transaction, organization=N
     current = FinancialTransaction.objects.select_for_update().select_related(
         "organization"
     ).get(pk=financial_transaction.pk)
-    resolved = _resolve_organization(
+    membership = _resolve_membership(
         actor=actor,
         organization=organization,
         current=current,
     )
-    if current.organization_id != resolved.pk:
+    if current.organization_id != membership.organization_id:
         raise FinancialOwnershipError("Esta transação pertence a outra organização.")
     if FiscalDocument.objects.filter(transaction=current).exists():
         raise InvalidPaymentTransitionError(

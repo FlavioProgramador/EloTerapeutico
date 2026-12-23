@@ -1,0 +1,285 @@
+"""Lançar e editar transações por cargo na clínica (dados fictícios).
+
+Quem decide é o vínculo na organização; o papel da conta (``User.role``) não interfere.
+"""
+
+from __future__ import annotations
+
+from datetime import timedelta
+
+import pytest
+from django.utils import timezone
+
+from apps.communications.tests.test_system_notifications import (
+    add_member,
+    client_for,
+    make_organization,
+    make_patient,
+    make_user,
+)
+from apps.finances.exceptions import FinancialOwnershipError
+from apps.finances.models import FinancialTransaction
+from apps.finances.services import create_financial_transaction
+from apps.organizations.models import OrganizationMembership
+from apps.scheduling.models import Appointment
+from apps.users.models import User
+
+pytestmark = pytest.mark.django_db
+
+Role = OrganizationMembership.Role
+URL = "/api/v1/finances/"
+# Quem alcança o financeiro inteiro. O financeiro entra com os dois papéis de conta que existem.
+FULL_SCOPE = ["owner", "admin", "finance", "finance_secretary"]
+
+
+def build_clinic(slug):
+    owner = make_user(f"dona.{slug}@example.test", "Dona Fictícia")
+    org = make_organization(owner, slug)
+    OrganizationMembership.objects.filter(organization=org, user=owner).update(role=Role.OWNER)
+    people = {"org": org, "owner": owner}
+    for name, role in (
+        ("admin", Role.ADMIN),
+        ("therapist", Role.THERAPIST),
+        ("colleague", Role.THERAPIST),
+        ("finance", Role.FINANCE),
+        ("finance_secretary", Role.FINANCE),
+    ):
+        user = make_user(f"{name}.{slug}@example.test", f"Pessoa {name}")
+        if name == "finance_secretary":
+            User.objects.filter(pk=user.pk).update(role=User.Role.SECRETARY)
+            user.refresh_from_db()
+        add_member(org, user, role, default=True)
+        people[name] = user
+    people["patient"] = make_patient(org, people["therapist"])
+    people["colleague_patient"] = make_patient(org, people["colleague"], cpf="111.444.777-35")
+    return people
+
+
+@pytest.fixture
+def clinic():
+    return build_clinic("lancamentos")
+
+
+@pytest.fixture
+def other_clinic():
+    return build_clinic("vizinha")
+
+
+def api(clinic, who):
+    return client_for(clinic[who], clinic["org"])
+
+
+def income(**extra):
+    return {"transaction_type": "income", "category": "session", "amount": "150.00", **extra}
+
+
+def expense(**extra):
+    return {"transaction_type": "expense", "category": "rent", "amount": "900.00", **extra}
+
+
+def appointment(clinic, *, therapist, patient):
+    start = timezone.now() + timedelta(days=1)
+    return Appointment.objects.create(
+        organization=clinic["org"],
+        therapist=clinic[therapist],
+        patient=clinic[patient],
+        start_time=start,
+        end_time=start + timedelta(minutes=50),
+        session_value=150,
+    )
+
+
+def charge(clinic, *, therapist="therapist", patient="patient", **extra):
+    return FinancialTransaction.objects.create(
+        organization=clinic["org"],
+        therapist=clinic[therapist],
+        patient=clinic[patient] if patient else None,
+        amount=150,
+        **extra,
+    )
+
+
+def edit(clinic, who, item, **payload):
+    return api(clinic, who).patch(f"{URL}{item.pk}/", payload, format="json")
+
+
+# Criação -----------------------------------------------------------------
+
+
+@pytest.mark.parametrize("who", FULL_SCOPE)
+def test_income_belongs_to_the_patients_therapist(clinic, who):
+    response = api(clinic, who).post(URL, income(patient=clinic["patient"].pk), format="json")
+
+    assert response.status_code == 201, response.data
+    created = FinancialTransaction.objects.get(pk=response.data["id"])
+    assert (created.organization, created.therapist) == (clinic["org"], clinic["therapist"])
+
+
+@pytest.mark.parametrize("who", FULL_SCOPE)
+def test_income_of_a_session_belongs_to_who_attended(clinic, who):
+    session = appointment(clinic, therapist="colleague", patient="patient")
+
+    response = api(clinic, who).post(
+        URL, income(patient=clinic["patient"].pk, appointment=session.pk), format="json"
+    )
+
+    assert response.status_code == 201, response.data
+    assert FinancialTransaction.objects.get(pk=response.data["id"]).therapist == clinic["colleague"]
+
+
+@pytest.mark.parametrize("who", FULL_SCOPE)
+def test_expense_without_patient_belongs_to_the_owner(clinic, who):
+    response = api(clinic, who).post(URL, expense(), format="json")
+
+    assert response.status_code == 201, response.data
+    assert FinancialTransaction.objects.get(pk=response.data["id"]).therapist == clinic["owner"]
+
+
+def test_expense_without_an_active_owner_is_refused(clinic):
+    OrganizationMembership.objects.filter(user=clinic["owner"]).update(
+        status=OrganizationMembership.Status.SUSPENDED
+    )
+
+    response = api(clinic, "finance").post(URL, expense(), format="json")
+
+    assert response.status_code == 400
+    assert not FinancialTransaction.objects.exists()
+
+
+def test_therapist_expense_stays_with_the_therapist(clinic):
+    response = api(clinic, "therapist").post(URL, expense(), format="json")
+
+    assert response.status_code == 201, response.data
+    assert FinancialTransaction.objects.get(pk=response.data["id"]).therapist == clinic["therapist"]
+
+
+def test_membership_limits_the_therapist_whatever_the_account_role(clinic):
+    User.objects.filter(pk=clinic["therapist"].pk).update(role=User.Role.SECRETARY)
+    clinic["therapist"].refresh_from_db()
+
+    own = api(clinic, "therapist").post(URL, income(patient=clinic["patient"].pk), format="json")
+    foreign = api(clinic, "therapist").post(URL, income(patient=clinic["colleague_patient"].pk), format="json")
+
+    assert own.status_code == 201, own.data
+    assert foreign.status_code == 400
+    assert "patient" in foreign.data["error"]["details"]
+
+
+def test_therapist_cannot_charge_a_colleagues_session(clinic):
+    session = appointment(clinic, therapist="colleague", patient="patient")
+
+    response = api(clinic, "therapist").post(
+        URL, income(patient=clinic["patient"].pk, appointment=session.pk), format="json"
+    )
+
+    assert response.status_code == 400
+    assert "appointment" in response.data["error"]["details"]
+
+
+# Edição ------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("who", FULL_SCOPE)
+def test_editing_keeps_the_responsible(clinic, who):
+    item = charge(clinic)
+
+    response = edit(clinic, who, item, description="Revisado", patient=clinic["patient"].pk)
+
+    assert response.status_code == 200, response.data
+    item.refresh_from_db()
+    assert (item.description, item.therapist) == ("Revisado", clinic["therapist"])
+
+
+@pytest.mark.parametrize("who", FULL_SCOPE)
+def test_editing_a_charge_whose_patient_changed_therapist_keeps_history(clinic, who):
+    item = charge(clinic, therapist="colleague")
+
+    response = edit(clinic, who, item, description="Revisado", patient=clinic["patient"].pk)
+
+    assert response.status_code == 200, response.data
+    item.refresh_from_db()
+    assert item.therapist == clinic["colleague"]
+
+
+@pytest.mark.parametrize("who", FULL_SCOPE)
+def test_changing_the_patient_moves_the_responsible(clinic, who):
+    item = charge(clinic)
+
+    response = edit(clinic, who, item, patient=clinic["colleague_patient"].pk)
+
+    assert response.status_code == 200, response.data
+    item.refresh_from_db()
+    assert (item.patient, item.therapist) == (clinic["colleague_patient"], clinic["colleague"])
+
+
+@pytest.mark.parametrize("who", FULL_SCOPE)
+def test_editing_an_expense_without_patient(clinic, who):
+    item = charge(clinic, therapist="therapist", patient=None, transaction_type="expense", category="rent")
+
+    response = edit(clinic, who, item, amount="950.00")
+
+    assert response.status_code == 200, response.data
+    item.refresh_from_db()
+    assert (str(item.amount), item.therapist) == ("950.00", clinic["therapist"])
+
+
+def test_therapist_cannot_move_a_charge_to_a_colleagues_patient(clinic):
+    item = charge(clinic)
+
+    response = edit(clinic, "therapist", item, patient=clinic["colleague_patient"].pk)
+
+    assert response.status_code == 400
+    item.refresh_from_db()
+    assert (item.patient, item.therapist) == (clinic["patient"], clinic["therapist"])
+
+
+def test_therapist_does_not_reach_a_colleagues_charge(clinic):
+    item = charge(clinic, therapist="colleague", patient="colleague_patient")
+
+    assert edit(clinic, "therapist", item, description="x").status_code == 404
+
+
+# Entre clínicas ----------------------------------------------------------
+
+
+@pytest.mark.parametrize("who", [*FULL_SCOPE, "therapist"])
+def test_another_clinics_records_are_out_of_reach(clinic, other_clinic, who):
+    foreign_session = appointment(other_clinic, therapist="therapist", patient="patient")
+    foreign_charge = charge(other_clinic)
+    own_charge = charge(clinic)
+    client = api(clinic, who)
+
+    for payload in (income(patient=other_clinic["patient"].pk), income(appointment=foreign_session.pk)):
+        assert client.post(URL, payload, format="json").status_code == 400
+    assert edit(clinic, who, own_charge, patient=other_clinic["patient"].pk).status_code == 400
+    assert edit(clinic, who, foreign_charge, description="x").status_code == 404
+    # Sem vínculo, a clínica nem existe para quem pede.
+    assert client_for(clinic[who], other_clinic["org"]).post(URL, expense(), format="json").status_code == 404
+    assert FinancialTransaction.objects.count() == 2
+
+
+def test_scope_is_the_one_held_in_the_active_clinic(clinic, other_clinic):
+    """Dona de uma clínica continua só terapeuta na outra."""
+
+    add_member(other_clinic["org"], clinic["owner"], Role.THERAPIST)
+    client = client_for(clinic["owner"], other_clinic["org"])
+
+    refused = client.post(URL, income(patient=other_clinic["patient"].pk), format="json")
+    own = client.post(URL, expense(), format="json")
+
+    assert refused.status_code == 400
+    assert own.status_code == 201, own.data
+    created = FinancialTransaction.objects.get()
+    assert (created.organization, created.therapist) == (other_clinic["org"], clinic["owner"])
+
+
+@pytest.mark.parametrize("who", FULL_SCOPE)
+def test_service_refuses_another_clinics_patient(clinic, other_clinic, who):
+    """O serializer já filtra; o serviço confere de novo."""
+
+    with pytest.raises(FinancialOwnershipError):
+        create_financial_transaction(
+            actor=clinic[who],
+            organization=clinic["org"],
+            validated_data=income(patient=other_clinic["patient"]),
+        )
