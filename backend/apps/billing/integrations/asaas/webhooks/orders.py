@@ -10,7 +10,8 @@ from apps.billing.models import BillingOrder, Payment, Plan, PlanPrice, Subscrip
 
 def _legacy_price_slug(plan: Plan, interval: str) -> str:
     slug = f"{plan.slug}-{interval.lower()}-recurring-webhook-legacy"
-    if len(slug) <= PlanPrice._meta.get_field("slug").max_length:
+    max_length = PlanPrice._meta.get_field("slug").max_length
+    if max_length is None or len(slug) <= max_length:
         return slug
     # O PostgreSQL recusa texto maior que a coluna; o id mantém o valor único e estável.
     return f"webhook-legacy-{plan.pk}-{interval.lower()}"
