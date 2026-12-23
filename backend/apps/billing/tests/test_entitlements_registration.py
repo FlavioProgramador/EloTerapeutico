@@ -11,7 +11,6 @@ from rest_framework_simplejwt.tokens import RefreshToken
 from apps.billing.models import Plan, PlanPrice, Subscription
 from apps.billing.services.entitlements import get_entitlement
 from apps.billing.services.features import can_use_feature, enforce_feature, enforce_patient_limit
-from apps.organizations.models import Organization
 from apps.billing.services.trials import start_trial
 from apps.organizations.models import Organization, OrganizationMembership
 from apps.patients.models import Patient
