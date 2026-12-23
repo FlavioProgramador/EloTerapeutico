@@ -29,7 +29,7 @@ Versões devem ser atualizadas quando `requirements*.txt`, `package.json`, Docke
 | Django REST Framework | `>=3.18.2,<3.19` | API REST, serializers, permissions e paginação | Todos |
 | PostgreSQL | 15 no Compose/CI | Persistência transacional | Todos |
 | Redis | 7 no Compose | Broker, resultados, cache e rate limit | Dev/prod |
-| Celery | `>=5.4,<5.6` | Processamento assíncrono e tarefas periódicas | Dev/prod |
+| Celery | `>=5.7.0,<5.8` | Processamento assíncrono e tarefas periódicas | Dev/prod |
 | Gunicorn | `>=22.0,<23.0` | Servidor WSGI da imagem de produção | Produção |
 
 ## Bibliotecas backend compartilhadas
@@ -42,7 +42,7 @@ Versões devem ser atualizadas quando `requirements*.txt`, `package.json`, Docke
 | `httpx` | `>=0.28,<0.29` | Clients HTTP, incluindo integrações |
 | `python-dateutil` | `>=2.9,<3.0` | Datas, recorrências e utilitários |
 | `sqlparse` | `>=0.6.0,<0.7` | Parsing SQL usado pelo ecossistema Django |
-| `redis` | `>=5.0,<6.0` | Cliente Redis e integração Celery |
+| `redis` | `>=8.2.1,<9.0` | Cliente Redis e integração Celery |
 | `livekit-api` | `>=1.2.0,<1.3` | Salas, participantes, tokens e webhooks LiveKit |
 | `django-unfold` | `>=0.96,<0.97` | Backoffice e tema do Django Admin |
 | `djangorestframework-simplejwt` | `>=5.5.1,<6.0` | JWT, rotação e blacklist |
