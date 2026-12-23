@@ -95,7 +95,7 @@ function doneLink(action: AssistantAction) {
 
 /** Executa a proposta pela mesma rota que a tela usaria. As permissões,
  * validações e o registro de auditoria são os da rota, não os da Lia. */
-async function execute(action: AssistantAction, edits: { body?: string; subject?: string }) {
+export async function executeAction(action: AssistantAction) {
   const payload = action.payload;
   switch (action.kind) {
     case "agendar":
@@ -107,11 +107,7 @@ async function execute(action: AssistantAction, edits: { body?: string; subject?
     case "cobrar":
       return financeiroService.create(payload as unknown as CreateTransactionPayload);
     case "mensagem": {
-      const message = {
-        ...(payload as unknown as CreateCommunicationPayload),
-        ...(edits.body !== undefined ? { body: edits.body } : {}),
-        ...(edits.subject !== undefined ? { subject: edits.subject } : {}),
-      };
+      const message = payload as unknown as CreateCommunicationPayload;
       const created = await communicationsService.create(message);
       if (message.channel === "whatsapp_manual" && created?.public_id) {
         // WhatsApp manual: abre a conversa no WhatsApp para o terapeuta enviar.
@@ -183,19 +179,25 @@ export function LiaActionCard({
   action,
   conversationId,
   messageId,
+  busy = false,
   onChange,
 }: {
   action: AssistantAction;
   conversationId: string | null;
   messageId?: number;
+  /** Envio em lote em andamento: evita confirmar a mesma mensagem duas vezes. */
+  busy?: boolean;
   onChange: (next: AssistantAction) => void;
 }) {
   const queryClient = useQueryClient();
   const router = useRouter();
   const [running, setRunning] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [body, setBody] = useState(String(action.payload.body ?? ""));
-  const [subject, setSubject] = useState(String(action.payload.subject ?? ""));
+  // O texto editado fica na própria proposta, para o envio em lote usar a mesma versão.
+  const body = String(action.payload.body ?? "");
+  const subject = String(action.payload.subject ?? "");
+  const edit = (changes: { body?: string; subject?: string }) =>
+    onChange({ ...action, payload: { ...action.payload, ...changes } });
   const [link, setLink] = useState<string | null>(null);
   const Icon = ICONS[action.kind] ?? Check;
   const isMessage = action.kind === "mensagem";
@@ -218,7 +220,7 @@ export function LiaActionCard({
     setRunning(true);
     setError(null);
     try {
-      const created = (await execute(action, isMessage ? { body, ...(isEmail ? { subject } : {}) } : {})) as
+      const created = (await executeAction(action)) as
         | { id?: number | string; link?: string; go?: string }
         | undefined;
       await record("done", created?.id !== undefined ? { id: created.id } : undefined);
@@ -302,17 +304,18 @@ export function LiaActionCard({
                 className={fieldControlClass}
                 value={subject}
                 maxLength={120}
-                onChange={(event) => setSubject(event.target.value)}
+                onChange={(event) => edit({ subject: event.target.value })}
               />
             </label>
           )}
           <label className="grid gap-1 text-xs text-muted-foreground">
             Texto da mensagem (pode editar)
             <textarea
+              disabled={running || busy}
               className={cn(fieldTextareaClass, "min-h-28")}
               value={body}
               maxLength={2000}
-              onChange={(event) => setBody(event.target.value)}
+              onChange={(event) => edit({ body: event.target.value })}
             />
           </label>
         </div>
@@ -331,7 +334,7 @@ export function LiaActionCard({
         <div className="mt-3 flex flex-wrap gap-2 border-t border-foreground/[0.07] pt-3">
           <button
             type="button"
-            disabled={running}
+            disabled={running || busy}
             onClick={() => void confirm()}
             className="inline-flex h-9 items-center gap-1.5 rounded-full bg-foreground px-4 text-[13px] font-medium text-background transition hover:opacity-90 disabled:opacity-50"
           >
@@ -340,7 +343,7 @@ export function LiaActionCard({
           </button>
           <button
             type="button"
-            disabled={running}
+            disabled={running || busy}
             onClick={() => void record("dismissed")}
             className="inline-flex h-9 items-center gap-1.5 rounded-full border border-border px-3.5 text-[13px] text-muted-foreground transition hover:text-foreground disabled:opacity-50"
           >

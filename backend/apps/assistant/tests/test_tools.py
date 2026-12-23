@@ -335,3 +335,16 @@ def test_reply_limit_comes_from_settings(post, clinic):
     _client(clinic["owner"], clinic["organization"]).post(CHAT, {"task": "livre", "message": "Oi", "sources": []}, format="json")
 
     assert _sent(post, 0)["max_tokens"] == 5000
+
+
+@override_settings(**SETTINGS)
+@patch("apps.assistant.services.providers.httpx.post")
+def test_empty_reply_is_retried_when_the_model_has_no_tools(post, clinic):
+    post.side_effect = [_error(404), _message(""), _message("Oi!")]
+
+    response = _client(clinic["owner"], clinic["organization"]).post(
+        CHAT, {"task": "livre", "message": "Oi", "sources": ALL_SOURCES}, format="json"
+    )
+
+    assert response.status_code == 200, response.data
+    assert response.data["reply"] == "Oi!"
