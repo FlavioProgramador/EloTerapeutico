@@ -178,7 +178,9 @@ class SubscriptionAccessService:
             # Não vai renovar: fica só o período já pago.
             grace_ends_at = max(now, locked.access_ends_at or now)
         else:
-            grace_ends_at = now + cls.grace_period()
+            # O aviso pode chegar dias depois do vencimento: conta do fim do período pago.
+            # Com período ainda em curso (parcela do anual), conta do aviso.
+            grace_ends_at = min(now, locked.access_ends_at or now) + cls.grace_period()
         locked.status = Subscription.Status.PAST_DUE
         locked.grace_period_ends_at = grace_ends_at
         locked.save(update_fields=["status", "grace_period_ends_at", "updated_at"])

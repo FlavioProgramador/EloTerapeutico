@@ -151,7 +151,7 @@ Pagamento vencido
 
 **A carência mantém o acesso** da dona e da equipe, com o código `PAYMENT_GRACE_PERIOD`, e a dona vê um aviso com a data-limite. Depois dela, as rotas dos módulos respondem 402 com `PAYMENT_PAST_DUE`, mesmo que a assinatura ainda não tenha passado a `SUSPENDED`.
 
-- A carência começa no que vier primeiro: o aviso de atraso do Asaas ou o fim do período pago de uma assinatura que renova sozinha. Nesse segundo caso, conta do fim do período.
+- A carência começa no que vier primeiro: o aviso de atraso do Asaas ou o fim do período pago de uma assinatura que renova sozinha. Se o período pago já terminou, conta do fim dele, mesmo que o aviso chegue dias depois.
 - Vale uma vez por atraso: aviso repetido ou fatura nova não a renova nem reabre uma assinatura suspensa.
 - Não há carência para quem nunca pagou, para plano que não renova sozinho nem depois do período pago de quem agendou o cancelamento.
 - O pagamento da renovação reativa a assinatura durante a carência e depois dela.
