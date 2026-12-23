@@ -112,7 +112,7 @@ export function PatientListPanel({
 
   return (
     <section className="overflow-hidden rounded-2xl border border-border bg-card shadow-[0_1px_0_rgba(0,0,0,0.03),0_12px_32px_-24px_rgba(0,0,0,0.28)]">
-      <div className="hidden overflow-x-auto md:block">
+      <div className="relative hidden overflow-x-auto md:block">
         <table className="w-full min-w-[720px] border-collapse text-left">
           <thead className="border-b border-border bg-secondary/35 text-xs font-medium text-muted-foreground">
             <tr>
