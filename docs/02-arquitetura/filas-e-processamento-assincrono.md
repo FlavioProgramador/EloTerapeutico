@@ -162,7 +162,7 @@ No Compose, o PID e o schedule ficam em `/tmp`, persistidos pelo volume `celery_
 | `communications-cleanup-notifications` | `apps.communications.tasks.cleanup_expired_notifications` | diariamente às 03:30 | `communications` | Limpar notificações expiradas |
 | `billing-dispatch-webhooks` | `apps.billing.tasks.dispatch_pending_webhook_events` | 15 segundos | `default` | Processar webhooks persistidos |
 | `billing-reconcile-payments` | `apps.billing.tasks.reconcile_asaas_payments` | 60 minutos | `default` | Reconciliar pagamentos Asaas |
-| `telemedicine-expire-stale-rooms` | `apps.scheduling.tasks.expire_stale_telemedicine_rooms` | 300 segundos | `default` | Expirar salas de telemedicina abandonadas |
+| `telemedicine-expire-stale-rooms` | `apps.scheduling.tasks.expire_stale_telemedicine_rooms` | 300 segundos | `default` | Encerrar salas de telemedicina abandonadas (não compareceu, finalizada ou expirada) |
 
 As frequências podem ser alteradas por variáveis de ambiente. A tabela registra os defaults do commit auditado.
 

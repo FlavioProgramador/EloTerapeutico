@@ -12,12 +12,17 @@ from django.urls import reverse
 from django.utils import timezone
 from rest_framework.test import APIClient
 
+from apps.scheduling.integrations.telemedicine.livekit import LiveKitTelemedicineProvider
+from apps.scheduling.integrations.telemedicine.types import ProviderRoom
 from apps.scheduling.models import (
+    Appointment,
     TelemedicineInvitation,
     TelemedicineParticipantSession,
     TelemedicineRoom,
     TelemedicineWebhookEvent,
 )
+from apps.scheduling.services.telemedicine import issue_professional_join_credentials
+from apps.scheduling.tasks.telemedicine import expire_stale_telemedicine_rooms
 
 from .livekit_signing import OTHER_SECRET, configure_livekit, sign
 from .test_agenda_telemedicine import create_context
@@ -74,6 +79,11 @@ def send(event: str, room, **kwargs):
 
 def snapshot(room) -> dict:
     return TelemedicineRoom.objects.filter(pk=room.pk).values().get()
+
+
+def move_end(room, *, minutes_ago: int) -> None:
+    end = timezone.now() - timedelta(minutes=minutes_ago)
+    Appointment.objects.filter(pk=room.appointment_id).update(start_time=end - timedelta(minutes=50), end_time=end)
 
 
 # Assinatura ---------------------------------------------------------------
@@ -191,6 +201,7 @@ def test_started_room_becomes_available(room):
 
 def test_finished_room_revokes_access_and_is_not_reopened_by_late_events(room):
     send("participant_joined", room, role="patient")
+    move_end(room, minutes_ago=31)
     send("room_finished", room)
     room.refresh_from_db()
     assert room.status == Status.FINISHED
@@ -217,23 +228,13 @@ def test_finish_event_keeps_an_earlier_outcome(room):
     assert (room.status, room.revoked_at) == (Status.CANCELLED, revoked_at)
 
 
-EMPTY_ROOM_REASON = (
-    "Defeito conhecido: o LiveKit fecha a sala vazia em poucos minutos e o aviso é tratado como fim "
-    "da consulta. O que fazer com a sala nesse caso é decisão de produto; ver a descrição do PR."
-)
-
-
-@pytest.mark.xfail(strict=True, reason=EMPTY_ROOM_REASON)
 def test_finish_event_of_a_room_nobody_entered_is_recorded(room):
-    """Hoje a transição é recusada, o aviso recebe erro e o LiveKit o reenvia."""
-
     response = send("room_finished", room)
 
     assert response.status_code == 200
     assert TelemedicineWebhookEvent.objects.get().processed_at is not None
 
 
-@pytest.mark.xfail(strict=True, reason=EMPTY_ROOM_REASON)
 def test_professional_leaving_early_keeps_the_patient_link_valid(room):
     """O profissional testa a sala antes do horário e sai; o paciente chega na hora."""
 
@@ -243,6 +244,79 @@ def test_professional_leaving_early_keeps_the_patient_link_valid(room):
     send("room_finished", room)
 
     assert room.invitations.get().is_valid
+
+
+def test_empty_room_can_be_reentered_and_is_recreated(room):
+    """Os dois caem no meio da consulta e o provedor fecha a sala antes de voltarem."""
+
+    send("participant_joined", room, role="professional")
+    send("participant_joined", room, role="patient")
+    # Os avisos de saída se perdem: só chega o fechamento.
+    send("room_finished", room)
+
+    room.refresh_from_db()
+    assert (room.status, room.provider_room_sid) == (Status.WAITING, "")
+    assert room.is_accessible
+    assert room.last_participant_left_at is not None
+    assert not room.participant_sessions.filter(left_at__isnull=True).exists()
+
+    # Uma saída atrasada não pode fazer a sala fechada parecer aberta.
+    send("participant_left", room, role="patient")
+    room.refresh_from_db()
+    assert room.provider_room_sid == ""
+
+    with patch.object(
+        LiveKitTelemedicineProvider, "create_room", return_value=ProviderRoom(name=room.provider_room_name, sid="RM_nova")
+    ) as create_room:
+        issue_professional_join_credentials(actor=room.appointment.therapist, room=room)
+    create_room.assert_called_once()
+    room.refresh_from_db()
+    assert room.provider_room_sid == "RM_nova"
+
+    # O fechamento da sala antiga, atrasado, não derruba a nova.
+    assert send("room_finished", room).status_code == 200
+    room.refresh_from_db()
+    assert room.provider_room_sid == "RM_nova"
+
+
+@pytest.mark.parametrize("status", [Status.FINISHED, Status.CANCELLED, Status.NO_SHOW])
+def test_finish_event_does_not_reopen_a_closed_room(room, status):
+    TelemedicineRoom.objects.filter(pk=room.pk).update(status=status, revoked_at=timezone.now())
+
+    assert send("room_finished", room).status_code == 200
+
+    room.refresh_from_db()
+    assert room.status == status
+    assert not room.is_accessible
+    assert not room.invitations.filter(revoked_at__isnull=True).exists()
+
+
+def test_room_that_emptied_is_finished_when_the_window_closes(room):
+    send("participant_joined", room, role="patient")
+    send("room_finished", room)
+    room.refresh_from_db()
+    left_at = room.last_participant_left_at
+
+    move_end(room, minutes_ago=29)
+    assert expire_stale_telemedicine_rooms.run() == 0
+    room.refresh_from_db()
+    assert room.is_accessible
+
+    move_end(room, minutes_ago=31)
+    assert expire_stale_telemedicine_rooms.run() == 1
+    room.refresh_from_db()
+    assert (room.status, room.ended_at) == (Status.FINISHED, left_at)
+    assert not room.invitations.filter(revoked_at__isnull=True).exists()
+
+
+def test_ongoing_call_is_not_finished_by_the_periodic_task(room):
+    send("participant_joined", room, role="patient")
+    move_end(room, minutes_ago=31)
+
+    assert expire_stale_telemedicine_rooms.run() == 0
+
+    room.refresh_from_db()
+    assert room.status == Status.WAITING
 
 
 # Repetição, falha e isolamento --------------------------------------------
