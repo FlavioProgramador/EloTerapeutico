@@ -1,11 +1,11 @@
-"""Lançar e editar transações por cargo na clínica (dados fictícios).
+"""Lançar e editar transações e mensalidades por cargo na clínica (dados fictícios).
 
 Quem decide é o vínculo na organização; o papel da conta (``User.role``) não interfere.
 """
 
 from __future__ import annotations
 
-from datetime import timedelta
+from datetime import date, time, timedelta
 
 import pytest
 from django.utils import timezone
@@ -18,8 +18,8 @@ from apps.communications.tests.test_system_notifications import (
     make_user,
 )
 from apps.finances.exceptions import FinancialOwnershipError
-from apps.finances.models import FinancialTransaction
-from apps.finances.services import create_financial_transaction
+from apps.finances.models import FinancialTransaction, MonthlySubscription
+from apps.finances.services import create_financial_transaction, update_monthly_subscription
 from apps.organizations.models import OrganizationMembership
 from apps.scheduling.models import Appointment
 from apps.users.models import User
@@ -283,3 +283,108 @@ def test_service_refuses_another_clinics_patient(clinic, other_clinic, who):
             organization=clinic["org"],
             validated_data=income(patient=other_clinic["patient"]),
         )
+
+
+# Mensalidades ------------------------------------------------------------
+
+
+def subscription_data(**extra):
+    return {
+        "weekday": 0,
+        "appointment_time": time(9, 0),
+        "first_appointment_date": date(2026, 7, 6),
+        "monthly_amount": "600.00",
+        "due_day": 5,
+        "first_due_date": date(2026, 7, 5),
+        **extra,
+    }
+
+
+def subscription(clinic, *, therapist="therapist", patient="patient"):
+    return MonthlySubscription.objects.create(
+        organization=clinic["org"],
+        therapist=clinic[therapist],
+        patient=clinic[patient],
+        **subscription_data(),
+    )
+
+
+def change_status(clinic, who, item):
+    return api(clinic, who).post(f"{URL}subscriptions/{item.pk}/status/", {"status": "paused"}, format="json")
+
+
+@pytest.mark.parametrize("who", FULL_SCOPE)
+def test_subscription_belongs_to_the_patients_therapist(clinic, who):
+    payload = subscription_data(patient=clinic["patient"].pk)
+
+    response = api(clinic, who).post(f"{URL}subscriptions/", payload, format="json")
+
+    assert response.status_code == 201, response.data
+    created = MonthlySubscription.objects.get(pk=response.data["id"])
+    assert (created.organization, created.therapist) == (clinic["org"], clinic["therapist"])
+    assert created.charges.get().therapist == clinic["therapist"]
+
+
+@pytest.mark.parametrize("who", [*FULL_SCOPE, "therapist"])
+def test_changing_the_status_of_a_subscription(clinic, who):
+    item = subscription(clinic)
+
+    response = change_status(clinic, who, item)
+
+    assert response.status_code == 200, response.data
+    item.refresh_from_db()
+    assert (item.status, item.therapist) == ("paused", clinic["therapist"])
+
+
+@pytest.mark.parametrize("who", FULL_SCOPE)
+def test_editing_a_subscription_keeps_the_responsible(clinic, who):
+    item = subscription(clinic)
+
+    update_monthly_subscription(
+        actor=clinic[who], organization=clinic["org"], monthly_subscription=item, validated_data={"notes": "Revisado"}
+    )
+
+    item.refresh_from_db()
+    assert (item.notes, item.therapist) == ("Revisado", clinic["therapist"])
+
+
+@pytest.mark.parametrize("who", FULL_SCOPE)
+def test_subscription_does_not_move_to_another_therapists_patient(clinic, who):
+    """As cobranças já emitidas são do profissional anterior."""
+
+    item = subscription(clinic)
+
+    with pytest.raises(FinancialOwnershipError):
+        update_monthly_subscription(
+            actor=clinic[who],
+            organization=clinic["org"],
+            monthly_subscription=item,
+            validated_data={"patient": clinic["colleague_patient"]},
+        )
+
+
+@pytest.mark.parametrize("account_role", [User.Role.THERAPIST, User.Role.SECRETARY])
+def test_therapist_only_reaches_own_subscriptions(clinic, account_role):
+    User.objects.filter(pk=clinic["therapist"].pk).update(role=account_role)
+    clinic["therapist"].refresh_from_db()
+    foreign = subscription(clinic, therapist="colleague", patient="colleague_patient")
+
+    created = api(clinic, "therapist").post(
+        f"{URL}subscriptions/", subscription_data(patient=clinic["colleague_patient"].pk), format="json"
+    )
+
+    assert created.status_code == 400
+    assert change_status(clinic, "therapist", foreign).status_code == 404
+
+
+@pytest.mark.parametrize("who", [*FULL_SCOPE, "therapist"])
+def test_another_clinics_subscriptions_are_out_of_reach(clinic, other_clinic, who):
+    foreign = subscription(other_clinic)
+
+    created = api(clinic, who).post(
+        f"{URL}subscriptions/", subscription_data(patient=other_clinic["patient"].pk), format="json"
+    )
+
+    assert created.status_code == 400
+    assert change_status(clinic, who, foreign).status_code == 404
+    assert MonthlySubscription.objects.count() == 1
