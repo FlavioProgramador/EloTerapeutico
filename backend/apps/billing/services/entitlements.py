@@ -7,6 +7,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from apps.billing.models import Subscription
+from apps.billing.services.access import SubscriptionAccessService
 from apps.organizations.permissions import owner_q
 
 
@@ -96,12 +97,23 @@ def _expire_stale_trial(subscription: Subscription, now) -> Subscription:
 
 
 def _expire_finished_subscription(subscription: Subscription, now) -> Subscription:
+    """Encerra o período vencido; se a assinatura renova sozinha, começa a carência.
+
+    O gateway só avisa do atraso depois do vencimento. Expirar antes disso tiraria a
+    carência e impediria o pagamento da renovação de reativar a assinatura.
+    """
+
     end_at = subscription.access_ends_at or subscription.current_period_end
     if subscription.status == Subscription.Status.ACTIVE and end_at and end_at < now:
         with transaction.atomic():
             locked = Subscription.objects.select_for_update().get(pk=subscription.pk)
             locked_end = locked.access_ends_at or locked.current_period_end
             if locked.status == Subscription.Status.ACTIVE and locked_end and locked_end < now:
+                if locked.gateway_subscription_id and not locked.cancel_at_period_end:
+                    locked.status = Subscription.Status.PAST_DUE
+                    locked.grace_period_ends_at = locked_end + SubscriptionAccessService.grace_period()
+                    locked.save(update_fields=["status", "grace_period_ends_at", "updated_at"])
+                    return locked
                 locked.status = Subscription.Status.EXPIRED
                 locked.metadata = {
                     **(locked.metadata or {}),
@@ -244,6 +256,16 @@ def _own_entitlement(user, *, now) -> EntitlementDecision:
             allowed=True,
             code="SUBSCRIPTION_ACTIVE",
             message="Assinatura ativa.",
+            redirect_to="/onboarding" if onboarding_required else "/dashboard",
+            subscription=subscription,
+            onboarding_required=onboarding_required,
+        )
+
+    if subscription.in_grace_period:
+        return EntitlementDecision(
+            allowed=True,
+            code="PAYMENT_GRACE_PERIOD",
+            message="Há um pagamento em atraso. Regularize antes do fim da carência para não perder o acesso.",
             redirect_to="/onboarding" if onboarding_required else "/dashboard",
             subscription=subscription,
             onboarding_required=onboarding_required,

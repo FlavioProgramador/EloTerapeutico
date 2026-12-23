@@ -29,7 +29,7 @@ Gerenciar consultas, recorrências, bloqueios, salas, pacotes, sessões de pacot
 
 Status: `scheduled`, `confirmed`, `completed`, `missed`, `cancelled`, `rescheduled`.
 
-Modalidades: presencial, online e híbrida. Tipos incluem avaliação, psicoterapia, retorno, orientação, grupo e outro. Origem pode ser manual, recorrência, pacote ou remarcação.
+Modalidades: presencial, online e híbrida. Tipos incluem avaliação, psicoterapia, retorno, orientação, grupo e outro. Origem pode ser manual, recorrência, pacote, remarcação ou agendamento online.
 
 ## Regras de negócio
 
@@ -77,7 +77,7 @@ Há testes completos de scheduling, telemedicina, performance e teste frontend d
 
 ## Limitações
 
-- infraestrutura de mídia da telemedicina não é comprovada pela presença dos modelos;
+- a telemedicina depende do LiveKit configurado e ainda não foi validada em staging;
 - envio efetivo de lembretes depende de canal/serviço operacional;
 - timezones e horário de verão devem ser testados no ambiente final;
 - concorrência deve ser validada em PostgreSQL, não apenas SQLite.

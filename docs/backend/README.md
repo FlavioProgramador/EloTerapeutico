@@ -11,10 +11,10 @@ Este diretório concentra a documentação técnica do backend do Elo Terapêuti
 | [api.md](api.md) | Convenções HTTP, autenticação, paginação, erros e OpenAPI |
 | [authentication-and-permissions.md](authentication-and-permissions.md) | JWT, bloqueio, recuperação de senha, assinatura e autorização |
 - [Login com Google e Microsoft](login-social.md)
-| [multi-tenancy.md](multi-tenancy.md) | Isolamento atual por profissional e limitações de tenant explícito |
+| [multi-tenancy.md](multi-tenancy.md) | Isolamento por organização e regras para novos recursos |
 | [clinical-records.md](clinical-records.md) | Prontuário, confidencialidade, autoria, auditoria e exportação |
 | [billing-and-integrations.md](billing-and-integrations.md) | Billing, Asaas, storage, e-mail e provedores externos |
-| [asynchronous-tasks.md](asynchronous-tasks.md) | Workers persistidos, estados, retries e operação |
+| [asynchronous-tasks.md](asynchronous-tasks.md) | Filas Celery, estados, retries e operação |
 | [environment-variables.md](environment-variables.md) | Variáveis de ambiente e configuração segura |
 | [testing-and-troubleshooting.md](testing-and-troubleshooting.md) | Testes, qualidade, diagnóstico e problemas comuns |
 | [documentation-report.md](documentation-report.md) | Relatório da implementação desta documentação |

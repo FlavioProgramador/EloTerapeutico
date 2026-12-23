@@ -4,6 +4,7 @@
 | --- | --- |
 | `core` | Infraestrutura e qualidade compartilhada |
 | `users` | Autenticação e usuários |
+| `organizations` | Clínicas, vínculos, papéis, convites e contexto ativo |
 | `patients` | Pacientes |
 | `records` | Prontuário |
 | `scheduling` (`label=agenda`) | Agenda, consultas e pacotes |
@@ -13,6 +14,9 @@
 | `forms` | Formulários |
 | `billing` | Planos e assinatura SaaS |
 | `communications` | Notificações e automações |
+| `assistant` | Lia, assistente de IA |
+| `support` | Central de ajuda |
+| `analytics` | Medição das páginas públicas |
 | `audit` | Trilha append-only, sanitização, contexto HTTP e integrações de auditoria |
 
 ## Fronteira financeira

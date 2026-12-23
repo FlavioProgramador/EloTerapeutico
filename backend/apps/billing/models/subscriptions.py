@@ -129,20 +129,27 @@ class Subscription(models.Model):
         )
 
     @property
+    def in_grace_period(self) -> bool:
+        """Pagamento em atraso, mas ainda dentro da carência: o acesso continua."""
+
+        return bool(
+            self.status == self.Status.PAST_DUE
+            and self.grace_period_ends_at
+            and self.grace_period_ends_at >= timezone.now()
+        )
+
+    @property
     def has_access(self) -> bool:
+        if self.status == self.Status.PAST_DUE:
+            # A carência vai além do período pago, então ``access_ends_at`` não vale aqui.
+            return self.in_grace_period
         now = timezone.now()
         return bool(
             self.status
             in {
                 self.Status.TRIALING,
                 self.Status.ACTIVE,
-                self.Status.PAST_DUE,
             }
             and (self.access_starts_at is None or self.access_starts_at <= now)
             and (self.access_ends_at is None or self.access_ends_at >= now)
-            and (
-                self.status != self.Status.PAST_DUE
-                or self.grace_period_ends_at is None
-                or self.grace_period_ends_at >= now
-            )
         )

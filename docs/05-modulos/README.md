@@ -17,7 +17,7 @@ Cada página reúne finalidade, situação, entidades, regras, API, interface, p
 | --- | --- | --- |
 | Autenticação | [autenticacao](autenticacao/README.md) | ✅ com validação contínua de segurança |
 | Usuários | [usuarios](usuarios/README.md) | ✅ |
-| Organizações e multi-tenancy | [organizacoes](organizacoes/README.md) | 🟡 ownership legado em migração |
+| Organizações e multi-tenancy | [organizacoes](organizacoes/README.md) | 🟡 rotas públicas, caches e integrações em revisão |
 | Dashboard | [dashboard](dashboard/README.md) | 🟡 |
 | Pacientes | [pacientes](pacientes/README.md) | 🟡 |
 | Prontuário | [prontuario](prontuario/README.md) | 🟡 / ⚠️ dados clínicos |

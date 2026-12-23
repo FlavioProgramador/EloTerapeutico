@@ -46,8 +46,8 @@ Organizar informações clínicas do paciente: anamnese, evoluções, dados estr
 - criação gera `ClinicalExport` em `PENDING`;
 - worker reserva com lock, aplica filtro de confidencialidade, gera PDF e salva;
 - estados: `PENDING`, `PROCESSING`, `COMPLETED`, `FAILED`, `EXPIRED`;
-- jobs presos há mais de dez minutos são recuperados;
-- máximo de três tentativas no fluxo atual.
+- jobs presos há mais de 15 minutos são recuperados (`CLINICAL_EXPORT_PROCESSING_TIMEOUT_MINUTES`);
+- depois da primeira tentativa, há até três novas; se todas falharem, o job fica `FAILED`. Estourar o limite de 5 minutos numa tentativa encerra o job sem repetir.
 
 ## API principal
 

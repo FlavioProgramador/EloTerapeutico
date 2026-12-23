@@ -1,5 +1,7 @@
 # Relatório da refatoração documental
 
+> **Documento histórico.** Retrata a documentação em 10/07/2026. Consulte [Status do projeto](17-referencia/status-do-projeto.md).
+
 ## Resumo executivo
 
 A documentação do Elo Terapêutico foi reconstruída a partir do código, migrations, testes, configurações, workflows e estrutura real do frontend e backend. O trabalho remove afirmações não comprovadas, consolida documentos históricos e cria um portal técnico para desenvolvimento, produto, segurança, privacidade, implantação, operação e suporte.
