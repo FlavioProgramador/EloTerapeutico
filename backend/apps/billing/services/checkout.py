@@ -23,11 +23,12 @@ from apps.billing.services.orders import (
     sync_subscription_payments,
     upsert_gateway_payment,
 )
+from apps.core.public_errors import PublicError
 
 logger = logging.getLogger(__name__)
 
 
-class CheckoutBusinessError(Exception):
+class CheckoutBusinessError(PublicError):
     code = "CHECKOUT_ERROR"
     http_status = 400
     public_message = "Não foi possível iniciar a contratação."
@@ -267,7 +268,8 @@ def create_checkout_order(
             customer = gateway.create_customer(user, checkout_data)
             customer_id = str(customer.get("id") or "")
         if not customer_id:
-            raise CheckoutBusinessError("Gateway não retornou o identificador do cliente.")
+            logger.error("billing_gateway_customer_id_missing")
+            raise CheckoutBusinessError()
 
         BillingOrder.objects.filter(pk=order.pk).update(gateway_customer_id=customer_id)
         gateway_data = {
