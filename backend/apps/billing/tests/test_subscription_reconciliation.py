@@ -6,16 +6,20 @@ import threading
 from datetime import timedelta
 from functools import partial
 from io import StringIO
+from unittest.mock import Mock
 
 import httpx
 import pytest
 from celery.exceptions import SoftTimeLimitExceeded
+from dateutil.relativedelta import relativedelta
 from django.conf import settings as django_settings
 from django.core.management import call_command
 from django.db import connection
 from django.utils import timezone
 
-from apps.billing.models import BillingOrder, Plan, PlanPrice, Subscription
+from apps.billing.models import BillingOrder, Payment, Plan, PlanPrice, Subscription
+from apps.billing.services.access import SubscriptionAccessService
+from apps.billing.services.checkout import create_checkout_order
 from apps.billing.services.entitlements import get_entitlement
 from apps.billing.tasks import reconcile_subscription_lifecycle
 from apps.users.models import User
@@ -278,6 +282,58 @@ def test_previous_recurrence_is_closed_after_plan_change(asaas, plan, order_stat
     assert order.metadata["previous_subscription_cancel_pending"] is False
     assert order.metadata["previous_subscription_canceled_at"]
     assert asaas.deletes == ["sub_antiga", "sub_antiga"]
+
+
+@pytest.mark.parametrize("billing_model", [PlanPrice.BillingModel.ONE_TIME, PlanPrice.BillingModel.INSTALLMENT])
+def test_monthly_to_yearly_in_the_same_plan_closes_the_monthly_recurrence(asaas, plan, billing_model):
+    now = timezone.now()
+    subscription = make_subscription(
+        plan, "mensal", started_at=now, access_starts_at=now, access_ends_at=now + timedelta(days=20)
+    )
+    monthly = make_plan_change(subscription, "")
+    monthly.metadata = {}
+    monthly.save(update_fields=["metadata"])
+    subscription.billing_order = monthly
+    subscription.save(update_fields=["billing_order"])
+    installments = 12 if billing_model == PlanPrice.BillingModel.INSTALLMENT else 1
+    yearly = PlanPrice.objects.create(
+        plan=plan,
+        name="Anual",
+        slug="anual-reconciliacao",
+        total_amount="999.00",
+        billing_interval=PlanPrice.BillingInterval.YEARLY,
+        billing_model=billing_model,
+        installments_enabled=installments > 1,
+        min_installments=min(installments, 2),
+        max_installments=installments,
+    )
+    gateway = Mock()
+    gateway.create_customer.return_value = {"id": "cus_ficticio"}
+    gateway.create_single_payment.return_value = {"id": "pay_anual"}
+    gateway.create_installment_payment.return_value = {
+        "id": "pay_anual", "installment": "ins_anual", "installmentNumber": 1
+    }
+    gateway.list_installment_payments.return_value = {"data": []}
+
+    create_checkout_order(
+        user=subscription.user,
+        plan_price=yearly,
+        checkout_data={"installmentCount": installments},
+        idempotency_key="troca-ficticia",
+        gateway=gateway,
+    )
+    assert run()["previous_canceled"] == 0  # sem pagamento, a mensal continua
+
+    paid_at = timezone.now()
+    payment = Payment.objects.get(gateway_payment_id="pay_anual")
+    payment.status = Payment.Status.CONFIRMED
+    payment.paid_at = paid_at
+    payment.save(update_fields=["status", "paid_at"])
+    activated = SubscriptionAccessService.activate_from_payment(subscription, payment)
+
+    assert activated.access_ends_at == paid_at + relativedelta(years=1)
+    assert run()["previous_canceled"] == 1
+    assert asaas.deletes == ["sub_mensal"]
 
 
 def test_current_recurrence_is_never_closed_as_previous(asaas, plan):

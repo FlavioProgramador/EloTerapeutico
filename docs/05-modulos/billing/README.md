@@ -128,6 +128,8 @@ A contratação nova é criada sem substituir a assinatura vigente. Somente apó
 - atualiza os IDs do gateway;
 - marca a assinatura recorrente anterior para cancelamento na reconciliação.
 
+Mudar a modalidade no mesmo plano, como de mensal para anual, segue o mesmo fluxo.
+
 Assim, uma falha no novo checkout não interrompe o plano atual.
 
 ## Cancelamento

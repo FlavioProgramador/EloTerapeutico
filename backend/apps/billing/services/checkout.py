@@ -185,10 +185,12 @@ def create_checkout_order(
         is_trial_conversion = bool(
             operational and operational.status == Subscription.Status.TRIALING
         )
+        # Mudar a modalidade no mesmo plano (mensal para anual) também substitui a contratação:
+        # sem isso, a recorrência antiga continuaria cobrando no gateway.
         is_plan_change = bool(
             operational
             and not registration_pending
-            and operational.plan_id != plan_price.plan_id
+            and (operational.plan_id != plan_price.plan_id or not is_trial_conversion)
         )
         metadata: dict[str, Any] = {
             "checkout": _safe_snapshot(checkout_data),
