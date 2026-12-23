@@ -86,11 +86,14 @@ export function useLiaWorkspace() {
     }
   }
 
+  // Acompanha o texto que chega, não a edição ou a confirmação dos cartões.
+  const messageCount = messages.length;
+  const lastContent = messages[messageCount - 1]?.content;
   useEffect(() => {
     const thread = threadRef.current;
     if (thread)
       thread.scrollTo({ top: thread.scrollHeight, behavior: "smooth" });
-  }, [messages, sending, liveSteps]);
+  }, [messageCount, lastContent, sending, liveSteps]);
 
   useEffect(() => () => abortRef.current?.abort(), []);
 

@@ -1,7 +1,10 @@
 "use client";
 
+import { useState } from "react";
+
 import type { LiaWorkspaceController } from "../hooks/use-lia-workspace";
 import { LiaActionCard } from "../lia-actions";
+import { LiaBulkMessages } from "../lia-bulk-messages";
 import { thinkingSteps, withNames } from "./chat-rules";
 import { LiaDraft } from "./draft-card";
 import { ThinkingCard } from "./thinking-card";
@@ -21,6 +24,8 @@ export function ThreadSection({ ws }: { ws: LiaWorkspaceController }) {
     liveSteps,
     loadingConversation,
   } = ws;
+
+  const [bulkBusy, setBulkBusy] = useState(false);
 
   return (
     <div
@@ -52,12 +57,23 @@ export function ThreadSection({ ws }: { ws: LiaWorkspaceController }) {
                 onRefine={(prompt) => void send(prompt)}
               />
             )}
+            <div className="pl-[42px] empty:hidden">
+              <LiaBulkMessages
+                actions={message.actions}
+                conversationId={conversationId}
+                messageId={message.id}
+                busy={bulkBusy}
+                onBusyChange={setBulkBusy}
+                onChange={(next) => updateAction(index, next)}
+              />
+            </div>
             {message.actions?.map((action) => (
               <div key={action.id} className="pl-[42px]">
                 <LiaActionCard
                   action={action}
                   conversationId={conversationId}
                   messageId={message.id}
+                  busy={bulkBusy}
                   onChange={(next) => updateAction(index, next)}
                 />
               </div>

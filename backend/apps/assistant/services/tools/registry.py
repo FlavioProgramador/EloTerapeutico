@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from ..context import available_sources
 from .base import Tool, ToolContext, ToolError
-from .communications import MESSAGE_CATEGORIES, propor_mensagem
+from .communications import MESSAGE_CATEGORIES, propor_lembretes_pagamento, propor_mensagem
 from .documents import (
     DOCUMENT_TYPES,
     documentos_pendentes,
@@ -227,8 +227,24 @@ TOOLS: tuple[Tool, ...] = (
         is_action=True,
     ),
     Tool(
+        "propor_lembretes_pagamento",
+        "Prepara de uma vez um lembrete de pagamento para CADA paciente com cobrança vencida, com o total de cada um. "
+        "Use sempre que pedirem para cobrar ou avisar todos os que estão em atraso, em vez de propor_mensagem um a um. "
+        "Não envia: o terapeuta confirma.",
+        {
+            "type": "object",
+            "properties": {"canal": {"type": "string", "enum": ["whatsapp", "email"]}},
+        },
+        propor_lembretes_pagamento,
+        "comunicacoes",
+        "communications.manage",
+        "Preparando os lembretes",
+        is_action=True,
+    ),
+    Tool(
         "propor_mensagem",
-        "Propõe enviar uma mensagem a um paciente (lembrete, confirmação, cobrança...). Escreva o texto completo, "
+        "Propõe enviar uma mensagem a UM paciente (lembrete, confirmação...). Para avisar todos os que estão com "
+        "pagamento vencido use propor_lembretes_pagamento. Escreva o texto completo, "
         "acolhedor e sem informação clínica; use o marcador do paciente onde iria o nome. Não envia: o terapeuta revisa e confirma.",
         {
             "type": "object",

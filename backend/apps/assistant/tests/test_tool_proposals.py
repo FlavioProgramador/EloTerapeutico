@@ -6,16 +6,21 @@ na tela, que chama a rota normal de Documentos ou Formulários.
 
 from __future__ import annotations
 
+from datetime import timedelta
+from decimal import Decimal
 from unittest.mock import patch
 
 import pytest
 from django.test import override_settings
+from django.utils import timezone
 
 from apps.assistant.services.context import PatientTokens
 from apps.assistant.services.tools import ToolContext, run_tool, tools_for
 from apps.documents.models import DocumentTemplate, GeneratedDocument
+from apps.finances.models import FinancialTransaction
 from apps.forms.models import FormSubmission, TherapeuticForm
 from apps.organizations.models import OrganizationMembership
+from apps.patients.models import Patient
 
 from .test_conversations import CHAT, SETTINGS
 from .test_tools import ALL_SOURCES, _client, _message, _sent
@@ -191,3 +196,95 @@ def test_reply_drops_history_note_copied_by_the_model(post, clinic):
 
     assert response.status_code == 200, response.content
     assert response.data["reply"] == "Tudo certo."
+
+
+# ── Lembretes de pagamento ───────────────────────────────────────────────────
+
+
+def _charge(clinic, patient, days_late: int, amount: str, **extra):
+    return FinancialTransaction.objects.create(
+        organization=clinic["organization"],
+        therapist=patient.therapist,
+        patient=patient,
+        transaction_type="income",
+        amount=Decimal(amount),
+        due_date=timezone.localdate() - timedelta(days=days_late),
+        **{"payment_status": "pending", **extra},
+    )
+
+
+def _run_reminders(ctx, **args):
+    return run_tool(ctx, "propor_lembretes_pagamento", args, tools_for(ctx))
+
+
+def test_every_overdue_patient_gets_one_reminder_with_the_total(clinic):
+    zeta = clinic["patient"]  # já tem R$ 150,00 vencidos há 2 dias
+    _charge(clinic, zeta, 10, "100.00", payment_status="partial", paid_amount=Decimal("40.00"))
+    others = [
+        Patient.objects.create(
+            organization=clinic["organization"], therapist=clinic["therapist"], full_name=f"Paciente Ficticia {number}"
+        )
+        for number in range(8)
+    ]
+    for patient in others:
+        _charge(clinic, patient, 5, "200.00")
+    ctx = _ctx(clinic, "owner")
+
+    output = _run_reminders(ctx)
+
+    assert sorted(action["payload"]["patient_id"] for action in ctx.actions) == sorted([zeta.pk, *(p.pk for p in others)])
+    assert "Lembretes preparados: 9" in output
+    body = next(action for action in ctx.actions if action["payload"]["patient_id"] == zeta.pk)["payload"]["body"]
+    assert "2 pagamentos" in body and "R$ 210,00" in body
+    assert zeta.full_name not in output + body
+
+
+def test_reminders_skip_paid_and_future_charges(clinic):
+    FinancialTransaction.objects.all().delete()
+    _charge(clinic, clinic["patient"], 5, "100.00", payment_status="paid", paid_amount=Decimal("100.00"))
+    _charge(clinic, clinic["patient"], -5, "100.00")
+    ctx = _ctx(clinic, "owner")
+
+    assert "Nenhum paciente" in _run_reminders(ctx)
+    assert ctx.actions == []
+
+
+def test_therapist_only_reminds_own_patients(clinic):
+    colleague = Patient.objects.create(
+        organization=clinic["organization"], therapist=clinic["owner"], full_name="Paciente Ficticia do Colega"
+    )
+    _charge(clinic, colleague, 5, "100.00")
+    ctx = _ctx(clinic, "therapist")
+
+    _run_reminders(ctx)
+
+    assert [action["payload"]["patient_id"] for action in ctx.actions] == [clinic["patient"].pk]
+
+
+@pytest.mark.parametrize("blocked", ["source", "role"])
+def test_reminders_need_access_to_finances(clinic, blocked):
+    ctx = _ctx(clinic, "reception" if blocked == "role" else "owner")
+    if blocked == "source":
+        ctx.sources.discard("financeiro")
+
+    _run_reminders(ctx)
+
+    assert ctx.actions == []
+
+
+def test_one_by_one_payment_messages_are_redirected_to_the_batch(clinic):
+    other = Patient.objects.create(
+        organization=clinic["organization"], therapist=clinic["therapist"], full_name="Paciente Ficticia Ômega"
+    )
+    _charge(clinic, other, 5, "200.00")
+    ctx = _ctx(clinic, "owner")
+    tools = tools_for(ctx)
+    message = {"paciente": "P1", "texto": "Lembrete do pagamento em aberto.", "tipo": "pagamento"}
+    run_tool(ctx, "propor_mensagem", message, tools)
+
+    refused = run_tool(ctx, "propor_mensagem", {**message, "paciente": f"P{ctx.tokens.token(other.pk).strip('[]P')}"}, tools)
+    assert "propor_lembretes_pagamento" in refused
+    _run_reminders(ctx)
+
+    # A avulsa sai: cada paciente fica com um lembrete só.
+    assert sorted(action["payload"]["patient_id"] for action in ctx.actions) == sorted([clinic["patient"].pk, other.pk])

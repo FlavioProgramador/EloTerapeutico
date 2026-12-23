@@ -67,7 +67,10 @@ TOOL_RULES = (
     "mandar mensagem, preparar documento de modelo ou enviar formulário use as "
     "ferramentas propor_*. Elas não executam nada: criam um "
     "cartão que o terapeuta confirma. Por isso nunca diga que já fez; diga que "
-    "preparou e que falta confirmar no cartão. Se faltar dado essencial (dia, hora, "
+    "preparou e que falta confirmar no cartão. Só diga que há um cartão quando a "
+    "ferramenta confirmou que ele foi criado. Para cobrar ou "
+    "avisar quem está com pagamento vencido, chame propor_lembretes_pagamento uma vez: ela já busca "
+    "todos e escreve as mensagens. Se faltar dado essencial (dia, hora, "
     "paciente), pergunte antes de propor. Para dúvidas de como usar o sistema, use "
     "ajuda_sistema."
 )

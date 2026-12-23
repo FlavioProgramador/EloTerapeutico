@@ -90,7 +90,8 @@ O resultado volta para a Lia com pacientes como `[Pn]`. Código:
 ## Ações com confirmação
 
 A Lia **não executa nada**. As ferramentas `propor_agendamento`, `propor_remarcacao`,
-`propor_cancelamento`, `propor_cobranca`, `propor_mensagem`, `propor_documento`,
+`propor_cancelamento`, `propor_cobranca`, `propor_mensagem`,
+`propor_lembretes_pagamento`, `propor_documento`,
 `propor_formulario`, `propor_lembrete_formulario`, `propor_formulario_novo`,
 `propor_envio_documento` e `propor_modelo_documento`
 (permissões `scheduling.manage`, `finances.manage`, `communications.manage`,
@@ -104,6 +105,13 @@ Ao confirmar, a própria tela chama a rota de sempre (`scheduling/appointments/`
 validações (conflito de horário, por exemplo) e auditoria dela. Depois a tela registra
 o desfecho no histórico (`done` ou `dismissed`), só para a conversa lembrar. A
 proposta já avisa quando o horário escolhido conflita com outra sessão.
+
+**Lembretes de pagamento.** `propor_lembretes_pagamento` monta de uma vez um cartão por
+paciente com cobrança vencida, somando as dele. O texto e os valores vêm do sistema, não
+do modelo, e a ferramenta exige também `finances.view`. Com duas ou mais mensagens
+pendentes, a tela mostra **Enviar todas por e-mail** (um pedido por paciente, na rota de
+sempre; quem falhar continua pendente, com o motivo) e **Abrir a próxima no WhatsApp**,
+uma conversa por vez, porque nesse canal quem envia é a pessoa, pelo celular.
 
 **Documento de modelo.** A Lia acha o modelo ativo do próprio terapeuta pelo nome (sem
 acento, parcial); se não achar ou houver mais de um, devolve a lista e pergunta. Ao
