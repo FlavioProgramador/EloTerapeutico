@@ -1,5 +1,6 @@
 from rest_framework import serializers
 
+from apps.core.public_errors import public_message
 from apps.forms.exceptions import FinalizedSubmissionError, InvalidFormAnswerError
 from apps.forms.models import FormAnswer, FormSubmission
 from apps.forms.services import create_submission, update_submission
@@ -167,7 +168,7 @@ class FormSubmissionSerializer(serializers.ModelSerializer):
                 validated_data=validated_data,
             )
         except InvalidFormAnswerError as exc:
-            raise serializers.ValidationError({"answers": str(exc)}) from exc
+            raise serializers.ValidationError({"answers": public_message(exc)}) from exc
 
     def update(self, instance, validated_data):
         try:
@@ -177,6 +178,6 @@ class FormSubmissionSerializer(serializers.ModelSerializer):
                 validated_data=validated_data,
             )
         except InvalidFormAnswerError as exc:
-            raise serializers.ValidationError({"answers": str(exc)}) from exc
+            raise serializers.ValidationError({"answers": public_message(exc)}) from exc
         except FinalizedSubmissionError as exc:
-            raise serializers.ValidationError(str(exc)) from exc
+            raise serializers.ValidationError(public_message(exc)) from exc

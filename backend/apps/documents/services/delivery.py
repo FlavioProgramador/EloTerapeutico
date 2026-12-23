@@ -93,9 +93,7 @@ def send_documents_by_email(*, actor, documents) -> dict[str, list]:
     for document in documents:
         try:
             send_document_by_email(actor=actor, document=document)
-        except DocumentDomainError as exc:
-            skipped.append((document, str(exc)))
-        except (PermissionDenied, ValidationError) as exc:
+        except (DocumentDomainError, PermissionDenied, ValidationError) as exc:
             # Inclui o paciente que pediu para não receber e-mail.
             skipped.append((document, public_message(exc)))
         else:
