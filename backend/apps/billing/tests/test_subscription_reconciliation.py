@@ -2,6 +2,10 @@
 
 from __future__ import annotations
 
+import json
+import os
+import subprocess
+import sys
 import threading
 from datetime import timedelta
 from functools import partial
@@ -69,6 +73,7 @@ class FakeAsaas:
 @pytest.fixture(autouse=True)
 def asaas(monkeypatch, settings):
     settings.ASAAS_API_KEY = "chave-ficticia"
+    settings.BILLING_AUTO_CANCEL_ENABLED = True
     fake = FakeAsaas()
     monkeypatch.setattr(httpx, "Client", partial(httpx.Client, transport=httpx.MockTransport(fake)))
     monkeypatch.setattr("apps.billing.integrations.asaas.client.time.sleep", lambda _seconds: None)
@@ -118,6 +123,8 @@ def make_plan_change(subscription, previous_id, status=BillingOrder.Status.PAID)
         metadata={
             "previous_gateway_subscription_id": previous_id,
             "previous_subscription_cancel_pending": True,
+            "plan_change_from_subscription_id": subscription.pk,
+            "previous_plan_id": subscription.plan_id,
         },
     )
 
@@ -263,6 +270,126 @@ def test_time_limit_stops_the_run(asaas, plan):
         run()
 
     assert asaas.deletes == ["sub_primeira"]
+
+    asaas.failures.clear()
+    run()
+    assert asaas.deletes == ["sub_primeira", "sub_segunda", "sub_primeira"]
+
+
+def test_repeated_failures_go_to_the_end_of_the_queue(asaas, plan):
+    scheduled_cancellation(plan, "falha", access_ends_at=timezone.now() - timedelta(days=9))
+    asaas.failures["sub_falha"] = 500
+    run()
+    scheduled_cancellation(plan, "nova")
+    Subscription.objects.filter(gateway_subscription_id="sub_nova").update(
+        updated_at=timezone.now() - timedelta(minutes=5)
+    )
+
+    run()
+
+    assert asaas.deletes == ["sub_falha", "sub_nova", "sub_falha"]
+
+
+def test_grace_period_ends_even_without_a_configured_gateway(asaas, plan, settings):
+    settings.ASAAS_API_KEY = ""
+    past_due = make_subscription(
+        plan, "vencida", status=Status.PAST_DUE, grace_period_ends_at=timezone.now() - timedelta(minutes=1)
+    )
+    scheduled = scheduled_cancellation(plan)
+
+    result = run()
+
+    past_due.refresh_from_db()
+    scheduled.refresh_from_db()
+    assert past_due.status == Status.SUSPENDED
+    assert scheduled.cancel_at_period_end is True
+    assert (result["suspended"], result["failed"], result["pending"]) == (1, 1, 1)
+
+
+def test_automatic_closing_can_be_turned_off(asaas, plan, settings, caplog):
+    settings.BILLING_AUTO_CANCEL_ENABLED = False
+    subscription = scheduled_cancellation(
+        plan, status=Status.PAST_DUE, grace_period_ends_at=timezone.now() - timedelta(minutes=1)
+    )
+    make_plan_change(make_subscription(plan, "nova"), "sub_antiga")
+
+    result = run()
+
+    assert result == {"suspended": 1, "canceled": 0, "previous_canceled": 0, "failed": 0, "pending": 2}
+    assert asaas.deletes == []
+    assert "billing_auto_cancel_disabled pending=2" in caplog.text
+
+    call_command("reconcile_billing", stdout=StringIO())
+    subscription.refresh_from_db()
+    assert subscription.status == Status.CANCELED
+    assert sorted(asaas.deletes) == ["sub_antiga", "sub_cancelada"]
+
+
+@pytest.mark.parametrize("value", ["True", "False", None])
+def test_switches_are_read_from_the_environment(value):
+    names = ["BILLING_RECONCILIATION_ENABLED", "BILLING_AUTO_CANCEL_ENABLED"]
+    env = {key: content for key, content in os.environ.items() if key not in names}
+    env["DJANGO_SETTINGS_MODULE"] = "config.settings.test"
+    if value:
+        env.update(dict.fromkeys(names, value))
+    code = f"import json; from django.conf import settings; print(json.dumps([getattr(settings, n) for n in {names}]))"
+
+    result = subprocess.run(  # noqa: S603
+        [sys.executable, "-c", code], cwd=django_settings.BASE_DIR, env=env, capture_output=True, text=True, check=True, timeout=60
+    )
+
+    expected = [True, False] if value is None else [value == "True"] * 2
+    assert json.loads(result.stdout.strip().splitlines()[-1]) == expected
+
+
+def snapshot():
+    return [list(model.objects.order_by("pk").values()) for model in (Subscription, BillingOrder, Payment)]
+
+
+def test_dry_run_changes_nothing_and_lists_what_the_real_run_closes(asaas, plan, monkeypatch):
+    now = timezone.now()
+    scheduled_cancellation(plan, "ativa")
+    scheduled_cancellation(plan, "atraso", status=Status.PAST_DUE, grace_period_ends_at=now - timedelta(minutes=1))
+    scheduled_cancellation(plan, "expirada", status=Status.EXPIRED)
+    scheduled_cancellation(plan, "futura", ended=False)
+    make_subscription(plan, "vencida", status=Status.PAST_DUE, grace_period_ends_at=now - timedelta(minutes=1))
+    paid = scheduled_cancellation(plan, "paga", access_starts_at=now - timedelta(days=30))
+    make_renewal(paid, status=Payment.Status.CONFIRMED, paid_at=now)
+    make_plan_change(make_subscription(plan, "nova"), "sub_antiga")
+    before = snapshot()
+    requests = []
+    with monkeypatch.context() as patch:
+        patch.setattr("httpx.Client", lambda *args, **kwargs: requests.append(args) or pytest.fail("chamou o Asaas"))
+        output = StringIO()
+        call_command("reconcile_billing", "--dry-run", stdout=output)
+    text = output.getvalue()
+
+    assert (requests, asaas.deletes) == ([], [])
+    assert snapshot() == before
+    listed = {
+        line.split("recorrência=")[1].split()[0] for line in text.splitlines() if line.startswith("ENCERRAR")
+    }
+    suspended = {line.split("assinatura=")[1].split()[0] for line in text.splitlines() if line.startswith("SUSPENDER")}
+    assert listed == {"sub_ativa", "sub_atraso", "sub_expirada", "sub_antiga"}
+    assert len(suspended) == 2
+    assert "ADIAR" in text and "sub_paga" in text
+    assert "4 a encerrar, 2 a suspender, 1 adiada" in text
+    assert "Plano fictício" in text
+    assert "example.test" not in text and "Pessoa" not in text
+
+    call_command("reconcile_billing", stdout=StringIO())
+
+    assert set(asaas.deletes) == listed
+    assert set(map(str, Subscription.objects.exclude(suspended_at=None).values_list("pk", flat=True))) == suspended
+
+
+def test_dry_run_can_be_limited_to_one_order(plan):
+    make_plan_change(make_subscription(plan, "nova"), "sub_antiga")
+    output = StringIO()
+
+    call_command("reconcile_billing", "--dry-run", "--order", "00000000-0000-0000-0000-000000000000", stdout=output)
+
+    assert "0 a encerrar, 0 a suspender, 0 adiadas" in output.getvalue()
 
 
 def test_expired_grace_suspends(plan):

@@ -83,8 +83,8 @@ def reconcile_asaas_payments() -> dict[str, int]:
     time_limit=300,
 )
 def reconcile_subscription_lifecycle() -> dict[str, int]:
-    """Suspende após a carência e efetiva no Asaas os cancelamentos pendentes."""
+    """Suspende após a carência e, se habilitado, efetiva no Asaas os cancelamentos pendentes."""
 
-    if not getattr(settings, "BILLING_RECONCILIATION_ENABLED", True):
-        return {"suspended": 0, "canceled": 0, "previous_canceled": 0, "failed": 0}
-    return asdict(reconcile_lifecycle())
+    if not settings.BILLING_RECONCILIATION_ENABLED:
+        return {"suspended": 0, "canceled": 0, "previous_canceled": 0, "failed": 0, "pending": 0}
+    return asdict(reconcile_lifecycle(close_recurrences=settings.BILLING_AUTO_CANCEL_ENABLED))

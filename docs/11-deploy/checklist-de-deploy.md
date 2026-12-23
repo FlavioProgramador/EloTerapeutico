@@ -24,6 +24,7 @@
 6. publicar frontend;
 7. configurar/validar webhook;
 8. executar smoke tests;
+   - se `BILLING_AUTO_CANCEL_ENABLED` ainda estiver desligada, seguir a [ordem de publicação da cobrança](../05-modulos/billing/README.md#ordem-de-publicação);
 9. observar logs e métricas;
 10. registrar SHA e resultado.
 

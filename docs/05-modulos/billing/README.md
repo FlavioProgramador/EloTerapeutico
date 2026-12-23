@@ -182,6 +182,7 @@ O worker usa `select_for_update(skip_locked=True)`, lease temporário e retry co
 ```bash
 python manage.py reconcile_billing
 python manage.py reconcile_billing --order <uuid-publico>
+python manage.py reconcile_billing --dry-run
 ```
 
 O Celery Beat roda duas tarefas, a cada 60 minutos por padrão:
@@ -189,18 +190,30 @@ O Celery Beat roda duas tarefas, a cada 60 minutos por padrão:
 | Tarefa | O que faz |
 | --- | --- |
 | `reconcile_asaas_payments` | atualiza as cobranças em aberto |
-| `reconcile_subscription_lifecycle` | suspende assinaturas após a carência, efetiva cancelamentos ao final do período e encerra recorrências anteriores após troca de plano |
+| `reconcile_subscription_lifecycle` | suspende assinaturas após a carência, efetiva cancelamentos ao final do período e encerra recorrências anteriores após troca de plano. Os encerramentos no Asaas exigem `BILLING_AUTO_CANCEL_ENABLED=True` |
 
 O comando faz o mesmo que a segunda tarefa, com o mesmo serviço (`services/reconciliation.py`), e também importa parcelas e cobranças ausentes de todas as contratações. Essa importação consulta o Asaas uma vez por contratação e só roda pelo comando. `--order` limita a importação e a troca de plano a uma contratação; suspensões e cancelamentos vencidos são sempre processados.
+
+`--dry-run` lista o que seria encerrado, suspenso ou adiado, sem gravar nem chamar o Asaas. Usa a mesma seleção da execução real e mostra o ID da assinatura, o ID da recorrência, a situação, a data, o plano e o motivo, sem dados da pessoa. Só uma diferença é possível: a execução real consulta o Asaas e adia quem já pagou a renovação.
 
 Regras da reconciliação de assinaturas:
 
 - cada assinatura é travada, reavaliada e gravada sozinha; duas execuções simultâneas não cancelam duas vezes;
-- a assinatura local só vira `CANCELED` depois que o Asaas confirma a remoção. Em caso de falha, ela continua pendente e é tentada na próxima execução, sem impedir as outras;
+- a assinatura local só vira `CANCELED` depois que o Asaas confirma a remoção. Em caso de falha, ela continua pendente e é tentada na próxima execução, sem impedir as outras. Quem falha vai para o fim da fila;
 - se o Asaas recusar a remoção, o serviço consulta a assinatura e só conclui se ela já constar como removida (`deleted`);
 - se a renovação já foi paga e o webhook ainda não a aplicou, o cancelamento espera e conta como falha; o pagamento renova a assinatura;
 - uma assinatura suspensa ou já expirada com cancelamento agendado também é encerrada no Asaas;
 - falhas geram o log `billing_lifecycle_failed`, com a operação e o ID interno.
+
+### Ordem de publicação
+
+`BILLING_AUTO_CANCEL_ENABLED` nasce desligada porque remover uma recorrência no Asaas não tem volta e apaga as cobranças pendentes ou vencidas dela. **Enquanto estiver desligada, quem cancelou pode continuar sendo cobrado**; não adie os passos abaixo.
+
+1. Publique com `BILLING_AUTO_CANCEL_ENABLED=False`.
+2. Rode `python manage.py reconcile_billing --dry-run`.
+3. Confira a lista com o painel do Asaas.
+4. Rode `python manage.py reconcile_billing`. O comando encerra mesmo com a configuração desligada, porque é uma ação explícita.
+5. Defina `BILLING_AUTO_CANCEL_ENABLED=True` e reinicie os workers.
 
 ## Frontend
 
@@ -249,13 +262,14 @@ BILLING_MAX_INSTALLMENTS
 BILLING_WEBHOOK_MAX_RETRIES
 BILLING_RECONCILIATION_ENABLED
 BILLING_RECONCILIATION_INTERVAL_MINUTES
+BILLING_AUTO_CANCEL_ENABLED
 BILLING_CHECKOUT_EXPIRATION_MINUTES
 ```
 
 ## Limitações e riscos residuais
 
 - cartão de crédito permanece desabilitado no frontend até integração com checkout hospedado ou tokenização oficial do Asaas;
-- o ambiente de produção precisa de um Celery Beat ativo; sem ele, cancelamentos agendados não chegam ao Asaas e o cliente continua sendo cobrado;
+- o ambiente de produção precisa de um Celery Beat ativo e de `BILLING_AUTO_CANCEL_ENABLED=True`; sem os dois, cancelamentos agendados não chegam ao Asaas e o cliente continua sendo cobrado;
 - estorno automático não é aplicado sem política comercial explícita;
 - pró-rata não é calculado automaticamente;
 - mudanças futuras devem remover os campos legados de preço do `Plan` após a migração completa.
