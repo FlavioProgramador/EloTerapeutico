@@ -301,6 +301,9 @@ def expire_clinical_exports() -> int:
                 ClinicalExport.Status.EXPIRED,
             }:
                 continue
+            # Pode ter sido gerada de novo, com outro prazo, entre a consulta e a trava.
+            if export_obj.expires_at is None or export_obj.expires_at > now:
+                continue
             if export_obj.file:
                 try:
                     export_obj.file.delete(save=False)

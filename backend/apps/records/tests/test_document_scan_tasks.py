@@ -115,7 +115,7 @@ def test_file_is_released_once_the_antivirus_recovers(settings, api_client, clin
     assert document.file.name.startswith(f"clinical_documents/{clinic.organization.pk}/{clinic.patient.pk}/")
     response = download(api_client, clinic, document)
     assert response.status_code == 200
-    assert b"".join(response.streaming_content) == CONTENT
+    assert response.getvalue() == CONTENT
 
 
 def test_infected_file_is_rejected_without_a_second_opinion(settings, api_client, clinic, media_dir):
