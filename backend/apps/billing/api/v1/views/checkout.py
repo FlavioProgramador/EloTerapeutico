@@ -22,6 +22,7 @@ from apps.billing.services.checkout import (
     create_checkout_order,
 )
 from apps.billing.services.gateways.base import GatewayError
+from apps.core.public_errors import public_message
 
 from .common import (
     checkout_response_payload,
@@ -77,7 +78,7 @@ class CheckoutCreateView(APIView):
         except CheckoutBusinessError as exc:
             return error_response(
                 code=exc.code,
-                message=str(exc),
+                message=public_message(exc),
                 http_status=exc.http_status,
                 details=exc.details,
             )
