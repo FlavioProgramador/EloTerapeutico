@@ -135,7 +135,7 @@ class Subscription(models.Model):
         return bool(
             self.status == self.Status.PAST_DUE
             and self.grace_period_ends_at
-            and self.grace_period_ends_at >= timezone.now()
+            and self.grace_period_ends_at > timezone.now()
         )
 
     @property

@@ -164,12 +164,38 @@ def test_first_payment_never_made_gives_no_grace(owner, plan, status):
     assert request_status(owner) == 402
 
 
+def test_grace_period_is_over_at_its_exact_end(subscribe, monkeypatch):
+    now = timezone.now()
+    subscription = subscribe(period_end=now, status=Status.PAST_DUE, grace_period_ends_at=now)
+    monkeypatch.setattr(timezone, "now", lambda: now)
+
+    assert subscription.in_grace_period is False
+
+
 def test_repeated_overdue_notice_does_not_extend_the_grace_period(subscribe):
     first = SubscriptionAccessService.mark_past_due(subscribe(period_end=timezone.now()))
 
     again = SubscriptionAccessService.mark_past_due(first)
 
     assert again.grace_period_ends_at == first.grace_period_ends_at
+
+
+def test_late_overdue_notice_counts_the_grace_from_the_period_end(owner, subscribe):
+    # O Asaas pode entregar ou repetir o aviso dias depois do vencimento.
+    period_end = timezone.now() - timedelta(days=6)
+
+    late = SubscriptionAccessService.mark_past_due(subscribe(period_end=period_end))
+
+    assert late.grace_period_ends_at == period_end + timedelta(days=5)
+    assert request_status(owner) == 402
+
+
+def test_overdue_installment_does_not_stretch_the_grace_to_the_end_of_the_year(subscribe):
+    now = timezone.now()
+
+    overdue = SubscriptionAccessService.mark_past_due(subscribe(period_end=now + timedelta(days=300)))
+
+    assert overdue.grace_period_ends_at < now + timedelta(days=6)
 
 
 def test_new_overdue_invoice_does_not_reopen_a_suspended_subscription(owner, subscribe):
