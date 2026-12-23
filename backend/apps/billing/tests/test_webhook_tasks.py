@@ -188,13 +188,15 @@ def test_database_failure_returns_the_event_to_the_queue(subscription):
     assert Payment.objects.count() == 1
 
 
-@pytest.mark.parametrize("status", [Status.PROCESSED, Status.IGNORED])
+@pytest.mark.parametrize("status", [Status.PROCESSED, Status.IGNORED, Status.FAILED])
 def test_failure_does_not_reopen_an_event_finished_by_another_worker(monkeypatch, status):
     event = make_event()
 
     def finished_elsewhere(_event):
         WebhookEvent.objects.filter(pk=event.pk).update(
-            status=status, processed=True, processed_at=timezone.now()
+            status=status,
+            processed=status != Status.FAILED,
+            processed_at=None if status == Status.FAILED else timezone.now(),
         )
         raise OperationalError("conexão perdida")
 
@@ -290,3 +292,23 @@ def test_event_processed_before_the_broker_error_is_not_reopened(subscription, a
 
     event.refresh_from_db()
     assert (event.status, event.next_retry_at, event.last_error) == (Status.PROCESSED, None, "")
+
+
+def test_event_that_hit_the_limit_is_not_reopened_by_the_broker_error(settings, subscription, asaas):
+    """O worker esgotou as tentativas antes de a confirmação da fila se perder."""
+
+    settings.BILLING_WEBHOOK_MAX_RETRIES = 1
+    asaas.status_code = 503
+    event = make_event()
+
+    def deliver_then_fail(*, args, queue):
+        run_task(process_webhook_event_task, *args)
+        raise ConnectionError("confirmação perdida")
+
+    with patch.object(process_webhook_event_task, "apply_async", side_effect=deliver_then_fail) as publish:
+        dispatch_pending_webhook_events()
+        dispatch_pending_webhook_events()
+
+    event.refresh_from_db()
+    assert publish.call_count == 1
+    assert (event.status, event.attempt_count, event.next_retry_at) == (Status.FAILED, 1, None)
