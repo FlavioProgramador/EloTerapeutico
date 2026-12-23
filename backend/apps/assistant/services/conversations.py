@@ -344,7 +344,11 @@ def run_turn(turn: Turn, *, streaming: bool = True) -> Iterator[dict]:
             # Modelo sem ferramentas: segue só com o resumo fixo.
             tools = []
             yield {"type": "reset"}
-            completion = yield from _call(messages, None, streaming)
+            try:
+                completion = yield from _call(messages, None, streaming)
+            except EmptyReply:
+                messages.append(FINISH_NOTE)
+                completion = yield from _call(messages, None, streaming)
         except EmptyReply:
             if turn.ctx and turn.ctx.actions:
                 break  # A proposta já está pronta; só faltou o texto.
