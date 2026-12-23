@@ -85,6 +85,34 @@ Fila persistida de eventos do gateway. Registra estado, tentativas, próxima ten
 5. Cada parcela aparece como “Parcela X de Y”.
 6. A confirmação válida concede o período anual conforme a política de acesso.
 
+## Recursos e limites por plano
+
+Vale o plano da **dona da clínica ativa** para toda a equipe, mesmo que a pessoa tenha assinatura própria. A regra fica em um lugar só, `apps/billing/api/access/plan_gate.py`, e roda na autenticação. Rotas públicas de pacientes não autenticam e continuam funcionando em qualquer plano.
+
+| Módulo | Recurso do plano | Fora do plano |
+| --- | --- | --- |
+| Financeiro, Formulários, Documentos, Agenda, Prontuário | `financial`, `forms`, `documents`, `agenda`, `clinical_records` | lê e baixa; não cria, edita nem exclui |
+| Relatórios | `reports` | bloqueados, porque só têm leitura; o resumo da página inicial continua |
+| Pacientes | todos os planos | vale o limite `max_patients`; com a assinatura da dona vencida, só leitura e exportação dos dados do paciente |
+| Lia, telemedicina e comunicações | regra própria de cada módulo | inalterado |
+
+As recusas são sempre `403`, com `error.code` estável e `error.details` com `feature`, `plan`, `used` e `limit` quando fizerem sentido:
+
+- `PLAN_FEATURE_REQUIRED`: o plano não inclui o recurso;
+- `PLAN_PATIENT_LIMIT_REACHED`: limite de pacientes ativos;
+- `PLAN_STORAGE_LIMIT_REACHED`: limite de armazenamento;
+- `CLINIC_SUBSCRIPTION_INACTIVE`: a assinatura da dona não está em vigor.
+
+Limites:
+
+- **pacientes:** conta os ativos de toda a clínica (e das outras clínicas da mesma dona). Vale no cadastro, na restauração, na importação CSV (tudo ou nada) e no agendamento online;
+- **agendamento online:** pedido de paciente novo acima do limite fica pendente, sem ficha nem confirmação automática, e a equipe é avisada. Paciente já cadastrado continua sendo confirmado. Sem Agenda no plano, todo pedido fica pendente;
+- **armazenamento:** soma documentos clínicos e anexos de evolução. Fotos, logos, notas fiscais e PDFs gerados não entram na conta.
+
+Sem o Financeiro no plano, a cobrança recorrente dos pacientes e os rascunhos automáticos de repasse param. O vencimento das mensalidades avança sem gerar cobrança, para a volta ao plano não cobrar atrasados. Nenhum dado é apagado.
+
+Na tela, `GET /api/v1/billing/entitlement/` informa `features` e `can_change_plan`; o módulo mostra o aviso de leitura e toda recusa leva a `/billing/upgrade`.
+
 ## Idempotência
 
 `checkout/create/` exige uma chave de idempotência para o contrato novo. Repetições com a mesma chave retornam a mesma contratação e não geram outra cobrança.

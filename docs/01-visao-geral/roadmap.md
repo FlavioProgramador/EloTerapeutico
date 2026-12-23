@@ -24,7 +24,6 @@ Este roadmap organiza pendências observadas; não representa compromisso de pra
 
 ## Prioridade 2 — Evolução do produto
 
-- aplicar o plano contratado em todos os módulos e em todas as formas de cadastrar paciente;
 - desligar a rota legada `/api/billing/`;
 - enviar pela fila os três e-mails que ainda saem na requisição;
 - criar política de versionamento e depreciação da API;

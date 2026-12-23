@@ -39,6 +39,7 @@
 - recibos em PDF e arquivo para o Carnê-Leão;
 - modelos e documentos gerados;
 - relatórios e indicadores por domínio;
+- recursos e limites conforme o plano da clínica, com leitura mantida fora do plano ([limitação 26](limitacoes.md));
 - notificações internas, WhatsApp manual, modelos e automações de mensagem;
 - auditoria, com alerta quando a gravação falha, e backoffice Unfold;
 - página de suporte e contadores de visita do site, sem identificar o visitante.
@@ -62,7 +63,6 @@
 - política automática de retenção e descarte de dados;
 - backup e restauração automatizados pelo repositório;
 - gestão de consentimento jurídico completa;
-- bloqueio de todos os módulos conforme o plano contratado ([limitação 26](limitacoes.md));
 - implantação em produção.
 
 [Voltar](README.md)

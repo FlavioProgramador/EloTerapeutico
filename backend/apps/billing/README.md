@@ -94,7 +94,8 @@ As rotas públicas são declaradas em `api/public/urls.py` e incorporadas ao con
 ### Autenticação e acesso
 
 - `api/authentication`: autenticação JWT com sessão revogável e validação de entitlement;
-- `api/access`: decorators de autorização por funcionalidade do plano;
+- `api/access/plan_gate.py`: regra de plano por rota, aplicada na autenticação; módulo novo da API precisa entrar em `GATED_MODULES` ou `UNGATED_PREFIXES` (há teste);
+- `api/access/decorators.py`: decorator para views Django fora do DRF;
 - `api/v1/permissions`: permissions específicas dos endpoints de Billing.
 
 Os caminhos antigos permanecem apenas como fachadas finas enquanto settings e consumidores legados são migrados.

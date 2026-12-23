@@ -10,6 +10,7 @@ import { EmailVerificationBanner } from "@/features/auth/components/email-verifi
 import { Sidebar } from "@/components/navigation/sidebar";
 import { useAuth } from "@/contexts/auth";
 import { useOrganization } from "@/contexts/organization";
+import { PlanReadOnlyNotice, PlanRestrictionListener } from "@/features/billing/plan-restriction";
 import { SubscriptionAccessBanner } from "@/features/billing/subscription-access-banner";
 import { MfaSetupGate } from "@/features/organizations/components/mfa-setup-gate";
 import { needsMfaSetup } from "@/features/organizations/mfa-policy";
@@ -99,6 +100,8 @@ export default function DashboardLayout({
       <div className="relative flex min-w-0 flex-1 flex-col overflow-hidden">
         <Header onOpenMenu={() => setMenuOpen(true)} menuOpen={menuOpen} />
         <SubscriptionAccessBanner />
+        <PlanRestrictionListener />
+        <PlanReadOnlyNotice />
         <EmailVerificationBanner />
         <main className="z-10 flex-1 overflow-y-auto px-4 py-6 md:px-7 md:py-7">
           <AnimatePresence mode="wait">

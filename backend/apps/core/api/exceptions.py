@@ -61,7 +61,9 @@ def custom_exception_handler(exc, context):
     response = exception_handler(exc, context)
 
     if response is not None:
-        details = _normalize_api_details(response.data)
+        # Erros públicos podem levar dados para a interface (ex.: limite do plano).
+        public_details = getattr(exc, "public_details", None)
+        details = _normalize_api_details(public_details or response.data)
         response.data = {
             "error": {
                 "code": _get_error_code(exc, response.status_code),
@@ -254,7 +256,7 @@ def _get_error_code(exc, status_code: int) -> str:
 
 
 def _get_error_message(exc, response: Response, details=None) -> str:
-    detail = getattr(exc, "detail", None)
+    detail = getattr(exc, "public_message", None) or getattr(exc, "detail", None)
     if isinstance(detail, str):
         return detail
     normalized = details if details is not None else _normalize_api_details(response.data)

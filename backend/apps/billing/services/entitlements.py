@@ -128,6 +128,29 @@ def get_entitlement(user, *, now=None) -> EntitlementDecision:
     return team or own
 
 
+def plan_holder(organization):
+    """De quem é o plano da clínica: a dona mais antiga ou, sem dona ativa, quem a criou."""
+
+    from apps.organizations.models import OrganizationMembership
+
+    owner = (
+        OrganizationMembership.objects.select_related("user")
+        .filter(owner_q(), organization=organization, status=OrganizationMembership.Status.ACTIVE)
+        .order_by("created_at")
+        .first()
+    )
+    return owner.user if owner else organization.created_by
+
+
+def get_organization_entitlement(organization, *, now=None) -> EntitlementDecision | None:
+    """Assinatura que vale dentro da clínica, seja qual for a pessoa da equipe."""
+
+    holder = plan_holder(organization)
+    if holder is None:
+        return None
+    return _own_entitlement(holder, now=now or timezone.now())
+
+
 def _team_entitlement(user, *, now) -> EntitlementDecision | None:
     if not user or not getattr(user, "is_authenticated", False):
         return None

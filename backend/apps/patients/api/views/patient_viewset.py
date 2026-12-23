@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import re
 
-from django.core.exceptions import ValidationError as DjangoValidationError
+from django.db import transaction
 from rest_framework import serializers, status
 from rest_framework.decorators import action
 from rest_framework.exceptions import ValidationError as DRFValidationError
@@ -191,13 +191,9 @@ class PatientViewSet(LegacyPatientViewSet):
                 {"therapist": "Selecione um terapeuta da organização."}
             )
 
-        subscription_owner = organization.created_by or self.request.user
-        try:
-            enforce_patient_limit(subscription_owner)
-        except DjangoValidationError as exc:
-            raise DRFValidationError({"detail": exc.messages[0]}) from exc
-
-        serializer.save(organization=organization, therapist=therapist)
+        with transaction.atomic():
+            enforce_patient_limit(organization)
+            serializer.save(organization=organization, therapist=therapist)
         self._record_instance(
             AuditLog.Action.CREATE,
             serializer.instance,

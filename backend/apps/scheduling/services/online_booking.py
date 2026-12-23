@@ -22,6 +22,8 @@ from django.db import transaction
 from django.db.models import Q
 from django.utils import timezone
 
+from apps.billing.services.features import enforce_patient_limit, plan_lacks_feature
+from apps.billing.services.restrictions import PlanRestriction
 from apps.organizations.models import Organization, OrganizationMembership
 from apps.organizations.permissions import is_limited, practicing_q
 from apps.organizations.selectors.clinic import closed_days
@@ -291,11 +293,15 @@ def create_request(
         )
         if verification is not None:
             consume_code(verification)
-        automatic = confirms_alone(profile)
+        # Sem vaga no plano, o pedido de paciente novo espera a clínica decidir.
+        no_room = booking.patient_id is None and not _has_room_for_patient(profile.organization)
+        # A página segue no ar, mas sem Agenda no plano nenhuma sessão nasce sozinha.
+        has_agenda = not plan_lacks_feature(profile.organization, "agenda")
+        automatic = confirms_alone(profile) and has_agenda and not no_room
         if automatic:
             booking = confirm_request(booking=booking, actor=None)
     if not automatic:
-        _notify_team(booking, confirmed=False)
+        _notify_team(booking, confirmed=False, no_room=no_room)
     return booking
 
 
@@ -311,11 +317,20 @@ def requests_visible_to(*, organization, membership, user):
     return queryset
 
 
+def _has_room_for_patient(organization) -> bool:
+    try:
+        enforce_patient_limit(organization)
+    except PlanRestriction:
+        return False
+    return True
+
+
 def _ensure_patient(booking: OnlineBookingRequest) -> Patient:
     if booking.patient_id:
         return booking.patient
     from apps.scheduling.services.booking_public import session_price
 
+    enforce_patient_limit(booking.organization)
     price = session_price(booking.profile) if booking.profile else None
     patient = Patient.objects.create(
         organization=booking.organization,
@@ -342,6 +357,7 @@ def _ensure_patient(booking: OnlineBookingRequest) -> Patient:
 @transaction.atomic
 def confirm_request(*, booking: OnlineBookingRequest, actor) -> OnlineBookingRequest:
     from apps.scheduling.services.appointments import create_appointment
+    from apps.users.models import User
 
     booking = (
         OnlineBookingRequest.objects.select_for_update(of=("self",))
@@ -352,6 +368,8 @@ def confirm_request(*, booking: OnlineBookingRequest, actor) -> OnlineBookingReq
         raise ValidationError("Este pedido já foi respondido.")
     if booking.start_time <= timezone.now():
         raise ValidationError("O horário deste pedido já passou. Recuse e combine outro com o paciente.")
+    # O cadeado do terapeuta vem antes do cadeado do plano, como em ``create_request``.
+    User.objects.select_for_update().get(pk=booking.therapist_id)
     is_new = booking.patient_id is None
     patient = _ensure_patient(booking)
     value = patient.session_value if patient.session_value is not None else 0
@@ -401,10 +419,10 @@ def decline_request(*, booking: OnlineBookingRequest, actor, reason: str = "") -
 # --- Avisos ---------------------------------------------------------------------
 
 
-def _notify_team(booking: OnlineBookingRequest, *, confirmed: bool) -> None:
+def _notify_team(booking: OnlineBookingRequest, *, confirmed: bool, no_room: bool = False) -> None:
     from apps.communications.services.system_notifications import notify_online_booking
 
-    notify_online_booking(booking=booking, confirmed=confirmed)
+    notify_online_booking(booking=booking, confirmed=confirmed, no_room=no_room)
 
 
 def _change_line(booking: OnlineBookingRequest, patient, clinic: str) -> str:

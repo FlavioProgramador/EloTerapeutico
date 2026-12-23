@@ -4,6 +4,7 @@ from rest_framework.views import APIView
 
 from apps.billing.api.v1.serializers import SubscriptionSerializer
 from apps.billing.services.entitlements import get_entitlement
+from apps.billing.services.features import access_summary
 
 
 class EntitlementStatusView(APIView):
@@ -19,6 +20,10 @@ class EntitlementStatusView(APIView):
                 "redirect_to": entitlement.redirect_to,
                 "trial_days_remaining": entitlement.trial_days_remaining,
                 "onboarding_required": entitlement.onboarding_required,
+                **access_summary(
+                    organization=getattr(request, "organization", None),
+                    user=request.user,
+                ),
                 "subscription": (
                     SubscriptionSerializer(entitlement.subscription).data
                     if entitlement.subscription

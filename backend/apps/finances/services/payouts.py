@@ -16,6 +16,7 @@ from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.utils import timezone
 
+from apps.billing.services.features import plan_lacks_feature
 from apps.finances.models import (
     ExpenseCategory,
     FinancialTransaction,
@@ -417,6 +418,8 @@ def _auto_draft(settings_id: int, now: datetime) -> int:
     month = previous_month(today)
     if not settings.auto_draft or today.day < settings.draft_day or settings.last_auto_month == month:
         return 0
+    if plan_lacks_feature(settings.organization, "financial"):
+        return 0  # o mês fica em aberto: volta a ser montado se o plano mudar a tempo
     # Quem já tem rascunho no mês fica como está: a rotina não mexe no que alguém conferiu.
     with_draft = set(
         PayoutClosing.objects.filter(

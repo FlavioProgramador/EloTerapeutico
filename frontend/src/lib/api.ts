@@ -1,5 +1,6 @@
 import axios, { AxiosError, InternalAxiosRequestConfig } from "axios";
 
+import { announcePlanRestriction, planRestrictionFrom } from "@/features/billing/plan-access";
 import { announceMfaSetupRequired, isMfaSetupRequired } from "@/features/organizations/mfa-policy";
 import { getStoredOrganizationId } from "@/features/organizations/storage";
 import {
@@ -139,6 +140,12 @@ api.interceptors.response.use(
     if (isMfaSetupRequired(rawError.response?.status, rawError.response?.data)) {
       announceMfaSetupRequired();
       return Promise.reject(rawError);
+    }
+
+    // Só ações: uma leitura recusada é tratada pela própria tela, sem abrir diálogo sozinha.
+    const restriction = planRestrictionFrom(rawError.response?.status, rawError.response?.data);
+    if (restriction && isUnsafeHttpMethod(originalRequest?.method || "GET")) {
+      announcePlanRestriction(restriction);
     }
 
     if (

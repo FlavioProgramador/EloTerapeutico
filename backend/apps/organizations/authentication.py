@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from django.conf import settings
 
+from apps.billing.api.access.plan_gate import enforce_plan_gate
 from apps.billing.authentication import SubscriptionJWTAuthentication
 from apps.organizations.services.tenant_context import enforce_mfa_policy, resolve_request_organization
 
@@ -40,11 +41,13 @@ class TenantSubscriptionJWTAuthentication(SubscriptionJWTAuthentication):
             getattr(settings, "TENANT_ENFORCEMENT_ENABLED", False)
             and not tenant_optional
         )
-        _, membership = resolve_request_organization(request=request, user=user, required=required)
+        organization, membership = resolve_request_organization(request=request, user=user, required=required)
         if not tenant_optional:
             # Conta (login, sair, TOTP), assinatura e troca de clínica seguem abertas; as
             # rotas de uma clínica específica em ``organizations/<id>/`` conferem na view.
             enforce_mfa_policy(membership)
+        # Depois da política de MFA: a conta precisa estar em dia antes de falar de plano.
+        enforce_plan_gate(request=request, organization=organization, user=user)
         return user, token
 
 

@@ -10,7 +10,7 @@ from rest_framework_simplejwt.tokens import RefreshToken
 
 from apps.billing.models import Plan, PlanPrice, Subscription
 from apps.billing.services.entitlements import get_entitlement
-from apps.billing.services.features import can_use_feature, enforce_patient_limit
+from apps.billing.services.features import can_use_feature, enforce_feature, enforce_patient_limit
 from apps.billing.services.trials import start_trial
 from apps.organizations.models import Organization, OrganizationMembership
 from apps.patients.models import Patient
@@ -324,8 +324,10 @@ class SubscriptionRegistrationAndAccessTests(TestCase):
             current_period_end=now + timedelta(days=30),
         )
 
+        organization = Organization.objects.create(name="Clínica Fictícia", slug="clinica-ficticia", created_by=user)
         self.assertTrue(can_use_feature(user, "patients"))
-        enforce_patient_limit(user)
+        enforce_patient_limit(organization)
+        enforce_feature(organization=organization, user=user, feature_key="patients")
 
     def test_patient_tags_none_are_normalized_to_empty_list(self):
         user = get_user_model().objects.create_user(

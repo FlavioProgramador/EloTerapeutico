@@ -26,7 +26,7 @@ A existência de código para uma integração não significa que ela esteja ope
 | Formulários | Templates, envio ao paciente por link, respostas e escalas PHQ-9 e GAD-7 | Implementado parcialmente |
 | Comunicações | Notificações, e-mail, WhatsApp manual, templates, automações e fila Celery | Implementado, dependente de provedores externos para canais oficiais |
 | Relatórios | Agregações, indicadores e exportações | Implementado parcialmente |
-| Billing SaaS | Planos, checkout, assinatura, pagamentos, entitlements e Asaas | Implementado, dependente de gateway e webhooks válidos; o bloqueio por plano ainda não cobre todos os módulos |
+| Billing SaaS | Planos, checkout, assinatura, pagamentos, entitlements e Asaas | Implementado, dependente de gateway e webhooks válidos |
 | Auditoria | Trilha de ações sensíveis, sanitização de metadados e alerta de falha de gravação | Implementado parcialmente; sem retenção automática |
 | Administração | Django Admin com Django Unfold | Implementado; permissões operacionais exigem revisão |
 | Portal do paciente | Entrada por link enviado ao e-mail; próximas sessões, cobranças, formulários e documentos já enviados (`/portal`) | Implementado; depende do canal de e-mail da clínica e ainda não tem teste E2E |

@@ -9,7 +9,7 @@ import { statusLabel } from "./billing-rules";
 import { Alert, Badge } from "./billing-ui";
 import { BillingIntervalToggle, PlanGrid } from "./plan-grid";
 
-type StatusMode = "pending" | "success" | "upgrade";
+type StatusMode = "pending" | "success";
 
 function statusCopy(mode: StatusMode, subscription: Subscription | null) {
   const active = subscription?.status === "ACTIVE";
@@ -23,15 +23,10 @@ function statusCopy(mode: StatusMode, subscription: Subscription | null) {
       title: active ? "Assinatura ativa" : "Aguardando confirmação",
       description: active ? "Seu plano já está liberado." : "Acompanhe o pagamento na área de faturas.",
     },
-    upgrade: {
-      title: "Recurso disponível em outro plano",
-      description:
-        "Escolha um plano superior. Sua assinatura atual será preservada até a confirmação da nova contratação.",
-    },
   }[mode];
 }
 
-/** Retorno do checkout (pendente, sucesso) e aviso de recurso de outro plano. */
+/** Retorno do checkout: pagamento pendente ou confirmado. */
 export function StatusView({ mode, subscription }: { mode: StatusMode; subscription: Subscription | null }) {
   const copy = statusCopy(mode, subscription);
   const status = subscription?.status || "PENDING";
@@ -40,7 +35,7 @@ export function StatusView({ mode, subscription }: { mode: StatusMode; subscript
     <section className="mx-auto flex min-h-[520px] max-w-3xl items-center justify-center px-4 py-12">
       <div className="rounded-3xl border border-border bg-card p-8 text-center shadow-sm">
         <ShieldCheck className="mx-auto h-10 w-10 text-primary" />
-        <Badge status={status}>{mode === "upgrade" ? "Upgrade" : statusLabel[status]}</Badge>
+        <Badge status={status}>{statusLabel[status]}</Badge>
         <h1 className="mt-5 text-3xl font-bold text-foreground">{copy.title}</h1>
         <p className="mx-auto mt-3 max-w-xl text-sm leading-6 text-muted-foreground">{copy.description}</p>
         <div className="mt-6 flex flex-wrap justify-center gap-3">

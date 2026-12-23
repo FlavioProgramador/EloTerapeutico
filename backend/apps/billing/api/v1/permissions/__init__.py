@@ -1,3 +1,3 @@
-from .subscriptions import RequireActiveSubscription, RequireFeature
+from .subscriptions import RequireActiveSubscription
 
-__all__ = ["RequireActiveSubscription", "RequireFeature"]
+__all__ = ["RequireActiveSubscription"]
