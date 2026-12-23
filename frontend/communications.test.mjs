@@ -28,7 +28,7 @@ test("cancelamento fica restrito aos estados não concluídos", () => {
 
 test("WhatsApp manual só abre após o worker preparar a URL", () => {
   assert.equal(
-    isManualWhatsAppReady("whatsapp_manual", "draft", "https://wa.me/55"),
+    isManualWhatsAppReady("whatsapp_manual", "draft", true),
     true,
   );
   assert.equal(isManualWhatsAppReady("whatsapp_manual", "draft"), false);

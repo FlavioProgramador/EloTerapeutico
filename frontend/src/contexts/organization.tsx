@@ -15,6 +15,7 @@ import {
   mergeActivatedOrganizationContext,
   type OrganizationActivationPayload,
 } from "@/features/organizations/context-state";
+import { onMfaSetupRequired } from "@/features/organizations/mfa-policy";
 import {
   getStoredOrganizationId,
   storeOrganizationId,
@@ -76,6 +77,11 @@ export function OrganizationProvider({ children }: { children: ReactNode }) {
     const activeId = query.data?.active_organization?.id;
     if (activeId) storeOrganizationId(activeId);
   }, [isAuthenticated, query.data?.active_organization?.id, queryClient]);
+
+  // A clínica passou a exigir o TOTP com esta tela aberta: relê o contexto e o
+  // painel dá lugar à configuração. Vários pedidos recusados contam como um só.
+  const { refetch } = query;
+  useEffect(() => onMfaSetupRequired(() => void refetch({ cancelRefetch: false })), [refetch]);
 
   const switchOrganization = useCallback(
     async (organizationId: string) => {

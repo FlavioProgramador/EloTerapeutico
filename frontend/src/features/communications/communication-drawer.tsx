@@ -3,6 +3,7 @@
 import { Loader2, MessageCircle, RefreshCcw, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { getPublicErrorMessage } from "@/lib/errors/public-error";
 import { cn } from "@/lib/utils";
 import {
   canCancelCommunication,
@@ -33,8 +34,8 @@ export function CommunicationDrawer({
       if (type === "open-manual" && result.url)
         window.open(result.url, "_blank", "noopener,noreferrer");
       toast.success("Ação registrada.");
-    } catch {
-      toast.error("Não foi possível concluir esta ação.");
+    } catch (error) {
+      toast.error(getPublicErrorMessage(error, "Não foi possível concluir esta ação."));
     }
   }
   return (
@@ -158,7 +159,7 @@ export function CommunicationDrawer({
               {isManualWhatsAppReady(
                 detail.data.channel,
                 detail.data.status,
-                String(detail.data.metadata?.manual_url || ""),
+                Boolean(detail.data.metadata?.manual_ready),
               ) && (
                 <Button onClick={() => run("open-manual")}>
                   <MessageCircle className="mr-2 h-4 w-4" />
@@ -168,7 +169,7 @@ export function CommunicationDrawer({
               {isManualWhatsAppReady(
                 detail.data.channel,
                 detail.data.status,
-                String(detail.data.metadata?.manual_url || ""),
+                Boolean(detail.data.metadata?.manual_ready),
               ) &&
                 Boolean(detail.data.metadata?.manual_opened_at) && (
                   <Button

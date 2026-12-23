@@ -247,6 +247,10 @@ class EvolutionCreateSerializer(serializers.ModelSerializer):
                 {"patient": ("Você não tem permissão para registrar evoluções para este paciente.")}
             )
 
+        appointment = attrs.get("appointment")
+        if appointment and patient and appointment.patient_id != patient.pk:
+            raise serializers.ValidationError({"appointment": "A consulta não pertence ao paciente selecionado."})
+
         # Verificação 2: duplicata por data
         if patient and session_date:
             duplicata_existe = Evolution.objects.filter(
