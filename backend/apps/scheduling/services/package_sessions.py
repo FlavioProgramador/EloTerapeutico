@@ -26,20 +26,19 @@ def cancel_patient_package(*, actor, package: PatientPackage) -> PatientPackage:
 
 @transaction.atomic
 def remove_package_session(*, actor, package_session: PackageSession) -> PatientPackage:
-    item = (
-        PackageSession.objects.select_for_update()
-        .select_related("package", "appointment")
-        .get(pk=package_session.pk)
-    )
+    # A sessão da agenda também é alterada. Ela é travada antes, na mesma ordem de
+    # ``update_appointment_status``, que depois atualiza o vínculo com o pacote.
+    appointment = Appointment.objects.select_for_update().filter(pk=package_session.appointment_id).first()
+    item = PackageSession.objects.select_for_update(of=("self",)).select_related("package").get(pk=package_session.pk)
     if item.status == PackageSession.Status.COMPLETED:
         raise CompletedPackageSessionRemovalError(
             "Sessões realizadas não podem ser removidas."
         )
-    if item.appointment:
-        item.appointment.status = Appointment.Status.CANCELLED
-        item.appointment.cancellation_reason = "Sessão removida do pacote."
-        item.appointment.updated_by = actor
-        item.appointment.save(
+    if appointment:
+        appointment.status = Appointment.Status.CANCELLED
+        appointment.cancellation_reason = "Sessão removida do pacote."
+        appointment.updated_by = actor
+        appointment.save(
             update_fields=[
                 "status",
                 "cancellation_reason",

@@ -40,6 +40,13 @@ COPY --from=build --chown=node:node /app/public ./public
 COPY --from=build /app/next.config.ts ./next.config.ts
 ARG LIVEKIT_URL=""
 ENV LIVEKIT_URL=${LIVEKIT_URL}
+# Data das correções do Alpine, informada pela CI. Parece sem uso, mas é o que
+# renova a camada abaixo: sem mudar o valor, o cache de build devolve o
+# `apk upgrade` antigo e a imagem sai sem as correções mais recentes.
+ARG ALPINE_PATCH_DATE=""
+# apk upgrade: traz as correções de segurança publicadas depois da imagem base.
+# Fica no fim para a renovação não refazer o `npm ci` acima.
+RUN apk upgrade --no-cache
 USER node
 EXPOSE 3000
 CMD ["node", "node_modules/next/dist/bin/next", "start"]
