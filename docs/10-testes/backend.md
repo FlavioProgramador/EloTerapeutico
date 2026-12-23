@@ -21,7 +21,8 @@
 - records: workspace, documentos, uploads, exportações, confidencialidade, templates e views legadas;
 - agenda: fluxos completos, telemedicina e performance;
 - financeiro: transações, mensalidades, dashboard, cobertura e performance;
-- billing: checkout, gateway, redaction e segurança.
+- billing: checkout, gateway, redaction e segurança;
+- filas e webhooks: antivírus, exportações, notificações, cobrança, WhatsApp e LiveKit, com falha, repetição e isolamento entre clínicas.
 
 ## Comandos
 
@@ -35,6 +36,14 @@ python manage.py makemigrations --check --dry-run
 ruff check .
 mypy .
 ```
+
+## Bordas externas falsificadas
+
+Os testes de filas e webhooks usam o código de produção e trocam só o serviço de fora:
+
+- `apps/core/tests/celery_tasks.py`: `run_task` executa a tarefa com todas as novas tentativas e levanta só o erro definitivo;
+- `apps/records/tests/fake_clamd.py`: servidor ClamAV falso em um socket local;
+- `apps/scheduling/tests/livekit_signing.py`: assina avisos do LiveKit com o SDK oficial e chaves fictícias.
 
 ## Limitações
 
