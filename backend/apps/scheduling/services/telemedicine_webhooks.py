@@ -12,6 +12,11 @@ from apps.scheduling.models import (
     TelemedicineWebhookEvent,
 )
 from apps.scheduling.selectors.telemedicine import get_telemedicine_room_by_provider_name
+from apps.scheduling.services.telemedicine_rooms import finish_abandoned_room_if_due
+
+# Só estes avisos provam que a sala existe no provedor. Um aviso de saída
+# atrasado não pode devolver o identificador de uma sala que já fechou.
+LIVE_ROOM_EVENTS = {"room_started", "participant_joined"}
 
 
 def _participant_role(identity: str) -> str | None:
@@ -114,6 +119,45 @@ def _handle_participant_left(
     _update_room_presence(room)
 
 
+def _handle_room_finished(room: TelemedicineRoom, provider_event) -> None:
+    """O provedor fechou a sala, em geral por ter ficado vazia.
+
+    Isso não encerra a consulta: dentro da janela a sala continua acessível, e a
+    próxima entrada a recria no provedor. Ver ``join_window``.
+    """
+
+    now = timezone.now()
+    if room.status in room.TERMINAL_STATUSES:
+        room.revoked_at = room.revoked_at or now
+        room.save()
+        room.invitations.filter(revoked_at__isnull=True).update(
+            revoked_at=now,
+            updated_at=now,
+        )
+        return
+
+    if (
+        provider_event.room_sid
+        and room.provider_room_sid
+        and provider_event.room_sid != room.provider_room_sid
+    ):
+        # Aviso atrasado de uma sala anterior: a atual já foi recriada.
+        return
+
+    closed_at = provider_event.occurred_at or now
+    # Sala fechada não tem ninguém dentro, mesmo que um aviso de saída se perca.
+    if room.participant_sessions.filter(left_at__isnull=True).update(
+        left_at=closed_at,
+        updated_at=now,
+    ):
+        room.last_participant_left_at = closed_at
+    room.provider_room_sid = ""
+    if room.status == TelemedicineRoom.Status.IN_PROGRESS:
+        room.transition_to(TelemedicineRoom.Status.WAITING, save=False)
+    room.save()
+    finish_abandoned_room_if_due(room, now=now)
+
+
 @transaction.atomic
 def process_telemedicine_webhook(
     *,
@@ -160,10 +204,10 @@ def process_telemedicine_webhook(
         return event, True
 
     room = TelemedicineRoom.objects.select_for_update().get(pk=room.pk)
-    if provider_event.room_sid and not room.provider_room_sid:
+    event_type = provider_event.event_type
+    if provider_event.room_sid and event_type in LIVE_ROOM_EVENTS:
         room.provider_room_sid = provider_event.room_sid
 
-    event_type = provider_event.event_type
     if event_type == "room_started":
         if room.status == TelemedicineRoom.Status.PENDING:
             room.transition_to(TelemedicineRoom.Status.AVAILABLE, save=False)
@@ -183,14 +227,7 @@ def process_telemedicine_webhook(
             connection_aborted=True,
         )
     elif event_type == "room_finished":
-        if room.status not in room.TERMINAL_STATUSES:
-            room.transition_to(TelemedicineRoom.Status.FINISHED, save=False)
-        room.revoked_at = room.revoked_at or timezone.now()
-        room.save()
-        room.invitations.filter(revoked_at__isnull=True).update(
-            revoked_at=timezone.now(),
-            updated_at=timezone.now(),
-        )
+        _handle_room_finished(room, provider_event)
 
     event.processed_at = timezone.now()
     event.save(update_fields=["room", "processed_at"])
