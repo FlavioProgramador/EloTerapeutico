@@ -73,8 +73,8 @@ Controles implementados: anti-enumeração, dummy hashing, bloqueio, rotação, 
 
 ## Limitações
 
-- verificação em duas etapas (TOTP) é opcional por usuário;
-- a falta de confirmação de e-mail mostra aviso, mas ainda não bloqueia o uso;
+- verificação em duas etapas (TOTP) é opcional por usuário, salvo na clínica que a exige de quem acessa prontuário;
+- sem confirmar o e-mail, a pessoa usa o sistema, mas não envia convites nem mensagens a pacientes;
 - bloqueio depende do banco e não substitui proteção no proxy/WAF;
 - o e-mail de redefinição sai pelo Celery (`apps.users.tasks.send_password_reset`); se o broker falhar, é enviado na própria requisição e o evento `password_reset_enqueue_failed` fica no log.
 

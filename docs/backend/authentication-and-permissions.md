@@ -55,7 +55,7 @@ Além de e-mail e senha, a pessoa pode entrar com Google ou Microsoft (OpenID Co
 
 ## Verificação em duas etapas
 
-Opcional por usuário, em Configurações › Segurança e sessões. Usa app autenticador (TOTP, RFC 6238: 6 dígitos, passo de 30 s, tolerância de um passo), com 10 códigos de recuperação de uso único.
+Opcional por usuário, em Configurações › Segurança, salvo quando a clínica exige (abaixo). Usa app autenticador (TOTP, RFC 6238: 6 dígitos, passo de 30 s, tolerância de um passo), com 10 códigos de recuperação de uso único.
 
 - o segredo fica em `MFADevice.secret` (campo criptografado); dos códigos de recuperação só o HMAC é guardado;
 - um código aceito não vale de novo (`last_used_step`);
@@ -65,9 +65,31 @@ Opcional por usuário, em Configurações › Segurança e sessões. Usa app aut
 
 Rotas: `GET /auth/mfa/`, `POST /auth/mfa/setup/`, `/confirm/`, `/disable/`, `/recovery-codes/`, `POST /auth/login/mfa/`. Testes em `apps/users/tests/test_mfa.py`.
 
+### Exigida pela clínica
+
+`OrganizationSettings.require_mfa`, desligado por padrão. Proprietário e administrador mudam em Configurações › Equipe (`GET/PATCH /organizations/<id>/security/`), e cada mudança vai para a auditoria.
+
+- alcança os cargos com alguma permissão clínica na matriz (`CLINICAL_CAPABILITIES`): hoje proprietário, administrador e terapeuta;
+- quem ainda não ativou recebe 403 `MFA_SETUP_REQUIRED` nas rotas da clínica. Seguem abertos a conta (`/auth/`), a assinatura, a lista e a troca de clínicas. O contexto traz `active_membership.mfa_setup_required`, que a interface usa para mostrar a configuração;
+- a regra é conferida a cada pedido, então vale para sessões abertas e para login com Google/Microsoft;
+- cada clínica segue a própria política. O prontuário aceita qualquer clínica da pessoa, não só a ativa; por isso `has_capability` e `capability_q` também negam as permissões clínicas enquanto falta o TOTP;
+- só liga quem já ativou o próprio TOTP (409 `OWN_MFA_REQUIRED`). Quem desativar o seu depois volta à tela de configuração, sem ficar trancado fora;
+- mensagens automáticas da clínica continuam saindo.
+
+Testes em `apps/organizations/tests/test_mfa_policy.py`.
+
 ## Confirmação de e-mail
 
-Cadastros por senha recebem um link (`/confirmar-email?token=…`, válido por 3 dias, assinado com o e-mail da época). Até a confirmação, o painel mostra um aviso com "Reenviar link" (`POST /auth/email/resend/`, 3 por hora). Cadastros por Google/Microsoft já chegam confirmados. Contas anteriores ao recurso foram marcadas como confirmadas na migration `0008_email_verification`. Por enquanto a falta de confirmação não bloqueia o uso; o perfil expõe `email_verified`.
+Cadastros por senha recebem um link (`/confirmar-email?token=…`, válido por 3 dias, assinado com o e-mail da época). Até a confirmação, o painel mostra um aviso com "Reenviar link" (`POST /auth/email/resend/`, 3 por hora). Cadastros por Google/Microsoft já chegam confirmados. Contas anteriores ao recurso foram marcadas como confirmadas na migration `0008_email_verification`. O perfil expõe `email_verified`.
+
+Sem confirmar, o backend recusa com `EMAIL_NOT_VERIFIED` (`require_verified_email`):
+
+- convite de equipe, reenvio de convite e inclusão direta de alguém já cadastrado;
+- mensagem a paciente enviada, agendada ou reenviada pela pessoa, também a partir de documentos, formulários e cadastro. Essas telas respondem 409 com a mesma mensagem.
+
+Continuam livres: leitura, prontuário, agenda, rascunhos, automações, resposta a pedido de horário online e atualização de um convite de atendimento online já enviado. `create_communication(automated=True)` marca o que uma automação dispara.
+
+Também confirmam o e-mail: aceitar um convite, redefinir a senha pelo link e entrar com Google/Microsoft usando o mesmo endereço verificado. Reenviar o link e configurar o TOTP não dependem de plano em dia. Testes em `apps/users/tests/test_unverified_sender.py`.
 
 ## Recuperação de senha
 
