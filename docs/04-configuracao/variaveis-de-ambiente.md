@@ -197,9 +197,10 @@ Configurações por organização podem substituir valores globais conforme o fl
 | `BILLING_WEBHOOK_RESERVATION_TIMEOUT_MINUTES` | Não | `5` | Não | Reserva de evento |
 | `BILLING_WEBHOOK_DISPATCH_INTERVAL_SECONDS` | Não | `15` | Não | Frequência do dispatcher |
 | `BILLING_WEBHOOK_PROCESS_INLINE` | Não | `False` no Compose | Não | Processamento inline apenas em testes/dev controlado |
-| `BILLING_RECONCILIATION_ENABLED` | Não | `True` | Não | Ativar reconciliação |
-| `BILLING_RECONCILIATION_INTERVAL_MINUTES` | Não | `60` | Não | Frequência de reconciliação |
-| `BILLING_RECONCILIATION_BATCH_SIZE` | Não | `50` | Não | Lote de reconciliação |
+| `BILLING_RECONCILIATION_ENABLED` | Não | `True` | Não | Ativar as reconciliações de pagamentos e assinaturas; desligada, cancelamentos agendados não chegam ao Asaas |
+| `BILLING_RECONCILIATION_INTERVAL_MINUTES` | Não | `60` | Não | Frequência das reconciliações de pagamentos e assinaturas |
+| `BILLING_RECONCILIATION_BATCH_SIZE` | Não | `50` | Não | Lote da reconciliação de pagamentos |
+| `BILLING_AUTO_CANCEL_ENABLED` | Não | `False` | Não | Encerrar recorrências no Asaas automaticamente; ligue só depois de conferir `reconcile_billing --dry-run`. Desligada, quem cancelou pode continuar sendo cobrado |
 | `BILLING_CHECKOUT_EXPIRATION_MINUTES` | Não | `30` | Não | Validade do checkout |
 
 Produção rejeita `ASAAS_BASE_URL` de sandbox.

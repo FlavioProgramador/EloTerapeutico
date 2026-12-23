@@ -163,7 +163,12 @@ No Compose, o PID e o schedule ficam em `/tmp`, persistidos pelo volume `celery_
 | `communications-cleanup-notifications` | `apps.communications.tasks.cleanup_expired_notifications` | diariamente às 03:30 | `communications` | Limpar notificações expiradas |
 | `billing-dispatch-webhooks` | `apps.billing.tasks.dispatch_pending_webhook_events` | 15 segundos | `default` | Processar webhooks persistidos |
 | `billing-reconcile-payments` | `apps.billing.tasks.reconcile_asaas_payments` | 60 minutos | `default` | Reconciliar pagamentos Asaas |
+| `billing-reconcile-subscriptions` | `apps.billing.tasks.reconcile_subscription_lifecycle` | 60 minutos | `default` | Suspender após a carência e encerrar no Asaas as recorrências canceladas ou substituídas |
 | `telemedicine-expire-stale-rooms` | `apps.scheduling.tasks.expire_stale_telemedicine_rooms` | 300 segundos | `default` | Encerrar salas de telemedicina abandonadas (não compareceu, finalizada ou expirada) |
+
+`BILLING_RECONCILIATION_INTERVAL_MINUTES` define a frequência das duas reconciliações de billing, e `BILLING_RECONCILIATION_ENABLED=False` desliga as duas.
+
+A segunda só encerra recorrências no Asaas com `BILLING_AUTO_CANCEL_ENABLED=True`; o padrão é `False`. Desligada, ela continua suspendendo após a carência e registra `billing_auto_cancel_disabled pending=N` a cada execução. Enquanto isso, **quem cancelou pode continuar sendo cobrado**. Veja a [ordem de publicação](../05-modulos/billing/README.md#ordem-de-publicação).
 
 As frequências podem ser alteradas por variáveis de ambiente. A tabela registra os defaults do commit auditado.
 
@@ -206,7 +211,7 @@ celery -A config beat --loglevel=INFO
 - `CLINICAL_SCAN_DISPATCH_INTERVAL_SECONDS`, `CLINICAL_SCAN_RECOVERY_INTERVAL_SECONDS`;
 - `EXPORT_DISPATCH_INTERVAL_SECONDS`, `EXPORT_RECOVERY_INTERVAL_SECONDS`;
 - `COMMUNICATIONS_DISPATCH_INTERVAL_SECONDS`, `COMMUNICATIONS_AUTOMATION_INTERVAL_SECONDS`;
-- `BILLING_WEBHOOK_DISPATCH_INTERVAL_SECONDS`, `BILLING_RECONCILIATION_INTERVAL_MINUTES`;
+- `BILLING_WEBHOOK_DISPATCH_INTERVAL_SECONDS`, `BILLING_RECONCILIATION_INTERVAL_MINUTES`, `BILLING_AUTO_CANCEL_ENABLED`;
 - `TELEMEDICINE_MAINTENANCE_INTERVAL_SECONDS`.
 
 ## Observabilidade mínima

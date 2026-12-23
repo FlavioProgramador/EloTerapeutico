@@ -492,4 +492,10 @@ ASAAS_WEBHOOK_TOKEN = os.environ.get("ASAAS_WEBHOOK_TOKEN", "")
 BILLING_TRIAL_DAYS = env.int("BILLING_TRIAL_DAYS", default=7)
 # Dias de acesso depois do vencimento, até a assinatura ser bloqueada.
 BILLING_GRACE_PERIOD_DAYS = env.int("BILLING_GRACE_PERIOD_DAYS", default=5)
+# Rotinas periódicas que conferem cobranças e assinaturas no gateway.
+BILLING_RECONCILIATION_ENABLED = env.bool("BILLING_RECONCILIATION_ENABLED", default=True)
+BILLING_RECONCILIATION_BATCH_SIZE = env.int("BILLING_RECONCILIATION_BATCH_SIZE", default=50)
+# Encerra recorrências no Asaas sem conferência humana. A remoção não tem volta: ligue só depois
+# de conferir a lista de ``reconcile_billing --dry-run``.
+BILLING_AUTO_CANCEL_ENABLED = env.bool("BILLING_AUTO_CANCEL_ENABLED", default=False)
 BILLING_DEFAULT_CURRENCY = env("BILLING_DEFAULT_CURRENCY", default="BRL")

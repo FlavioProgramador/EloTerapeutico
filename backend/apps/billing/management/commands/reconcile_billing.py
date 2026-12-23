@@ -1,11 +1,16 @@
 from django.core.management.base import BaseCommand
-from django.db import transaction
 from django.utils import timezone
 
-from apps.billing.models import BillingOrder, Subscription
-from apps.billing.services.access import SubscriptionAccessService
-from apps.billing.services.gateways.base import GatewayError
-from apps.billing.services.orders import get_gateway, sync_installment_payments, sync_subscription_payments
+from apps.billing.services.orders import get_gateway
+from apps.billing.services.reconciliation import (
+    CLOSE,
+    POSTPONE,
+    SUSPEND,
+    PlannedAction,
+    plan_lifecycle,
+    reconcile_lifecycle,
+    sync_orders,
+)
 
 
 class Command(BaseCommand):
@@ -13,78 +18,50 @@ class Command(BaseCommand):
 
     def add_arguments(self, parser):
         parser.add_argument("--order", dest="order_public_id", help="UUID público de uma contratação específica.")
+        parser.add_argument(
+            "--dry-run",
+            action="store_true",
+            help="Lista o que seria encerrado no Asaas e suspenso, sem gravar nem chamar o Asaas.",
+        )
+
+    def _line(self, item: PlannedAction) -> str:
+        date = timezone.localtime(item.date).strftime("%d/%m/%Y %H:%M") if item.date else "-"
+        return (
+            f"{item.action} assinatura={item.subscription_id or '-'} "
+            f"recorrência={item.gateway_subscription_id or '-'} situação={item.status or '-'} "
+            f'data="{date}" plano="{item.plan or "-"}" motivo="{item.reason}"'
+        )
+
+    def _dry_run(self, order_public_id) -> None:
+        planned = plan_lifecycle(order_public_id)
+        for item in planned:
+            self.stdout.write(self._line(item))
+        totals = {action: sum(item.action == action for item in planned) for action in (CLOSE, SUSPEND, POSTPONE)}
+        postponed = "adiada" if totals[POSTPONE] == 1 else "adiadas"
+        self.stdout.write(
+            f"Simulação: {totals[CLOSE]} a encerrar, {totals[SUSPEND]} a suspender, "
+            f"{totals[POSTPONE]} {postponed}. Nada foi alterado."
+        )
+        self.stdout.write(
+            "Na execução real, o Asaas é consultado antes de cada encerramento: "
+            "quem já pagou a renovação também é adiado."
+        )
 
     def handle(self, *args, **options):
+        order_public_id = options.get("order_public_id")
+        if options["dry_run"]:
+            self._dry_run(order_public_id)
+            return
         gateway = get_gateway()
-        queryset = BillingOrder.objects.select_related("plan", "plan_price", "user").filter(
-            status__in=[
-                BillingOrder.Status.PENDING,
-                BillingOrder.Status.PARTIALLY_PAID,
-                BillingOrder.Status.PAID,
-                BillingOrder.Status.OVERDUE,
-            ]
-        )
-        if options.get("order_public_id"):
-            queryset = queryset.filter(public_id=options["order_public_id"])
-
-        synchronized = 0
-        failed = 0
-        previous_subscriptions_canceled = 0
-        for order in queryset.iterator():
-            try:
-                if order.gateway_installment_id:
-                    sync_installment_payments(order, gateway=gateway)
-                elif order.gateway_subscription_id:
-                    sync_subscription_payments(order, gateway=gateway)
-
-                metadata = dict(order.metadata or {})
-                previous_id = metadata.get("previous_gateway_subscription_id")
-                if metadata.get("previous_subscription_cancel_pending") and previous_id:
-                    if previous_id != order.gateway_subscription_id:
-                        gateway.cancel_subscription(previous_id)
-                    metadata["previous_subscription_cancel_pending"] = False
-                    metadata["previous_subscription_canceled_at"] = timezone.now().isoformat()
-                    order.metadata = metadata
-                    order.save(update_fields=["metadata", "updated_at"])
-                    previous_subscriptions_canceled += 1
-                synchronized += 1
-            except GatewayError as exc:
-                failed += 1
-                self.stderr.write(f"Falha ao sincronizar {order.public_id}: {exc}")
-
-        suspended = 0
-        for subscription in Subscription.objects.filter(status=Subscription.Status.PAST_DUE).iterator():
-            before = subscription.status
-            updated = SubscriptionAccessService.suspend_if_grace_expired(subscription)
-            if before != updated.status:
-                suspended += 1
-
-        expired = 0
-        expiring = Subscription.objects.filter(
-            cancel_at_period_end=True,
-            access_ends_at__lt=timezone.now(),
-            status__in=[Subscription.Status.ACTIVE, Subscription.Status.PAST_DUE],
-        )
-        for subscription in expiring.iterator():
-            try:
-                if subscription.gateway_subscription_id:
-                    gateway.cancel_subscription(subscription.gateway_subscription_id)
-            except GatewayError as exc:
-                failed += 1
-                self.stderr.write(f"Falha ao cancelar assinatura {subscription.pk} no gateway: {exc}")
-                continue
-            with transaction.atomic():
-                locked = Subscription.objects.select_for_update().get(pk=subscription.pk)
-                locked.status = Subscription.Status.CANCELED
-                locked.canceled_at = timezone.now()
-                locked.cancel_at_period_end = False
-                locked.save(update_fields=["status", "canceled_at", "cancel_at_period_end", "updated_at"])
-                expired += 1
-
+        synchronized, sync_failures = sync_orders(gateway=gateway, order_public_id=order_public_id)
+        result = reconcile_lifecycle(gateway=gateway, order_public_id=order_public_id)
+        failed = sync_failures + result.failed
+        if failed:
+            self.stderr.write(f"{failed} operações falharam; os identificadores estão nos logs.")
         self.stdout.write(
             self.style.SUCCESS(
                 f"Reconciliação concluída: {synchronized} contratos, {failed} falhas, "
-                f"{suspended} suspensões, {expired} cancelamentos efetivados e "
-                f"{previous_subscriptions_canceled} recorrências anteriores encerradas."
+                f"{result.suspended} suspensões, {result.canceled} cancelamentos efetivados e "
+                f"{result.previous_canceled} recorrências anteriores encerradas."
             )
         )
