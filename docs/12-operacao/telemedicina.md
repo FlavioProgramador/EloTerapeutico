@@ -193,6 +193,10 @@ Em indisponibilidade do provedor:
 - O paciente entra pela primeira vez até `TELEMEDICINE_LATE_ENTRY_MINUTES` (15) depois
   do horário marcado. Quem já entrou e caiu pode voltar até
   `TELEMEDICINE_JOIN_AFTER_MINUTES` (30) depois do fim; o profissional também.
+- Sala vazia não encerra a consulta: o LiveKit a fecha após
+  `TELEMEDICINE_EMPTY_ROOM_TIMEOUT_SECONDS`, e a próxima entrada a recria. Se o paciente
+  entrou e ninguém clicou em encerrar, ela aparece como "Aguardando participante" até o
+  fim da janela e então vira "Finalizada".
 - Passado o prazo sem o paciente, a sala vira **"Paciente não compareceu"**
   (`no_show`), os convites são revogados e a sala no provedor é fechada. Isso acontece
   na tarefa periódica `expire_stale_telemedicine_rooms` (a cada

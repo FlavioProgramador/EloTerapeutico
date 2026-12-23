@@ -121,6 +121,8 @@ O corpo bruto e o header `Authorization` são verificados pelo SDK do LiveKit. E
 
 O processamento é idempotente por `provider + provider_event_id`. O payload bruto não é armazenado.
 
+`room_finished` indica que o LiveKit fechou a sala, em geral por ter ficado vazia; não encerra a consulta. Dentro da janela de acesso, a sala e o convite continuam válidos e a próxima entrada recria a sala no provedor. Se o paciente entrou, ela é finalizada depois da janela (`TELEMEDICINE_JOIN_AFTER_MINUTES` após o fim da consulta), por esse aviso ou pela tarefa periódica de manutenção. O profissional pode encerrar antes a qualquer momento. Salas já encerradas não são reabertas.
+
 ## Erros públicos
 
 | Situação | Status típico |

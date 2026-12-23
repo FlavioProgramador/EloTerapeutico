@@ -175,6 +175,44 @@ def mark_telemedicine_no_shows(*, organization=None, batch_size: int = 200) -> i
     return sum(1 for room in queryset.order_by("appointment__start_time")[:batch_size] if mark_room_no_show_if_due(room))
 
 
+def finish_abandoned_room_if_due(room: TelemedicineRoom, *, now=None) -> bool:
+    """Encerra a consulta cuja sala esvaziou, depois que ninguém mais pode voltar.
+
+    Vale só para a sala já fechada no provedor (sem ``provider_room_sid``) e em
+    que o paciente entrou; sem paciente, vale a regra de não comparecimento.
+    """
+
+    now = now or timezone.now()
+    with transaction.atomic():
+        locked = TelemedicineRoom.objects.select_for_update().get(pk=room.pk)
+        if (
+            locked.status != TelemedicineRoom.Status.WAITING
+            or locked.provider_room_sid
+            or not locked.patient_joined_at
+            or now <= join_window(locked)[1]
+        ):
+            return False
+        # O atendimento acabou quando a última pessoa saiu, não quando a janela fechou.
+        locked.ended_at = locked.ended_at or locked.last_participant_left_at
+        locked.transition_to(TelemedicineRoom.Status.FINISHED, save=False)
+        locked.revoked_at = locked.revoked_at or now
+        locked.save()
+        locked.invitations.filter(revoked_at__isnull=True).update(revoked_at=now, updated_at=now)
+    return True
+
+
+def finish_abandoned_telemedicine_rooms(*, batch_size: int = 100) -> int:
+    now = timezone.now()
+    cutoff = now - timedelta(minutes=get_telemedicine_config().join_after_minutes)
+    rooms = TelemedicineRoom.objects.filter(
+        status=TelemedicineRoom.Status.WAITING,
+        provider_room_sid="",
+        patient_joined_at__isnull=False,
+        appointment__end_time__lt=cutoff,
+    ).order_by("appointment__end_time")[:batch_size]
+    return sum(1 for room in rooms if finish_abandoned_room_if_due(room, now=now))
+
+
 def validate_room_availability(
     *,
     room: TelemedicineRoom,
