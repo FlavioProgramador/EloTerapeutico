@@ -19,6 +19,10 @@ class SubscriptionAccessService:
     }
 
     @staticmethod
+    def grace_period() -> timedelta:
+        return timedelta(days=max(int(getattr(settings, "BILLING_GRACE_PERIOD_DAYS", 5)), 0))
+
+    @staticmethod
     def _period_end(start, billing_interval: str):
         if billing_interval == PlanPrice.BillingInterval.YEARLY:
             return start + relativedelta(years=1)
@@ -151,12 +155,34 @@ class SubscriptionAccessService:
     @classmethod
     @transaction.atomic
     def mark_past_due(cls, subscription: Subscription) -> Subscription:
+        """Registra o atraso e, para quem já era assinante, dá a carência.
+
+        A carência é contada uma vez por atraso: aviso repetido ou fatura nova não a
+        renova nem reabre uma assinatura suspensa.
+        """
+
         locked = Subscription.objects.select_for_update().get(pk=subscription.pk)
-        if locked.status in {Subscription.Status.CANCELED, Subscription.Status.EXPIRED}:
+        if locked.status in {
+            Subscription.Status.CANCELED,
+            Subscription.Status.EXPIRED,
+            Subscription.Status.SUSPENDED,
+        }:
             return locked
-        grace_days = max(int(getattr(settings, "BILLING_GRACE_PERIOD_DAYS", 5)), 0)
+        if locked.status == Subscription.Status.PAST_DUE and locked.grace_period_ends_at:
+            return locked
+        now = timezone.now()
+        if locked.status != Subscription.Status.ACTIVE:
+            # O primeiro pagamento nunca foi feito: não há acesso a manter.
+            grace_ends_at = now
+        elif locked.cancel_at_period_end:
+            # Não vai renovar: fica só o período já pago.
+            grace_ends_at = max(now, locked.access_ends_at or now)
+        else:
+            # O aviso pode chegar dias depois do vencimento: conta do fim do período pago.
+            # Com período ainda em curso (parcela do anual), conta do aviso.
+            grace_ends_at = min(now, locked.access_ends_at or now) + cls.grace_period()
         locked.status = Subscription.Status.PAST_DUE
-        locked.grace_period_ends_at = timezone.now() + timedelta(days=grace_days)
+        locked.grace_period_ends_at = grace_ends_at
         locked.save(update_fields=["status", "grace_period_ends_at", "updated_at"])
         return locked
 
