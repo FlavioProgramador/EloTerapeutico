@@ -13,6 +13,7 @@ from rest_framework.response import Response
 
 from apps.audit.models import AuditLog
 from apps.organizations.services.tenant_context import ensure_request_organization
+from apps.users.services.email_verification import require_verified_email
 
 from ..models import Communication
 from ..permissions import CanAccessCommunications, CanSendCommunication
@@ -145,6 +146,7 @@ class CommunicationViewSet(
             raise ValidationError(
                 "Abra o WhatsApp e confirme o envio manual em vez de reenfileirar esta mensagem."
             )
+        require_verified_email(request.user)
         communication.status = Communication.Status.QUEUED
         communication.queued_at = timezone.now()
         communication.save(update_fields=["status", "queued_at", "updated_at"])
@@ -172,6 +174,7 @@ class CommunicationViewSet(
             scheduled_at = timezone.make_aware(scheduled_at)
         if scheduled_at <= timezone.now():
             raise ValidationError({"scheduled_at": "A data deve estar no futuro."})
+        require_verified_email(request.user)
         communication.status = Communication.Status.SCHEDULED
         communication.scheduled_at = scheduled_at
         communication.save(
@@ -198,7 +201,9 @@ class CommunicationViewSet(
             limit=10,
             window_seconds=60,
         )
-        communication = retry_communication(self.get_object())
+        failed = self.get_object()
+        require_verified_email(request.user)
+        communication = retry_communication(failed)
         _audit(
             request,
             AuditLog.Action.UPDATE,
@@ -209,7 +214,10 @@ class CommunicationViewSet(
 
     @action(detail=True, methods=["post"], url_path="open-manual")
     def open_manual(self, request, public_id=None):
-        communication = mark_manual_opened(self.get_object())
+        prepared = self.get_object()
+        # Abrir o link é enviar: também vale para o que uma automação deixou pronto.
+        require_verified_email(request.user)
+        communication = mark_manual_opened(prepared)
         _audit(
             request,
             AuditLog.Action.VIEW,

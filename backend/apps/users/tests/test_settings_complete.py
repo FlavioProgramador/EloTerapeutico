@@ -8,6 +8,7 @@ from decimal import Decimal
 import pytest
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.urls import reverse
+from django.utils import timezone
 from PIL import Image
 from rest_framework.test import APIClient
 
@@ -27,6 +28,7 @@ def make_user(email: str, role: str = User.Role.THERAPIST) -> User:
         password="SenhaForte123!",
         full_name="Profissional Fictício",
         role=role,
+        email_verified_at=timezone.now(),
     )
 
 

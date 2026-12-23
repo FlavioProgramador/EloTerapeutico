@@ -65,6 +65,7 @@ def therapist(db):
         email="communications.therapist@example.test",
         password="SenhaForte123!",
         full_name="Terapeuta Comunicações",
+        email_verified_at=timezone.now(),
         role=User.Role.THERAPIST,
         phone="21999998888",
         onboarding_completed_at=timezone.now(),

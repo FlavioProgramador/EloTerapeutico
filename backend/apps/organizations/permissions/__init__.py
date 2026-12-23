@@ -1,9 +1,13 @@
 from .capabilities import (
     CAPABILITIES,
+    CLINICAL_CAPABILITIES,
+    CLINICAL_ROLES,
     ROLE_CAPABILITIES,
     capability_q,
     effective_capabilities,
     has_capability,
+    mfa_pending_members_q,
+    mfa_setup_pending,
     require_capability,
 )
 from .roles import (
@@ -28,6 +32,8 @@ from .sections import SECTION_CAPABILITIES, SECTION_ROLES
 __all__ = [
     "ALL",
     "CAPABILITIES",
+    "CLINICAL_CAPABILITIES",
+    "CLINICAL_ROLES",
     "NONE",
     "OWN",
     "ROLE_CAPABILITIES",
@@ -43,6 +49,8 @@ __all__ = [
     "is_management",
     "is_owner",
     "is_professional",
+    "mfa_pending_members_q",
+    "mfa_setup_pending",
     "owner_q",
     "practices",
     "practicing_q",

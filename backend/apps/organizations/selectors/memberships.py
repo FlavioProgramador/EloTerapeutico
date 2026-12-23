@@ -20,7 +20,7 @@ def get_membership(*, organization, membership_id) -> OrganizationMembership:
 
 
 def get_active_membership(*, organization, user) -> OrganizationMembership:
-    return OrganizationMembership.objects.select_related("organization", "user").get(
+    return OrganizationMembership.objects.select_related("organization__settings", "user").get(
         organization=organization,
         user=user,
         status=OrganizationMembership.Status.ACTIVE,
@@ -32,4 +32,4 @@ def list_active_memberships_for_user(*, user) -> QuerySet[OrganizationMembership
         user=user,
         status=OrganizationMembership.Status.ACTIVE,
         organization__status="active",
-    ).select_related("organization", "user")
+    ).select_related("organization__settings", "user")

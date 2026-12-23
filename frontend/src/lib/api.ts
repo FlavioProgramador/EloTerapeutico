@@ -1,5 +1,6 @@
 import axios, { AxiosError, InternalAxiosRequestConfig } from "axios";
 
+import { announceMfaSetupRequired, isMfaSetupRequired } from "@/features/organizations/mfa-policy";
 import { getStoredOrganizationId } from "@/features/organizations/storage";
 import {
   createSingleFlight,
@@ -132,6 +133,11 @@ api.interceptors.response.use(
           `${target}?reason=${encodeURIComponent(code.toLowerCase())}`,
         );
       }
+      return Promise.reject(rawError);
+    }
+
+    if (isMfaSetupRequired(rawError.response?.status, rawError.response?.data)) {
+      announceMfaSetupRequired();
       return Promise.reject(rawError);
     }
 

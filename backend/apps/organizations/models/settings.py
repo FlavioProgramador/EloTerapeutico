@@ -33,6 +33,10 @@ class OrganizationSettings(models.Model):
     ai_clinical_drafts_enabled = models.BooleanField(
         default=False, db_default=False, verbose_name="Rascunho de evolução com IA"
     )
+    # Quem acessa prontuário precisa do TOTP ativo para usar esta clínica.
+    require_mfa = models.BooleanField(
+        default=False, db_default=False, verbose_name="Exigir verificação em duas etapas"
+    )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
