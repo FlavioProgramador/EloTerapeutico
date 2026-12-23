@@ -45,6 +45,8 @@ jobs:
     env:
       DJANGO_SETTINGS_MODULE: config.settings.test
       DATABASE_URL: postgresql://postgres@127.0.0.1:5432/elo_security_ci
+      # As settings de teste só leem esta variável; sem ela, tudo rodaria em SQLite.
+      TEST_DATABASE_URL: postgresql://postgres@127.0.0.1:5432/elo_security_ci
       ASAAS_API_KEY: ""
       BILLING_WEBHOOK_PROCESS_INLINE: "True"
 
@@ -100,6 +102,15 @@ jobs:
 
       - name: Verificar migrations pendentes
         run: python manage.py makemigrations --check --dry-run
+
+      - name: Exigir conexão PostgreSQL
+        run: |
+          python manage.py shell --no-imports -c "
+          from django.db import connection
+          assert connection.vendor == 'postgresql', f'Banco inesperado: {connection.vendor}'
+          connection.ensure_connection()
+          print('PostgreSQL', connection.pg_version)
+          "
 
       - name: Aplicar migrations no PostgreSQL
         run: python manage.py migrate --noinput

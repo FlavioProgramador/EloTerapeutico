@@ -242,6 +242,23 @@ def end_recurrence(
     return recurrence
 
 
+def _validate_moved_sessions(therapist, items: list[tuple[Appointment, datetime, datetime]]) -> None:
+    """Recusa a alteração quando uma sessão que muda de horário não cabe no expediente.
+
+    Sessão que fica onde está não é conferida: dá para editar o resto de uma série que
+    já estava fora do expediente, mesmo quando a tela reenvia o horário sem mudá-lo.
+    """
+
+    hours = active_working_hours(therapist)
+    outside = {
+        start.date(): window
+        for item, start, end in items
+        if (item.start_time, item.end_time) != (start, end) and (window := working_hours_exceeded(hours, start, end))
+    }
+    if outside:
+        _raise_outside_working_hours(outside)
+
+
 @transaction.atomic
 def apply_bulk_recurrence_change(
     *,
@@ -302,22 +319,26 @@ def apply_bulk_recurrence_change(
         # "Todas" vale para as sessões que ainda vão acontecer; o histórico fica como está.
         editable = editable.filter(start_time__gte=min(occurrence.start_time, timezone.now()))
 
+    new_time = as_time(changes.get("start_time")) or target_rule.start_time
+    duration = int(changes.get("duration_minutes", target_rule.duration_minutes))
+    items = []
+    for item in editable.order_by("start_time"):
+        new_start = timezone.localtime(item.start_time).replace(
+            hour=new_time.hour,
+            minute=new_time.minute,
+            second=0,
+            microsecond=0,
+        )
+        items.append((item, new_start, new_start + timedelta(minutes=duration)))
+    if "start_time" in changes or "duration_minutes" in changes:
+        _validate_moved_sessions(target_rule.therapist, items)
+
     new_service_type = (
         default_service_type(recurrence.organization, changes["appointment_type"])
         if "appointment_type" in changes
         else target_rule.service_type
     )
-    for item in editable:
-        local = timezone.localtime(item.start_time)
-        new_time = as_time(changes.get("start_time"))
-        effective_time = new_time or target_rule.start_time
-        new_start = local.replace(
-            hour=effective_time.hour,
-            minute=effective_time.minute,
-            second=0,
-            microsecond=0,
-        )
-        duration = int(changes.get("duration_minutes", target_rule.duration_minutes))
+    for item, new_start, new_end in items:
         room_id = changes.get("room", target_rule.room_id)
         room = Room.objects.filter(
             pk=room_id,
@@ -327,14 +348,14 @@ def apply_bulk_recurrence_change(
             therapist=target_rule.therapist,
             patient=target_rule.patient,
             start_time=new_start,
-            end_time=new_start + timedelta(minutes=duration),
+            end_time=new_end,
             room=room,
             exclude_id=item.pk,
         )
         if any(conflicts.values()):
-            raise RecurrenceConflictError(f"Conflito ao alterar ocorrência de {local:%d/%m/%Y}.")
+            raise RecurrenceConflictError(f"Conflito ao alterar ocorrência de {new_start:%d/%m/%Y}.")
         item.start_time = new_start
-        item.end_time = new_start + timedelta(minutes=duration)
+        item.end_time = new_end
         item.room = room
         item.modality = changes.get("modality", target_rule.modality)
         item.appointment_type = changes.get("appointment_type", target_rule.appointment_type)

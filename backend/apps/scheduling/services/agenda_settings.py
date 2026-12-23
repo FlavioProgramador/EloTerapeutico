@@ -72,7 +72,12 @@ def working_hours_exceeded(hours: dict[int, WorkingHours], start: datetime, end:
 
     local_start, local_end = timezone.localtime(start), timezone.localtime(end)
     row = hours.get(local_start.weekday())
-    if row and (local_start.time() < row.start_time or local_end.time() > row.end_time):
+    if row and (
+        local_start.time() < row.start_time
+        or local_end.time() > row.end_time
+        # Quem termina em outro dia já passou do fim do expediente, qualquer que seja a hora.
+        or local_end.date() != local_start.date()
+    ):
         return f"{row.start_time:%H:%M}–{row.end_time:%H:%M}"
     return ""
 

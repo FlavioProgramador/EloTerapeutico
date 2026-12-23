@@ -14,6 +14,7 @@ from apps.scheduling.models import (
     Appointment,
     AppointmentRecurrence,
     AppointmentReminder,
+    Room,
 )
 from apps.users.models import PracticeSettings, WorkingHours
 
@@ -549,5 +550,133 @@ def test_editing_only_notes_reads_working_hours_in_local_time(client, patient, s
     response = client.patch(
         reverse("appointment-detail", args=[created.data["id"]]), {"notes": "Levar formulário."}, format="json"
     )
+
+    assert response.status_code == status.HTTP_200_OK, response.data
+
+
+@pytest.mark.django_db
+def test_session_ending_on_the_next_day_is_outside_working_hours(client, patient, split_week_hours):
+    """23h30–0h20: a hora do término (0h20) é menor que 18h, mas já é outro dia."""
+
+    response = create(client, patient, start=next_weekday_at(0, hour=23, minute=30))
+
+    assert response.status_code == status.HTTP_400_BAD_REQUEST, response.data
+    assert "fora do expediente (09:00–18:00)" in str(response.data["error"]["details"]["start_time"])
+    assert not Appointment.objects.exists()
+
+
+@pytest.mark.django_db
+def test_series_with_dates_ending_on_the_next_day_is_refused(client, patient, split_week_hours):
+    # A terça não tem expediente próprio, então só as segundas ficam de fora.
+    tuesday = next_weekday_at(1, hour=23, minute=30)
+
+    response = create(client, patient, start=tuesday, **_monday_and(1))
+
+    assert response.status_code == status.HTTP_400_BAD_REQUEST, response.data
+    message = str(response.data["error"]["details"]["start_time"])
+    for days in (6, 13):
+        assert f"{tuesday + timedelta(days=days):%d/%m/%Y} (09:00–18:00)" in message
+    assert not Appointment.objects.exists()
+
+
+# ------------------------------------------- expediente ao alterar uma série
+
+
+def _apply_change(client, items, scope, changes, index=1):
+    return client.post(
+        reverse("appointment-recurrence-apply-change", args=[items[0].recurrence_id]),
+        {"scope": scope, "occurrence_id": items[index].id, "changes": changes},
+        format="json",
+    )
+
+
+def _saved(items):
+    fields = ("start_time", "end_time", "notes", "session_value", "modality", "room_id", "recurrence_id")
+    return list(Appointment.objects.filter(pk__in=[item.pk for item in items]).order_by("pk").values(*fields))
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("scope", ["following", "all"])
+@pytest.mark.parametrize(
+    "changes",
+    [{"start_time": "17:30"}, {"start_time": "08:00"}, {"start_time": "23:30"}, {"duration_minutes": 540}],
+)
+def test_bulk_change_outside_working_hours_is_refused_with_every_date(
+    client, patient, split_week_hours, scope, changes
+):
+    items = _series(client, patient, count=3)
+    before = _saved(items)
+
+    response = _apply_change(client, items, scope, changes)
+
+    assert response.status_code == status.HTTP_400_BAD_REQUEST, response.data
+    message = str(response.data["error"]["details"]["start_time"])
+    changed = items[1:] if scope == "following" else items
+    dates = [f"{timezone.localtime(item.start_time):%d/%m/%Y} (09:00–18:00)" for item in changed]
+    assert f"fora do expediente: {', '.join(dates)}." in message
+    # Nada pela metade: nem as sessões, nem a série nova do escopo "following".
+    assert _saved(items) == before
+    recurrence = AppointmentRecurrence.objects.get()
+    assert (recurrence.start_time, recurrence.duration_minutes) == (time(10), 50)
+    assert recurrence.ends_on == items[0].recurrence.ends_on
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("scope", ["following", "all"])
+def test_bulk_change_inside_working_hours_still_works(client, patient, split_week_hours, scope):
+    items = _series(client, patient, count=3)
+
+    response = _apply_change(client, items, scope, {"start_time": "17:00", "duration_minutes": 60})
+
+    assert response.status_code == status.HTTP_200_OK, response.data
+    items[2].refresh_from_db()
+    assert timezone.localtime(items[2].start_time).time() == time(17)
+    assert timezone.localtime(items[2].end_time).time() == time(18)
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("scope", ["following", "all"])
+@pytest.mark.parametrize(
+    "changes",
+    [
+        {"notes": "Levar formulário.", "session_value": "180.00"},
+        # A tela de recorrências sempre envia horário e duração, mesmo sem mudá-los.
+        {"start_time": "10:00", "duration_minutes": 50, "modality": "online"},
+    ],
+)
+def test_series_already_outside_working_hours_accepts_other_edits(client, patient, therapist, scope, changes):
+    items = _series(client, patient, count=3)
+    WorkingHours.objects.create(therapist=therapist, weekday=0, start_time=time(13), end_time=time(18))
+
+    response = _apply_change(client, items, scope, changes)
+
+    assert response.status_code == status.HTTP_200_OK, response.data
+    last = Appointment.objects.get(pk=items[2].pk)
+    assert last.start_time == items[2].start_time
+    assert last.notes == changes.get("notes", items[2].notes)
+    assert last.modality == changes.get("modality", items[2].modality)
+
+
+@pytest.mark.django_db
+def test_series_already_outside_working_hours_accepts_a_new_room(client, patient, therapist):
+    items = _series(client, patient, count=3)
+    WorkingHours.objects.create(therapist=therapist, weekday=0, start_time=time(13), end_time=time(18))
+    room = Room.objects.create(organization=items[0].organization, name="Sala fictícia")
+
+    response = _apply_change(client, items, "all", {"room": room.pk})
+
+    assert response.status_code == status.HTTP_200_OK, response.data
+    assert set(Appointment.objects.values_list("room_id", flat=True)) == {room.pk}
+
+
+@pytest.mark.django_db
+def test_notes_edit_is_not_refused_by_a_session_moved_on_its_own(client, patient, therapist):
+    """Uma exceção remarcada para dentro do expediente não trava a edição das notas da série."""
+
+    items = _series(client, patient, count=3)
+    WorkingHours.objects.create(therapist=therapist, weekday=0, start_time=time(13), end_time=time(18))
+    assert _apply_change(client, items, "occurrence", {"start_time": "14:00"}).status_code == status.HTTP_200_OK
+
+    response = _apply_change(client, items, "all", {"notes": "Levar formulário."}, index=0)
 
     assert response.status_code == status.HTTP_200_OK, response.data
