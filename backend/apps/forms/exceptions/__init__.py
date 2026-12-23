@@ -1,7 +1,9 @@
 """Exceções de domínio de Formulários."""
 
+from apps.core.public_errors import PublicError
 
-class FormsDomainError(Exception):
+
+class FormsDomainError(PublicError):
     """Erro controlado do domínio de formulários."""
 
 

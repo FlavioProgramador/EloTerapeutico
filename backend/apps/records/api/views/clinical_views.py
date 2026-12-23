@@ -19,6 +19,7 @@ from rest_framework.views import APIView
 
 from apps.audit.models import AuditLog
 from apps.audit.services import log_access
+from apps.core.api.pagination import StableOrderingMixin
 from apps.core.pdf_engine import HTML, PdfRendererUnavailable
 from apps.patients.models import Patient
 from apps.patients.services.access_control import (
@@ -52,7 +53,7 @@ from apps.records.treatment_models import (
 from apps.scheduling.models import Appointment
 
 
-class RecordPagination(PageNumberPagination):
+class RecordPagination(StableOrderingMixin, PageNumberPagination):
     page_size = 10
     page_size_query_param = "page_size"
     max_page_size = 50

@@ -87,7 +87,7 @@ class AnamnesisView(generics.GenericAPIView):
 
         serializer = self.get_serializer(data=data)
         serializer.is_valid(raise_exception=True)
-        anamnesis = serializer.save(created_by=request.user, patient=patient)
+        anamnesis = serializer.save(created_by=request.user, patient=patient, organization=patient.organization)
 
         # Auditoria: registrando criação
         log_access(request, AuditLog.Action.CREATE, obj=anamnesis)
@@ -169,8 +169,9 @@ class EvolutionViewSet(AuditLogMixin, viewsets.ModelViewSet):
         return EvolutionDetailSerializer
 
     def perform_create(self, serializer):
-        # Vincula a evolução ao usuário logado
-        instance = serializer.save(created_by=self.request.user)
+        # A organização vem do paciente, cujo acesso o serializer já conferiu.
+        patient = serializer.validated_data["patient"]
+        instance = serializer.save(created_by=self.request.user, organization=patient.organization)
         # Este hook possui persistência customizada, então emite um único evento explícito.
         log_access(self.request, AuditLog.Action.CREATE, obj=instance)
 
@@ -245,15 +246,3 @@ class EvolutionViewSet(AuditLogMixin, viewsets.ModelViewSet):
         )
 
         return Response(serializer.data, status=status.HTTP_201_CREATED)
-
-    @action(detail=True, methods=["get"], url_path="export_pdf")
-    def export_pdf(self, request, pk=None):
-        """
-        Exporta os registros clínicos da evolução e seus aditivos como PDF.
-        GET /api/v1/records/evolutions/{id}/export_pdf/
-        """
-        # TODO: Integrar com ReportLab/Weasyprint para geração do PDF criptografado
-        return Response(
-            {"detail": "Exportação em PDF do Prontuário Clínico em desenvolvimento (501 Not Implemented)."},
-            status=status.HTTP_501_NOT_IMPLEMENTED,
-        )

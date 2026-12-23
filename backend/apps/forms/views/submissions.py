@@ -3,6 +3,7 @@ from rest_framework import status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.core.public_errors import public_message
 from apps.forms.exceptions import FinalizedSubmissionError
 from apps.forms.models import FormSubmission
 from apps.forms.selectors import submissions_for_form, submissions_for_user
@@ -96,7 +97,7 @@ class FormSubmissionSubmitView(FormSubmissionDetailView):
             )
         except FinalizedSubmissionError as exc:
             return Response(
-                {"detail": str(exc)},
+                {"detail": public_message(exc)},
                 status=status.HTTP_400_BAD_REQUEST,
             )
         return Response(

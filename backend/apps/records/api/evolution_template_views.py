@@ -8,6 +8,7 @@ from rest_framework.views import APIView
 
 from apps.audit.models import AuditLog
 from apps.audit.services import log_access
+from apps.core.public_errors import public_message
 from apps.records.exceptions import InvalidClinicalTemplateAction
 from apps.records.permissions import CanAccessClinicalTemplates, can_access_clinical_template
 from apps.records.selectors import clinical_templates_for_user
@@ -134,7 +135,7 @@ class ClinicalEvolutionTemplateDetailView(APIView):
         try:
             template = apply_clinical_template_action(template=template, action=action)
         except InvalidClinicalTemplateAction as exc:
-            return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+            return Response({"detail": public_message(exc)}, status=status.HTTP_400_BAD_REQUEST)
         log_access(
             request,
             AuditLog.Action.UPDATE,

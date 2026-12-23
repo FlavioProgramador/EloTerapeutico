@@ -10,3 +10,18 @@ export function needsConfirmation(error: unknown): string | null {
   const message = Array.isArray(details.start_time) ? details.start_time[0] : details.start_time;
   return typeof message === "string" ? message : "Há um conflito neste horário.";
 }
+
+const SKIP_REASONS = { conflict: "horário ocupado", working_hours: "fora do expediente" };
+
+/** Texto com as datas que a série pulou, por motivo; null quando nenhuma ficou de fora. */
+export function skippedOccurrencesNotice(
+  skipped: ReadonlyArray<{ date: string; reason: keyof typeof SKIP_REASONS }> = [],
+): string | null {
+  const parts = (Object.keys(SKIP_REASONS) as Array<keyof typeof SKIP_REASONS>).flatMap((reason) => {
+    const dates = skipped
+      .filter((item) => item.reason === reason)
+      .map((item) => item.date.split("-").reverse().join("/"));
+    return dates.length ? [`${SKIP_REASONS[reason]}: ${dates.join(", ")}`] : [];
+  });
+  return parts.length ? `Sem sessão em ${parts.join("; ")}.` : null;
+}
