@@ -22,6 +22,7 @@ from apps.organizations.integrations.communications import enqueue_invitation_em
 from apps.organizations.models import OrganizationInvitation, OrganizationMembership
 from apps.organizations.permissions import is_owner
 from apps.organizations.selectors import get_invitation_by_hash
+from apps.users.services.email_verification import mark_verified, require_verified_email
 
 from .audit import audit_organization_action
 
@@ -34,6 +35,7 @@ def hash_invitation_token(raw_token: str) -> str:
 def create_invitation(
     *, actor, organization, email: str, role: str, request=None
 ) -> tuple[OrganizationInvitation, str]:
+    require_verified_email(actor)
     normalized_email = email.strip().lower()
     if role == OrganizationMembership.Role.OWNER:
         actor_membership = OrganizationMembership.objects.get(
@@ -75,6 +77,7 @@ def create_invitation(
 def resend_invitation(
     *, actor, invitation: OrganizationInvitation, request=None
 ) -> tuple[OrganizationInvitation, str]:
+    require_verified_email(actor)
     locked = OrganizationInvitation.objects.select_for_update().get(pk=invitation.pk)
     if locked.status != OrganizationInvitation.Status.PENDING:
         raise InvitationAlreadyUsedError()
@@ -134,6 +137,8 @@ def accept_invitation(*, actor, raw_token: str, request=None) -> OrganizationMem
         raise InvitationExpiredError()
     if actor.email.casefold() != locked.email.casefold():
         raise InvitationEmailMismatchError()
+    # O link do convite só chegou neste e-mail.
+    mark_verified(actor)
 
     membership, _ = OrganizationMembership.objects.update_or_create(
         organization=locked.organization,

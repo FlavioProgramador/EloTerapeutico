@@ -2,7 +2,11 @@
 
 O link leva um token assinado com o id do usuário e o e-mail da época; se o
 e-mail mudar, o link antigo deixa de valer. Cadastros por Google/Microsoft já
-chegam confirmados pelo provedor.
+chegam confirmados pelo provedor. Aceitar um convite ou redefinir a senha também
+confirma: nos dois casos a pessoa abriu um link que só chegou nesse e-mail.
+
+Sem confirmar, a pessoa usa o sistema, mas não manda mensagem a terceiros
+(``require_verified_email``).
 """
 
 from __future__ import annotations
@@ -12,6 +16,8 @@ import logging
 from django.conf import settings
 from django.core.signing import BadSignature, dumps, loads
 from django.utils import timezone
+
+from apps.core.public_errors import PublicPermissionDenied
 
 from ..models import User
 
@@ -23,6 +29,24 @@ MAX_AGE_SECONDS = 3 * 24 * 60 * 60
 
 class EmailConfirmationError(Exception):
     message = "O link de confirmação é inválido ou expirou. Peça um novo no sistema."
+
+
+class EmailNotVerifiedError(PublicPermissionDenied):
+    """Envio a terceiros por quem ainda não confirmou o próprio e-mail."""
+
+    default_code = "email_not_verified"
+    MESSAGE = (
+        "Confirme seu e-mail antes de enviar convites ou mensagens a pacientes. "
+        "Use “Reenviar link” no aviso do topo da tela para receber o link de novo."
+    )
+
+    def __init__(self) -> None:
+        super().__init__(self.MESSAGE)
+
+
+def require_verified_email(user: User) -> None:
+    if user.email_verified_at is None:
+        raise EmailNotVerifiedError()
 
 
 def make_token(user: User) -> str:

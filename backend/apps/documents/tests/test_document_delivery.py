@@ -22,6 +22,7 @@ class DocumentDeliveryTests(APITestCase):
             email="entrega@example.test",
             password="strong-password",
             full_name="Profissional Entrega",
+            email_verified_at=timezone.now(),
             role=User.Role.THERAPIST,
         )
         self.patient = Patient.objects.create(
@@ -230,6 +231,7 @@ class DocumentDeliveryTests(APITestCase):
             email="intruso@example.test",
             password="strong-password",
             full_name="Outro Profissional",
+            email_verified_at=timezone.now(),
             role=User.Role.THERAPIST,
         )
         self.client.force_authenticate(intruder)

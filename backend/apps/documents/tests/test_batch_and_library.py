@@ -53,7 +53,11 @@ class DocumentBatchTests(APITestCase):
     @staticmethod
     def _therapist(email):
         return User.objects.create_user(
-            email=email, password="strong-password", full_name="Profissional Lote", role=User.Role.THERAPIST
+            email=email,
+            password="strong-password",
+            full_name="Profissional Lote",
+            role=User.Role.THERAPIST,
+            email_verified_at=timezone.now(),
         )
 
     @staticmethod

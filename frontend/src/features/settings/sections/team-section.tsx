@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { useConfirm } from "@/components/ui/confirm-dialog";
 import { useOrganization } from "@/contexts/organization";
+import { EmailVerificationNotice } from "@/features/auth/components/email-verification-banner";
 import { can } from "@/features/organizations/capabilities";
 import { membershipRoleLabels, type MembershipRole, type OrganizationMembership } from "@/features/organizations/types";
 import { getPublicErrorMessage } from "@/lib/errors/public-error";
@@ -291,6 +292,7 @@ function InviteCard({ organizationId, isOwner, onInvited }: { organizationId: st
 
   return (
     <SettingsCard title="Convidar para a equipe" description="A pessoa recebe um e-mail com o link de acesso.">
+      <EmailVerificationNotice>Confirme seu e-mail para enviar convites.</EmailVerificationNotice>
       <form
         className="grid gap-4 md:grid-cols-[minmax(0,1fr)_14rem_auto] md:items-start"
         onSubmit={(event) => {

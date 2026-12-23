@@ -501,6 +501,7 @@ def emit_domain_event(
                 source_object_type=source_object_type,
                 source_object_id=source_object_id,
                 metadata={"event_version": event_version},
+                automated=True,
             )
             run.communication = communication
             run.status = CommunicationAutomationRun.Status.CREATED
