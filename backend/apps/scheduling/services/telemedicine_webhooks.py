@@ -12,7 +12,10 @@ from apps.scheduling.models import (
     TelemedicineWebhookEvent,
 )
 from apps.scheduling.selectors.telemedicine import get_telemedicine_room_by_provider_name
-from apps.scheduling.services.telemedicine_rooms import finish_abandoned_room_if_due
+from apps.scheduling.services.telemedicine_rooms import (
+    clear_provider_failure,
+    finish_abandoned_room_if_due,
+)
 
 # Só estes avisos provam que a sala existe no provedor. Um aviso de saída
 # atrasado não pode devolver o identificador de uma sala que já fechou.
@@ -207,6 +210,8 @@ def process_telemedicine_webhook(
     event_type = provider_event.event_type
     if provider_event.room_sid and event_type in LIVE_ROOM_EVENTS:
         room.provider_room_sid = provider_event.room_sid
+        # A criação pode ter dado certo mesmo com a resposta perdida.
+        clear_provider_failure(room)
 
     if event_type == "room_started":
         if room.status == TelemedicineRoom.Status.PENDING:

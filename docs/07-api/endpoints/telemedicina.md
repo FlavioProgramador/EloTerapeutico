@@ -86,6 +86,8 @@ Após o primeiro envio explícito pelo profissional:
 }
 ```
 
+`rooms.failed` conta as salas com falha não resolvida ao criar a sala no provedor. Elas continuam acessíveis e aparecem em `by_status` com o status em que estavam.
+
 A resposta respeita o tenant atual e não contém nomes, e-mails, tokens, IDs públicos de sala, identidades de participantes ou conteúdo clínico.
 
 ## Endpoints públicos via BFF

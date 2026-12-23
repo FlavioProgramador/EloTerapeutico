@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from datetime import timedelta
 
-from django.db.models import Count, QuerySet
+from django.db.models import Count, Q, QuerySet
 from django.utils import timezone
 
 from apps.scheduling.models import (
@@ -40,7 +40,10 @@ def get_telemedicine_operational_metrics(
                 row["status"]: row["total"]
                 for row in status_rows
             },
-            "failed": rooms.filter(status=TelemedicineRoom.Status.FAILED).count(),
+            # A falha ao criar a sala não muda o status: fica em ``failure_code``.
+            "failed": rooms.filter(
+                Q(status=TelemedicineRoom.Status.FAILED) | ~Q(failure_code="")
+            ).count(),
         },
         "participants": {
             "active": participant_sessions.filter(left_at__isnull=True).count(),
