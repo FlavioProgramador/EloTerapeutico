@@ -245,15 +245,3 @@ class EvolutionViewSet(AuditLogMixin, viewsets.ModelViewSet):
         )
 
         return Response(serializer.data, status=status.HTTP_201_CREATED)
-
-    @action(detail=True, methods=["get"], url_path="export_pdf")
-    def export_pdf(self, request, pk=None):
-        """
-        Exporta os registros clínicos da evolução e seus aditivos como PDF.
-        GET /api/v1/records/evolutions/{id}/export_pdf/
-        """
-        # TODO: Integrar com ReportLab/Weasyprint para geração do PDF criptografado
-        return Response(
-            {"detail": "Exportação em PDF do Prontuário Clínico em desenvolvimento (501 Not Implemented)."},
-            status=status.HTTP_501_NOT_IMPLEMENTED,
-        )
