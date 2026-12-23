@@ -150,7 +150,7 @@ def create_checkout_order(
             )
 
         operational = (
-            Subscription.objects.select_for_update()
+            Subscription.objects.select_for_update(of=("self",))
             .select_related("billing_order", "billing_order__plan_price", "plan")
             .filter(user=locked_user, status__in=OPERATIONAL_SUBSCRIPTION_STATUSES)
             .first()

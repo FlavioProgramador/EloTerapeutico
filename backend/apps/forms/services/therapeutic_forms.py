@@ -121,7 +121,7 @@ def update_form(
     validated_data: dict,
     organization=None,
 ) -> TherapeuticForm:
-    form = TherapeuticForm.objects.select_for_update().select_related(
+    form = TherapeuticForm.objects.select_for_update(of=("self",)).select_related(
         "organization",
         "owner",
         "source_template",
