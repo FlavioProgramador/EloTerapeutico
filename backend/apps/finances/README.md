@@ -34,7 +34,8 @@ O profissional responsável (`therapist`) de um lançamento segue o vínculo na 
 - quem só alcança o próprio financeiro (terapeuta) responde pelo que lança e só usa os próprios pacientes;
 - quem alcança a clínica toda (dona, administração, financeiro) lança em nome de quem atendeu a consulta ou, sem consulta, do terapeuta do paciente;
 - sem paciente nem consulta, o lançamento é da clínica e fica com o proprietário, como a despesa de repasse;
-- na edição, o responsável só muda quando o paciente ou a consulta mudam.
+- na edição, o responsável só muda quando o paciente ou a consulta mudam, e não muda depois de emitido recibo ou documento fiscal;
+- a mensalidade segue a mesma regra na criação e não troca de profissional depois, porque as cobranças já emitidas são dele.
 
 ## Validação
 

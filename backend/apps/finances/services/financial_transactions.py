@@ -11,35 +11,10 @@ from apps.finances.exceptions import (
     InvalidPaymentTransitionError,
 )
 from apps.finances.models import FinancialTransaction, FiscalDocument
-from apps.finances.selectors.ownership import clinic_owner
+from apps.finances.services.receipts import has_issued_receipt
+from apps.finances.services.responsibility import resolve_therapist
 from apps.organizations.models import OrganizationMembership
 from apps.organizations.permissions import ALL, OWN, is_limited, scope_q
-
-
-def _resolve_therapist(*, membership, patient=None, appointment=None, current=None):
-    """Profissional responsável, decidido pelo vínculo na clínica (nunca por ``User.role``).
-
-    Quem só alcança o próprio financeiro responde pelo que lança. Quem alcança a clínica toda
-    lança em nome de quem atendeu a consulta ou acompanha o paciente; sem nenhum dos dois, o
-    lançamento é da clínica e fica com o proprietário, como a despesa de repasse.
-    Na edição o responsável só muda quando a consulta ou o paciente mudam.
-    """
-
-    if is_limited(membership, "finances"):
-        return membership.user
-    if current is not None and (
-        (patient is None and appointment is None)
-        or (patient == current.patient and appointment == current.appointment)
-    ):
-        return current.therapist
-    if appointment is not None:
-        return appointment.therapist
-    if patient is not None:
-        return patient.therapist
-    owner = clinic_owner(membership.organization)
-    if owner is None:
-        raise FinancialOwnershipError("A clínica não tem um proprietário ativo.")
-    return owner
 
 
 def _resolve_membership(*, actor, organization=None, patient=None, appointment=None, current=None):
@@ -109,7 +84,7 @@ def create_financial_transaction(*, actor, validated_data: dict, organization=No
         patient=patient,
         appointment=appointment,
     )
-    therapist = _resolve_therapist(membership=membership, patient=patient, appointment=appointment)
+    therapist = resolve_therapist(membership=membership, patient=patient, appointment=appointment)
     _validate_relationships(
         membership=membership,
         therapist=therapist,
@@ -176,7 +151,7 @@ def update_financial_transaction(
     data = dict(validated_data)
     patient = data.get("patient", current.patient)
     appointment = data.get("appointment", current.appointment)
-    therapist = _resolve_therapist(
+    therapist = resolve_therapist(
         membership=membership,
         patient=patient,
         appointment=appointment,
@@ -198,6 +173,11 @@ def update_financial_transaction(
     ):
         data.pop(protected, None)
     if therapist.pk != current.therapist_id:
+        if has_issued_receipt(current) or FiscalDocument.objects.filter(transaction=current).exists():
+            raise FinancialOwnershipError(
+                "Esta cobrança já tem recibo ou documento fiscal no nome do profissional atual. "
+                "Mantenha o paciente e a consulta."
+            )
         data["therapist"] = therapist
     for field, value in data.items():
         setattr(current, field, value)

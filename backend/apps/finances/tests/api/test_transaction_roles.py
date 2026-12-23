@@ -18,11 +18,12 @@ from apps.communications.tests.test_system_notifications import (
     make_user,
 )
 from apps.finances.exceptions import FinancialOwnershipError
-from apps.finances.models import FinancialTransaction, MonthlySubscription
+from apps.finances.models import FinancialTransaction, FiscalDocument, MonthlySubscription
 from apps.finances.services import create_financial_transaction, update_monthly_subscription
+from apps.finances.services.receipts import issue_receipt
 from apps.organizations.models import OrganizationMembership
 from apps.scheduling.models import Appointment
-from apps.users.models import User
+from apps.users.models import PracticeSettings, User
 
 pytestmark = pytest.mark.django_db
 
@@ -221,6 +222,44 @@ def test_editing_an_expense_without_patient(clinic, who):
     assert response.status_code == 200, response.data
     item.refresh_from_db()
     assert (str(item.amount), item.therapist) == ("950.00", clinic["therapist"])
+
+
+@pytest.mark.parametrize("who", FULL_SCOPE)
+def test_clearing_patient_and_session_hands_the_charge_to_the_owner(clinic, who):
+    session = appointment(clinic, therapist="therapist", patient="patient")
+    item = charge(clinic, appointment=session)
+
+    response = edit(clinic, who, item, patient=None, appointment=None)
+
+    assert response.status_code == 200, response.data
+    item.refresh_from_db()
+    assert (item.patient, item.appointment, item.therapist) == (None, None, clinic["owner"])
+
+
+@pytest.mark.parametrize("proof", ["receipt", "fiscal"])
+def test_issued_document_locks_the_responsible(clinic, proof):
+    """Recibo e documento fiscal saem no nome do profissional: ele não muda depois."""
+
+    item = charge(clinic, payment_status="paid", paid_amount=150, paid_at=timezone.now())
+    if proof == "receipt":
+        PracticeSettings.objects.update_or_create(user=clinic["therapist"], defaults={"document": "39053344705"})
+        issue_receipt(financial_transaction=item)
+    else:
+        FiscalDocument.objects.create(
+            organization=clinic["org"],
+            transaction=item,
+            kind=FiscalDocument.Kind.RECEITA_SAUDE,
+            issued_on=timezone.localdate(),
+            amount=150,
+        )
+
+    moved = edit(clinic, "owner", item, patient=clinic["colleague_patient"].pk)
+    described = edit(clinic, "owner", item, description="Revisado")
+
+    assert moved.status_code == 400
+    assert described.status_code == 200, described.data
+    item.refresh_from_db()
+    assert (item.patient, item.therapist) == (clinic["patient"], clinic["therapist"])
 
 
 def test_therapist_cannot_move_a_charge_to_a_colleagues_patient(clinic):
