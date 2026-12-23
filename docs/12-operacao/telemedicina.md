@@ -102,7 +102,10 @@ GET /api/v1/scheduling/telemedicine/operational-metrics/
 
 A janela padrão é de 24 horas e inclui:
 
-- salas por status e total de falhas;
+- salas por status e total de falhas (`rooms.failed`): salas com falha não resolvida ao
+  criar a sala no provedor. A sala continua no status em que estava, então a falha não
+  aparece em `by_status`. O contador diminui quando uma nova entrada consegue criar a
+  sala; se está alto ou subindo, verificar o LiveKit;
 - participantes ativos, entradas e conexões abortadas;
 - convites criados, usados e ativos;
 - webhooks recebidos e erros de processamento.
@@ -177,6 +180,11 @@ Em indisponibilidade do provedor:
 - reagendar ou encaminhar para atendimento presencial quando adequado;
 - registrar apenas o incidente operacional necessário.
 
+Uma queda do provedor não encerra a sala. A falha ao criá-la fica em `failure_code`
+(`provider_room_create_failed`, visível no admin), o convite continua válido e, quando o
+serviço voltar, basta tentar entrar de novo dentro da janela. Salas canceladas,
+finalizadas, expiradas ou marcadas como não comparecimento não são recriadas.
+
 ## Rollback
 
 1. definir `TELEMEDICINE_ENABLED=False`;
@@ -202,6 +210,10 @@ Em indisponibilidade do provedor:
   na tarefa periódica `expire_stale_telemedicine_rooms` (a cada
   `TELEMEDICINE_MAINTENANCE_INTERVAL_SECONDS`), ao abrir o painel de telemedicina e
   em qualquer tentativa de entrar.
+- Se a criação da sala falhou no provedor e isso não se resolveu dentro do prazo do
+  paciente, a sala **não** vira "Paciente não compareceu": ele pode ter tentado entrar.
+  O prazo do paciente não aumenta, o profissional ainda pode entrar até o fim da janela, e
+  a sala termina como "Expirada".
 - A consulta na agenda **não** vira falta sozinha: o painel oferece "Marcar falta",
   porque falta pode gerar cobrança e é decisão do profissional.
 - Na sala, compartilhar tela, chat e gravação continuam desligados por política

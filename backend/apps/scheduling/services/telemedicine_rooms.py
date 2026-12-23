@@ -136,18 +136,22 @@ def entry_deadline(room: TelemedicineRoom):
 def mark_room_no_show_if_due(room: TelemedicineRoom, *, now=None) -> bool:
     """Passou o prazo de entrada e o paciente não entrou: encerra a sala como
     "Paciente não compareceu" e revoga os convites. A consulta na agenda não é
-    marcada como falta aqui: isso é decisão do profissional (pode gerar cobrança)."""
+    marcada como falta aqui: isso é decisão do profissional (pode gerar cobrança).
+
+    Não vale para a sala com falha do provedor não resolvida (``failure_code``):
+    o paciente pode ter tentado entrar. Ela termina como "Expirada"."""
 
     now = now or timezone.now()
     if (
         room.patient_joined_at
+        or room.failure_code
         or room.status not in NO_SHOW_ELIGIBLE
         or now <= entry_deadline(room)
     ):
         return False
     with transaction.atomic():
         locked = TelemedicineRoom.objects.select_for_update().get(pk=room.pk)
-        if locked.patient_joined_at or locked.status not in NO_SHOW_ELIGIBLE:
+        if locked.patient_joined_at or locked.failure_code or locked.status not in NO_SHOW_ELIGIBLE:
             return False
         locked.transition_to(TelemedicineRoom.Status.NO_SHOW, save=False)
         locked.revoked_at = locked.revoked_at or now
@@ -168,6 +172,7 @@ def mark_telemedicine_no_shows(*, organization=None, batch_size: int = 200) -> i
     queryset = TelemedicineRoom.objects.select_related("appointment").filter(
         status__in=NO_SHOW_ELIGIBLE,
         patient_joined_at__isnull=True,
+        failure_code="",
         appointment__start_time__lt=cutoff,
     )
     if organization is not None:
@@ -307,7 +312,24 @@ def ensure_e2ee_key(*, room: TelemedicineRoom) -> TelemedicineRoom:
     return locked
 
 
+def clear_provider_failure(room: TelemedicineRoom) -> None:
+    """Esquece a falha do provedor, sem salvar, quando a sala volta a funcionar.
+
+    Se a sala só voltou depois do prazo de entrada, o paciente ficou de fora por
+    causa da falha: o registro permanece para não virar "Paciente não compareceu".
+    """
+
+    if room.patient_joined_at or timezone.now() <= entry_deadline(room):
+        room.failure_code = ""
+
+
 def ensure_provider_room(*, room: TelemedicineRoom) -> TelemedicineRoom:
+    """Cria a sala no provedor, se ainda não existir.
+
+    Uma falha do provedor só é registrada em ``failure_code``: a sala continua
+    acessível e a próxima entrada tenta de novo.
+    """
+
     validate_room_availability(room=room, require_join_window=False)
     if room.provider_room_sid:
         return room
@@ -321,10 +343,15 @@ def ensure_provider_room(*, room: TelemedicineRoom) -> TelemedicineRoom:
             empty_timeout_seconds=config.empty_room_timeout_seconds,
         )
     except TelemedicineProviderError as exc:
-        TelemedicineRoom.objects.filter(pk=room.pk).update(
-            status=TelemedicineRoom.Status.FAILED,
+        # A sala pode ter sido encerrada, reaberta ou criada por outra entrada
+        # enquanto o provedor não respondia; nesses casos a falha não é dela.
+        TelemedicineRoom.objects.filter(
+            pk=room.pk,
+            provider_room_name=room.provider_room_name,
+            provider_room_sid="",
+            revoked_at__isnull=True,
+        ).exclude(status__in=TelemedicineRoom.TERMINAL_STATUSES).update(
             failure_code="provider_room_create_failed",
-            ended_at=timezone.now(),
             updated_at=timezone.now(),
         )
         raise TelemedicineProviderUnavailableError(
@@ -333,12 +360,21 @@ def ensure_provider_room(*, room: TelemedicineRoom) -> TelemedicineRoom:
 
     with transaction.atomic():
         locked = TelemedicineRoom.objects.select_for_update().get(pk=room.pk)
-        locked.provider_room_sid = provider_room.sid
-        locked.failure_code = ""
-        if locked.status == TelemedicineRoom.Status.PENDING:
-            locked.transition_to(TelemedicineRoom.Status.AVAILABLE, save=False)
-        locked.save()
-        return locked
+        still_open = locked.is_accessible and locked.provider_room_name == room.provider_room_name
+        if still_open:
+            locked.provider_room_sid = provider_room.sid
+            clear_provider_failure(locked)
+            if locked.status == TelemedicineRoom.Status.PENDING:
+                locked.transition_to(TelemedicineRoom.Status.AVAILABLE, save=False)
+            locked.save()
+    if not still_open:
+        from apps.scheduling.services.telemedicine_lifecycle import _close_provider_room_safely
+
+        _close_provider_room_safely(room.provider_room_name)
+        raise TelemedicineInvalidStateError(
+            "A sala expirou, foi revogada ou já foi encerrada."
+        )
+    return locked
 
 
 def open_telemedicine_room(*, actor, room: TelemedicineRoom) -> TelemedicineRoom:
