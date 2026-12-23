@@ -105,7 +105,7 @@ Dados que valem para toda a equipe ficam em `organizations.ClinicProfile` (um po
 
 ### Alertas ao agendar
 
-Conflito de profissional, paciente ou sala, e feriado com alerta, respondem 400 com `confirmation`. O cliente mostra o texto e reenvia com `confirm_alerts: true`. Com `alert_conflicts` desligado, conflitos são salvos sem perguntar. Bloqueio de agenda nunca é liberado. `allow_overbooking` libera só o profissional. Em séries, todas as datas são conferidas quanto a feriados; conflitos das ocorrências seguintes seguem `recurrence_conflict_strategy`. Feriado fechado some da agenda online e dos horários sugeridos. Lia, lista de espera e pedidos online não confirmam alertas sozinhos. Testes: `apps/organizations/tests/test_clinic.py`.
+Conflito de profissional, paciente ou sala, e feriado com alerta, respondem 400 com `confirmation`. O cliente mostra o texto e reenvia com `confirm_alerts: true`. Com `alert_conflicts` desligado, conflitos são salvos sem perguntar. Bloqueio de agenda nunca é liberado. `allow_overbooking` libera só o profissional. Em séries, todas as datas são conferidas quanto a feriados; conflitos e expediente das ocorrências seguintes seguem `recurrence_conflict_strategy`. Feriado fechado some da agenda online e dos horários sugeridos. Lia, lista de espera e pedidos online não confirmam alertas sozinhos. Testes: `apps/organizations/tests/test_clinic.py`.
 
 ## Cadastros
 

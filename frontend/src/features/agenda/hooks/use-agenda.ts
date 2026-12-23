@@ -3,7 +3,7 @@ import { toast } from "sonner";
 
 import { useConfirm } from "@/components/ui/confirm-dialog";
 
-import { needsConfirmation } from "../lib/booking-alerts";
+import { needsConfirmation, skippedOccurrencesNotice } from "../lib/booking-alerts";
 import { agendaService } from "../services/agenda.service";
 import type {
   AgendaSettings,
@@ -200,7 +200,9 @@ export function useCreateAppointment() {
       // Nulo: a pessoa viu o alerta e preferiu não agendar.
       if (!created) return;
       await invalidate();
-      toast.success("Consulta agendada com sucesso.");
+      const notice = skippedOccurrencesNotice(created.skipped_occurrences);
+      if (notice) toast.warning("Série criada com datas de fora.", { description: notice, duration: 12_000 });
+      else toast.success("Consulta agendada com sucesso.");
     },
     onError: (error) =>
       toast.error("Não foi possível agendar.", {

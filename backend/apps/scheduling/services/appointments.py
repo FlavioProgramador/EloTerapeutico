@@ -138,6 +138,7 @@ def create_appointment(*, actor, validated_data: dict) -> Appointment:
         "recurrence_conflict_strategy",
         "error",
     )
+    skipped = validated_data.pop("skipped_occurrences", None)
     package = validated_data.get("package")
     validated_data["created_by"] = actor
     validated_data["updated_by"] = actor
@@ -224,6 +225,7 @@ def create_appointment(*, actor, validated_data: dict) -> Appointment:
             conflict_strategy=conflict_strategy,
             send_whatsapp_reminder=remind,
             package=package,
+            skipped=skipped,
         )
     return appointment
 

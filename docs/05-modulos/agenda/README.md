@@ -40,7 +40,9 @@ Modalidades: presencial, online e híbrida. Tipos incluem avaliação, psicotera
 - conflito considera terapeuta, paciente/participantes, sala e bloqueios;
 - consulta online não usa sala física;
 - sala inativa não pode ser selecionada;
-- recorrências suportam semanal, quinzenal e mensal;
+- recorrências suportam semanal, quinzenal, mensal e dias da semana escolhidos;
+- sessão avulsa, série e pacote com agendamento automático seguem o mesmo expediente (`working_hours_exceeded`): em dia com expediente próprio ativo, a sessão precisa caber nele; dia sem expediente próprio ativo não impede marcar;
+- série com datas fora do expediente é recusada com a lista das datas; com `recurrence_conflict_strategy: "skip"`, só essas datas (e as ocupadas) ficam de fora e a criação devolve `skipped_occurrences`, com `date` e `reason` (`working_hours` ou `conflict`);
 - pagamento integral de transação vinculada pode confirmar consulta agendada;
 - telemedicina usa tokens e rota pública específica por papel.
 

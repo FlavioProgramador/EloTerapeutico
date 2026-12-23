@@ -422,3 +422,132 @@ def test_agenda_settings_are_per_user(client, therapist, other_therapist):
     client.patch(reverse("agenda-settings"), {"preferences": {"compact": True}}, format="json")
     assert AgendaPreferences.objects.filter(user=therapist, compact=True).exists()
     assert not AgendaPreferences.objects.filter(user=other_therapist).exists()
+
+
+# ------------------------------------------------------ expediente nas séries
+
+
+@pytest.fixture
+def split_week_hours(therapist):
+    """Segunda das 9h às 18h, quinta só à tarde; os outros dias sem expediente próprio."""
+
+    WorkingHours.objects.create(therapist=therapist, weekday=0, start_time=time(9), end_time=time(18))
+    WorkingHours.objects.create(therapist=therapist, weekday=3, start_time=time(13), end_time=time(18))
+
+
+def _monday_and(weekday: int, **overrides) -> dict:
+    return {
+        "is_recurring": True,
+        "recurrence_frequency": "custom",
+        "recurrence_weekdays": [0, weekday],
+        "recurrence_max_occurrences": 4,
+        **overrides,
+    }
+
+
+@pytest.mark.django_db
+def test_series_outside_working_hours_is_refused_with_every_date(client, patient, split_week_hours):
+    monday = next_weekday_at(0)
+    thursdays = [monday + timedelta(days=3), monday + timedelta(days=10)]
+
+    # A mesma quinta, sozinha, já é recusada.
+    single = create(client, patient, start=thursdays[0])
+    assert single.status_code == status.HTTP_400_BAD_REQUEST
+
+    response = create(client, patient, start=monday, **_monday_and(3))
+
+    assert response.status_code == status.HTTP_400_BAD_REQUEST, response.data
+    message = str(response.data["error"]["details"]["start_time"])
+    assert "fora do expediente" in message
+    for thursday in thursdays:
+        assert f"{thursday:%d/%m/%Y} (13:00–18:00)" in message
+    assert not Appointment.objects.exists()
+    assert not AppointmentRecurrence.objects.exists()
+
+
+@pytest.mark.django_db
+def test_series_can_skip_dates_outside_working_hours_and_tells_which(client, patient, therapist, split_week_hours):
+    monday = next_weekday_at(0)
+    Appointment.objects.create(
+        patient=Patient.objects.create(
+            full_name="Paciente Fictício Ocupado",
+            therapist=therapist,
+            status=Patient.Status.ACTIVE,
+            is_active=True,
+        ),
+        therapist=therapist,
+        start_time=monday + timedelta(weeks=1),
+        end_time=monday + timedelta(weeks=1, minutes=50),
+        session_value=150,
+    )
+
+    response = create(client, patient, start=monday, **_monday_and(3, recurrence_conflict_strategy="skip"))
+
+    assert response.status_code == status.HTTP_201_CREATED, response.data
+    assert [item.start_time for item in Appointment.objects.filter(patient=patient)] == [monday]
+    assert response.data["skipped_occurrences"] == [
+        {"date": (monday + timedelta(days=3)).date().isoformat(), "reason": "working_hours"},
+        {"date": (monday + timedelta(days=7)).date().isoformat(), "reason": "conflict"},
+        {"date": (monday + timedelta(days=10)).date().isoformat(), "reason": "working_hours"},
+    ]
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("inactive_row", [False, True])
+def test_series_accepts_days_without_active_hours_like_a_single_session(
+    client, patient, therapist, split_week_hours, inactive_row
+):
+    if inactive_row:
+        WorkingHours.objects.create(
+            therapist=therapist, weekday=1, start_time=time(13), end_time=time(18), is_active=False
+        )
+    monday = next_weekday_at(0)
+
+    single = create(client, patient, start=monday + timedelta(days=1, weeks=8))
+    assert single.status_code == status.HTTP_201_CREATED, single.data
+
+    response = create(client, patient, start=monday, **_monday_and(1))
+
+    assert response.status_code == status.HTTP_201_CREATED, response.data
+    assert Appointment.objects.filter(recurrence__isnull=False).count() == 4
+    assert response.data["skipped_occurrences"] == []
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(("first_offset", "field"), [(0, "start_time"), (3, "first_appointment_at")])
+def test_package_series_follows_working_hours(client, patient, therapist, split_week_hours, first_offset, field):
+    response = client.post(
+        reverse("patient-package-list"),
+        {
+            "patient": patient.id,
+            "therapist": therapist.id,
+            "name": "Pacote fictício",
+            "sessions_contracted": 4,
+            "total_value": "600.00",
+            "valid_from": timezone.localdate().isoformat(),
+            "generate_charge": False,
+            "auto_schedule": True,
+            "first_appointment_at": (next_weekday_at(0) + timedelta(days=first_offset)).isoformat(),
+            "frequency": "custom",
+            "weekdays": [0, 3],
+        },
+        format="json",
+    )
+
+    assert response.status_code == status.HTTP_400_BAD_REQUEST, response.data
+    assert "fora do expediente" in str(response.data["error"]["details"][field])
+    assert not Appointment.objects.exists()
+
+
+@pytest.mark.django_db
+def test_editing_only_notes_reads_working_hours_in_local_time(client, patient, split_week_hours):
+    """17h em São Paulo é 20h em UTC: a sessão continua dentro do expediente."""
+
+    created = create(client, patient, start=next_weekday_at(0, hour=17))
+    assert created.status_code == status.HTTP_201_CREATED, created.data
+
+    response = client.patch(
+        reverse("appointment-detail", args=[created.data["id"]]), {"notes": "Levar formulário."}, format="json"
+    )
+
+    assert response.status_code == status.HTTP_200_OK, response.data
