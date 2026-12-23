@@ -48,8 +48,6 @@ ACCOUNT_ROLE = {
     "billing/services/entitlements.py": 1,
     "core/admin/dashboard.py": 1,
     "finances/integrations/scheduling.py": 2,
-    "finances/services/financial_transactions.py": 1,
-    "finances/services/monthly_subscriptions.py": 1,
     "patients/actions/dashboard.py": 1,
     "patients/actions/forms.py": 2,
     "patients/actions/imports.py": 1,
