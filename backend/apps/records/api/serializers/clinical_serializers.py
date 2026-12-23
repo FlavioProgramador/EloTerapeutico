@@ -13,6 +13,10 @@ from apps.records.extended_models import (
     EvolutionVersion,
 )
 from apps.records.models import Anamnesis, Evolution
+from apps.records.services.evolution_security import (
+    can_view_confidential_evolution,
+    has_explicit_records_permission,
+)
 from apps.records.treatment_models import (
     ClinicalDocument,
     ClinicalExport,
@@ -400,6 +404,13 @@ class TreatmentGoalSerializer(serializers.ModelSerializer):
             "updated_at",
         )
 
+    def _sees_all_confidential(self, user) -> bool:
+        """Consulta a permissão uma vez por resposta, mesmo ao serializar várias metas."""
+        key = "_sees_all_confidential"
+        if key not in self.context:
+            self.context[key] = has_explicit_records_permission(user, "view_confidential_evolution")
+        return self.context[key]
+
     def validate_evolutions(self, evolutions):
         patient = self.context["patient"]
         user = self.context["request"].user
@@ -409,14 +420,10 @@ class TreatmentGoalSerializer(serializers.ModelSerializer):
                 raise serializers.ValidationError("Todas as evoluções devem pertencer ao paciente.")
 
             # Validação de confidencialidade ao vincular
-            if item.is_confidential:
-                if (
-                    item.created_by_id != user.id
-                    and not user.has_perm("records.view_confidential_evolution")
-                ):
-                    raise serializers.ValidationError(
-                        f"Você não pode vincular a evolução #{item.id} pois ela é confidencial e pertence a outro autor."
-                    )
+            if item.is_confidential and item.created_by_id != user.id and not self._sees_all_confidential(user):
+                raise serializers.ValidationError(
+                    f"Você não pode vincular a evolução #{item.id} pois ela é confidencial e pertence a outro autor."
+                )
 
         return evolutions
 
@@ -429,7 +436,7 @@ class TreatmentGoalSerializer(serializers.ModelSerializer):
             return data
 
         user = request.user
-        if user.has_perm("records.view_confidential_evolution"):
+        if self._sees_all_confidential(user):
             return data
 
         # Se o usuário não tem permissão global, filtramos as evoluções
@@ -540,14 +547,10 @@ class ClinicalDocumentSerializer(serializers.ModelSerializer):
 
         # Validação de confidencialidade ao vincular
         user = self.context["request"].user
-        if evolution.is_confidential:
-            if (
-                evolution.created_by_id != user.id
-                and not user.has_perm("records.view_confidential_evolution")
-            ):
-                raise serializers.ValidationError(
-                    "Você não pode vincular documentos a uma evolução confidencial de outro autor."
-                )
+        if not can_view_confidential_evolution(user, evolution):
+            raise serializers.ValidationError(
+                "Você não pode vincular documentos a uma evolução confidencial de outro autor."
+            )
 
         return evolution
 

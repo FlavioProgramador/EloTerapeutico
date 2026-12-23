@@ -9,6 +9,7 @@ from apps.finances.exceptions import (
     InvalidSubscriptionStatusError,
 )
 from apps.finances.models import FinancialTransaction, MonthlySubscription
+from apps.finances.services.responsibility import resolve_therapist
 from apps.organizations.models import OrganizationMembership
 from apps.organizations.permissions import ALL, OWN, is_limited, scope_q
 
@@ -19,7 +20,7 @@ def _ensure_finance_access(*, actor, organization, current=None):
         organization=organization,
         user=actor,
         status=OrganizationMembership.Status.ACTIVE,
-    ).first()
+    ).select_related("organization", "user").first()
     if membership is None:
         raise FinancialOwnershipError("Você não possui acesso financeiro nesta organização.")
     if (
@@ -31,11 +32,16 @@ def _ensure_finance_access(*, actor, organization, current=None):
     return membership
 
 
-def _resolve_therapist(*, actor, patient, current=None):
-    therapist = actor if actor.is_therapist else patient.therapist
+def _resolve_therapist(*, membership, patient, current=None):
+    """Mesma regra dos lançamentos, mas a mensalidade não troca de profissional.
+
+    As cobranças já emitidas são do profissional atual.
+    """
+
+    therapist = resolve_therapist(membership=membership, patient=patient)
     if current is not None and current.therapist_id != therapist.pk:
         raise FinancialOwnershipError(
-            "A mensalidade não pertence ao profissional autenticado."
+            "A mensalidade não pertence ao profissional responsável pelo paciente."
         )
     if patient.therapist_id != therapist.pk:
         raise FinancialOwnershipError(
@@ -77,12 +83,12 @@ def create_monthly_subscription(*, actor, validated_data: dict, organization=Non
     data = dict(validated_data)
     patient = data["patient"]
     organization = organization or patient.organization
-    _ensure_finance_access(actor=actor, organization=organization)
+    membership = _ensure_finance_access(actor=actor, organization=organization)
     if patient.organization_id != organization.pk:
         raise FinancialOwnershipError(
             {"patient": "Este paciente pertence a outra organização."}
         )
-    therapist = _resolve_therapist(actor=actor, patient=patient)
+    therapist = _resolve_therapist(membership=membership, patient=patient)
     data.pop("organization", None)
     data["organization"] = organization
     data["therapist"] = therapist
@@ -108,7 +114,7 @@ def update_monthly_subscription(
         "patient",
     ).get(pk=monthly_subscription.pk)
     organization = organization or current.organization
-    _ensure_finance_access(
+    membership = _ensure_finance_access(
         actor=actor,
         organization=organization,
         current=current,
@@ -121,7 +127,7 @@ def update_monthly_subscription(
         raise FinancialOwnershipError(
             {"patient": "Este paciente pertence a outra organização."}
         )
-    _resolve_therapist(actor=actor, patient=patient, current=current)
+    _resolve_therapist(membership=membership, patient=patient, current=current)
     data.pop("organization", None)
     data.pop("therapist", None)
     for field, value in data.items():
@@ -144,14 +150,14 @@ def change_monthly_subscription_status(
         "patient",
     ).get(pk=monthly_subscription.pk)
     organization = organization or current.organization
-    _ensure_finance_access(
+    membership = _ensure_finance_access(
         actor=actor,
         organization=organization,
         current=current,
     )
     if current.organization_id != organization.pk:
         raise FinancialOwnershipError("A mensalidade pertence a outra organização.")
-    _resolve_therapist(actor=actor, patient=current.patient, current=current)
+    _resolve_therapist(membership=membership, patient=current.patient, current=current)
     allowed = {value for value, _ in MonthlySubscription.Status.choices}
     if target_status not in allowed:
         raise InvalidSubscriptionStatusError("Status de mensalidade inválido.")

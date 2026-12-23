@@ -180,6 +180,19 @@ def _receipt_html(*, financial_transaction, number: str) -> str:
     )
 
 
+def _receipt_key(financial_transaction: FinancialTransaction) -> str:
+    return f"receipt:{financial_transaction.pk}"
+
+
+def has_issued_receipt(financial_transaction: FinancialTransaction) -> bool:
+    from apps.documents.models import GeneratedDocument
+
+    return GeneratedDocument.objects.filter(
+        organization_id=financial_transaction.organization_id,
+        idempotency_key=_receipt_key(financial_transaction),
+    ).exists()
+
+
 def issue_receipt(*, financial_transaction: FinancialTransaction):
     """Cria (ou devolve) o recibo da cobrança e gera o PDF."""
 
@@ -191,7 +204,7 @@ def issue_receipt(*, financial_transaction: FinancialTransaction):
     if problems:
         raise ValidationError(problems)
     therapist = financial_transaction.therapist
-    key = f"receipt:{financial_transaction.pk}"
+    key = _receipt_key(financial_transaction)
     with transaction.atomic():
         document = GeneratedDocument.objects.filter(
             organization=financial_transaction.organization, idempotency_key=key
