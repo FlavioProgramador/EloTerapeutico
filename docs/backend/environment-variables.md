@@ -60,6 +60,7 @@ A ferramenta é desabilitada por padrão. Nos settings de produção, `ADMIN_SQL
 | Variável | Obrigatória | Padrão local | Finalidade |
 | --- | --- | --- | --- |
 | `DATABASE_URL` | Sim | SQLite local | Conexão principal do Django |
+| `TEST_DATABASE_URL` | Não | SQLite dedicado | Banco usado somente por `config.settings.test` |
 | `POSTGRES_DB` | Docker | `config` | Nome do banco PostgreSQL |
 | `POSTGRES_USER` | Docker | `postgres` | Usuário do PostgreSQL |
 | `POSTGRES_PASSWORD` | Docker | sem padrão seguro | Senha do PostgreSQL |

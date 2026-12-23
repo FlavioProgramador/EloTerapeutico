@@ -59,6 +59,9 @@ class AsaasWebhookTests(TestCase):
         self.subscription.refresh_from_db()
         self.assertEqual(self.subscription.status, Subscription.Status.ACTIVE)
         self.assertIsNotNone(self.subscription.billing_order_id)
+        # O SQLite não aplica o limite da coluna; o PostgreSQL recusaria a gravação.
+        price = self.subscription.billing_order.plan_price
+        self.assertLessEqual(len(price.slug), price._meta.get_field("slug").max_length)
         self.assertTrue(
             Payment.objects.filter(
                 gateway_payment_id="pay_123",

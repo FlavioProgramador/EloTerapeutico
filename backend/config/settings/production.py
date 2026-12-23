@@ -36,6 +36,12 @@ require_strong_secret(
     FIELD_ENCRYPTION_KEY,  # noqa: F405
     forbidden_values={LOCAL_FIELD_ENCRYPTION_KEY},  # noqa: F405
 )
+if FIELD_ENCRYPTION_KEY_V2:  # noqa: F405
+    require_strong_secret(
+        "FIELD_ENCRYPTION_KEY_V2",
+        FIELD_ENCRYPTION_KEY_V2,  # noqa: F405
+        forbidden_values={LOCAL_FIELD_ENCRYPTION_KEY},  # noqa: F405
+    )
 require_strong_secret("ASAAS_WEBHOOK_TOKEN", ASAAS_WEBHOOK_TOKEN)  # noqa: F405
 if BFF_PROXY_SECRET:  # noqa: F405
     require_strong_secret("BFF_PROXY_SECRET", BFF_PROXY_SECRET)  # noqa: F405
@@ -44,6 +50,7 @@ require_distinct_secrets(
         "SECRET_KEY": SECRET_KEY,  # noqa: F405
         "JWT_SECRET": SIMPLE_JWT["SIGNING_KEY"],  # noqa: F405
         "FIELD_ENCRYPTION_KEY": FIELD_ENCRYPTION_KEY,  # noqa: F405
+        "FIELD_ENCRYPTION_KEY_V2": FIELD_ENCRYPTION_KEY_V2,  # noqa: F405
         "ASAAS_WEBHOOK_TOKEN": ASAAS_WEBHOOK_TOKEN,  # noqa: F405
         "BFF_PROXY_SECRET": BFF_PROXY_SECRET,  # noqa: F405
     }

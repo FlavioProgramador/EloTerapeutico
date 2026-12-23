@@ -88,7 +88,7 @@ def _get_valid_invitation(*, raw_token: str, lock: bool) -> TelemedicineInvitati
         "room__appointment__therapist",
     )
     if lock:
-        queryset = queryset.select_for_update()
+        queryset = queryset.select_for_update(of=("self",))
     try:
         invitation = queryset.get(token_hash=token_hash)
     except TelemedicineInvitation.DoesNotExist as exc:
@@ -109,7 +109,7 @@ def create_patient_invitation(
     room: TelemedicineRoom,
 ) -> tuple[TelemedicineInvitation, str, str]:
     locked_room = (
-        TelemedicineRoom.objects.select_for_update()
+        TelemedicineRoom.objects.select_for_update(of=("self",))
         .select_related(
             "organization",
             "organization__settings",

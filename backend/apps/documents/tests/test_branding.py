@@ -267,7 +267,7 @@ def test_logo_upload_replaces_the_old_file(team, django_capture_on_commit_callba
     assert branding.logo.name != old and not branding.logo.storage.exists(old)
     served = client.get(f"{URL}logo/")
     assert served["Content-Type"] == "image/png"
-    served.close()  # o Windows não apaga arquivo aberto
+    served.getvalue()  # ler até o fim libera o arquivo: o Windows não apaga arquivo aberto
     with django_capture_on_commit_callbacks(execute=True):
         assert client.delete(f"{URL}logo/").status_code == 204
     assert not branding.logo.storage.exists(branding.logo.name) and client.get(f"{URL}logo/").status_code == 404

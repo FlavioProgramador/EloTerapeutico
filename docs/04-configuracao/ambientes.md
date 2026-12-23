@@ -13,7 +13,7 @@ Não exponha esse settings à internet.
 
 ## Teste — `config.settings.test`
 
-- SQLite dedicado;
+- SQLite dedicado por padrão; `TEST_DATABASE_URL` aponta para PostgreSQL (usada na CI);
 - hasher MD5 para velocidade;
 - e-mail em memória;
 - storage em diretório de teste;
