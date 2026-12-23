@@ -12,6 +12,8 @@
 
 A paginação global usa 20 itens por página. Listagens podem aceitar `page`, filtros Django, busca e ordenação conforme ViewSet/FilterSet.
 
+Itens empatados na ordem pedida são desempatados pelo id, no mesmo sentido do último campo. Quem criar outro paginador deve herdar também de `StableOrderingMixin` (`apps.core.api.pagination`).
+
 Exemplo:
 
 ```text
