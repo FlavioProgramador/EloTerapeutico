@@ -121,7 +121,7 @@ URLs locais:
 
 ### `frontend`
 
-A imagem usa Node.js 24 Alpine, executa `npm ci`, copia o código, faz `npm run build` e possui `npm run start` como comando padrão.
+A imagem usa Node.js 26 Alpine, executa `npm ci`, copia o código, faz `npm run build` e possui `npm run start` como comando padrão.
 
 O Compose sobrescreve o comando para:
 

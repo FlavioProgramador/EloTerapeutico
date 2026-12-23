@@ -80,7 +80,7 @@ Elas suportam compilação de dependências, PostgreSQL e renderização do Weas
 
 | Tecnologia | Versão | Finalidade |
 | --- | --- | --- |
-| Node.js | 24 na imagem | Runtime de build e servidor Next.js |
+| Node.js | 26 na imagem; 24 na CI | Runtime de build e servidor Next.js |
 | Next.js | 16.4.6 | App Router, SSR, Route Handlers e BFF |
 | React | 19.2.9 | Interface baseada em componentes |
 | React DOM | 19.2.9 | Renderização web |
