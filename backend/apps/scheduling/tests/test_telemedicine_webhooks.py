@@ -279,6 +279,23 @@ def test_empty_room_can_be_reentered_and_is_recreated(room):
     assert room.provider_room_sid == "RM_nova"
 
 
+@pytest.mark.parametrize("event", ["room_started", "participant_joined"])
+def test_late_event_of_the_previous_room_does_not_replace_the_new_one(room, event):
+    who = {"role": "patient"} if event == "participant_joined" else {}
+    send("participant_joined", room, role="patient", minutes=-10)
+    send("room_finished", room)
+    TelemedicineRoom.objects.filter(pk=room.pk).update(provider_room_sid="RM_nova")
+
+    assert send(event, room, minutes=-9, **who).status_code == 200
+    room.refresh_from_db()
+    assert room.provider_room_sid == "RM_nova"
+
+    # Sala trocada no provedor sem aviso de fechamento: vale a mais recente.
+    assert send(event, room, minutes=1, **who).status_code == 200
+    room.refresh_from_db()
+    assert room.provider_room_sid == "RM_ficticia"
+
+
 @pytest.mark.parametrize("status", [Status.FINISHED, Status.CANCELLED, Status.NO_SHOW])
 def test_finish_event_does_not_reopen_a_closed_room(room, status):
     TelemedicineRoom.objects.filter(pk=room.pk).update(status=status, revoked_at=timezone.now())

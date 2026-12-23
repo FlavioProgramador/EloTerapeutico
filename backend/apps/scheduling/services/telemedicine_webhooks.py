@@ -22,6 +22,20 @@ from apps.scheduling.services.telemedicine_rooms import (
 LIVE_ROOM_EVENTS = {"room_started", "participant_joined"}
 
 
+def _is_from_previous_room(room: TelemedicineRoom, provider_event) -> bool:
+    """Aviso atrasado, ocorrido antes da última saída registrada.
+
+    A sala é recriada com o mesmo nome depois de esvaziar; um aviso anterior a
+    essa saída não pode trocar o identificador da sala atual pelo da antiga.
+    """
+
+    return bool(
+        provider_event.occurred_at
+        and room.last_participant_left_at
+        and provider_event.occurred_at < room.last_participant_left_at
+    )
+
+
 def _participant_role(identity: str) -> str | None:
     parts = identity.split(":")
     if len(parts) < 4 or parts[0] != "telemed":
@@ -208,7 +222,11 @@ def process_telemedicine_webhook(
 
     room = TelemedicineRoom.objects.select_for_update().get(pk=room.pk)
     event_type = provider_event.event_type
-    if provider_event.room_sid and event_type in LIVE_ROOM_EVENTS:
+    if (
+        provider_event.room_sid
+        and event_type in LIVE_ROOM_EVENTS
+        and not _is_from_previous_room(room, provider_event)
+    ):
         room.provider_room_sid = provider_event.room_sid
         # A criação pode ter dado certo mesmo com a resposta perdida.
         clear_provider_failure(room)
