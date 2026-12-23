@@ -84,7 +84,7 @@ mesma permissão da tela e só aparece se a chave do módulo estiver ligada.
 | `ajuda_sistema` | artigos do Suporte (`apps/support/content.py`) | — |
 
 O resultado volta para a Lia com pacientes como `[Pn]`. Código:
-`apps/assistant/services/tools.py`.
+`apps/assistant/services/tools/` (um arquivo por área; `registry.py` reúne todas).
 
 ## Ações com confirmação
 

@@ -40,6 +40,7 @@ Versões devem ser atualizadas quando `requirements*.txt`, `package.json`, Docke
 | `django-filter` | `>=24.1,<24.2` | Filtros da API |
 | `django-environ` | `>=0.14.0,<0.15` | Leitura e tipagem de variáveis de ambiente |
 | `httpx` | `>=0.28,<0.29` | Clients HTTP, incluindo integrações |
+| `mercadopago` | `>=3.6.1,<3.7` | Pagamento online das sessões, na conta de cada clínica |
 | `python-dateutil` | `>=2.9,<3.0` | Datas, recorrências e utilitários |
 | `sqlparse` | `>=0.6.0,<0.7` | Parsing SQL usado pelo ecossistema Django |
 | `redis` | `>=8.2.1,<9.0` | Cliente Redis e integração Celery |
@@ -48,9 +49,11 @@ Versões devem ser atualizadas quando `requirements*.txt`, `package.json`, Docke
 | `djangorestframework-simplejwt` | `>=5.5.1,<6.0` | JWT, rotação e blacklist |
 | `psycopg2-binary` | `>=2.9,<3.0` | Driver PostgreSQL |
 | `cryptography` | `>=50.0.0,<51.0` | Criptografia de campos e tokens técnicos |
+| `segno` | `>=1.6,<1.7` | QR code da verificação em duas etapas |
 | `drf-spectacular` | `>=0.29.0,<0.30` | Schema OpenAPI, Swagger e ReDoc |
 | `argon2-cffi` | `>=25.1,<25.2` | Password hashing Argon2 |
 | `weasyprint` | `>=70.0,<71.0` | PDFs de prontuário, documentos e recibos |
+| `fpdf2` | `>=2.8,<3.0` | Relatórios em PDF |
 | `azure-storage-blob` | `>=12.31,<12.32` | SDK de acesso ao Azure Blob |
 | `django-ratelimit` | `>=4.1,<4.2` | Rate limiting |
 
@@ -86,9 +89,9 @@ Elas suportam compilação de dependências, PostgreSQL e renderização do Weas
 | React DOM | 19.2.9 | Renderização web |
 | TypeScript | 6 | Tipagem estática |
 | Tailwind CSS | 4 | Design tokens e estilos utilitários |
-| TanStack Query | 5.101.2 | Estado remoto, cache e invalidação |
-| Axios | 1.18.1 | Cliente HTTP do BFF |
-| React Hook Form | 7.80.0 | Estado e validação de formulários |
+| TanStack Query | `^5.108.9` | Estado remoto, cache e invalidação |
+| Axios | `^1.21.1` | Cliente HTTP do BFF |
+| React Hook Form | `^7.80.0` | Estado e validação de formulários |
 | Zod | `^4.6.6` | Schemas e validação de dados |
 
 ## Componentes e experiência frontend
@@ -96,14 +99,17 @@ Elas suportam compilação de dependências, PostgreSQL e renderização do Weas
 | Dependência | Versão/faixa | Uso |
 | --- | --- | --- |
 | `@hookform/resolvers` | `^5.4.0` | Integração React Hook Form e schemas |
-| `@radix-ui/react-dialog` | `^1.1.17` | Diálogos acessíveis |
+| `@radix-ui/react-dialog` | `^1.3.6` | Diálogos acessíveis |
 | `@radix-ui/react-label` | `^2.1.11` | Labels acessíveis |
 | `@radix-ui/react-select` | `^2.3.1` | Selects acessíveis |
-| `@radix-ui/react-separator` | `^1.1.11` | Separadores |
+| `@radix-ui/react-separator` | `^1.2.4` | Separadores |
 | `@radix-ui/react-slot` | `^1.3.0` | Composição de componentes |
-| `@radix-ui/react-tooltip` | `^1.2.12` | Tooltips acessíveis |
+| `@radix-ui/react-tooltip` | `^1.5.1` | Tooltips acessíveis |
 | `lucide-react` | `^1.23.0` | Ícones |
 | `framer-motion` | `^12.43.0` | Animações e transições |
+| `gsap` e `@gsap/react` | `^3.15.1` e `^2.1.2` | Animações da landing page |
+| `lenis` | `^1.3.27` | Rolagem suave nas páginas públicas |
+| `qrcode-generator` | `2.0.4` | QR code do link de agendamento |
 | `sonner` | `^2.0.7` | Toasts e feedback |
 | `next-themes` | `^0.4.6` | Tema da interface |
 | `cookies-next` | `^6.1.1` | Utilitários de cookie |
@@ -201,7 +207,8 @@ Redis não substitui o PostgreSQL como fonte oficial dos estados de negócio.
 | Ruff | `>=0.15,<0.16` | Lint e qualidade |
 | mypy | `>=1.18,<2.0` | Tipagem estática |
 | django-stubs | `>=5.2,<6.0` | Tipagem do Django |
-| pre-commit | `>=3.7,<4.0` | Hooks locais |
+| pre-commit | `>=4.7.0,<5.0` | Hooks locais |
+| django-debug-toolbar | `>=9.0,<9.1` | Depuração local |
 | script arquitetural | interno | Fronteiras, módulos e padrões dos apps |
 | drf-spectacular CLI | dependência existente | Validação do OpenAPI |
 

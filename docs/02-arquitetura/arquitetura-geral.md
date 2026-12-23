@@ -20,10 +20,11 @@ flowchart TB
         N[Next.js]
         D[Django REST API]
         A[Django Admin / Unfold]
-        W[Worker de exportação]
+        W[Workers Celery e Beat]
     end
     subgraph Dados
         P[(PostgreSQL)]
+        R[(Redis)]
         M[(Storage privado)]
     end
     subgraph Externos
@@ -39,6 +40,8 @@ flowchart TB
     D --> M
     D --> S
     D --> E
+    D --> R
+    W --> R
     W --> P
     W --> M
 ```
@@ -51,12 +54,12 @@ flowchart TB
 - frontend organizado por páginas, componentes e features;
 - serviços/selectors/actions para reduzir lógica nas views;
 - integrações externas encapsuladas em serviços;
-- processamento assíncrono simples com fila persistida.
+- processamento assíncrono com Celery e Redis; o estado dos jobs fica no PostgreSQL;
+- isolamento por organização (clínica), conferido pelo backend a cada requisição.
 
 ## Limites
 
-- não há message broker para exportações;
-- não há tenant explícito;
+- o isolamento entre clínicas é lógico, por coluna, e não por banco separado ([Segurança multi-tenant](../08-seguranca/multi-tenancy.md));
 - o frontend e a API podem ser implantados separadamente, mas o repositório não prova uma topologia de produção;
 - disponibilidade, escalabilidade e recuperação dependem da plataforma escolhida.
 

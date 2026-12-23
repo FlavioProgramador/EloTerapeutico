@@ -1,5 +1,7 @@
 # Relatório Final — Auditoria de Backend e Proteção de Dados
 
+> **Documento histórico.** Retrata a auditoria na data em que foi feita, antes do isolamento por organização. Consulte [Riscos residuais](../08-seguranca/riscos-residuais.md).
+
 ## Resultado
 
 A auditoria técnica foi implementada na branch `security/auditoria-backend-dados`, sem alteração direta da `main`, sem merge automático e sem publicação em produção.

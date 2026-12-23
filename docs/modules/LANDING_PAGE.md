@@ -4,22 +4,21 @@ A página inicial utiliza componentes independentes dentro de `frontend/src/feat
 
 ## Estrutura atual
 
-- `landing-page.tsx`: composição e ordem narrativa das seções.
-- `site-header.tsx`: navegação fixa, menu móvel e acesso rápido.
-- `hero.tsx`: composição principal preservada com imagem, proposta de valor e CTAs.
-- `benefit-rail.tsx`: faixa de diferenciais logo após o hero.
-- `problem-section.tsx`: problema resolvido em mapa visual assimétrico.
-- `product-stage.tsx`: demonstração interativa de dashboard, agenda, prontuários e financeiro.
-- `journey.tsx`: timeline do fluxo de utilização.
-- `module-stories.tsx`: apresentação aprofundada dos módulos em composições alternadas.
-- `value-section.tsx`: comparação entre controles fragmentados e fluxo conectado.
-- `trust-section.tsx`: segurança, permissões e rastreabilidade.
-- `faq.tsx`: perguntas frequentes com `details` e `summary` nativos.
-- `final-cta.tsx`: chamada final para cadastro.
-- `site-footer.tsx`: identidade e links para rotas e seções existentes.
-- `content.ts`: conteúdo compartilhado e tipado.
-- `motion.tsx`: animações discretas com suporte a redução de movimento.
-- `styles/`: arquivos separados por responsabilidade visual.
+- `landing-page.tsx`: composição e ordem das seções;
+- `components/nav.tsx`: navegação e menu do celular;
+- `components/hero.tsx`: abertura;
+- `components/marquee.tsx`: faixa com os módulos;
+- `components/manifesto.tsx`: para quem é o Elo;
+- `components/privacy.tsx`: o que cada papel enxerga no prontuário;
+- `components/modules.tsx`: módulos do produto;
+- `components/growth.tsx`: etapas do processo;
+- `components/gallery.tsx`: telas demonstrativas, com `components/mocks.tsx`;
+- `components/facts.tsx`: fatos do produto;
+- `components/plans.tsx`: planos vindos de `billing/plans/`;
+- `components/patients.tsx` e `components/patient-sheet.tsx`: orientação para pacientes;
+- `components/closing.tsx`: chamada final e rodapé;
+- `modules/` e `pricing/`: páginas de cada módulo e de preços;
+- `styles/`: CSS da landing, dos módulos e dos preços.
 
 ## Decisões visuais
 

@@ -15,7 +15,7 @@ flowchart LR
     Models --> DB[(PostgreSQL ou SQLite)]
     Services --> Storage[Filesystem ou Azure Blob]
     Services --> Gateway[Asaas, e-mail e outros providers]
-    Workers[Management commands persistidos] --> Services
+    Workers[Workers Celery] --> Services
 ```
 
 ## Camadas
@@ -38,7 +38,7 @@ Views não devem concentrar regras transacionais nem acessar diretamente infraes
 - serializers validam entrada e representam saída;
 - filters encapsulam critérios expostos pela API;
 - permissions controlam acesso global e por objeto;
-- validações de relacionamento devem confirmar que os objetos pertencem ao mesmo escopo do usuário autenticado.
+- validações de relacionamento devem confirmar que os objetos pertencem à organização ativa e ao escopo do usuário autenticado.
 
 ### Services
 
@@ -56,7 +56,7 @@ Services concentram casos de uso, transações e mudanças de estado. Devem docu
 
 Encapsulam consultas reutilizáveis e regras de visibilidade. São especialmente importantes para:
 
-- isolamento por profissional;
+- isolamento por organização e, conforme o papel, por profissional;
 - exclusão lógica de registros inativos;
 - confidencialidade por autor;
 - otimizações com `select_related` e `prefetch_related`;
@@ -90,12 +90,13 @@ sequenceDiagram
 
     C->>A: Bearer access token
     A->>A: valida assinatura, expiração e revogação
-    A->>V: usuário autenticado
+    A->>A: confere organização ativa e vínculo
+    A->>V: usuário e organização
     V->>P: verifica acesso e assinatura
     P-->>V: permitido ou negado
     V->>S: valida payload
     S-->>V: dados validados
-    V->>D: executa caso de uso no escopo do usuário
+    V->>D: executa caso de uso no escopo da organização
     D->>B: consulta ou transação
     B-->>D: resultado
     D-->>V: entidade ou DTO
@@ -111,7 +112,7 @@ sequenceDiagram
 
 ## Processamento assíncrono
 
-O projeto não depende de Celery na configuração atual. Exportações clínicas e comunicações utilizam filas persistidas no banco e management commands executados como workers. Esse desenho mantém estado, tentativas e falhas auditáveis sem depender de um broker externo.
+Celery executa exportações, uploads, comunicações, billing e manutenção da telemedicina, com Redis como broker e quatro filas (`default`, `exports`, `uploads` e `communications`). O estado durável, as tentativas e as falhas ficam no PostgreSQL. Detalhes em [Filas e processamento assíncrono](../02-arquitetura/filas-e-processamento-assincrono.md).
 
 ## Arquivos e storage
 
@@ -124,7 +125,7 @@ O projeto não depende de Celery na configuração atual. Exportações clínica
 ## Autenticação e segurança
 
 - usuário customizado: `users.User`;
-- autenticação padrão: `SubscriptionJWTAuthentication`;
+- autenticação padrão: `TenantSubscriptionJWTAuthentication`, que estende a regra de assinatura com a organização ativa;
 - JWT com rotação de refresh token e blacklist;
 - Argon2 como primeiro password hasher;
 - campos sensíveis podem ser criptografados com chave própria;
@@ -133,7 +134,7 @@ O projeto não depende de Celery na configuração atual. Exportações clínica
 
 ## Multi-tenancy atual
 
-O isolamento existente é majoritariamente por profissional autenticado e relações de propriedade. Não existe uma entidade explícita de clínica/tenant que permita declarar suporte completo a múltiplas clínicas. Consulte [multi-tenancy.md](multi-tenancy.md).
+Os dados pertencem a uma organização (`apps.organizations`). O backend confere o vínculo ativo da pessoa e aplica o papel dela naquela clínica; dentro da clínica, alguns papéis só veem os próprios pacientes e atendimentos. Consulte [multi-tenancy.md](multi-tenancy.md).
 
 ## Direção das dependências
 

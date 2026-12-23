@@ -1,28 +1,30 @@
 # Isolamento de dados e multi-tenancy
 
+> Regras completas, verificações automáticas e pendências: [Segurança multi-tenant](../08-seguranca/multi-tenancy.md). Papéis, convites e equipe: [Organizações](../05-modulos/organizacoes/README.md).
+
 ## Situação atual
 
-O backend implementa isolamento principalmente por profissional autenticado, proprietário, autoria e relações autorizadas. Não existe uma entidade explícita de clínica ou tenant que permita afirmar suporte completo a múltiplas clínicas com equipes, unidades e administradores próprios.
+`apps.organizations` implementa organizações, vínculos (memberships), papéis e convites. Os recursos operacionais guardam a organização dona e o backend confere, a cada requisição, se a pessoa tem vínculo ativo com ela. O isolamento é lógico, por coluna, e não por banco separado.
 
-Por isso, o termo correto para o estado atual é **isolamento por usuário/profissional**, e não multi-tenancy por clínica concluído.
+Dentro da mesma clínica continuam valendo outras camadas: o papel da pessoa, o vínculo do terapeuta com o paciente e a autoria nas evoluções confidenciais.
 
 ## Como o escopo é identificado
 
-O escopo normalmente parte de `request.user` e é aplicado em:
+O escopo parte da organização ativa (`request.organization`, obtida com `ensure_request_organization`) e de `request.user`, e é aplicado em:
 
 - querysets das views;
 - selectors;
 - managers e querysets customizados;
 - validações de serializers;
-- permissions por objeto;
-- services que recebem o usuário como parâmetro;
+- permissions por capacidade e por objeto;
+- services que recebem organização e usuário como parâmetros;
 - filtros de autoria e confidencialidade.
 
 Exemplo conceitual:
 
 ```python
-def get_patient_for_user(*, user, patient_id):
-    return Patient.objects.filter(professional=user, id=patient_id).first()
+def get_patient_for_organization(*, organization, patient_id):
+    return Patient.objects.filter(organization=organization, id=patient_id).first()
 ```
 
 Retornar `None` para um identificador fora do escopo reduz a possibilidade de enumeração de recursos.
@@ -47,7 +49,7 @@ Evite:
 
 ```python
 resource = Resource.objects.get(id=resource_id)
-if resource.owner_id != request.user.id:
+if resource.organization_id != request.organization.id:
     raise PermissionDenied
 ```
 
@@ -55,19 +57,19 @@ Prefira:
 
 ```python
 resource = get_object_or_404(
-    Resource.objects.filter(owner=request.user),
+    Resource.objects.filter(organization=request.organization),
     id=resource_id,
 )
 ```
 
-A segunda forma evita revelar se o objeto existe para outro usuário.
+A segunda forma evita revelar se o objeto existe em outra clínica.
 
 ### Validar relações recebidas
 
 Um objeto principal filtrado corretamente ainda pode receber referências alheias no payload. Exemplos:
 
-- consulta do terapeuta A associada ao paciente do terapeuta B;
-- documento do terapeuta A criado com template do terapeuta B;
+- consulta da clínica A associada a paciente da clínica B;
+- documento da clínica A criado com modelo da clínica B;
 - transação vinculada a consulta fora do escopo;
 - formulário associado a paciente não autorizado.
 
@@ -75,13 +77,13 @@ Serializers e services devem validar todas as relações no mesmo escopo.
 
 ### Preservar o escopo em tarefas e exportações
 
-Workers não possuem `request.user`. O job persistido deve armazenar de forma segura o proprietário ou usuário solicitante e o worker deve reaplicar o escopo ao carregar os dados.
+Workers não possuem `request.user`. O job persistido deve armazenar a organização e o usuário solicitante, e o worker deve reaplicar o escopo ao carregar os dados.
 
 ### Proteger arquivos
 
 O UUID ou caminho do arquivo não é autorização. Antes do download:
 
-1. carregue o registro pelo proprietário;
+1. carregue o registro pela organização ativa;
 2. valide autoria ou permission adicional;
 3. confirme que o arquivo pertence ao registro;
 4. gere URL temporária ou resposta privada;
@@ -102,7 +104,7 @@ Para cada exceção administrativa, documente:
 
 ## Confidencialidade por autor
 
-Prontuários podem exigir uma camada adicional além do proprietário. Evoluções confidenciais devem ser filtradas por autor ou permission específica, mesmo quando mais de um profissional tiver acesso administrativo ao mesmo paciente no futuro.
+Prontuários podem exigir uma camada adicional além do proprietário. Evoluções confidenciais devem ser filtradas por autor ou permission específica, mesmo quando mais de um profissional tiver acesso ao mesmo paciente.
 
 ## Billing
 
@@ -123,7 +125,7 @@ O token nunca transforma o endpoint em acesso amplo ao paciente ou prontuário.
 
 ## Testes mínimos de isolamento
 
-Para cada domínio sensível, crie pelo menos dois usuários e confirme:
+Para cada domínio sensível, crie duas organizações, com um usuário em cada (A e B), e confirme:
 
 - usuário A lista apenas seus registros;
 - usuário A recebe `404` ou negação equivalente ao consultar registro de B;
@@ -134,17 +136,6 @@ Para cada domínio sensível, crie pelo menos dois usuários e confirme:
 - arquivos de B não são acessíveis por UUID conhecido;
 - administradores seguem a regra explícita definida.
 
-## Limitação arquitetural
+## Limitações
 
-Para suportar clínicas como tenants reais, será necessário introduzir um modelo organizacional, possivelmente com:
-
-- clínica/organização;
-- membros e papéis;
-- profissionais vinculados;
-- unidades;
-- proprietário do recurso por organização;
-- política de migração dos dados atuais;
-- constraints compostas por tenant;
-- auditoria e administração por clínica.
-
-Essa evolução é funcional e não deve ser realizada em uma tarefa exclusivamente documental.
+Rotas públicas, escritas que citam outra clínica só no corpo, caches e integrações externas ainda dependem de revisão por módulo. Veja [Limitações conhecidas](../01-visao-geral/limitacoes.md).

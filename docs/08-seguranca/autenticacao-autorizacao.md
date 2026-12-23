@@ -23,6 +23,10 @@
 - validação de sessão ativa em cada autenticação JWT;
 - reset com token Django e timeout configurável;
 - rate limit em produção;
+- verificação em duas etapas (TOTP), que cada clínica pode exigir de quem acessa prontuário;
+- confirmação de e-mail antes de enviar convites e mensagens;
+- tela de segurança para ver e encerrar sessões;
+- redefinição de senha e confirmação de e-mail enviadas pelo Celery;
 - access e refresh armazenados pelo BFF em cookies HttpOnly;
 - CSRF double-submit para operações mutáveis;
 - validação de origem nos endpoints públicos de autenticação.
@@ -46,11 +50,10 @@ O proxy `/api/backend/*` lê o access token no servidor Next.js e adiciona o hea
 
 ### Pendente/recomendado
 
-- MFA para staff e contas privilegiadas;
-- interface de segurança para exibir e revogar sessões;
+- exigir a verificação em duas etapas também no Django Admin;
 - detecção e notificação de login anômalo;
 - confirmação de senha para ações críticas;
-- entrega assíncrona de e-mail.
+- entrega pela fila dos três e-mails que ainda saem na requisição ([limitação 11](../01-visao-geral/limitacoes.md)).
 
 ## Autorização
 
@@ -58,7 +61,8 @@ O proxy `/api/backend/*` lê o access token no servidor Next.js e adiciona o hea
 
 - `IsAuthenticated` global;
 - permission classes específicas;
-- filtros por usuário/terapeuta;
+- filtros por organização ativa e por terapeuta;
+- permissões por papel na organização;
 - object permissions;
 - codenames explícitos para conteúdo confidencial;
 - role readonly no perfil;
@@ -77,6 +81,6 @@ O proxy `/api/backend/*` lê o access token no servidor Next.js e adiciona o hea
 
 ## Multi-tenancy
 
-A autorização atual não constitui multi-tenancy formal. Antes de equipes/clínicas, criar tenant explícito, memberships, papéis por tenant, constraints, índices, storage prefix e testes de isolamento.
+Os dados são isolados por organização: o backend confere o vínculo ativo da pessoa e aplica o papel dela naquela clínica. Regras, testes e o que ainda depende de revisão estão em [Segurança multi-tenant](multi-tenancy.md).
 
 [Voltar](README.md)

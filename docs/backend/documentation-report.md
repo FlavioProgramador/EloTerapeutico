@@ -1,5 +1,7 @@
 # Relatório final da documentação do backend
 
+> **Documento histórico.** Retrata a documentação em 14/07/2026, antes de `apps.organizations` e do Celery. Consulte [Status do projeto](../17-referencia/status-do-projeto.md).
+
 ## Identificação
 
 - **Projeto:** Elo Terapêutico

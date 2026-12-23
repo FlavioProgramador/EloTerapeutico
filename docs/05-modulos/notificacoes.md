@@ -91,5 +91,5 @@ O silêncio adia o e-mail; a notificação no sistema aparece na hora. O cálcul
 
 - WhatsApp exige provedor oficial e consentimento; permanece desabilitado;
 - push exige cadastro de dispositivo e service worker; permanece desabilitado;
-- não existe tenant de clínica no modelo atual, portanto o isolamento é por usuário/destinatário;
+- a central mostra só as notificações da pessoa na organização ativa; as preferências são por usuário e valem em todas as clínicas;
 - resumo diário está persistido para evolução posterior, mas não possui agregador próprio nesta entrega.
