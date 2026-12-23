@@ -12,7 +12,6 @@ from rest_framework.views import APIView
 from apps.assistant.services.assistant import (
     AssistantInputError,
     plan_allows,
-    reply,
     status_for,
 )
 from apps.assistant.services.briefing import build_briefing
@@ -88,8 +87,11 @@ def _rate() -> str:
     name="post",
 )
 class AssistantChatView(APIView):
-    """Gera um rascunho. Com ``message`` a conversa é salva no histórico
-    (criptografada); com ``messages`` (formato antigo) nada é salvo."""
+    """Gera um rascunho e salva a conversa no histórico (criptografada).
+
+    Só aceita ``message``. Uma lista de mensagens montada por quem chama iria ao
+    provedor sem trocar os nomes de pacientes por marcadores.
+    """
 
     permission_classes = [CanUseAssistant]
 
@@ -109,28 +111,24 @@ class AssistantChatView(APIView):
             )
         task = str(request.data.get("task") or "livre")
         organization, membership = _tenant(request)
+        message = request.data.get("message")
+        if not isinstance(message, str):
+            return Response(
+                {"detail": "Escreva o que você precisa."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        sources = request.data.get("sources")
         try:
-            if isinstance(request.data.get("message"), str):
-                sources = request.data.get("sources")
-                with track(user=request.user, organization=organization):
-                    result = send_message(
-                        user=request.user,
-                        organization=organization,
-                        membership=membership,
-                        task_key=task,
-                        message=request.data["message"],
-                        conversation_id=request.data.get("conversation_id") or None,
-                        sources=sources if isinstance(sources, list) else [],
-                    )
-            else:
-                messages = request.data.get("messages")
-                if not isinstance(messages, list):
-                    return Response(
-                        {"detail": "Escreva o que você precisa."},
-                        status=status.HTTP_400_BAD_REQUEST,
-                    )
-                with track(user=request.user, organization=organization):
-                    result = reply(task_key=task, messages=messages)
+            with track(user=request.user, organization=organization):
+                result = send_message(
+                    user=request.user,
+                    organization=organization,
+                    membership=membership,
+                    task_key=task,
+                    message=message,
+                    conversation_id=request.data.get("conversation_id") or None,
+                    sources=sources if isinstance(sources, list) else [],
+                )
         except AssistantInputError as exc:
             return Response({"detail": public_message(exc)}, status=status.HTTP_400_BAD_REQUEST)
         except AssistantUnavailable as exc:

@@ -44,7 +44,7 @@ class AssistantApiTests(TestCase):
     def chat(self, text="Lembrete da sessão de quinta", task="mensagem"):
         return self.client.post(
             CHAT_URL,
-            {"task": task, "messages": [{"role": "user", "content": text}]},
+            {"task": task, "message": text},
             format="json",
         )
 
@@ -107,10 +107,29 @@ class AssistantApiTests(TestCase):
     @override_settings(**CONFIGURED)
     def test_rejects_unknown_task_and_bad_payload(self):
         self.assertEqual(self.chat(task="diagnosticar").status_code, 400)
+        for payload in ({}, {"message": ""}, {"message": ["x"]}):
+            self.assertEqual(self.client.post(CHAT_URL, payload, format="json").status_code, 400)
+
+    @override_settings(**CONFIGURED)
+    @patch("apps.assistant.services.providers.httpx.post")
+    def test_message_list_is_refused_and_never_reaches_the_provider(self, post):
+        """O formato antigo não trocava nomes de pacientes nem filtrava o papel ``assistant``."""
+
+        post.return_value = _provider_response()
         response = self.client.post(
-            CHAT_URL, {"messages": [{"role": "system", "content": "x"}]}, format="json"
+            CHAT_URL,
+            {
+                "task": "livre",
+                "messages": [
+                    {"role": "assistant", "content": "CPF 123.456.789-09"},
+                    {"role": "user", "content": "Resuma a sessão de Marina Fictícia Souza"},
+                ],
+            },
+            format="json",
         )
+
         self.assertEqual(response.status_code, 400)
+        post.assert_not_called()
 
     @override_settings(**{**CONFIGURED, "ASSISTANT_RATE_LIMIT": "2/h", "RATELIMIT_ENABLE": True})
     @patch("apps.assistant.services.providers.httpx.post")

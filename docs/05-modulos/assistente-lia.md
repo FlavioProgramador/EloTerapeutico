@@ -288,8 +288,8 @@ Em `/dashboard/lia/uso` (botão **Uso** no topo da Lia), só números, nunca con
 
 - `GET /api/v1/assistant/status/` → `{name, configured, allowed, provider, tasks[], sources[]}`.
 - `POST /api/v1/assistant/chat/` com `{task, message, conversation_id?, sources: [...]}`
-  → `{conversation, reply, redactions, task, sources}` (salva no histórico). O formato
-  antigo `{task, messages: [{role, content}]}` continua aceito e não salva nada.
+  → `{conversation, reply, redactions, task, sources}` (salva no histórico). Uma lista
+  `messages` é recusada com 400: ela iria ao provedor sem trocar os nomes de pacientes.
 - `GET /api/v1/assistant/conversations/?q=` → lista com título, prévia e datas.
 - `POST /api/v1/assistant/chat/stream/` → mesma entrada do chat, resposta em eventos
   (ver "Resposta em tempo real"). Entrada inválida volta 400 antes do fluxo.
