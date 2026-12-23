@@ -86,7 +86,7 @@ class AnamnesisView(generics.GenericAPIView):
 
         serializer = self.get_serializer(data=data)
         serializer.is_valid(raise_exception=True)
-        anamnesis = serializer.save(created_by=request.user, patient=patient)
+        anamnesis = serializer.save(created_by=request.user, patient=patient, organization=patient.organization)
 
         # Auditoria: registrando criação
         log_access(request, AuditLog.Action.CREATE, obj=anamnesis)
