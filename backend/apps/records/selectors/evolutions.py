@@ -7,12 +7,13 @@ from django.db.models import Count, Prefetch, Q
 from apps.scheduling.models import Appointment
 
 from ..models import ClinicalDocument, Evolution
+from ..services.evolution_security import has_explicit_records_permission
 
 
 def evolutions_visible_to(user, queryset):
     """Confidenciais só para quem escreveu ou tem a permissão explícita."""
 
-    if user.has_perm("records.view_confidential_evolution"):
+    if has_explicit_records_permission(user, "view_confidential_evolution"):
         return queryset.all()
     return queryset.filter(Q(is_confidential=False) | Q(created_by=user))
 

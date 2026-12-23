@@ -35,6 +35,11 @@ from apps.records.api.serializers.clinical_serializers import (
 )
 from apps.records.extended_models import AnamnesisVersion, EvolutionClinicalData
 from apps.records.models import Anamnesis, Evolution
+from apps.records.selectors.evolutions import evolutions_visible_to
+from apps.records.services.evolution_security import (
+    can_view_confidential_evolution,
+    has_explicit_records_permission,
+)
 from apps.records.treatment_models import (
     ClinicalDocument,
     ClinicalExport,
@@ -81,13 +86,8 @@ class ClinicalPatientMixin:
             pk=pk,
         )
         self.get_patient(evolution.patient_id)
-        user = self.request.user
         # Validação de confidencialidade
-        if (
-            evolution.is_confidential
-            and evolution.created_by_id != user.id
-            and not user.has_perm("records.view_confidential_evolution")
-        ):
+        if not can_view_confidential_evolution(self.request.user, evolution):
             self.permission_denied(
                 self.request,
                 message="Você não tem permissão para acessar esta evolução confidencial.",
@@ -280,8 +280,7 @@ class PatientEvolutionListCreateView(ClinicalPatientMixin, APIView):
 
         # Filtro de confidencialidade
         user = request.user
-        if not user.has_perm("records.view_confidential_evolution"):
-            queryset = queryset.filter(Q(is_confidential=False) | Q(created_by=user))
+        queryset = evolutions_visible_to(user, queryset)
 
         requested_status = request.query_params.get("status")
         if requested_status:
@@ -521,7 +520,7 @@ class ClinicalDocumentListCreateView(ClinicalPatientMixin, APIView):
 
         # Filtro de confidencialidade
         user = request.user
-        if not user.has_perm("records.view_confidential_evolution"):
+        if not has_explicit_records_permission(user, "view_confidential_evolution"):
             queryset = queryset.filter(
                 Q(evolution__isnull=True)
                 | Q(evolution__is_confidential=False)
@@ -583,16 +582,11 @@ class ClinicalDocumentDetailMixin(ClinicalPatientMixin):
         self.get_patient(document.patient_id)
 
         # Validação de confidencialidade da evolução vinculada
-        if document.evolution_id and document.evolution.is_confidential:
-            user = self.request.user
-            if (
-                document.evolution.created_by_id != user.id
-                and not user.has_perm("records.view_confidential_evolution")
-            ):
-                self.permission_denied(
-                    self.request,
-                    message="Você não tem permissão para acessar documentos de uma evolução confidencial.",
-                )
+        if document.evolution_id and not can_view_confidential_evolution(self.request.user, document.evolution):
+            self.permission_denied(
+                self.request,
+                message="Você não tem permissão para acessar documentos de uma evolução confidencial.",
+            )
         return document
 
 
@@ -656,7 +650,9 @@ class PatientRecordPdfView(ClinicalPatientMixin, APIView):
         other_confidential = (
             Evolution.objects.filter(patient=patient, is_confidential=True).exclude(created_by=request.user).exists()
         )
-        if other_confidential and not request.user.has_perm("records.export_confidential_evolution"):
+        if other_confidential and not has_explicit_records_permission(
+            request.user, "export_confidential_evolution"
+        ):
             self.permission_denied(
                 request,
                 message="Você não tem permissão para exportar evoluções confidenciais deste paciente.",
@@ -667,8 +663,7 @@ class PatientRecordPdfView(ClinicalPatientMixin, APIView):
             "created_by",
             "clinical_data",
         )
-        if not user.has_perm("records.view_confidential_evolution"):
-            queryset = queryset.filter(Q(is_confidential=False) | Q(created_by=user))
+        queryset = evolutions_visible_to(user, queryset)
 
         from apps.records.services.utils import render_markdown_safely, safe_url_fetcher
 
@@ -834,7 +829,9 @@ class ClinicalExportListCreateView(ClinicalPatientMixin, APIView):
         other_confidential = (
             Evolution.objects.filter(patient=patient, is_confidential=True).exclude(created_by=request.user).exists()
         )
-        if other_confidential and not request.user.has_perm("records.export_confidential_evolution"):
+        if other_confidential and not has_explicit_records_permission(
+            request.user, "export_confidential_evolution"
+        ):
             self.permission_denied(
                 request,
                 message="Você não tem permissão para exportar evoluções confidenciais deste paciente.",
