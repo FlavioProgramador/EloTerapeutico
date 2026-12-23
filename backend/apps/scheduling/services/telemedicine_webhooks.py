@@ -14,8 +14,7 @@ from apps.scheduling.models import (
 from apps.scheduling.selectors.telemedicine import get_telemedicine_room_by_provider_name
 from apps.scheduling.services.telemedicine_rooms import finish_abandoned_room_if_due
 
-# Só estes avisos provam que a sala existe no provedor. Um aviso de saída
-# atrasado não pode devolver o identificador de uma sala que já fechou.
+# Só estes avisos provam que a sala existe no provedor.
 LIVE_ROOM_EVENTS = {"room_started", "participant_joined"}
 
 
@@ -119,6 +118,18 @@ def _handle_participant_left(
     _update_room_presence(room)
 
 
+def _is_late_event(room: TelemedicineRoom, provider_event) -> bool:
+    """Já foi recebido um aviso mais recente desta sala."""
+
+    return bool(
+        provider_event.occurred_at
+        and TelemedicineWebhookEvent.objects.filter(
+            room=room,
+            occurred_at__gt=provider_event.occurred_at,
+        ).exists()
+    )
+
+
 def _handle_room_finished(room: TelemedicineRoom, provider_event) -> None:
     """O provedor fechou a sala, em geral por ter ficado vazia.
 
@@ -205,7 +216,13 @@ def process_telemedicine_webhook(
 
     room = TelemedicineRoom.objects.select_for_update().get(pk=room.pk)
     event_type = provider_event.event_type
-    if provider_event.room_sid and event_type in LIVE_ROOM_EVENTS:
+    if (
+        provider_event.room_sid
+        and provider_event.room_sid != room.provider_room_sid
+        and event_type in LIVE_ROOM_EVENTS
+        # Atrasado, o aviso pode ser de uma sala que já fechou ou foi recriada.
+        and not _is_late_event(room, provider_event)
+    ):
         room.provider_room_sid = provider_event.room_sid
 
     if event_type == "room_started":

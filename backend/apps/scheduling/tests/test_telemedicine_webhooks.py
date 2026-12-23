@@ -279,6 +279,31 @@ def test_empty_room_can_be_reentered_and_is_recreated(room):
     assert room.provider_room_sid == "RM_nova"
 
 
+@pytest.mark.parametrize("current_sid", ["", "RM_nova"])
+@pytest.mark.parametrize("event", ["room_started", "participant_joined"])
+def test_late_event_of_a_closed_room_does_not_bring_its_id_back(room, event, current_sid):
+    send("room_finished", room)
+    TelemedicineRoom.objects.filter(pk=room.pk).update(provider_room_sid=current_sid)
+
+    role = "patient" if event == "participant_joined" else None
+    assert send(event, room, role=role, minutes=-5).status_code == 200
+
+    room.refresh_from_db()
+    assert room.provider_room_sid == current_sid
+
+
+def test_new_room_is_recognised_when_the_old_closing_notice_was_lost(room):
+    TelemedicineRoom.objects.filter(pk=room.pk).update(provider_room_sid="RM_antiga")
+
+    send("participant_joined", room, role="patient")
+    room.refresh_from_db()
+    assert room.provider_room_sid == "RM_ficticia"
+
+    send("room_finished", room)
+    room.refresh_from_db()
+    assert room.provider_room_sid == ""
+
+
 @pytest.mark.parametrize("status", [Status.FINISHED, Status.CANCELLED, Status.NO_SHOW])
 def test_finish_event_does_not_reopen_a_closed_room(room, status):
     TelemedicineRoom.objects.filter(pk=room.pk).update(status=status, revoked_at=timezone.now())
