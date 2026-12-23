@@ -53,7 +53,7 @@ Em testes, leia respostas de arquivo com `response.getvalue()`. Chamar `response
 ## Limitações
 
 - módulos com `ignore_errors` reduzem garantia do mypy;
-- SQLite, padrão local dos testes, ignora `FOR UPDATE`; a CI (`django-ci.yml`) roda a suíte em PostgreSQL;
+- SQLite, padrão local dos testes, ignora `FOR UPDATE`; a CI roda a suíte, o contrato da API e o E2E em PostgreSQL;
 - integrações reais devem permanecer mockadas em testes comuns e possuir ambiente sandbox separado;
 - cobertura deve ser registrada com SHA/data.
 
