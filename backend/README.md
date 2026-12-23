@@ -7,10 +7,11 @@ API REST em Django e Django REST Framework responsável pelos módulos clínicos
 ## Tecnologias
 
 - Python 3.12 recomendado;
-- Django `>=5.0,<5.2`;
-- Django REST Framework `>=3.15,<3.16`;
+- Django `>=6.0.7,<6.1`;
+- Django REST Framework `>=3.18.2,<3.19`;
 - PostgreSQL 15 em Docker e produção;
 - SQLite para desenvolvimento local e testes quando apropriado;
+- Celery com Redis para tarefas em segundo plano;
 - Simple JWT, django-filter e drf-spectacular;
 - WeasyPrint para PDFs;
 - Azure Blob Storage opcional;
@@ -25,6 +26,7 @@ backend/
 ├── apps/
 │   ├── core/
 │   ├── users/
+│   ├── organizations/
 │   ├── patients/
 │   ├── records/
 │   ├── scheduling/
@@ -34,14 +36,19 @@ backend/
 │   ├── forms/
 │   ├── billing/
 │   ├── communications/
+│   ├── assistant/
+│   ├── support/
+│   ├── analytics/
 │   └── audit/
 ├── config/
 │   ├── settings/
+│   ├── celery.py
 │   ├── urls.py
 │   ├── asgi.py
 │   └── wsgi.py
 ├── manage.py
 ├── requirements.txt
+├── requirements-prod.txt
 └── .env.example
 ```
 
@@ -63,6 +70,7 @@ As regras transacionais ficam em `services/`; consultas reutilizáveis e sensív
 Grupos principais da API:
 
 - `/api/v1/auth/`;
+- `/api/v1/organizations/`;
 - `/api/v1/patients/`;
 - `/api/v1/records/`;
 - `/api/v1/scheduling/`;
@@ -72,7 +80,11 @@ Grupos principais da API:
 - `/api/v1/forms/`;
 - `/api/v1/billing/`;
 - `/api/v1/communications/`;
-- `/api/v1/public/communications/`.
+- `/api/v1/public/communications/`;
+- `/api/v1/assistant/`;
+- `/api/v1/support/`.
+
+Lista completa, com as rotas públicas: [API](../docs/07-api/README.md).
 
 ## Testes e qualidade
 
@@ -89,7 +101,7 @@ python manage.py spectacular --file schema.yml --validate
 ## Regras de segurança
 
 - nunca registre conteúdo clínico integral em logs ou auditoria;
-- resolva pacientes, consultas, documentos e cobranças no escopo do usuário autenticado;
-- valide relações recebidas no payload contra o mesmo proprietário;
+- resolva pacientes, consultas, documentos e cobranças no escopo da organização ativa e do usuário autenticado;
+- valide relações recebidas no payload contra a mesma organização;
 - use transações e bloqueio de linha em mudanças de estado concorrentes;
 - não versione arquivos `.env`, bancos locais, mídias privadas ou credenciais.

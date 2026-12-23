@@ -4,7 +4,7 @@ Esta documentação descreve o fluxo implementado para configurar, validar, test
 
 ## Princípios de segurança
 
-- as configurações são sempre isoladas pelo usuário autenticado;
+- as configurações são da clínica: uma por canal em cada organização (`comm_channel_org_uniq`), sempre no contexto da organização ativa;
 - segredos são persistidos em `CommunicationChannelConfig.credentials` com `EncryptedTextField`;
 - a API nunca retorna senha, token, segredo de aplicativo ou Auth Token;
 - o frontend recebe apenas `credential_state`, indicando se cada segredo já foi configurado;
@@ -90,7 +90,7 @@ EMAIL_USE_TLS=True
 EMAIL_TIMEOUT=15
 ```
 
-Os valores por usuário, como nome do remetente e reply-to, podem ser sobrescritos pela configuração do canal sem expor os segredos globais.
+Os valores da clínica, como nome do remetente e reply-to, podem ser sobrescritos pela configuração do canal sem expor os segredos globais.
 
 ### SMTP personalizado
 
@@ -157,7 +157,7 @@ O drawer de configuração possui seis etapas:
 
 ## Processamento assíncrono
 
-Comunicações reais continuam sendo persistidas e processadas pelo worker. Durante o dispatch, o provider é resolvido pela configuração do proprietário e do canal. A fila mantém retentativas, idempotência e histórico de `CommunicationAttempt`.
+Comunicações reais continuam sendo persistidas e processadas pelo worker. Durante o dispatch, o provider é resolvido pela configuração da clínica para aquele canal. A fila mantém retentativas, idempotência e histórico de `CommunicationAttempt`.
 
 Testes de canal são operações controladas e limitadas por rate limit; eles não substituem o histórico de comunicações destinado aos pacientes.
 

@@ -31,9 +31,9 @@ Endpoints públicos declaram `AllowAny` explicitamente, como login, cadastro, pl
 ## Configurações por ambiente
 
 - `base.py`: componentes compartilhados;
-- `dev.py`: DEBUG, CORS aberto, e-mail no console e rate limit desabilitado;
+- `development.py`: DEBUG, CORS só para as origens configuradas, e-mail no console e rate limit desabilitado;
 - `test.py`: SQLite, hasher rápido e storage temporário;
-- `prod.py`: HTTPS, HSTS, CORS explícito, Redis, WhiteNoise, SMTP e validação forte de segredos.
+- `production.py`: HTTPS, HSTS, CORS explícito, Redis, WhiteNoise, SMTP e validação forte de segredos.
 
 ## Administração
 

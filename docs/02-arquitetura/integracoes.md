@@ -122,32 +122,19 @@ O módulo de Comunicações pode gerar um link `wa.me` com mensagem preenchida. 
 
 Esse fluxo não utiliza a API oficial e não deve ser confundido com confirmação automática de envio ou leitura.
 
-## WhatsApp Business
+## WhatsApp Cloud API (Meta)
 
-**Status:** 🟡 interface preparada; provider oficial não deve ser considerado operacional sem configuração.
+**Status:** 🟠 envio implementado; uso com credenciais reais não comprovado.
 
-Configuração prevista:
+Cada clínica informa as próprias credenciais na tela de canais; veja [Configuração de canais](../05-modulos/comunicacoes/configuracao-de-canais.md). O status de entrega não volta ao sistema.
 
-- `WHATSAPP_PROVIDER`;
-- `WHATSAPP_API_BASE_URL`;
-- `WHATSAPP_ACCESS_TOKEN`;
-- `WHATSAPP_PHONE_NUMBER_ID`;
-- `WHATSAPP_WEBHOOK_VERIFY_TOKEN`;
-- `WHATSAPP_APP_SECRET`.
+A operação exige modelos aprovados, consentimento e opt-out. Conteúdo clínico sensível não deve ser enviado por esse canal.
 
-A operação exige templates aprovados, consentimento, opt-out, validação de assinatura do webhook, confirmação de entrega e sanitização de erros. Conteúdo clínico sensível não deve ser enviado por esse canal.
+## SMS (Twilio)
 
-## SMS
+**Status:** 🟠 envio implementado; uso com credenciais reais não comprovado.
 
-**Status:** 🟡 interface preparada; provedor não definido.
-
-Configuração prevista:
-
-- `SMS_PROVIDER`;
-- `SMS_API_KEY`;
-- `SMS_SENDER`.
-
-A ativação depende de escolha do provedor, custo, consentimento, política de conteúdo, entrega e monitoramento.
+As credenciais também são de cada clínica, na tela de canais. O status de entrega não volta ao sistema. A ativação depende de custo, consentimento e política de conteúdo.
 
 ## PostgreSQL
 
@@ -186,11 +173,11 @@ Gera PDFs de prontuários, recibos e documentos. Requer bibliotecas nativas Pang
 
 Os workflows cobrem backend, frontend, autenticação E2E, billing, cobertura, Docker, documentação, CodeQL, Dependency Review e verificações de segurança. Eles não devem ser descritos como deploy automático quando não executarem implantação.
 
-## Inteligência artificial
+## Lia (assistente de IA)
 
-**Status:** 🔴 não implementada como integração funcional.
+**Status:** 🟠 implementada; desligada até configurar provedor e chave.
 
-Há intenção comercial e placeholders, mas nenhum provedor deve ser documentado como configurado. Uma implementação futura exige governança, consentimento, isolamento entre organizações, auditoria, defesa contra prompt injection e revisão humana obrigatória.
+Usa um provedor externo compatível com a API da OpenAI. Nomes de pacientes reconhecidos, CPF, telefone e e-mail são protegidos antes do envio, mas o restante do texto sai do sistema. Não faz diagnóstico nem decisão clínica, e toda saída é revisada pelo terapeuta. Veja [Lia](../05-modulos/assistente-lia.md).
 
 ## Regras operacionais
 

@@ -31,7 +31,7 @@ Usa `apps.users.User`, `OutstandingToken` e `BlacklistedToken` do Simple JWT. Ca
 | --- | --- | --- | --- |
 | POST | `/api/v1/auth/register/` | Pública | Cadastro e emissão de tokens |
 | POST | `/api/v1/auth/login/` | Pública | Login |
-| POST | `/api/v1/auth/logout/` | JWT | Blacklist do refresh pertencente ao usuário |
+| POST | `/api/v1/auth/logout/` | Refresh no corpo | Encerra a sessão daquele refresh |
 | POST | `/api/v1/auth/token/refresh/` | Refresh | Rotação segura |
 | POST | `/api/v1/auth/password/change/` | JWT | Troca autenticada |
 | POST | `/api/v1/auth/password/reset/` | Pública | Solicitação anti-enumeração |
@@ -46,13 +46,13 @@ Exemplo de login:
 }
 ```
 
-Resposta contém `access`, `refresh` e `user`. Tokens reais nunca devem aparecer em logs ou documentação.
+Resposta contém `access`, `refresh` e `user`. Com a verificação em duas etapas ativa, vem `mfa_required` e `mfa_token`, sem tokens. As demais rotas (sessões, duas etapas, contas conectadas) estão em [Endpoints](../../07-api/endpoints/auth-users.md). Tokens reais nunca devem aparecer em logs ou documentação.
 
 ## Frontend
 
 - páginas de login, cadastro e recuperação;
 - `AuthProvider` mantém perfil e sessão;
-- interceptor Axios injeta access token e coordena refresh;
+- o BFF guarda os tokens e adiciona o access token no servidor; o Axios só pede a renovação e repete a requisição uma vez;
 - redirecionamento aceita apenas caminho relativo local;
 - logout tenta invalidar o refresh e sempre limpa estado local.
 
@@ -62,7 +62,7 @@ Endpoints públicos declaram `AllowAny`; demais usam `IsAuthenticated`. A role n
 
 ## Segurança e auditoria
 
-Controles implementados: anti-enumeração, dummy hashing, bloqueio, rotação, blacklist, comparação segura no refresh e password validators. Risco residual: tokens ficam em cookies criados pelo JavaScript, sem `HttpOnly` e sem `secure` explícito no código cliente.
+Controles implementados: anti-enumeração, dummy hashing, bloqueio, rotação, blacklist, comparação segura no refresh e password validators. Access e refresh ficam em cookies `HttpOnly` gravados pelo BFF, com `Secure` em produção e proteção CSRF. Risco residual: um XSS não lê os tokens, mas ainda pode agir em nome da pessoa enquanto a página está aberta.
 
 ## Testes relacionados
 

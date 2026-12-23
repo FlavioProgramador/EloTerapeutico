@@ -1,14 +1,14 @@
 # Configurações
 
-## Situação anterior
+## Visão geral
 
-A rota `/dashboard/configuracoes` exibia apenas um estado vazio. Os dados de perfil, horários de atendimento e sessões já possuíam APIs isoladas, porém não estavam reunidos em um fluxo funcional. As preferências institucionais e de comunicação não possuíam persistência própria.
+A tela `/dashboard/configuracoes` reúne o que é da pessoa (perfil, horários, sessões e avisos) e o que é da clínica (dados, equipe, cadastros, agendamento online, WhatsApp, documentos, repasses, nota fiscal e Lia).
 
-A área chamada de comunicação interna correspondia a avisos e notificações in-app. O projeto não possui, neste momento, chat entre profissionais, grupos, anexos de conversa ou criptografia ponta a ponta.
+A "comunicação interna" são avisos e notificações no sistema. Não há chat entre profissionais.
 
 ## Implementação
 
-O módulo passou a concentrar:
+O módulo concentra:
 
 - perfil profissional;
 - dados do consultório;
@@ -22,15 +22,15 @@ O módulo passou a concentrar:
 
 ## Propriedade dos dados
 
-O código-base ainda não possui uma entidade `Clinic` nem vínculos de equipe. Por isso:
+Dados da clínica pertencem à organização (`apps.organizations`) e exigem a permissão correspondente; veja "Clínica, agenda e feriados" e as seções seguintes. São da pessoa, e valem em todas as clínicas dela:
 
-- perfil pertence ao usuário autenticado;
-- `PracticeSettings` pertence à conta autenticada por relação `OneToOne`;
-- horários pertencem ao terapeuta autenticado;
-- sessões pertencem ao usuário autenticado;
-- notificações pertencem ao destinatário autenticado.
+- perfil do usuário autenticado;
+- `PracticeSettings`, em relação `OneToOne` com a conta;
+- horários de atendimento;
+- sessões;
+- preferências de notificação.
 
-O frontend nunca envia o identificador de proprietário. O backend resolve o proprietário por `request.user`.
+O frontend nunca envia o identificador de proprietário. O backend resolve a pessoa por `request.user` e a clínica pela organização ativa.
 
 ## Endpoints
 
@@ -54,7 +54,7 @@ As configurações deixam de ser apenas visuais:
 - os horários de atendimento delimitam a disponibilidade;
 - duração, valor e modalidade padrão são disponibilizados pelo perfil.
 
-A preferência `consider_holidays` é persistida, mas depende de uma futura fonte de feriados para produzir bloqueios automáticos.
+A preferência pessoal `consider_holidays` é gravada, mas nenhuma regra a usa. Quem controla feriados é o cadastro da clínica (`ClinicHoliday`), descrito adiante.
 
 ## Comunicação interna
 
@@ -85,6 +85,8 @@ A feature está organizada em:
 
 ```text
 frontend/src/features/settings/
+├── sections/          # uma seção por assunto (clínica, equipe, documentos, Lia...)
+├── components/        # peças comuns e painéis de segurança e privacidade
 ├── settings-page.tsx
 ├── settings.service.ts
 ├── types.ts
@@ -226,6 +228,6 @@ Testes: `apps/organizations/tests/test_patient_forms_setup.py`.
 
 - clínica, equipe e convites ficam em [organizações](organizacoes/README.md) (`/dashboard/configuracoes/equipe`);
 - logo e avatar continuam usando os uploads já existentes, sem editor dedicado nesta entrega;
-- feriados precisam de fonte externa ou cadastro próprio;
+- os feriados são os que a clínica cadastra;
 - verificação em duas etapas, logins conectados e autoatendimento LGPD ficam na aba Segurança e sessões;
 - direitos LGPD continuam documentados e operacionalizados pelos fluxos já existentes, sem exclusão automática pela tela de configurações.

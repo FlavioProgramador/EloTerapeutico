@@ -18,7 +18,7 @@
 api/v1 → services/selectors → models
 ```
 
-Views e serializers não acessam ORM. Services centralizam transações de banco e selectors centralizam consultas e isolamento por profissional.
+Views e serializers não acessam ORM. Services centralizam transações de banco e selectors centralizam consultas e isolamento por organização.
 
 ## Transições
 
@@ -30,4 +30,4 @@ Pagamentos parciais atualizam `paid_amount` e preservam o saldo em aberto.
 
 ## Segurança
 
-O terapeuta só acessa seus lançamentos. Paciente, consulta e mensalidade devem pertencer ao mesmo profissional. Exportações respeitam o escopo e sanitizam células contra CSV Injection.
+O terapeuta da equipe só acessa os próprios lançamentos; dono, administrador e financeiro acessam os da clínica. Paciente, consulta e mensalidade devem ser da mesma organização. Exportações respeitam o escopo e sanitizam células contra CSV Injection.

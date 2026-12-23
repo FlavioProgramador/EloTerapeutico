@@ -1,5 +1,7 @@
 # Modelo de Ameaças — Elo Terapêutico
 
+> **Documento histórico.** Anterior ao isolamento por organização e aos cookies `HttpOnly`, que hoje existem. Consulte o [Modelo de ameaças](../08-seguranca/modelo-de-ameacas.md) vigente.
+
 ## Escopo
 
 Este documento descreve ameaças relevantes ao backend, às integrações financeiras, ao prontuário clínico, aos arquivos e à infraestrutura do Elo Terapêutico.

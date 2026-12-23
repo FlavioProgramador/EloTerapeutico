@@ -14,7 +14,7 @@
 
 ## O que o repositório comprova
 
-- settings `prod.py` declarado para Azure App Service;
+- settings `production.py` declarado para Azure App Service;
 - suporte a Azure Blob por django-storages;
 - logging JSON;
 - headers de proxy/TLS;

@@ -67,7 +67,7 @@ Fila persistida de eventos do gateway. Registra estado, tentativas, próxima ten
 2. Cria assinatura mensal no Asaas.
 3. Mantém acesso pendente.
 4. Webhook confirmado ativa um mês de calendário.
-5. Inadimplência aplica carência e pode suspender o acesso.
+5. O atraso bloqueia o acesso; depois da carência, a assinatura fica suspensa.
 
 ### Anual à vista
 
@@ -142,14 +142,16 @@ Fluxo padrão:
 
 ```text
 Pagamento vencido
-→ PAST_DUE
-→ carência configurável
+→ PAST_DUE (acesso bloqueado)
+→ fim da carência (BILLING_GRACE_PERIOD_DAYS, 5 dias)
 → SUSPENDED
 → pagamento confirmado
 → ACTIVE
 ```
 
-Dados do usuário não são apagados. Acesso a faturas e regularização deve permanecer disponível.
+**A carência não mantém o acesso.** O backend recusa as rotas dos módulos assim que a assinatura fica `PAST_DUE`, com o código `PAYMENT_PAST_DUE`. A carência só define quando ela passa a `SUSPENDED`. O campo `has_access` do model e da API ainda conta a carência como acesso, então não use esse campo para dizer se a pessoa entra; use `billing/entitlement/`.
+
+Dados do usuário não são apagados. Faturas e regularização continuam disponíveis.
 
 ## Webhooks
 
@@ -180,7 +182,7 @@ python manage.py reconcile_billing
 python manage.py reconcile_billing --order <uuid-publico>
 ```
 
-A reconciliação:
+O Celery Beat roda `reconcile_asaas_payments`, que só atualiza cobranças em aberto. O restante depende de agendar o comando acima:
 
 - importa parcelas ausentes;
 - atualiza cobranças recorrentes;
@@ -241,7 +243,7 @@ BILLING_CHECKOUT_EXPIRATION_MINUTES
 ## Limitações e riscos residuais
 
 - cartão de crédito permanece desabilitado no frontend até integração com checkout hospedado ou tokenização oficial do Asaas;
-- a reconciliação precisa ser agendada no ambiente de produção;
+- `reconcile_billing` precisa ser agendado no ambiente de produção; sem ele, o fim da carência não muda a assinatura para `SUSPENDED` e o cancelamento agendado não chega ao gateway;
 - estorno automático não é aplicado sem política comercial explícita;
 - pró-rata não é calculado automaticamente;
 - mudanças futuras devem remover os campos legados de preço do `Plan` após a migração completa.

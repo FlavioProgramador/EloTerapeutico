@@ -78,11 +78,12 @@ Os nomes das rotas, basenames dos routers e contratos consumidos pelo frontend s
 
 Os signals são separados pela origem do evento:
 
-- `agenda.py`;
+- `scheduling.py`;
 - `forms.py`;
 - `documents.py`;
 - `finance.py`;
-- `users.py`.
+- `users.py`;
+- `system_notifications.py`.
 
 O registro ocorre em `CommunicationsConfig.ready()` por meio do pacote `signals`.
 

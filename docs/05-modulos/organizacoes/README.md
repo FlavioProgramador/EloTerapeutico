@@ -146,13 +146,11 @@ A ausência, falsificação ou seleção de organização sem membership ativa d
 
 | Item | Desenvolvimento | Produção |
 | --- | --- | --- |
-| App de organizações | Pode coexistir com compatibilidade legada | Obrigatório |
-| Autenticação | Pode manter transição de ownership | Tenant-aware |
-| Enforcement | Pode estar desativado durante migração | Obrigatório |
-| Header | Usado conforme fluxo | Validado em todas as requisições tenant-aware |
-| Ownership legado | Pode existir em módulos migrando | Deve ser auditado antes de dados reais |
+| App de organizações | Instalado | Instalado |
+| Autenticação | `TenantSubscriptionJWTAuthentication` | `TenantSubscriptionJWTAuthentication` |
+| `TENANT_ENFORCEMENT_ENABLED` | `False` por padrão, ajustável por variável | Sempre `True` |
 
-A diferença permite migração aditiva, mas não autoriza implantação sem revisar todos os domínios.
+Com o enforcement desligado, a autenticação deixa passar um pedido sem organização ativa, e a exigência fica por conta de cada rota. Uma organização inválida ou sem vínculo no cabeçalho é recusada nos dois ambientes.
 
 ## API
 
@@ -228,7 +226,7 @@ Riscos que exigem revisão transversal:
 - invalidação de cache do frontend;
 - tasks, relatórios, exportações e integrações no tenant correto.
 
-Telemedicina permanece indicada como indisponível enquanto não houver provedor real de vídeo configurado.
+A telemedicina usa o LiveKit. A clínica só consegue ligá-la quando o ambiente tem `TELEMEDICINE_ENABLED` e as credenciais do provedor, e o plano inclui o recurso. Veja [Telemedicina](../telemedicina/README.md).
 
 ## Convidados e acesso da equipe
 

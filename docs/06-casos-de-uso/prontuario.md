@@ -95,7 +95,7 @@ Gerar PDF sem incluir conteúdo confidencial não autorizado.
 Falha temporária retorna job a `PENDING`; retry manual existe para falhas elegíveis.
 
 ## Exceções
-Após três tentativas o job fica `FAILED`; download sem autorização é recusado.
+Se a primeira tentativa e as três repetições falharem, o job fica `FAILED`; download sem autorização é recusado.
 
 ## Eventos de auditoria
 EXPORT e download conforme views seguras.

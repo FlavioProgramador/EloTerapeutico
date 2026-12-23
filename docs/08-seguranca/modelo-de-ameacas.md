@@ -28,15 +28,15 @@ flowchart LR
 
 | Ameaça | Vetor | Controles atuais | Lacuna |
 | --- | --- | --- | --- |
-| Sequestro de sessão | XSS rouba cookies JWT | sanitização clínica, CSP parcial não comprovada | tokens client-readable |
+| Sequestro de sessão | XSS age na página aberta | tokens em cookies HttpOnly, CSRF, CSP com nonce em scripts, sanitização clínica | um XSS ainda pode agir em nome da pessoa; estilos inline aceitos |
 | IDOR/acesso cruzado | alterar IDs em rotas | selectors, querysets, permissions | revisão integral por endpoint |
 | Vazamento clínico | logs, exports, storage | criptografia, auditoria mínima, filtros | storage/backup operacionais |
 | Elevação de privilégio | role/staff/grupos | role readonly, permissões Django | governança e revisão periódica |
-| Upload malicioso | arquivo disfarçado | limite, MIME, magic bytes | antivírus ausente |
+| Upload malicioso | arquivo disfarçado | limite, MIME, magic bytes, quarentena e scanner | ClamAV ativo ainda não comprovado em staging e produção |
 | Webhook falso/replay | endpoint público | token, compare_digest, dedupe | dev aceita sem token |
 | Compromisso de segredo | `.env`, log ou CI | `.gitignore`, validação de força | secret manager/rotação |
 | Corrupção/ransomware | banco/storage | constraints, snapshots | backup imutável/restauração |
-| Mistura entre clínicas | ausência de tenant | vínculo por terapeuta | tenant explícito ausente |
+| Mistura entre clínicas | referência a dados de outra organização | organização em cada recurso, vínculo conferido a cada requisição, testes de leitura e escrita cruzadas | rotas públicas, caches e integrações ainda dependem de revisão |
 | Abuso de admin | staff excessivo | permissions, testes confidenciais | MFA/rede/auditoria externa |
 
 ## Hipóteses
