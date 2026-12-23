@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import html
 import json
+import logging
 import re
 
 from django.core.files.base import ContentFile
@@ -17,6 +18,8 @@ from apps.documents.selectors.branding import active_branding
 from apps.documents.services.access import ensure_document_access
 from apps.documents.services.branded_layout import Identity, branded_html
 from apps.documents.services.placeholders import render_safe_markdown
+
+logger = logging.getLogger(__name__)
 
 
 def build_document_html(document: GeneratedDocument) -> str:
@@ -154,6 +157,8 @@ def generate_pdf(*, document: GeneratedDocument, actor) -> GeneratedDocument:
             renderer_cls=HTML,
         )
     except Exception as exc:
+        # Só o tipo: o texto da exceção pode trazer trechos do documento.
+        logger.error("document_pdf_generation_failed type=%s", exc.__class__.__name__)
         GeneratedDocument.objects.filter(pk=document.pk).update(
             status=GeneratedDocument.Status.FAILED,
             failure_reason="Não foi possível gerar o PDF. Tente novamente.",

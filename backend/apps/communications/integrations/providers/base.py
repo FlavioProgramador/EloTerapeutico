@@ -4,9 +4,12 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from apps.communications.models import Communication, CommunicationChannelConfig
+from apps.core.public_errors import PublicError
 
 
-class ProviderError(Exception):
+class ProviderError(PublicError):
+    """Falha do canal, com frase escrita para quem configura; nunca a resposta crua do provedor."""
+
     retryable = False
 
 

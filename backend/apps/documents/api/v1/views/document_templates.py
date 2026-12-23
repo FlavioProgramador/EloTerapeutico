@@ -6,6 +6,7 @@ from rest_framework.response import Response
 
 from apps.audit.models import AuditLog
 from apps.audit.services import log_access
+from apps.core.public_errors import public_message
 from apps.documents.exceptions import DocumentDomainError
 from apps.documents.filters import DocumentTemplateFilter
 from apps.documents.selectors import library_templates, organization_templates
@@ -98,7 +99,7 @@ class DocumentTemplateViewSet(viewsets.ModelViewSet):
                 template=template,
             )
         except DocumentDomainError as exc:
-            return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+            return Response({"detail": public_message(exc)}, status=status.HTTP_400_BAD_REQUEST)
         log_access(
             request,
             AuditLog.Action.CREATE,
@@ -208,7 +209,7 @@ class DocumentLibraryViewSet(viewsets.ReadOnlyModelViewSet):
                 library_template=library_template,
             )
         except DocumentDomainError as exc:
-            return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+            return Response({"detail": public_message(exc)}, status=status.HTTP_400_BAD_REQUEST)
         if created:
             log_access(
                 request,
