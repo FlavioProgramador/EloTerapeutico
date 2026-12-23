@@ -169,8 +169,9 @@ class EvolutionViewSet(AuditLogMixin, viewsets.ModelViewSet):
         return EvolutionDetailSerializer
 
     def perform_create(self, serializer):
-        # Vincula a evolução ao usuário logado
-        instance = serializer.save(created_by=self.request.user)
+        # A organização vem do paciente, cujo acesso o serializer já conferiu.
+        patient = serializer.validated_data["patient"]
+        instance = serializer.save(created_by=self.request.user, organization=patient.organization)
         # Este hook possui persistência customizada, então emite um único evento explícito.
         log_access(self.request, AuditLog.Action.CREATE, obj=instance)
 
