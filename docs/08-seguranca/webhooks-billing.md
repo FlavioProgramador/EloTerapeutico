@@ -13,7 +13,7 @@
 
 ## Produção
 
-`prod.py`:
+`production.py`:
 
 - exige API key;
 - rejeita URL contendo `sandbox`;

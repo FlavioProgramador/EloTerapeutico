@@ -8,7 +8,7 @@
 - **estado:** desenvolvimento ativo e pré-produção;
 - **deploy em produção:** não comprovado pelo repositório.
 
-Em 23/12/2026, foram conferidos de novo com a `main`, com revisão das mudanças até o commit `e35ad571`: isolamento por organização, agendamento público, portal do paciente, Lia, Mercado Pago, WhatsApp Cloud, SMS e ClamAV. No commit `0369ce29`, foram cruzados com o código as versões das dependências, as variáveis de ambiente, os prefixos da API e as descrições de sessão e de isolamento por clínica. O restante segue a revisão de 23/07/2026.
+Em 23/12/2026, foram conferidos de novo com a `main`, com revisão das mudanças até o commit `e35ad571`: isolamento por organização, agendamento público, portal do paciente, Lia, Mercado Pago, WhatsApp Cloud, SMS e ClamAV. No commit `0369ce29`, foram cruzados com o código as versões das dependências, as variáveis de ambiente, os prefixos da API as descrições de sessão e de isolamento por clínica e as regras principais dos módulos. O restante segue a revisão de 23/07/2026.
 
 ## Síntese
 

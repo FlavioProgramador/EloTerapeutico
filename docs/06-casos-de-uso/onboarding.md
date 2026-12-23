@@ -73,4 +73,4 @@ Evitar ciclos entre login, onboarding, seleção de organização e dashboard.
 
 ## Telemedicina
 
-O onboarding mantém telemedicina indisponível enquanto não existir provedor de vídeo real. A interface não deve sugerir que o recurso funciona apenas por existir uma sala lógica no banco.
+O onboarding só aceita ligar a telemedicina quando o LiveKit está habilitado e configurado no ambiente e o plano da clínica inclui o recurso. Caso contrário, a API recusa com o motivo.

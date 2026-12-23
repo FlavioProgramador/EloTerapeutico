@@ -44,12 +44,12 @@ Rota `/dashboard/formularios` contém construtor e gestão. Validação cliente 
 
 ## Permissões e segurança
 
-Owner limita o escopo. Respostas podem conter dados sensíveis e devem ser tratadas conforme o contexto clínico. JSON não deve aceitar HTML executável. Exportações precisam de autorização e auditoria.
+O escopo é a organização ativa; o terapeuta da equipe vê só os próprios formulários. Ver respostas exige `forms.view_answers` e acesso ao prontuário do paciente. Respostas podem conter dados sensíveis e devem ser tratadas conforme o contexto clínico. JSON não deve aceitar HTML executável. Exportações precisam de autorização e auditoria.
 
 ## Limitações
 
 - política de imutabilidade/revisão após submissão precisa permanecer consistente em todos os endpoints;
-- não há portal público de paciente documentado como completo;
+- o paciente responde pelo link pessoal ou pelo [portal](../portal-do-paciente/README.md), que mostra só o que a clínica já enviou;
 - retenção depende da política institucional;
 - templates globais exigem governança administrativa.
 

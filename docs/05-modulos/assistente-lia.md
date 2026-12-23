@@ -7,6 +7,8 @@ mensagens, documentos de modelo e envios de formulário que o terapeuta confirma
 sistema. Tudo o que ela devolve é rascunho ou proposta para revisar. Ela não faz
 diagnóstico, não sugere CID/DSM, não fala de medicação e não decide conduta.
 
+**Quem usa:** dono, admin e terapeuta (`assistant.use`), com plano que inclui IA.
+
 Tela: `/dashboard/lia` (menu lateral "Lia"). O card "Organizar com a Lia" do
 prontuário abre a tela já na tarefa "Organizar anotações".
 
@@ -153,9 +155,9 @@ nota no texto, ela é retirada antes de salvar e mostrar.
 ## Resumo do dia
 
 Na abertura da Lia aparece o dia: sessões de hoje e alertas (sessões sem confirmação
-nas próximas 48h, sessões passadas sem registro, cobranças vencidas, formulários
+nas próximas 48h, sessões dos últimos 7 dias sem registro, cobranças vencidas, formulários
 respondidos para revisar, pacientes sem retorno há 30 dias, aniversários e mensagens
-que falharam). É calculado no banco, **sem IA**, com as mesmas permissões das telas;
+que falharam nos últimos 7 dias). É calculado no banco, **sem IA**, com as mesmas permissões das telas;
 o botão "Pedir à Lia" leva o alerta para a conversa. Código: `services/briefing.py`.
 
 ## Resumo da semana
@@ -214,7 +216,8 @@ Código: `services/anamnesis_summary.py` e `api/clinical_draft_views.py`.
 `POST /api/v1/assistant/chat/stream/` devolve *Server-Sent Events*: `status` (o que
 está consultando), `delta` (pedaços do texto), `reset` (descarta o texto da rodada),
 `names` (marcadores que a pessoa pode ver, para a tela trocar pelo nome) e `done`
-(conversa salva, resposta, propostas). O BFF repassa o fluxo sem acumular
+(conversa salva, resposta, propostas). Falha do provedor no meio chega como `error`,
+com `detail` e `status`. O BFF repassa o fluxo sem acumular
 (`backendResponseToNext`). Com `ASSISTANT_STREAMING=False` a resposta chega inteira.
 
 ## Histórico de conversas
@@ -227,6 +230,10 @@ apagar. Só a pessoa que conversou vê as próprias conversas, dentro da clínic
   (`EncryptedTextField`). Por isso a busca acontece no servidor, depois de
   descriptografar, limitada às 300 conversas mais recentes da pessoa.
 - Apagar remove a conversa e as mensagens de vez.
+- Cada mensagem vai até 6000 caracteres: a tela não deixa passar disso e a API ignora o
+  excedente sem avisar.
+- A cada pedido, a Lia relê só as últimas 12 mensagens da conversa. Numa conversa longa,
+  repita o que for importante.
 
 ## Dados do consultório
 
@@ -272,24 +279,27 @@ Em `/dashboard/lia/uso` (botão **Uso** no topo da Lia), só números, nunca con
 
 ## Privacidade
 
-- **Nomes de pacientes nunca vão para o serviço de IA.** No resumo e nas respostas
-  eles aparecem como `[P1]`, `[P2]`; a conversa guarda só o vínculo marcador → id do
+- **Nomes de pacientes reconhecidos não vão para o serviço de IA.** No resumo e nas
+  consultas eles aparecem como `[P1]`, `[P2]`; a conversa guarda só o vínculo marcador → id do
   paciente (`patient_refs`). Na tela, o Elo troca o marcador pelo nome apenas para
   quem tem acesso àquele paciente; na lista do histórico aparece "[paciente]".
 - Antes do envio, o backend remove CPF, telefone e e-mail do texto digitado
   (`redact`), e a tela avisa quantos dados removeu.
 - Nomes de pacientes digitados pelo terapeuta também viram marcadores antes do envio:
-  nome completo, nome social, primeiro + último nome e o primeiro nome sozinho quando
-  só um paciente ativo tem esse nome. O histórico guarda o texto já com marcadores.
-  Só são reconhecidos os pacientes que a pessoa pode ver: o nome de um paciente de outro
-  terapeuta, ou escrito diferente do cadastro, sai como foi digitado.
+  nome completo, nome social, primeiro + último nome e o primeiro nome sozinho, com
+  inicial maiúscula, quando só um paciente ativo tem esse nome. O histórico guarda o
+  texto já com marcadores.
+- **O que ainda pode sair com nome:** só são reconhecidos os pacientes que a pessoa pode
+  ver. Saem como foram digitados o nome de um paciente de outro terapeuta, o escrito
+  diferente do cadastro, o de quem não é paciente (familiares, por exemplo) e o primeiro
+  nome sozinho repetido entre pacientes ativos ou em minúsculas.
 - Os logs registram só provedor e tempo de resposta, nunca o conteúdo ou a chave.
 - Atenção ao provedor: planos gratuitos podem usar os dados enviados. Para uso em
   produção com dados reais, prefira um plano sem retenção.
 
 ## API
 
-- `GET /api/v1/assistant/status/` → `{name, configured, allowed, provider, tasks[], sources[]}`.
+- `GET /api/v1/assistant/status/` → `{name, configured, allowed, role_allowed, provider, tasks[], sources[], streaming, tools}`.
 - `POST /api/v1/assistant/chat/` com `{task, message, conversation_id?, sources: [...]}`
   → `{conversation, reply, redactions, task, sources}` (salva no histórico). Uma lista
   `messages` é recusada com 400: ela iria ao provedor sem trocar os nomes de pacientes.
@@ -307,7 +317,8 @@ Em `/dashboard/lia/uso` (botão **Uso** no topo da Lia), só números, nunca con
 - `POST /api/v1/assistant/conversations/<id>/messages/<message_id>/actions/<action_id>/`
   com `{status: "done"|"dismissed"|"failed", result?}` → registra o desfecho.
 - `GET|PATCH|DELETE /api/v1/assistant/conversations/<id>/` → abrir (com `actions` em
-  cada mensagem), renomear e apagar. Erros: 400 (entrada), 403 `ASSISTANT_PLAN_REQUIRED`,
+  cada mensagem), renomear e apagar. Erros: 400 (entrada), 403 `ASSISTANT_PLAN_REQUIRED`
+  ou `CLINICAL_DRAFTS_DISABLED` (rascunhos clínicos desligados),
   429 (limite), 502 (provedor), 503 `ASSISTANT_NOT_CONFIGURED`.
 
 Tarefas: `mensagem`, `organizar`, `documento`, `psicoeducacao`, `relatorio`, `livre`.

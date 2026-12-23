@@ -7,7 +7,7 @@
 - `generated/` — documentos gerados, estados e download;
 - `placeholders/` — catálogo seguro de placeholders.
 
-Autenticação é exigida, exceto quando view declarar diferente. Owner e permissão de biblioteca controlam escopo.
+Autenticação é exigida, exceto quando view declarar diferente. A organização ativa, o papel e a permissão de biblioteca controlam o escopo.
 
 Identidade visual: `branding/` (GET, PUT, DELETE volta ao padrão), `branding/logo/` (GET, POST, DELETE) e `branding/preview/` (POST, devolve um PDF de exemplo sem salvar).
 

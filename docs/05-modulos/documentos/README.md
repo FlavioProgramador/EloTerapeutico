@@ -18,11 +18,11 @@ Criar modelos reutilizáveis, disponibilizar biblioteca global e gerar documento
 - status ativo, inativo ou arquivado;
 - versão, uso e auditoria de autoria.
 
-Tipos: declaração, relatório, encaminhamento, atestado, consentimento e outro.
+Tipos: declaração, relatório, encaminhamento, atestado, consentimento, recibo e outro.
 
 ### GeneratedDocument
 
-Snapshot de template, profissional, paciente, conteúdo renderizado e contexto. Status: rascunho, processando, concluído, falhou, cancelado ou arquivado. Possui número por proprietário, hash SHA-256, assinatura, idempotência e PDF.
+Snapshot de template, profissional, paciente, conteúdo renderizado e contexto. Status: rascunho, processando, concluído, falhou, cancelado ou arquivado. Possui número por organização, hash SHA-256, assinatura, idempotência e PDF.
 
 ### DocumentSequence
 
@@ -30,11 +30,11 @@ Controla numeração conforme implementação do domínio.
 
 ## Regras
 
-- template privado exige owner; template de biblioteca exige owner nulo;
-- nomes ativos são únicos por proprietário e na biblioteca;
+- modelo da clínica exige organização e autor; modelo de biblioteca não tem nenhum dos dois;
+- nomes de modelos não arquivados são únicos na organização e na biblioteca;
 - gestão da biblioteca exige permissão `manage_document_library`;
 - documentos gerados preservam snapshots mesmo que o template mude;
-- idempotency key é única por owner quando informada;
+- a numeração e a idempotency key são únicas na organização;
 - PDFs podem ter hash de integridade;
 - arquivamento não remove histórico.
 
@@ -104,7 +104,7 @@ Rota `/dashboard/documentos` e feature associada oferecem biblioteca, modelos e 
 ## Segurança
 
 - conteúdos e snapshots textuais usam criptografia de campo;
-- downloads devem validar owner/paciente;
+- downloads validam a organização, o papel e o vínculo com o paciente;
 - placeholders não podem permitir execução de código;
 - HTML/PDF deve ser sanitizado;
 - storage deve ser privado;
