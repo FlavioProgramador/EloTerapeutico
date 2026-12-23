@@ -29,7 +29,7 @@ Versões devem ser atualizadas quando `requirements*.txt`, `package.json`, Docke
 | Django REST Framework | `>=3.18.2,<3.19` | API REST, serializers, permissions e paginação | Todos |
 | PostgreSQL | 15 no Compose/CI | Persistência transacional | Todos |
 | Redis | 7 no Compose | Broker, resultados, cache e rate limit | Dev/prod |
-| Celery | `>=5.4,<5.6` | Processamento assíncrono e tarefas periódicas | Dev/prod |
+| Celery | `>=5.7.0,<5.8` | Processamento assíncrono e tarefas periódicas | Dev/prod |
 | Gunicorn | `>=22.0,<23.0` | Servidor WSGI da imagem de produção | Produção |
 
 ## Bibliotecas backend compartilhadas
