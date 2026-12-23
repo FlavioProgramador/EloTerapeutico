@@ -15,6 +15,7 @@ from rest_framework.exceptions import NotFound
 from rest_framework.response import Response
 from rest_framework.views import exception_handler
 
+from apps.core.fields import UnreadableDataError
 from apps.core.middleware import resolve_request_id
 
 logger = logging.getLogger(__name__)
@@ -106,6 +107,22 @@ def custom_exception_handler(exc, context):
                 }
             },
             status=status.HTTP_404_NOT_FOUND,
+        )
+        return _secure_error_response(response, request_id)
+
+    if isinstance(exc, UnreadableDataError):
+        response = Response(
+            {
+                "error": {
+                    "code": "UNREADABLE_DATA",
+                    "message": (
+                        "Parte deste registro não pôde ser lida, então nada foi alterado para "
+                        "preservar o texto original. Avise o suporte."
+                    ),
+                    "details": None,
+                }
+            },
+            status=status.HTTP_409_CONFLICT,
         )
         return _secure_error_response(response, request_id)
 

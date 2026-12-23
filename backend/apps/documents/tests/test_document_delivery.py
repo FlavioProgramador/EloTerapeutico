@@ -118,8 +118,7 @@ class DocumentDeliveryTests(APITestCase):
         self.client.force_authenticate(None)
         download = self.client.get(f"/api/v1/public/communications/actions/{raw}/document-download/")
         self.assertEqual(download.status_code, status.HTTP_200_OK)
-        b"".join(download.streaming_content)
-        download.close()  # libera o arquivo (no Windows, o PDF aberto não pode ser apagado)
+        download.getvalue()  # ler até o fim libera o arquivo (no Windows, o PDF aberto não pode ser apagado)
         self.client.force_authenticate(self.therapist)
         self.assertIsNotNone(self._listed(public_id)["downloaded_at"])
 
@@ -131,8 +130,7 @@ class DocumentDeliveryTests(APITestCase):
         self.client.force_authenticate(None)
         response = self.client.get(f"/api/v1/public/communications/actions/{raw}/document-download/")
         if response.status_code == status.HTTP_200_OK:
-            b"".join(response.streaming_content)
-            response.close()  # libera o arquivo (no Windows, o PDF aberto não pode ser apagado)
+            response.getvalue()  # ler até o fim libera o arquivo (no Windows, o PDF aberto não pode ser apagado)
         self.client.force_authenticate(self.therapist)
         return response
 

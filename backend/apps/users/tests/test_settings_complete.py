@@ -184,7 +184,7 @@ def test_avatar_upload_serve_and_remove_only_for_owner():
     served = client.get(reverse("user-me-avatar"))
     assert served.status_code == 200
     assert served["Content-Type"] == "image/png"
-    served.close()
+    served.getvalue()  # ler até o fim libera o arquivo
 
     # Outro usuário não enxerga a foto alheia: recebe a própria (inexistente).
     assert client_for(other).get(reverse("user-me-avatar")).status_code == 404
