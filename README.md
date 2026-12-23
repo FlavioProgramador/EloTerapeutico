@@ -8,30 +8,33 @@ Plataforma SaaS de gestão para terapeutas e profissionais de saúde, reunindo a
 
 O Elo Terapêutico centraliza atividades clínicas e administrativas que normalmente ficam distribuídas entre agendas, planilhas, arquivos e serviços de comunicação. O produto atende profissionais autônomos e organizações com equipe, utilizando `apps.organizations` para organização, memberships, papéis, convites e contexto multi-tenant.
 
-A existência de código para uma integração não significa que ela esteja operacional. Asaas, Azure Blob, SMTP, WhatsApp Business, SMS e LiveKit exigem credenciais, infraestrutura e validação em staging.
+A existência de código para uma integração não significa que ela esteja operacional. Asaas, Mercado Pago, Azure Blob, SMTP, WhatsApp Business, SMS, LiveKit, ClamAV, login com Google ou Microsoft e o provedor de IA da Lia exigem credenciais, infraestrutura e validação em staging.
 
 ## Módulos
 
 | Módulo | Finalidade | Situação resumida |
 | --- | --- | --- |
-| Autenticação e usuários | Login, cadastro, recuperação, JWT, cookies HttpOnly, CSRF e perfis | Implementado; exige validação contínua de segurança |
-| Organizações | Tenant, memberships, papéis, convites, onboarding e configurações | Implementado parcialmente; ownership legado ainda requer revisão transversal |
+| Autenticação e usuários | Login, cadastro, recuperação, confirmação de e-mail, verificação em duas etapas, sessões revogáveis, cookies HttpOnly, CSRF e perfis | Implementado; login com Google ou Microsoft depende de credenciais |
+| Organizações | Tenant, memberships, papéis, convites, onboarding e configurações | Implementado; testes varrem as rotas `api/v1` entre clínicas, mas caches e integrações ainda dependem de revisão por módulo |
 | Pacientes | Cadastro, responsáveis, lifecycle, importação e exportação | Implementado parcialmente |
 | Prontuário | Anamnese, evoluções, aditivos, metas, anexos e exportações | Implementado parcialmente; dados clínicos exigem operação endurecida |
-| Agenda | Consultas, recorrências, salas, bloqueios, pacotes e lembretes | Implementado parcialmente |
+| Agenda | Consultas, recorrências, salas, bloqueios, pacotes, lista de espera, calendários externos por iCal e lembretes | Implementado parcialmente |
+| Agendamento online | Página pública da clínica (`/agendar/<slug>`) para o paciente pedir ou marcar horário | Implementado; e-mails e código de verificação dependem dos canais da clínica |
 | Telemedicina | Salas, convites, consentimento, áudio/vídeo LiveKit, E2EE e webhooks | Implementado, dependente de configuração e staging |
-| Financeiro clínico | Receitas, despesas, pagamentos, mensalidades e relatórios | Implementado parcialmente |
+| Financeiro clínico | Receitas, despesas, pagamentos, mensalidades, repasses, recibos e pagamento online por Mercado Pago | Implementado parcialmente; o pagamento online depende da conta Mercado Pago de cada clínica |
 | Documentos | Templates, biblioteca, geração, hash e arquivos privados | Implementado, dependente de storage privado em produção |
-| Formulários | Templates, submissões e respostas | Implementado parcialmente |
+| Formulários | Templates, envio ao paciente por link, respostas e escalas PHQ-9 e GAD-7 | Implementado parcialmente |
 | Comunicações | Notificações, e-mail, WhatsApp manual, templates, automações e fila Celery | Implementado, dependente de provedores externos para canais oficiais |
 | Relatórios | Agregações, indicadores e exportações | Implementado parcialmente |
-| Billing SaaS | Planos, checkout, assinatura, pagamentos, entitlements e Asaas | Implementado, dependente de gateway e webhooks válidos |
-| Auditoria | Trilha de ações sensíveis e sanitização de metadados | Implementado parcialmente |
+| Billing SaaS | Planos, checkout, assinatura, pagamentos, entitlements e Asaas | Implementado, dependente de gateway e webhooks válidos; o bloqueio por plano ainda não cobre todos os módulos |
+| Auditoria | Trilha de ações sensíveis, sanitização de metadados e alerta de falha de gravação | Implementado parcialmente; sem retenção automática |
 | Administração | Django Admin com Django Unfold | Implementado; permissões operacionais exigem revisão |
-| Portal do paciente | Experiência autenticada exclusiva do paciente | Não implementado como domínio completo |
-| Inteligência artificial | Assistência administrativa ou clínica revisável | Planejada; sem provedor ou fluxo funcional |
+| Portal do paciente | Entrada por link enviado ao e-mail; próximas sessões, cobranças, formulários e documentos já enviados (`/portal`) | Implementado; depende do canal de e-mail da clínica e ainda não tem teste E2E |
+| Lia (assistente de IA) | Rascunhos, consultas a dados do consultório e propostas de ação que o terapeuta confirma | Implementada; desligada até configurar provedor e chave; sem diagnóstico nem decisão clínica |
+| Suporte | Artigos de ajuda, novidades e sugestões com moderação (`/suporte`) | Implementado |
+| Medição do site | Contadores das páginas públicas, sem cookie nem identificação do visitante | Implementado |
 
-Consulte a [matriz de módulos](docs/17-referencia/matriz-de-modulos.md) para maturidade, testes, integrações e pendências.
+Consulte a [matriz de módulos](docs/17-referencia/matriz-de-modulos.md) para testes, integrações e pendências por módulo. As linhas de portal, agendamento público e IA da matriz ainda são da revisão de 23/07/2026; para esses módulos, vale a tabela acima.
 
 ## Arquitetura
 
@@ -48,7 +51,9 @@ flowchart LR
     B[Celery Beat] --> R
     A --> S[Filesystem local ou Azure Blob privado]
     A --> G[Asaas]
+    A --> M[Mercado Pago]
     A --> L[LiveKit API]
+    A -->|opcional| IA[Provedor de IA da Lia]
     F -->|WebRTC / WSS com E2EE| L
     WC --> E[SMTP / WhatsApp / SMS]
 ```
@@ -59,7 +64,7 @@ flowchart LR
 - **Persistência:** PostgreSQL é a referência do Docker, CI e produção.
 - **Assíncrono:** Redis, quatro filas Celery especializadas e Celery Beat.
 - **Arquivos:** filesystem no desenvolvimento; Azure Blob privado é a opção prevista para produção.
-- **Multi-tenancy:** organização e membership explícitas; produção ativa autenticação tenant-aware.
+- **Multi-tenancy:** organização e membership explícitas; em produção, as rotas autenticadas dos módulos exigem uma organização ativa; as públicas identificam a clínica pelo endereço ou pelo token.
 
 Leia a [arquitetura geral](docs/02-arquitetura/arquitetura-geral.md), o [processamento assíncrono](docs/02-arquitetura/filas-e-processamento-assincrono.md) e o [padrão dos apps Django](docs/backend/app-architecture.md).
 
@@ -77,6 +82,7 @@ Leia a [arquitetura geral](docs/02-arquitetura/arquitetura-geral.md), o [process
 - WeasyPrint para PDF;
 - cryptography/Fernet e Argon2;
 - LiveKit API;
+- SDK do Mercado Pago;
 - Azure Blob por `django-storages` em produção;
 - Gunicorn, WhiteNoise, Structlog e health checks em produção;
 - Django Unfold no backoffice.
@@ -92,6 +98,7 @@ Leia a [arquitetura geral](docs/02-arquitetura/arquitetura-geral.md), o [process
 - React Hook Form e Zod;
 - Radix UI, Lucide React, Framer Motion e Sonner;
 - LiveKit Client e LiveKit Components;
+- GSAP e Lenis nas páginas públicas;
 - Playwright para fluxos E2E isolados.
 
 O inventário completo está em [Inventário tecnológico](docs/17-referencia/inventario-tecnologico.md).
@@ -226,7 +233,7 @@ Os números de cobertura variam por commit e não constituem garantia permanente
 
 ## Segurança, privacidade e produção
 
-Entre os controles presentes estão JWT com rotação e blacklist, Argon2, cookies HttpOnly, CSRF, criptografia de campos sensíveis, auditoria sanitizada, validação de uploads, tokens públicos persistidos por hash, E2EE da telemedicina e isolamento por organização.
+Entre os controles presentes estão JWT com rotação e blacklist, sessões revogáveis, verificação em duas etapas, Argon2, cookies HttpOnly, CSRF, CSP com nonce, criptografia de campos sensíveis, auditoria sanitizada, validação e quarentena de uploads, tokens públicos persistidos por hash, E2EE da telemedicina e isolamento por organização.
 
 Esses controles não comprovam conformidade jurídica integral nem prontidão automática para dados reais. Produção exige, no mínimo:
 
@@ -234,6 +241,7 @@ Esses controles não comprovam conformidade jurídica integral nem prontidão au
 - segredos fortes, distintos e armazenados fora do Git;
 - PostgreSQL e Redis protegidos;
 - storage privado persistente;
+- ClamAV acessível ao backend, sem o qual os anexos clínicos ficam em quarentena;
 - backup e restauração testados;
 - monitoramento, alertas e runbooks;
 - provedores externos validados em staging;
@@ -278,5 +286,7 @@ O portal oficial está em [`docs/README.md`](docs/README.md). Referências princ
 - **Commit-base:** `75827a2dbfe7d4f86f0865f05d9a5a8f660e0f78`;
 - **Escopo:** documentação técnica, funcional, arquitetural e operacional;
 - **Fonte de verdade:** código, migrations, testes, configurações, Docker, workflows e dependências do commit analisado.
+
+Em 23/12/2026, este README e [`docs/01-visao-geral`](docs/01-visao-geral/README.md) foram conferidos de novo com o código da `main` (`1a011340`). As demais seções seguem a auditoria acima.
 
 Mudanças funcionais devem atualizar a documentação correspondente no mesmo Pull Request.

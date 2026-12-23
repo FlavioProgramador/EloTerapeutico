@@ -14,9 +14,10 @@ from apps.patients.models import Patient
 from apps.scheduling.models import Appointment, AppointmentRecurrence, PatientPackage, Room
 from apps.scheduling.selectors.resources import rooms_for
 from apps.scheduling.services import create_appointment, update_appointment
+from apps.scheduling.services.agenda_settings import active_working_hours, working_hours_exceeded
 from apps.scheduling.services.catalogs import default_service_type
 from apps.scheduling.services.recurrences import recurrence_dates
-from apps.users.models import PracticeSettings, WorkingHours
+from apps.users.models import PracticeSettings
 
 User = get_user_model()
 
@@ -256,15 +257,9 @@ class AppointmentValidationMixin(TenantRelationQuerysetMixin):
 
     @staticmethod
     def _validate_working_hours(therapist, start, end):
-        working = WorkingHours.objects.filter(
-            therapist=therapist,
-            weekday=start.weekday(),
-            is_active=True,
-        ).first()
-        if working and (start.time() < working.start_time or end.time() > working.end_time):
-            raise serializers.ValidationError(
-                {"start_time": f"Horário fora do expediente ({working.start_time:%H:%M}–{working.end_time:%H:%M})."}
-            )
+        window = working_hours_exceeded(active_working_hours(therapist), start, end)
+        if window:
+            raise serializers.ValidationError({"start_time": f"Horário fora do expediente ({window})."})
 
 
 class AppointmentCreateSerializer(AppointmentValidationMixin, serializers.ModelSerializer):
@@ -364,6 +359,7 @@ class AppointmentCreateSerializer(AppointmentValidationMixin, serializers.ModelS
 
     def create(self, validated_data):
         validated_data["organization"] = self.context["request"].organization
+        self.skipped_occurrences = validated_data["skipped_occurrences"] = []
         try:
             return create_appointment(actor=self.context["request"].user, validated_data=validated_data)
         except DjangoValidationError as exc:

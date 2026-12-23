@@ -54,7 +54,11 @@ class AppointmentCreateSerializer(BaseAppointmentCreateSerializer):
             raise serializers.ValidationError(_validation_detail(exc)) from exc
 
     def to_representation(self, instance):
-        return AppointmentDetailSerializer(instance, context=self.context).data
+        data = AppointmentDetailSerializer(instance, context=self.context).data
+        if instance.recurrence_id:
+            # Datas que a série pulou (``recurrence_conflict_strategy=skip``), para a tela avisar.
+            data["skipped_occurrences"] = getattr(self, "skipped_occurrences", [])
+        return data
 
 
 class PatientPackageSerializer(BasePatientPackageSerializer):
