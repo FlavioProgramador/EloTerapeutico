@@ -105,6 +105,13 @@ export interface OrganizationAttendanceSettings {
   telemedicine_unavailable_reason: string;
 }
 
+export interface TeamSecurity {
+  /** A clínica exige a verificação em duas etapas de quem acessa prontuário. */
+  require_mfa: boolean;
+  own_mfa_enabled: boolean;
+  members_without_mfa: number;
+}
+
 export interface WorkingHour {
   id: number;
   weekday: number;

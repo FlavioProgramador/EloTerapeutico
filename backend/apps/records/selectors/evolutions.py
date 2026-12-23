@@ -7,14 +7,30 @@ from django.db.models import Count, Prefetch, Q
 from apps.scheduling.models import Appointment
 
 from ..models import ClinicalDocument, Evolution
+from ..services.evolution_security import has_explicit_records_permission
 
 
 def evolutions_visible_to(user, queryset):
     """Confidenciais só para quem escreveu ou tem a permissão explícita."""
 
-    if user.has_perm("records.view_confidential_evolution"):
+    if has_explicit_records_permission(user, "view_confidential_evolution"):
         return queryset.all()
     return queryset.filter(Q(is_confidential=False) | Q(created_by=user))
+
+
+def confidential_omission_notice(user, patient) -> str:
+    """HTML que avisa, no PDF exportado, que há evoluções fora do alcance de quem pediu.
+
+    Exportar e ver são permissões distintas. Sem o aviso, o arquivo pareceria completo.
+    """
+
+    omitted = Evolution.objects.filter(patient=patient, is_confidential=True).exclude(created_by=user)
+    if has_explicit_records_permission(user, "view_confidential_evolution") or not omitted.exists():
+        return ""
+    return (
+        "<p><strong>Atenção:</strong> Este documento não inclui evoluções confidenciais de outros "
+        "profissionais, porque quem o gerou não tem permissão para vê-las.</p>"
+    )
 
 
 def evolutions_for_patient(*, patient, user, status: str | None = None):

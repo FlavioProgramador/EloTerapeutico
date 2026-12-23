@@ -59,10 +59,10 @@ export function canRetryCommunication(status: CommunicationStatus): boolean {
 export function isManualWhatsAppReady(
   channel: CommunicationChannel,
   status: CommunicationStatus,
-  manualUrl?: string,
+  manualReady = false,
 ): boolean {
   return (
-    channel === "whatsapp_manual" && status === "draft" && Boolean(manualUrl)
+    channel === "whatsapp_manual" && status === "draft" && manualReady
   );
 }
 

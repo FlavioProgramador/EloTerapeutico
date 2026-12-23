@@ -3,7 +3,7 @@ apps/records/views.py
 Views e ViewSets para o app de Prontuários Eletrônicos (Records).
 """
 
-from django.db.models import Count, Q
+from django.db.models import Count
 from django.shortcuts import get_object_or_404
 from rest_framework import generics, status, viewsets
 from rest_framework.decorators import action
@@ -28,6 +28,7 @@ from apps.records.api.serializers.legacy_serializers import (
     EvolutionUpdateSerializer,
 )
 from apps.records.models import Anamnesis, Evolution
+from apps.records.selectors.evolutions import evolutions_visible_to
 
 
 class AnamnesisView(generics.GenericAPIView):
@@ -142,8 +143,7 @@ class EvolutionViewSet(AuditLogMixin, viewsets.ModelViewSet):
 
         # Filtro de confidencialidade global:
         # Se não tiver permissão especial, só vê se não for confidencial OU se for o autor.
-        if not user.has_perm("records.view_confidential_evolution"):
-            queryset = queryset.filter(Q(is_confidential=False) | Q(created_by=user))
+        queryset = evolutions_visible_to(user, queryset)
 
         patient_id = self.request.query_params.get("patient")
         from apps.patients.models import Patient

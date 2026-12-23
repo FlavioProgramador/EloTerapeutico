@@ -17,23 +17,8 @@ from apps.scheduling.services.telemedicine_rooms import (
     finish_abandoned_room_if_due,
 )
 
-# Só estes avisos provam que a sala existe no provedor. Um aviso de saída
-# atrasado não pode devolver o identificador de uma sala que já fechou.
+# Só estes avisos provam que a sala existe no provedor.
 LIVE_ROOM_EVENTS = {"room_started", "participant_joined"}
-
-
-def _is_from_previous_room(room: TelemedicineRoom, provider_event) -> bool:
-    """Aviso atrasado, ocorrido antes da última saída registrada.
-
-    A sala é recriada com o mesmo nome depois de esvaziar; um aviso anterior a
-    essa saída não pode trocar o identificador da sala atual pelo da antiga.
-    """
-
-    return bool(
-        provider_event.occurred_at
-        and room.last_participant_left_at
-        and provider_event.occurred_at < room.last_participant_left_at
-    )
 
 
 def _participant_role(identity: str) -> str | None:
@@ -136,6 +121,18 @@ def _handle_participant_left(
     _update_room_presence(room)
 
 
+def _is_late_event(room: TelemedicineRoom, provider_event) -> bool:
+    """Já foi recebido um aviso mais recente desta sala."""
+
+    return bool(
+        provider_event.occurred_at
+        and TelemedicineWebhookEvent.objects.filter(
+            room=room,
+            occurred_at__gt=provider_event.occurred_at,
+        ).exists()
+    )
+
+
 def _handle_room_finished(room: TelemedicineRoom, provider_event) -> None:
     """O provedor fechou a sala, em geral por ter ficado vazia.
 
@@ -224,8 +221,10 @@ def process_telemedicine_webhook(
     event_type = provider_event.event_type
     if (
         provider_event.room_sid
+        and provider_event.room_sid != room.provider_room_sid
         and event_type in LIVE_ROOM_EVENTS
-        and not _is_from_previous_room(room, provider_event)
+        # Atrasado, o aviso pode ser de uma sala que já fechou ou foi recriada.
+        and not _is_late_event(room, provider_event)
     ):
         room.provider_room_sid = provider_event.room_sid
         # A criação pode ter dado certo mesmo com a resposta perdida.

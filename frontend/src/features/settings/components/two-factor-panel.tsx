@@ -95,7 +95,7 @@ function RecoveryCodes({ codes, onDone }: { codes: string[]; onDone: () => void 
 }
 
 /** Ativar, gerenciar e desativar a verificação em duas etapas. */
-export function TwoFactorPanel() {
+export function TwoFactorPanel({ onActivated }: { /** Depois de ativar e guardar os códigos. */ onActivated?: () => void }) {
   const queryClient = useQueryClient();
   const status = useQuery({
     queryKey: QUERY_KEY,
@@ -190,7 +190,13 @@ export function TwoFactorPanel() {
         ) : status.isError ? (
           <p className="text-sm text-danger">Não foi possível carregar o estado da verificação.</p>
         ) : mode === "codes" ? (
-          <RecoveryCodes codes={codes} onDone={() => reset()} />
+          <RecoveryCodes
+            codes={codes}
+            onDone={() => {
+              reset();
+              onActivated?.();
+            }}
+          />
         ) : mode === "scan" && setup ? (
           <form
             className="grid gap-5 md:grid-cols-[180px_minmax(0,1fr)]"

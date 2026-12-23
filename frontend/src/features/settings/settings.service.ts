@@ -6,6 +6,7 @@ import type {
   PracticeSettings,
   SettingsProfile,
   TeamInvitation,
+  TeamSecurity,
   WorkingHour,
 } from "./types";
 
@@ -84,6 +85,14 @@ export const settingsService = {
   },
   async changePassword(payload: { current_password: string; new_password: string; new_password_confirm: string }) {
     const { data } = await api.post<{ message: string }>("auth/password/change/", payload);
+    return data;
+  },
+  async teamSecurity(organizationId: string) {
+    const { data } = await api.get<TeamSecurity>(`organizations/${organizationId}/security/`);
+    return data;
+  },
+  async setTeamSecurity(organizationId: string, requireMfa: boolean) {
+    const { data } = await api.patch<TeamSecurity>(`organizations/${organizationId}/security/`, { require_mfa: requireMfa });
     return data;
   },
   async members(organizationId: string) {

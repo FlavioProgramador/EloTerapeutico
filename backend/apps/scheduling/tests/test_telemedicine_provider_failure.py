@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from datetime import timedelta
 from unittest.mock import patch
 
 import pytest
@@ -144,6 +145,29 @@ def test_late_success_notice_clears_the_failure(room, join):
 
     room.refresh_from_db()
     assert (room.provider_room_sid, room.failure_code) == ("RM_1", "")
+
+
+@pytest.mark.parametrize("event_type", ["room_started", "participant_joined"])
+def test_late_notice_of_the_previous_room_does_not_clear_the_failure(room, join, event_type):
+    def notify(event: str, *, minutes: int) -> None:
+        body = {
+            "id": f"EV_{event}",
+            "event": event,
+            "room_name": room.provider_room_name,
+            "room_sid": "RM_antiga",
+            "occurred_at": (timezone.now() + timedelta(minutes=minutes)).isoformat(),
+            "participant_identity": f"telemed:{room.public_id.hex}:professional:1",
+        }
+        process_telemedicine_webhook(raw_body=json.dumps(body), authorization="ficticia")
+
+    notify("room_finished", minutes=-1)
+    with provider_down(), pytest.raises(TelemedicineProviderUnavailableError):
+        join("professional")
+
+    notify(event_type, minutes=-5)
+
+    room.refresh_from_db()
+    assert (room.provider_room_sid, room.failure_code) == ("", "provider_room_create_failed")
 
 
 # Não comparecimento -------------------------------------------------------

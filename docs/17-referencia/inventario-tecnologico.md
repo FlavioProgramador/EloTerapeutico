@@ -29,7 +29,7 @@ Versões devem ser atualizadas quando `requirements*.txt`, `package.json`, Docke
 | Django REST Framework | `>=3.18.2,<3.19` | API REST, serializers, permissions e paginação | Todos |
 | PostgreSQL | 15 no Compose/CI | Persistência transacional | Todos |
 | Redis | 7 no Compose | Broker, resultados, cache e rate limit | Dev/prod |
-| Celery | `>=5.4,<5.6` | Processamento assíncrono e tarefas periódicas | Dev/prod |
+| Celery | `>=5.7.0,<5.8` | Processamento assíncrono e tarefas periódicas | Dev/prod |
 | Gunicorn | `>=22.0,<23.0` | Servidor WSGI da imagem de produção | Produção |
 
 ## Bibliotecas backend compartilhadas
@@ -42,7 +42,7 @@ Versões devem ser atualizadas quando `requirements*.txt`, `package.json`, Docke
 | `httpx` | `>=0.28,<0.29` | Clients HTTP, incluindo integrações |
 | `python-dateutil` | `>=2.9,<3.0` | Datas, recorrências e utilitários |
 | `sqlparse` | `>=0.6.0,<0.7` | Parsing SQL usado pelo ecossistema Django |
-| `redis` | `>=5.0,<6.0` | Cliente Redis e integração Celery |
+| `redis` | `>=8.2.1,<9.0` | Cliente Redis e integração Celery |
 | `livekit-api` | `>=1.2.0,<1.3` | Salas, participantes, tokens e webhooks LiveKit |
 | `django-unfold` | `>=0.96,<0.97` | Backoffice e tema do Django Admin |
 | `djangorestframework-simplejwt` | `>=5.5.1,<6.0` | JWT, rotação e blacklist |
@@ -173,14 +173,16 @@ Redis não substitui o PostgreSQL como fonte oficial dos estados de negócio.
 | Serviço | Uso | Status documental |
 | --- | --- | --- |
 | Asaas | Billing, checkout, cobrança, webhooks e reconciliação | Implementação presente; staging pendente |
+| Mercado Pago | Pagamento online de cobranças da clínica | Implementação presente; exige a conta de cada clínica e validação |
+| ClamAV | Análise de anexos clínicos e notas fiscais | Integração presente; infraestrutura não comprovada |
 | LiveKit | Áudio e vídeo WebRTC, salas, tokens e webhooks | Implementação presente; desativado por padrão |
 | Azure Blob | Documentos e mídia privada | Configurável; infraestrutura não comprovada |
 | SMTP/SendGrid | Recuperação, convites e comunicações | Configurável |
 | WhatsApp manual | Link `wa.me` e confirmação humana | Implementado |
-| WhatsApp Business | Canal oficial | Interface preparada; provider operacional não comprovado |
-| SMS | Canal alternativo | Interface preparada; provider não definido |
+| WhatsApp Cloud API (Meta) | Canal oficial | Envio implementado; uso com credenciais reais não comprovado |
+| SMS (Twilio) | Canal alternativo | Envio implementado; uso com credenciais reais não comprovado |
 | GitHub Actions | CI, segurança e validação | Implementado |
-| Provedor de IA | Assistência futura | Não definido nem implementado |
+| Provedor de IA da Lia | Rascunhos, consultas e propostas de ação | Implementação presente; desligado até configurar provedor e chave |
 
 ## Testes backend
 
