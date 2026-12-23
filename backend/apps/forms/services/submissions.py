@@ -85,7 +85,7 @@ def update_submission(
     validated_data: dict,
     actor=None,
 ) -> FormSubmission:
-    submission = FormSubmission.objects.select_for_update().select_related(
+    submission = FormSubmission.objects.select_for_update(of=("self",)).select_related(
         "organization",
         "form",
         "patient",

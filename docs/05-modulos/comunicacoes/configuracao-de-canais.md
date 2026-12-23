@@ -194,4 +194,4 @@ Quando o canal está ativo, envie `confirm_provider_change=true`. A troca desati
 
 ### Credenciais ficaram inacessíveis
 
-Verifique se `FIELD_ENCRYPTION_KEY` é a mesma usada na gravação. Rotação deve usar `FIELD_ENCRYPTION_KEY_V2` conforme a política do projeto.
+Verifique se `FIELD_ENCRYPTION_KEY` é a mesma usada na gravação. Rotação deve usar `FIELD_ENCRYPTION_KEY_V2` e o comando `reencrypt_fields`; veja [Rotação de chave](../../08-seguranca/confidencialidade-clinica-uploads.md#rotação-de-chave).

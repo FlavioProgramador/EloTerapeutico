@@ -265,7 +265,6 @@ def test_pdf_is_kept_private_and_removed_with_the_record(clinic, noted, django_c
     assert not first.storage.exists(first.name)
     response = api.get(url)
     assert b"".join(response.streaming_content) == b"%PDF-1.4 segunda"
-    response.close()
     assert "attachment" in response["Content-Disposition"] and "no-store" in response["Cache-Control"]
     current = FiscalDocument.objects.get().file
     with django_capture_on_commit_callbacks(execute=True):

@@ -24,15 +24,23 @@ class SubscriptionAccessService:
             return start + relativedelta(years=1)
         return start + relativedelta(months=1)
 
+    @staticmethod
+    def _lock_order(order_id: int | None) -> BillingOrder | None:
+        if order_id is None:
+            return None
+        return BillingOrder.objects.select_for_update(of=("self",)).select_related("plan").get(pk=order_id)
+
     @classmethod
     @transaction.atomic
     def activate_from_payment(cls, subscription: Subscription, payment: Payment) -> Subscription:
+        # A contratação também é alterada aqui. Ela é travada antes da assinatura, na mesma
+        # ordem do checkout, para as duas operações não se bloquearem mutuamente.
+        payment_order_id = Payment.objects.values_list("billing_order_id", flat=True).get(pk=payment.pk)
+        cls._lock_order(payment_order_id)
         locked_subscription = (
-            Subscription.objects.select_for_update()
-            .select_related("plan", "billing_order", "billing_order__plan_price")
-            .get(pk=subscription.pk)
+            Subscription.objects.select_for_update(of=("self",)).select_related("plan").get(pk=subscription.pk)
         )
-        locked_payment = Payment.objects.select_for_update().select_related("billing_order").get(pk=payment.pk)
+        locked_payment = Payment.objects.select_for_update().get(pk=payment.pk)
         if locked_subscription.status not in cls.ACTIVATABLE:
             raise ValidationError("A assinatura não permite ativação neste estado.")
         if locked_payment.user_id != locked_subscription.user_id:
@@ -43,7 +51,7 @@ class SubscriptionAccessService:
         if metadata.get("last_activated_payment_id") == activation_key:
             return locked_subscription
 
-        order = locked_payment.billing_order or locked_subscription.billing_order
+        order = cls._lock_order(locked_payment.billing_order_id or locked_subscription.billing_order_id)
         interval = order.billing_interval if order else PlanPrice.BillingInterval.MONTHLY
         paid_at = locked_payment.paid_at or locked_payment.confirmed_at or timezone.now()
         is_plan_change = bool(
