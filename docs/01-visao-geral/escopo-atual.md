@@ -2,23 +2,29 @@
 
 ## Fronteira do sistema
 
-O backend expõe a API sob `/api/v1/`, além de OpenAPI, health check e administração Django. O frontend consome a API por `NEXT_PUBLIC_API_URL` e organiza páginas públicas, autenticação, checkout e dashboard.
+O backend expõe a API sob `/api/v1/`, além de health checks (`/health/live/`, `/health/ready/`, `/health/queue/` e `/api/health/`) e da administração Django. O schema OpenAPI, o Swagger e o ReDoc não são publicados em produção.
+
+O navegador fala com o Next.js, que funciona como BFF: `/api/auth/*` cuida da sessão da equipe, `/api/portal/*` da sessão do paciente e `/api/backend/*` repassa as demais chamadas ao Django. O endereço do backend usado pelo servidor Next vem de `BACKEND_API_URL`. Webhooks de provedores e o calendário `.ics` são chamados direto no Django.
+
+O frontend reúne as páginas públicas, a autenticação, o checkout, o onboarding, o painel da equipe, o agendamento online (`/agendar/<slug>`) e o portal do paciente (`/portal`).
 
 ## Domínios instalados
 
-`core`, `infrastructure`, `users`, `patients`, `records`, `agenda`, `financeiro`, `documents`, `reports`, `forms`, `billing` e `audit`.
+`core`, `users`, `organizations`, `patients`, `records`, `scheduling`, `finances`, `documents`, `reports`, `forms`, `billing`, `communications`, `assistant`, `support`, `audit` e `analytics`.
 
-Implementação relacionada: `backend/config/settings/base.py`.
+Implementação relacionada: `backend/config/settings/base.py`. O app `organizations` é registrado pelos settings de cada ambiente (`development.py`, `test.py` e `production.py`).
 
 ## Isolamento atual
 
-A propriedade de registros é normalmente representada por chaves estrangeiras para `User`, especialmente o terapeuta. Selectors, querysets e permissões filtram dados acessíveis ao usuário.
+A organização (`apps.organizations`) é o tenant. Pacientes, agenda, prontuário, financeiro, documentos, formulários, comunicações e auditoria guardam a organização, e cada pessoa acessa a clínica por um vínculo (`OrganizationMembership`) com um destes papéis: proprietário, administrador, terapeuta, recepcionista, financeiro ou somente leitura. O que cada papel pode fazer fica em `backend/apps/organizations/permissions/`.
 
-**Não existe, na revisão analisada, uma entidade explícita de organização, clínica ou tenant.** Consequentemente:
+A organização ativa vem do cabeçalho `X-Organization-ID` e é conferida com o vínculo da pessoa; sem o cabeçalho, vale a organização padrão ou a única que ela tiver. Em produção, as rotas dos módulos recusam requisições sem organização ativa.
 
-- o sistema não deve ser divulgado como multi-clínica pronto;
-- administradores e secretárias exigem revisão cuidadosa de escopo;
-- uma futura arquitetura multi-tenant precisa definir associação de usuários, pacientes, billing, auditoria e storage ao tenant.
+Limites conhecidos:
+
+- os testes automáticos varrem as rotas `api/v1` entre clínicas, mas caches, integrações externas e rotas fora desse padrão dependem de revisão;
+- no Django Admin, o superusuário vê todas as organizações, por isso esse acesso deve ser restrito;
+- o isolamento é lógico, por coluna, e não por banco ou schema separado ([ADR](../16-decisoes-arquiteturais/ADR-multi-tenancy.md)).
 
 ## Fora do escopo desta documentação
 
