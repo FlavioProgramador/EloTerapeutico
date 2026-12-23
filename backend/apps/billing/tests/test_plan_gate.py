@@ -179,18 +179,30 @@ def test_team_uses_the_owner_plan_not_their_own(clinic):
 
 
 def test_member_with_own_plan_in_a_clinic_whose_plan_ended(clinic):
-    owner, organization, _ = clinic
+    owner, organization, patient = clinic
     subscription = subscribe(owner, "premium")
     subscription.status = Subscription.Status.EXPIRED
     subscription.save()
     colleague = make_user("colega.vencida@example.test", "Colega Fictício")
-    add_member(organization, colleague, Role.THERAPIST, default=True)
+    add_member(organization, colleague, Role.ADMIN, default=True)
     subscribe(colleague, "premium")
     client = signed_in(colleague, organization)
 
     assert client.get("/api/v1/scheduling/appointments/").status_code == 200
     response = client.post("/api/v1/scheduling/appointments/", {}, format="json")
     assert_restricted(response, "CLINIC_SUBSCRIPTION_INACTIVE", "agenda")
+
+    detail = f"/api/v1/patients/{patient.pk}/"
+    assert client.get("/api/v1/patients/").status_code == 200
+    for response in (
+        client.post("/api/v1/patients/", {}, format="json"),
+        client.patch(detail, {"full_name": "Outro Nome"}, format="json"),
+        client.post(f"{detail}deactivate/"),
+        client.delete(detail),
+    ):
+        assert_restricted(response, "CLINIC_SUBSCRIPTION_INACTIVE", "patients")
+    # O dado é do paciente: exportar não passa pela regra (o corpo vazio é que não é válido).
+    assert client.post(f"{detail}export-data/", {}, format="json").status_code != 403
 
 
 def test_reading_posts_and_previews_stay_open():
@@ -294,6 +306,18 @@ def test_patient_limit_counts_the_whole_clinic(clinic):
         assert response.data["error"]["details"]["used"] == 2
         assert response.data["error"]["details"]["limit"] == 2
     assert Patient.objects.count() == 2
+
+
+def test_patient_deactivated_in_the_admin_frees_a_place(clinic):
+    owner, organization, patient = clinic
+    subscribe(owner, "essencial", max_patients=1)
+    patient.deactivate()  # não preenche deleted_at
+    response = signed_in(owner, organization).post(
+        "/api/v1/patients/",
+        {"full_name": "Paciente Novo Fictício", "phone": "21988887777", "therapist": owner.pk},
+        format="json",
+    )
+    assert response.status_code == 201, response.data
 
 
 def test_restoring_a_patient_needs_a_free_place(clinic):
@@ -403,6 +427,15 @@ def test_known_patient_still_books_at_the_limit(clinic, booking_page):
     response = booking_page(email=patient.email, phone=patient.phone)
     assert response.data["status"] == "confirmed"
     assert Patient.objects.count() == 1
+
+
+def test_booking_without_agenda_in_the_plan_waits_for_the_clinic(clinic, booking_page):
+    owner, _, patient = clinic
+    subscribe(owner, "essencial", has_agenda=False)
+    response = booking_page(email=patient.email, phone=patient.phone)
+    assert response.status_code == 201, response.data
+    assert response.data["status"] == "pending"
+    assert not Appointment.objects.exists()
 
 
 # --- Armazenamento ----------------------------------------------------------------

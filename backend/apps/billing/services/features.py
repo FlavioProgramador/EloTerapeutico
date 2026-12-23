@@ -134,16 +134,20 @@ def plan_lacks_feature(organization, feature_key: str) -> bool:
 def enforce_feature(*, organization, user, feature_key: str) -> None:
     """Recusa a ação quando o plano da clínica (o da dona) não inclui o recurso."""
 
-    # Pacientes são função-base de todos os planos (ver ``has_feature``).
-    if feature_key == "patients" or has_admin_bypass(user):
+    if has_admin_bypass(user):
         return
     entitlement = _entitlement_for(organization, user)
     if not _limits_apply(entitlement):
         return
     if not entitlement.allowed:
         raise _inactive_clinic(entitlement, feature=feature_key)
+    # Pacientes são função-base de todos os planos (ver ``has_feature``).
     subscription = entitlement.subscription
-    if subscription is None or getattr(subscription.plan, FEATURE_FIELD_MAP[feature_key]):
+    if (
+        feature_key == "patients"
+        or subscription is None
+        or getattr(subscription.plan, FEATURE_FIELD_MAP[feature_key])
+    ):
         return
     label = FEATURE_LABELS[feature_key]
     raise PlanRestriction(
@@ -199,7 +203,8 @@ def patient_usage(organization) -> tuple[int, int | None]:
     holder = plan_holder(organization)
     entitlement = get_organization_entitlement(organization)
     organizations = _covered_organizations(holder) if holder else [organization]
-    used = Patient.objects.filter(organization__in=organizations).count()
+    # ``Patient.deactivate`` (admin) desativa sem preencher ``deleted_at``: vale o ``is_active``.
+    used = Patient.objects.filter(organization__in=organizations, is_active=True).count()
     subscription = entitlement.subscription if entitlement else None
     return used, subscription.plan.max_patients if subscription else None
 

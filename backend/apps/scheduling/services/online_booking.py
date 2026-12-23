@@ -22,7 +22,7 @@ from django.db import transaction
 from django.db.models import Q
 from django.utils import timezone
 
-from apps.billing.services.features import enforce_patient_limit
+from apps.billing.services.features import enforce_patient_limit, plan_lacks_feature
 from apps.billing.services.restrictions import PlanRestriction
 from apps.organizations.models import Organization, OrganizationMembership
 from apps.organizations.permissions import is_limited, practicing_q
@@ -295,7 +295,9 @@ def create_request(
             consume_code(verification)
         # Sem vaga no plano, o pedido de paciente novo espera a clínica decidir.
         no_room = booking.patient_id is None and not _has_room_for_patient(profile.organization)
-        automatic = confirms_alone(profile) and not no_room
+        # A página segue no ar, mas sem Agenda no plano nenhuma sessão nasce sozinha.
+        has_agenda = not plan_lacks_feature(profile.organization, "agenda")
+        automatic = confirms_alone(profile) and has_agenda and not no_room
         if automatic:
             booking = confirm_request(booking=booking, actor=None)
     if not automatic:

@@ -33,6 +33,9 @@ class GatedModule:
 
 
 GATED_MODULES = (
+    # Em todos os planos: aqui só barra a escrita quando a assinatura da clínica não vale.
+    # Exportar os dados do paciente é direito dele e continua aberto.
+    GatedModule("patients/", "patients", read_only_posts=re.compile(r"^\d+/export-data/$")),
     GatedModule("finances/", "financial"),
     GatedModule("forms/", "forms"),
     GatedModule("reports/", "reports", blocks_reading=True, open_paths=frozenset({"overview/"})),
@@ -52,7 +55,6 @@ UNGATED_PREFIXES = (
     "billing/",
     "organizations/",
     "organization-invitations/",
-    "patients/",  # em todos os planos; o que vale é o limite (enforce_patient_limit)
     "communications/",  # apps.communications.services.billing
     "assistant/",  # apps.assistant.services.assistant.plan_allows
     "support/",

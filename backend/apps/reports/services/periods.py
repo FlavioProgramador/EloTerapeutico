@@ -6,6 +6,8 @@ from typing import Any
 
 from django.utils import timezone
 
+from apps.core.api.pagination import with_tiebreaker
+
 
 def safe_int(value: str | None, default: int, minimum: int = 1, maximum: int = 100) -> int:
     try:
@@ -86,6 +88,7 @@ def page_queryset(queryset, params, *, limit: int | None = None) -> dict[str, An
     else:
         page = safe_int(params.get("page"), 1, 1, 10_000)
         page_size = safe_int(params.get("page_size"), 25, 1, 100)
+    queryset = with_tiebreaker(queryset)
     total = queryset.count()
     start = (page - 1) * page_size
     end = start + page_size

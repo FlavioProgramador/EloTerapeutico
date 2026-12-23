@@ -13,6 +13,7 @@ from rest_framework.response import Response
 
 from apps.audit.models import AuditLog
 from apps.billing.services.features import enforce_patient_limit
+from apps.core.public_errors import public_message
 from apps.organizations.models import OrganizationMembership
 from apps.organizations.permissions import has_capability, is_limited, practices, practicing_q
 from apps.organizations.services.tenant_context import ensure_request_organization
@@ -205,7 +206,7 @@ class PatientViewSet(LegacyPatientViewSet):
             deactivate_patient(self.get_object())
         except InvalidPatientState as exc:
             return Response(
-                {"detail": str(exc)},
+                {"detail": public_message(exc)},
                 status=status.HTTP_400_BAD_REQUEST,
             )
         return Response({"detail": "Paciente desativado com sucesso."})
@@ -216,7 +217,7 @@ class PatientViewSet(LegacyPatientViewSet):
             restore_patient(self.get_object())
         except InvalidPatientState as exc:
             return Response(
-                {"detail": str(exc)},
+                {"detail": public_message(exc)},
                 status=status.HTTP_400_BAD_REQUEST,
             )
         return Response({"detail": "Paciente restaurado com sucesso."})

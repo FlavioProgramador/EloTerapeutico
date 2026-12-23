@@ -27,8 +27,9 @@ _ALLOWED_BASE_URLS = {
     "https://api-sandbox.asaas.com/v3": "SANDBOX",
     "https://api.asaas.com/v3": "PRODUCTION",
 }
+_GATEWAY_RESOURCES = ("customers", "payments", "subscriptions", "installments")
 _ALLOWED_GATEWAY_PATH = re.compile(
-    r"^/(?:customers|payments|subscriptions|installments)"
+    rf"^/(?:{'|'.join(_GATEWAY_RESOURCES)})"
     r"(?:/[A-Za-z0-9_-]+)?(?:/payments)?$"
 )
 
@@ -84,11 +85,18 @@ class AsaasGateway(PaymentGateway):
             raise GatewayValidationError("Rota de integração inválida.")
         return path
 
+    @staticmethod
+    def _log_operation(method: str, path: str) -> str:
+        """Operação para o log, só com textos fixos: o id vem do webhook e fica de fora."""
+
+        resource = next((name for name in _GATEWAY_RESOURCES if path.startswith(f"/{name}")), "unknown")
+        return f"{method.upper()} {resource}"
+
     def _request(self, method: str, path: str, **kwargs) -> dict[str, Any]:
         if not self.api_key:
             raise GatewayConfigurationError("ASAAS_API_KEY não está configurada.")
         safe_path = self._validated_path(path)
-        operation = f"{method.upper()} {safe_path.split('/')[1]}"
+        operation = self._log_operation(method, safe_path)
         attempts = 3 if method.upper() == "GET" else 1
         for attempt in range(attempts):
             try:

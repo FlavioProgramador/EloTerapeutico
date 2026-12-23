@@ -10,13 +10,14 @@ from io import StringIO
 from django.db import transaction
 
 from apps.billing.services.features import enforce_patient_limit
+from apps.core.public_errors import PublicError
 from apps.patients.api.serializers.form_serializers import PatientFormSerializer
 
 from ..models import Patient
 from .cpf import cpfs_in_use
 
 
-class PatientImportError(ValueError):
+class PatientImportError(PublicError, ValueError):
     """Erro previsível de contrato do arquivo de importação."""
 
 
