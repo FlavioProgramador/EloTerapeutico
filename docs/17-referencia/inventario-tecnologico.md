@@ -173,14 +173,16 @@ Redis não substitui o PostgreSQL como fonte oficial dos estados de negócio.
 | Serviço | Uso | Status documental |
 | --- | --- | --- |
 | Asaas | Billing, checkout, cobrança, webhooks e reconciliação | Implementação presente; staging pendente |
+| Mercado Pago | Pagamento online de cobranças da clínica | Implementação presente; exige a conta de cada clínica e validação |
+| ClamAV | Análise de anexos clínicos e notas fiscais | Integração presente; infraestrutura não comprovada |
 | LiveKit | Áudio e vídeo WebRTC, salas, tokens e webhooks | Implementação presente; desativado por padrão |
 | Azure Blob | Documentos e mídia privada | Configurável; infraestrutura não comprovada |
 | SMTP/SendGrid | Recuperação, convites e comunicações | Configurável |
 | WhatsApp manual | Link `wa.me` e confirmação humana | Implementado |
-| WhatsApp Business | Canal oficial | Interface preparada; provider operacional não comprovado |
-| SMS | Canal alternativo | Interface preparada; provider não definido |
+| WhatsApp Cloud API (Meta) | Canal oficial | Envio implementado; uso com credenciais reais não comprovado |
+| SMS (Twilio) | Canal alternativo | Envio implementado; uso com credenciais reais não comprovado |
 | GitHub Actions | CI, segurança e validação | Implementado |
-| Provedor de IA | Assistência futura | Não definido nem implementado |
+| Provedor de IA da Lia | Rascunhos, consultas e propostas de ação | Implementação presente; desligado até configurar provedor e chave |
 
 ## Testes backend
 
