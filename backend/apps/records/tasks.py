@@ -145,7 +145,8 @@ def cleanup_rejected_clinical_documents() -> int:
     retention_hours = max(int(getattr(settings, "CLINICAL_QUARANTINE_RETENTION_HOURS", 24)), 1)
     max_attempts = max(int(getattr(settings, "CLINICAL_SCAN_MAX_ATTEMPTS", 3)), 1)
     cutoff = timezone.now() - timedelta(hours=retention_hours)
-    queryset = ClinicalDocument.objects.filter(quarantine_file__isnull=False).filter(
+    # Um arquivo já removido fica gravado como texto vazio, não como NULL.
+    queryset = ClinicalDocument.objects.filter(quarantine_file__gt="").filter(
         Q(scan_status=ClinicalDocument.ScanStatus.INFECTED)
         | Q(
             scan_status=ClinicalDocument.ScanStatus.FAILED,
