@@ -62,6 +62,14 @@ jobs:
             type=semver,pattern={{major}}.{{minor}}
             type=raw,value=latest,enable={{is_default_branch}}
 
+      # O cache do GitHub Actions não expira quando o Alpine publica correções.
+      # A data entra como build arg e renova só a camada do `apk upgrade` (e as
+      # que dependem dela) uma vez por dia. É calculada uma única vez para que a
+      # imagem testada, a varrida e a publicada sejam a mesma.
+      - name: Set Alpine patch date
+        id: alpine
+        run: echo "patch-date=$(date -u +%F)" >> "$GITHUB_OUTPUT"
+
       # A imagem do backend só é publicada depois de subir com as settings de
       # produção. Pega dependências ausentes em requirements-prod.txt, settings
       # quebradas e logging que falha em runtime (bugs que o CI de testes não vê,
@@ -76,6 +84,8 @@ jobs:
           push: false
           platforms: linux/amd64
           tags: elo-backend:smoke
+          build-args: |
+            ALPINE_PATCH_DATE=${{ steps.alpine.outputs.patch-date }}
           cache-from: type=gha,scope=${{ matrix.name }}
           provenance: false
 
@@ -93,6 +103,8 @@ jobs:
           platforms: linux/amd64
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
+          build-args: |
+            ALPINE_PATCH_DATE=${{ steps.alpine.outputs.patch-date }}
           cache-from: type=gha,scope=${{ matrix.name }}
           cache-to: type=gha,mode=max,scope=${{ matrix.name }}
           provenance: false
@@ -165,6 +177,8 @@ jobs:
           platforms: linux/amd64
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
+          build-args: |
+            ALPINE_PATCH_DATE=${{ steps.alpine.outputs.patch-date }}
           cache-from: type=gha,scope=${{ matrix.name }}
           cache-to: type=gha,mode=max,scope=${{ matrix.name }}
           provenance: false

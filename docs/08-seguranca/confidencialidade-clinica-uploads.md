@@ -50,11 +50,28 @@ A criptografia é aplicada a campos selecionados, como conteúdo de evolução, 
 
 ## Rotação de chave
 
-1. introduzir `FIELD_ENCRYPTION_KEY_V2`;
-2. testar leitura de v1 e escrita de v2;
-3. criar migration/command transacional de recriptografia;
-4. verificar contagem e backups;
-5. manter v1 até confirmar migração;
-6. revogar chave antiga apenas após restauração testada.
+Ensaie em staging antes. Todos os processos (API, workers e Beat) precisam da mesma configuração.
+
+1. faça backup do banco e guarde a chave atual;
+2. confira o estado com `python manage.py reencrypt_fields --dry-run`: não pode haver valor ilegível;
+3. defina `FIELD_ENCRYPTION_KEY_V2` com a chave nova em todos os processos e reinicie-os. A partir daí o sistema grava com a nova e lê com as duas;
+4. rode `python manage.py reencrypt_fields`. Pode ser repetido: o que já está na chave nova é ignorado;
+5. rode de novo com `--dry-run` e confirme `0 valores a regravar`;
+6. passe a chave nova para `FIELD_ENCRYPTION_KEY`, remova `FIELD_ENCRYPTION_KEY_V2` e reinicie todos os processos;
+7. guarde a chave antiga enquanto existir backup feito com ela: sem ela, esse backup não pode ser lido.
+
+O comando trava cada lote enquanto grava, não altera `updated_at` e termina com erro se encontrar valor ilegível, listando modelo, campo e id.
+
+## Dado ilegível
+
+Quando nenhuma chave configurada abre um valor, a leitura mostra `[DADO INACESSÍVEL]` e:
+
+- salvar o registro por outro motivo devolve ao banco o texto cifrado original, sem alteração;
+- enviar o próprio aviso como texto é recusado com `409` e código `UNREADABLE_DATA`;
+- um log `CRITICAL` `encrypted_field_unreadable` é emitido no máximo uma vez por hora em cada processo, com o nome do campo e sem conteúdo. Com `SENTRY_DSN`, vira evento no Sentry.
+
+Verifique primeiro se a chave do ambiente é a correta. Versões anteriores podiam gravar o aviso no lugar do texto; `reencrypt_fields --dry-run` lista esses casos como "Já perdido", e só um backup recupera o original.
+
+Limites: apagar o aviso e escrever um texto novo substitui o original, e o sistema não impede a inicialização com uma chave errada. Nesse caso, os registros novos são gravados com ela, então corrija a chave assim que o alerta aparecer e guarde a errada até regravar esses registros.
 
 [Voltar](README.md)
