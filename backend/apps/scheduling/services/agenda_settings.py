@@ -8,9 +8,10 @@ usuário autenticado.
 
 from __future__ import annotations
 
-from datetime import time
+from datetime import datetime, time
 
 from django.db import transaction
+from django.utils import timezone
 
 from apps.organizations.selectors.clinic import get_clinic_profile
 from apps.scheduling.models import AgendaPreferences
@@ -54,6 +55,26 @@ def working_window(therapist, weekday: int, *, organization=None) -> tuple[time,
         if row.weekday == weekday and row.is_active:
             return row.start_time, row.end_time
     return None
+
+
+def active_working_hours(therapist) -> dict[int, WorkingHours]:
+    """Expediente próprio do profissional por dia da semana, só os dias ativos."""
+
+    return {row.weekday: row for row in WorkingHours.objects.filter(therapist=therapist, is_active=True)}
+
+
+def working_hours_exceeded(hours: dict[int, WorkingHours], start: datetime, end: datetime) -> str:
+    """Janela do dia ("09:00–18:00") quando a sessão não cabe nela; vazio quando pode.
+
+    Regra única da sessão avulsa e das séries. Diferente de ``working_window``, que só
+    sugere horários livres: dia sem expediente próprio ativo não impede marcar à mão.
+    """
+
+    local_start, local_end = timezone.localtime(start), timezone.localtime(end)
+    row = hours.get(local_start.weekday())
+    if row and (local_start.time() < row.start_time or local_end.time() > row.end_time):
+        return f"{row.start_time:%H:%M}–{row.end_time:%H:%M}"
+    return ""
 
 
 def _working_hours_payload(user) -> tuple[list[dict], bool]:

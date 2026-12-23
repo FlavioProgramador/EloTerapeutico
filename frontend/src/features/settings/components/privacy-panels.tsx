@@ -11,7 +11,7 @@ import { PROVIDER_LOGOS } from "@/features/auth/components/social-login";
 import { api } from "@/lib/api";
 import { getPublicErrorMessage } from "@/lib/errors/public-error";
 import { fieldControlClass } from "@/lib/form-styles";
-import { cn } from "@/lib/utils";
+import { cn, todayISO } from "@/lib/utils";
 
 const card = "rounded-xl border border-border bg-card p-5 shadow-sm sm:p-6";
 const inputClass = fieldControlClass;
@@ -130,7 +130,7 @@ export function PrivacyPanel() {
       const url = URL.createObjectURL(blob);
       const link = document.createElement("a");
       link.href = url;
-      link.download = `elo-meus-dados-${new Date().toISOString().slice(0, 10)}.json`;
+      link.download = `elo-meus-dados-${todayISO()}.json`;
       link.click();
       URL.revokeObjectURL(url);
     },

@@ -1,3 +1,5 @@
+import { todayISO } from "../../lib/utils.ts";
+
 export function formatCurrency(value?: string | number, hidden = false) {
   if (hidden) return "R$ ••••••";
   const parsed = typeof value === "number" ? value : Number(value ?? 0);
@@ -18,8 +20,7 @@ export function currentMonthRange() {
   const now = new Date();
   const start = new Date(now.getFullYear(), now.getMonth(), 1);
   const end = new Date(now.getFullYear(), now.getMonth() + 1, 0);
-  const iso = (date: Date) => date.toISOString().slice(0, 10);
-  return { startDate: iso(start), endDate: iso(end) };
+  return { startDate: todayISO(start), endDate: todayISO(end) };
 }
 
 export const TRANSACTION_STATUS_LABELS: Record<string, string> = {

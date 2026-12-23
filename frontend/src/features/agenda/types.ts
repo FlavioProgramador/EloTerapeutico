@@ -82,6 +82,12 @@ export interface AppointmentFilters {
   page_size?: number;
 }
 
+/** Data que a série pulou e o motivo. */
+export interface SkippedOccurrence {
+  date: string;
+  reason: "conflict" | "working_hours";
+}
+
 export interface CreateAppointmentPayload {
   /** Confirma conflito ou feriado avisado pelo servidor. */
   confirm_alerts?: boolean;
