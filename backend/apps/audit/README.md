@@ -40,7 +40,7 @@ Toda falha de escrita passa por `services/alerts.py`: conta num balde por hora n
 
 O padrão de representação é `app.Model#id`. User-Agent é normalizado e truncado. O IP repassado pelo BFF (`X-Elo-Client-IP`) só é aceito com o token `BFF_PROXY_SECRET` correto; outros cabeçalhos de proxy só são aceitos quando `AUDIT_TRUSTED_PROXY_HOPS` ou a configuração legada de proxy confiável estiver habilitada. O rate limit usa o mesmo IP (`apps.core.ratelimit.client_ip_key`). Senhas, tokens, cookies, CPF, conteúdo clínico e payloads completos não devem ser armazenados.
 
-O schema histórico ainda não possui colunas para metadata, reason, source ou request ID. Esses dados são validados para uso seguro na política e observabilidade, mas sua persistência exige migration aditiva futura.
+Origem, motivo, detalhes e ID da requisição ficam em `source`, `reason`, `metadata` e `request_id` desde a migration `0004`; eventos anteriores têm esses campos vazios. Chaves sensíveis são descartadas, e e-mail e CPF são trocados por `[removido]` em textos livres.
 
 ## Imutabilidade e retenção
 

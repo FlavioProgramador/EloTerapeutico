@@ -146,3 +146,19 @@ def test_configured_proxy_hop_is_used():
     context = extract_request_context(request)
     assert context.ip_address == "203.0.113.42"
     assert context.request_id == "request-123"
+
+
+@pytest.mark.django_db
+def test_details_are_stored_without_personal_data():
+    result = record_audit_event(
+        action=AuditLog.Action.UPDATE,
+        source="testes.auditoria",
+        reason="Pedido de pessoa@example.test, CPF 123.456.789-09",
+        metadata={"operation": "teste", "token": "segredo", "note": "contato pessoa@example.test", "count": 2},
+        on_commit=False,
+    )
+
+    log = AuditLog.objects.get(pk=result.audit_log.pk)
+    assert log.source == "testes.auditoria"
+    assert log.reason == "Pedido de [removido], CPF [removido]"
+    assert log.metadata == {"operation": "teste", "note": "contato [removido]", "count": 2}

@@ -18,6 +18,9 @@ MAX_METADATA_DEPTH = 3
 MAX_METADATA_ITEMS = 32
 MAX_METADATA_TEXT_LENGTH = 200
 
+# O nome da chave não basta: um texto livre também pode trazer documento ou contato.
+_PERSONAL_DATA = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+|\b\d{3}\.?\d{3}\.?\d{3}-?\d{2}\b")
+
 _SENSITIVE_KEYS = {
     "access",
     "api_key",
@@ -41,6 +44,12 @@ def clean_text(value: object, *, max_length: int) -> str:
     text = _CONTROL_CHARS.sub(" ", str(value or ""))
     text = " ".join(text.split())
     return text[:max_length]
+
+
+def clean_free_text(value: object, *, max_length: int) -> str:
+    """Texto livre sem e-mail nem CPF."""
+
+    return clean_text(_PERSONAL_DATA.sub("[removido]", str(value or "")), max_length=max_length)
 
 
 def safe_resource_repr(resource=None, explicit: str = "") -> str:
@@ -76,7 +85,7 @@ def _sanitize_value(value: Any, *, depth: int) -> object:
     if isinstance(value, Decimal):
         return str(value)
     if isinstance(value, str):
-        return clean_text(value, max_length=MAX_METADATA_TEXT_LENGTH)
+        return clean_free_text(value, max_length=MAX_METADATA_TEXT_LENGTH)
     if isinstance(value, Mapping):
         return sanitize_metadata(value, depth=depth + 1)
     if isinstance(value, Sequence) and not isinstance(value, (bytes, bytearray, str)):
@@ -114,6 +123,7 @@ __all__ = [
     "MAX_REASON_LENGTH",
     "MAX_SOURCE_LENGTH",
     "MAX_USER_AGENT_LENGTH",
+    "clean_free_text",
     "clean_text",
     "safe_resource_repr",
     "sanitize_metadata",
