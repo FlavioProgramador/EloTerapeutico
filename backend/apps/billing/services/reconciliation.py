@@ -109,9 +109,9 @@ def _renewal_payments(subscription: Subscription) -> QuerySet[Payment]:
 
 
 def _can_still_renew(subscription: Subscription) -> bool:
-    """O webhook não ativa assinatura expirada; esperar por ele manteria a cobrança para sempre."""
+    """Só espera o webhook se ele puder ativar; senão, a cobrança continuaria para sempre."""
 
-    return bool(subscription.gateway_subscription_id) and subscription.status in SubscriptionAccessService.ACTIVATABLE
+    return bool(subscription.gateway_subscription_id) and SubscriptionAccessService.can_activate(subscription)
 
 
 def _has_unapplied_renewal(subscription: Subscription) -> bool:

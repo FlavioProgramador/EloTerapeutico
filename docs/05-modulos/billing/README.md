@@ -157,6 +157,9 @@ Pagamento vencido
 - Vale uma vez por atraso: aviso repetido ou fatura nova não a renova nem reabre uma assinatura suspensa.
 - Não há carência para quem nunca pagou, para plano que não renova sozinho nem depois do período pago de quem agendou o cancelamento.
 - O pagamento da renovação reativa a assinatura durante a carência e depois dela.
+- Também reativa uma assinatura `EXPIRED`, se a pessoa não tiver outra em uso e o período pago ainda não tiver terminado. `CANCELED` nunca volta.
+- A renovação paga não desfaz um cancelamento agendado: a pessoa usa o período que pagou e a assinatura termina no fim dele. Só uma nova contratação desfaz o pedido.
+- Aviso sobre uma contratação já substituída não muda a assinatura atual. O pagamento fica registrado, com o alerta `billing_payment_of_replaced_order` no log, para avaliar o estorno. Atraso de uma troca de plano não concluída também não bloqueia o plano atual.
 
 Dados do usuário não são apagados. Faturas e regularização continuam disponíveis.
 

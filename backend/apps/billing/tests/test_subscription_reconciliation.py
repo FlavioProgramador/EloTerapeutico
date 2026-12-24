@@ -244,10 +244,11 @@ def test_paid_renewal_waiting_for_the_webhook_is_not_canceled(asaas, plan, alrea
 
 
 def test_expired_subscription_does_not_wait_for_a_renewal_that_cannot_be_applied(asaas, plan):
-    """O webhook não ativa assinatura expirada: esperar por ele manteria a cobrança para sempre."""
+    """Com outra assinatura em uso, a expirada não volta: esperar o webhook manteria a cobrança para sempre."""
 
     now = timezone.now()
     subscription = scheduled_cancellation(plan, status=Status.EXPIRED, access_starts_at=now - timedelta(days=30))
+    Subscription.objects.create(user=subscription.user, plan=plan, status=Status.ACTIVE)
     make_renewal(subscription, status=Payment.Status.CONFIRMED, paid_at=now)
     output = StringIO()
     call_command("reconcile_billing", "--dry-run", stdout=output)
