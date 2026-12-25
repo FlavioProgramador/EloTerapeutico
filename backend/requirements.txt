@@ -9,7 +9,7 @@
 Django>=6.0.7,<6.1
 djangorestframework>=3.18.2,<3.19
 django-cors-headers>=4.3,<4.4
-django-filter>=24.1,<24.2
+django-filter>=26.2,<26.3
 django-environ>=0.14.0,<0.15
 httpx>=0.28,<0.29
 # Pagamento online de sessões (Checkout Pro, conta Mercado Pago de cada terapeuta)
