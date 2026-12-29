@@ -25,7 +25,19 @@ on:
       - "backend/apps/documents/**"
       - "backend/apps/communications/**"
       - "frontend/src/app/dashboard/documentos/**"
+      - "backend/apps/forms/**"
       - "frontend/src/app/comunicacoes/**"
+      - "frontend/src/app/api/portal/**"
+      - "frontend/src/app/billing/**"
+      - "frontend/src/app/checkout/**"
+      - "frontend/src/app/dashboard/assinatura/**"
+      - "frontend/src/app/dashboard/records/**"
+      - "frontend/src/app/portal/**"
+      - "frontend/src/features/billing/**"
+      - "frontend/src/features/communications/public/**"
+      - "frontend/src/features/patient-portal/**"
+      - "frontend/src/features/records/**"
+      - "frontend/src/lib/api.ts"
       - "frontend/src/features/documents/**"
       - "frontend/src/features/patients/components/patient-combobox.tsx"
       - "frontend/src/components/ui/**"
@@ -58,7 +70,19 @@ on:
       - "backend/apps/documents/**"
       - "backend/apps/communications/**"
       - "frontend/src/app/dashboard/documentos/**"
+      - "backend/apps/forms/**"
       - "frontend/src/app/comunicacoes/**"
+      - "frontend/src/app/api/portal/**"
+      - "frontend/src/app/billing/**"
+      - "frontend/src/app/checkout/**"
+      - "frontend/src/app/dashboard/assinatura/**"
+      - "frontend/src/app/dashboard/records/**"
+      - "frontend/src/app/portal/**"
+      - "frontend/src/features/billing/**"
+      - "frontend/src/features/communications/public/**"
+      - "frontend/src/features/patient-portal/**"
+      - "frontend/src/features/records/**"
+      - "frontend/src/lib/api.ts"
       - "frontend/src/features/documents/**"
       - "frontend/src/features/patients/components/patient-combobox.tsx"
       - "frontend/src/components/ui/**"
@@ -231,7 +255,7 @@ jobs:
         working-directory: backend
         run: python manage.py shell < ../frontend/e2e/seed-telemedicine.py
 
-      - name: Create fictional clinic for agenda, finance, online booking and documents flows
+      - name: Create fictional clinic for the product flows, patient portal and subscription
         working-directory: backend
         run: python manage.py shell < ../frontend/e2e/seed-flows.py
 
@@ -353,11 +377,44 @@ jobs:
           E2E_BASE_URL: http://localhost:3000
         run: npm run test:telemedicine
 
-      - name: Run agenda, finance, online booking and documents E2E scenarios
+      - name: Run agenda, finance, online booking, documents and records E2E scenarios
         working-directory: frontend/e2e
         env:
           E2E_BASE_URL: http://localhost:3000
         run: npm run test:flows
+
+      - name: Run patient portal E2E scenarios
+        working-directory: frontend/e2e
+        env:
+          E2E_BASE_URL: http://localhost:3000
+        run: npm run test:portal
+
+      # Backend à parte: exige assinatura e responde pelo Asaas, sem acesso à internet.
+      - name: Start subscription backend and frontend with a fake Asaas
+        run: |
+          (cd backend && nohup gunicorn --pythonpath ../frontend/e2e backend_assinatura:application \
+            --bind 127.0.0.1:8001 --workers 2 --threads 2 --timeout 30 \
+            >/tmp/elo-billing-backend.log 2>&1 &)
+          (cd frontend && BACKEND_API_URL=http://127.0.0.1:8001/api/v1/ \
+            NEXT_PUBLIC_API_URL=http://127.0.0.1:8001/api/v1/ \
+            nohup npm run start -- -p 3002 >/tmp/elo-billing-frontend.log 2>&1 &)
+          for attempt in {1..30}; do
+            if curl --fail --silent http://127.0.0.1:8001/health/live/ >/dev/null \
+              && curl --fail --silent http://127.0.0.1:3002/login >/dev/null; then
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "Ambiente de assinatura não ficou disponível."
+          tail -n 80 /tmp/elo-billing-backend.log /tmp/elo-billing-frontend.log
+          exit 1
+
+      - name: Run subscription E2E scenario
+        working-directory: frontend/e2e
+        env:
+          E2E_BASE_URL: http://localhost:3002
+          E2E_BILLING_BACKEND_URL: http://127.0.0.1:8001
+        run: npm run test:billing
 
       - name: Run multi-tenant isolation E2E scenarios
         working-directory: frontend/e2e
@@ -399,5 +456,7 @@ jobs:
             /tmp/elo-backend.log
             /tmp/elo-frontend.log
             /tmp/elo-gateway-frontend.log
+            /tmp/elo-billing-backend.log
+            /tmp/elo-billing-frontend.log
           if-no-files-found: ignore
           retention-days: 5

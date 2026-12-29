@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { AnimatePresence, motion } from "framer-motion";
+import { motion } from "framer-motion";
 import { Activity } from "lucide-react";
 
 import { Header } from "@/components/navigation/header";
@@ -104,18 +104,17 @@ export default function DashboardLayout({
         <PlanReadOnlyNotice />
         <EmailVerificationBanner />
         <main className="z-10 flex-1 overflow-y-auto px-4 py-6 md:px-7 md:py-7">
-          <AnimatePresence mode="wait">
-            <motion.div
-              key={`${activeOrganization.id}:${pathname}`}
-              initial={{ opacity: 0, y: 8 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -8 }}
-              transition={{ duration: 0.18, ease: "easeOut" }}
-              className="h-full w-full"
-            >
-              {children}
-            </motion.div>
-          </AnimatePresence>
+          {/* Sem animação de saída: esperar a tela antiga sumir montava a nova duas vezes, e o
+              que a pessoa abrisse nesse intervalo se perdia. */}
+          <motion.div
+            key={`${activeOrganization.id}:${pathname}`}
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.18, ease: "easeOut" }}
+            className="h-full w-full"
+          >
+            {children}
+          </motion.div>
         </main>
       </div>
     </div>

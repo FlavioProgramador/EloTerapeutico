@@ -5,7 +5,8 @@ workflow gera uma senha aleatória a cada execução):
 ``python manage.py shell < ../frontend/e2e/seed-flows.py``.
 
 Cria uma clínica já configurada, uma terapeuta com essa senha, uma paciente
-fictícia, dois modelos de declaração (um com a data da sessão), uma sessão passada sem desfecho
+fictícia, a recepção da mesma clínica, dois pacientes do portal (com link de
+entrada, sessão, cobrança e formulário), duas pessoas com o teste vencido, dois modelos de declaração (um com a data da sessão), uma sessão passada sem desfecho
 e uma grade de agendamento online aberta todos os dias. Não grava
 nada em arquivo. Nada aqui é dado real.
 """
@@ -16,8 +17,12 @@ from decimal import Decimal
 
 from django.utils import timezone
 
-from apps.billing.models import Plan, Subscription
+from apps.billing.models import BillingOrder, Payment, Plan, PlanPrice, Subscription
+from apps.communications.models import PatientPortalAccess, PublicCommunicationActionToken
+from apps.communications.models.portal import hash_token
 from apps.documents.models import DocumentTemplate
+from apps.finances.models import FinancialTransaction
+from apps.forms.models import FormField, FormSubmission, TherapeuticForm
 from apps.organizations.models import (
     Organization,
     OrganizationMembership,
@@ -177,5 +182,140 @@ OnlineBookingWindow.objects.bulk_create(
     )
     for weekday in range(7)
 )
+
+
+def make_user(email, full_name, role):
+    person, _ = User.objects.get_or_create(email=email, defaults={"full_name": full_name, "role": role})
+    person.is_active = True
+    person.failed_login_attempts = 0
+    person.locked_until = None
+    person.onboarding_completed_at = person.onboarding_completed_at or now
+    person.email_verified_at = person.email_verified_at or now
+    person.set_password(password)
+    person.save()
+    return person
+
+
+# Recepção da mesma clínica: não pode abrir prontuário.
+OrganizationMembership.objects.update_or_create(
+    organization=organization,
+    user=make_user("recepcao-fluxos-e2e@example.test", "Recepção Fictícia E2E", User.Role.THERAPIST),
+    defaults={
+        "role": OrganizationMembership.Role.RECEPTIONIST,
+        "status": OrganizationMembership.Status.ACTIVE,
+        "is_default": True,
+    },
+)
+
+# Um cenário por tentativa do Playwright (a primeira e a repetição do CI).
+ATTEMPTS = range(2)
+
+portal_form, _ = TherapeuticForm.objects.get_or_create(
+    organization=organization,
+    owner=user,
+    name="Formulário do Portal E2E",
+    defaults={"created_by": user, "updated_by": user},
+)
+FormField.objects.get_or_create(
+    form=portal_form, label="Como foi a sua semana?", defaults={"type": "long_text", "required": True}
+)
+session_start = datetime.combine(
+    timezone.localdate() + timedelta(days=30), time(6, 0), tzinfo=timezone.get_current_timezone()
+)
+for attempt in ATTEMPTS:
+    patient, _ = Patient.objects.update_or_create(
+        organization=organization,
+        therapist=user,
+        full_name=f"Portal Fictício {attempt}",
+        defaults={"email": f"portal-{attempt}-e2e@example.test"},
+    )
+    # Recomeça do zero para o seed poder rodar de novo no mesmo banco.
+    FormSubmission.objects.filter(patient=patient).delete()
+    FinancialTransaction.objects.filter(patient=patient).delete()
+    Appointment.objects.filter(patient=patient).delete()
+    PatientPortalAccess.objects.filter(patient=patient).delete()
+    start = session_start + timedelta(hours=attempt)
+    Appointment.objects.create(
+        organization=organization,
+        patient=patient,
+        therapist=user,
+        start_time=start,
+        end_time=start + timedelta(minutes=50),
+        session_value=Decimal("180.00"),
+    )
+    FinancialTransaction.objects.create(
+        organization=organization,
+        therapist=user,
+        patient=patient,
+        transaction_type=FinancialTransaction.TransactionType.INCOME,
+        category=FinancialTransaction.Category.SESSION,
+        amount=Decimal("180.00"),
+        due_date=timezone.localdate() + timedelta(days=5),
+    )
+    submission = FormSubmission.objects.create(
+        organization=organization, form=portal_form, owner=user, professional=user, patient=patient
+    )
+    PublicCommunicationActionToken.issue(
+        owner=user,
+        patient=patient,
+        form_submission=submission,
+        purpose=PublicCommunicationActionToken.Purpose.FORM_ACCESS,
+    )
+    # O token sai da senha aleatória da execução; no banco fica só o hash, como no produto.
+    PatientPortalAccess.objects.create(
+        organization=organization,
+        patient=patient,
+        kind=PatientPortalAccess.Kind.LINK,
+        token_hash=hash_token(f"{password}-portal-{attempt}"),
+        expires_at=now + timedelta(hours=3),
+    )
+
+# Assinatura do Elo: plano mensal e pessoas com o teste gratuito vencido.
+paid_plan, _ = Plan.objects.get_or_create(
+    slug="plano-assinatura-e2e",
+    defaults={"name": "Plano Assinatura E2E", "price": Decimal("99.90"), "has_financial": True},
+)
+PlanPrice.objects.get_or_create(
+    slug="plano-assinatura-e2e-mensal",
+    defaults={
+        "plan": paid_plan,
+        "name": "Mensal",
+        "total_amount": Decimal("99.90"),
+        "billing_interval": PlanPrice.BillingInterval.MONTHLY,
+        "billing_model": PlanPrice.BillingModel.RECURRING,
+    },
+)
+for attempt in ATTEMPTS:
+    subscriber = make_user(f"assinatura-{attempt}-e2e@example.test", "Assinante Fictícia E2E", User.Role.THERAPIST)
+    clinic, _ = Organization.objects.get_or_create(
+        slug=f"clinica-assinatura-e2e-{attempt}",
+        defaults={
+            "name": "Clínica Assinatura E2E",
+            "organization_type": Organization.Type.INDIVIDUAL,
+            "status": Organization.Status.ACTIVE,
+            "created_by": subscriber,
+            "onboarding_status": Organization.OnboardingStatus.COMPLETED,
+            "onboarding_completed_at": now,
+        },
+    )
+    OrganizationSettings.objects.get_or_create(organization=clinic)
+    OrganizationMembership.objects.update_or_create(
+        organization=clinic,
+        user=subscriber,
+        defaults={
+            "role": OrganizationMembership.Role.OWNER,
+            "status": OrganizationMembership.Status.ACTIVE,
+            "is_default": True,
+        },
+    )
+    for model in (Payment, Subscription, BillingOrder):
+        model.objects.filter(user=subscriber).delete()
+    Subscription.objects.create(
+        user=subscriber,
+        plan=paid_plan,
+        status=Subscription.Status.TRIALING,
+        started_at=now - timedelta(days=8),
+        trial_ends_at=now - timedelta(days=1),
+    )
 
 print("Dados fictícios dos fluxos prontos.")

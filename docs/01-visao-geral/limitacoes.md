@@ -8,7 +8,7 @@ Este documento registra somente limitações ainda vigentes. Relatórios histór
 2. **Access e refresh tokens são protegidos por cookies HttpOnly no BFF**, mas XSS ainda pode executar ações em nome do usuário. As páginas usam CSP com nonce em `script-src`; estilos inline ainda são aceitos. Sanitização, dependências atualizadas, CSRF e revisão de frontend permanecem obrigatórios.
 3. **O proxy do Next.js não substitui autorização backend.** A navegação pode usar sinais de sessão, mas role, assinatura, tenant e permissão de objeto devem ser confirmados pelo Django.
 4. **A rota legada de Billing em `/api/billing/` vem habilitada por padrão**, além de `/api/v1/billing/`. Sem consumidor legado comprovado, defina `BILLING_LEGACY_ROUTE_ENABLED=false` em produção.
-5. **Os fluxos E2E atuais cobrem autenticação, gateway indisponível, entrada na telemedicina, agenda, agendamento online, financeiro, documentos e isolamento entre duas clínicas** (dona e recepção tentando abrir dados da outra clínica pela BFF e pela tela de pacientes). Ainda não cobrem prontuário, formulários, portal do paciente, Lia, comunicações, assinatura, todos os papéis e o uso no celular além das telas de acesso.
+5. **Os fluxos E2E atuais cobrem autenticação, gateway indisponível, entrada na telemedicina, agenda, agendamento online, financeiro, documentos, evoluções do prontuário, portal do paciente, assinatura do Elo com o Asaas simulado e isolamento entre duas clínicas** (dona e recepção tentando abrir dados da outra clínica pela BFF e pela tela de pacientes). Ainda não cobrem o plano terapêutico, a criação de formulários, Lia, comunicações, todos os papéis e o uso no celular além das telas de acesso e do portal.
 
 ## Dados e arquivos
 
@@ -39,7 +39,7 @@ Este documento registra somente limitações ainda vigentes. Relatórios histór
 
 22. Recursos de IA não devem produzir diagnóstico, prescrição ou decisão clínica autônoma.
 23. A conformidade LGPD depende de processos humanos, contratos, base legal, retenção, atendimento ao titular e segurança operacional.
-24. **Portal do paciente e agendamento online estão implementados, mas não foram validados com pacientes reais.** A entrada no portal depende do canal de e-mail da clínica, e o portal ainda não tem teste E2E. No agendamento online, a proteção contra abuso é o limite por IP, um campo-armadilha e o código por WhatsApp, que é opcional; não há CAPTCHA.
+24. **Portal do paciente e agendamento online estão implementados, mas não foram validados com pacientes reais.** A entrada no portal depende do canal de e-mail da clínica. No agendamento online, a proteção contra abuso é o limite por IP, um campo-armadilha e o código por WhatsApp, que é opcional; não há CAPTCHA.
 25. Integrações externas somente podem ser classificadas como operacionais após validação em sandbox ou staging com credenciais próprias.
 26. **O plano contratado vale em todos os módulos, com exceções na conta dos limites.** Financeiro, Formulários, Documentos, Agenda e Prontuário fora do plano ficam só para leitura, Relatórios detalhados ficam bloqueados e o limite de pacientes vale em toda forma de cadastro ([regras](../05-modulos/billing/README.md#recursos-e-limites-por-plano)). O armazenamento soma documentos clínicos e anexos de evolução, mas não fotos, logos, notas fiscais nem PDFs gerados, cujo tamanho não é gravado. Lia, telemedicina e comunicações usam regras próprias, fora do ponto central.
 
