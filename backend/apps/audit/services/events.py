@@ -23,6 +23,7 @@ from .request_context import extract_request_context
 from .sanitization import (
     MAX_REASON_LENGTH,
     MAX_SOURCE_LENGTH,
+    clean_free_text,
     clean_text,
     safe_resource_repr,
     sanitize_metadata,
@@ -142,7 +143,7 @@ def record_audit_event(
 
     normalized_action = _normalize_action(action)
     normalized_source = clean_text(source, max_length=MAX_SOURCE_LENGTH) or "application"
-    clean_reason = clean_text(reason, max_length=MAX_REASON_LENGTH) if reason else None
+    clean_reason = clean_free_text(reason, max_length=MAX_REASON_LENGTH) if reason else ""
     sanitized_metadata = sanitize_metadata(metadata)
     context = extract_request_context(request)
     resolved_actor = _resolve_actor(actor, request)
@@ -156,8 +157,6 @@ def record_audit_event(
     safe_repr = safe_resource_repr(resource, resource_repr)
     write_policy = policy or _default_policy()
 
-    _ = clean_reason, sanitized_metadata
-
     def write_event():
         try:
             return AuditLog.objects.create(
@@ -169,6 +168,10 @@ def record_audit_event(
                 content_type=content_type,
                 object_id=resolved_object_id,
                 object_repr=safe_repr,
+                source=normalized_source,
+                reason=clean_reason,
+                metadata=sanitized_metadata,
+                request_id=context.request_id or "",
             )
         except Exception as exc:
             return _handle_write_failure(

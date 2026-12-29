@@ -1,4 +1,5 @@
-from datetime import timedelta
+import logging
+from datetime import datetime, timedelta
 
 from dateutil.relativedelta import relativedelta
 from django.conf import settings
@@ -7,6 +8,8 @@ from django.db import transaction
 from django.utils import timezone
 
 from apps.billing.models import BillingOrder, Payment, PlanPrice, Subscription
+
+logger = logging.getLogger(__name__)
 
 
 class SubscriptionAccessService:
@@ -17,6 +20,48 @@ class SubscriptionAccessService:
         Subscription.Status.PAST_DUE,
         Subscription.Status.SUSPENDED,
     }
+
+    @staticmethod
+    def is_current_order(subscription: Subscription, order: BillingOrder | None) -> bool:
+        """No teste gratuito não há contratação vigente: a que está em checkout só vale depois de paga."""
+
+        if order is None or subscription.billing_order_id == order.pk:
+            return True
+        return bool(
+            subscription.billing_order_id is None
+            and order.gateway_subscription_id
+            and order.gateway_subscription_id == subscription.gateway_subscription_id
+        )
+
+    @classmethod
+    def _was_replaced(cls, subscription: Subscription, order: BillingOrder | None) -> bool:
+        """A contratação do pagamento é anterior à atual: a pessoa já trocou de plano depois dela."""
+
+        if order is None or cls.is_current_order(subscription, order):
+            return False
+        current = subscription.billing_order
+        return current is not None and order.created_at < current.created_at
+
+    @classmethod
+    def can_activate(cls, subscription: Subscription) -> bool:
+        """Expirada só volta se a pessoa não tiver outra assinatura em uso; cancelada nunca volta."""
+
+        if subscription.status in cls.ACTIVATABLE:
+            return True
+        return (
+            subscription.status == Subscription.Status.EXPIRED
+            and not Subscription.objects.filter(user_id=subscription.user_id, status__in=cls.ACTIVATABLE).exists()
+        )
+
+    @classmethod
+    def payment_covers_now(cls, subscription: Subscription, paid_at: datetime | None) -> bool:
+        """Falso para a assinatura expirada cujo período pago também já terminou."""
+
+        if subscription.status != Subscription.Status.EXPIRED:
+            return True
+        order = subscription.billing_order
+        interval = order.billing_interval if order else PlanPrice.BillingInterval.MONTHLY
+        return cls._period_end(paid_at or timezone.now(), interval) > timezone.now()
 
     @staticmethod
     def grace_period() -> timedelta:
@@ -45,17 +90,21 @@ class SubscriptionAccessService:
             Subscription.objects.select_for_update(of=("self",)).select_related("plan").get(pk=subscription.pk)
         )
         locked_payment = Payment.objects.select_for_update().get(pk=payment.pk)
-        if locked_subscription.status not in cls.ACTIVATABLE:
-            raise ValidationError("A assinatura não permite ativação neste estado.")
         if locked_payment.user_id != locked_subscription.user_id:
             raise ValidationError("Pagamento não pertence ao usuário da assinatura.")
+        order = cls._lock_order(locked_payment.billing_order_id or locked_subscription.billing_order_id)
+        if cls._was_replaced(locked_subscription, order):
+            # O pagamento fica registrado, mas aplicá-lo devolveria a pessoa ao plano que ela deixou.
+            logger.warning("billing_payment_of_replaced_order", extra={"payment_id": locked_payment.pk})
+            return locked_subscription
+        if not cls.can_activate(locked_subscription):
+            raise ValidationError("A assinatura não permite ativação neste estado.")
 
         activation_key = locked_payment.gateway_payment_id or f"local:{locked_payment.pk}"
         metadata = dict(locked_subscription.metadata or {})
         if metadata.get("last_activated_payment_id") == activation_key:
             return locked_subscription
 
-        order = cls._lock_order(locked_payment.billing_order_id or locked_subscription.billing_order_id)
         interval = order.billing_interval if order else PlanPrice.BillingInterval.MONTHLY
         paid_at = locked_payment.paid_at or locked_payment.confirmed_at or timezone.now()
         is_plan_change = bool(
@@ -77,6 +126,9 @@ class SubscriptionAccessService:
             period_start = paid_at
             period_end = cls._period_end(period_start, interval)
 
+        if locked_subscription.status == Subscription.Status.EXPIRED and period_end <= timezone.now():
+            raise ValidationError("O pagamento é de um período que já terminou.")
+
         previous_plan_id = locked_subscription.plan_id
         previous_order_id = locked_subscription.billing_order_id
         previous_gateway_subscription_id = locked_subscription.gateway_subscription_id
@@ -95,7 +147,9 @@ class SubscriptionAccessService:
         locked_subscription.suspended_at = None
         locked_subscription.reactivated_at = timezone.now() if was_suspended else locked_subscription.reactivated_at
         locked_subscription.canceled_at = None
-        locked_subscription.cancel_at_period_end = False
+        # A renovação que ainda foi cobrada não desfaz o pedido de cancelamento; uma nova contratação, sim.
+        is_new_order = order is not None and previous_order_id != order.pk
+        locked_subscription.cancel_at_period_end = locked_subscription.cancel_at_period_end and not is_new_order
         if order:
             locked_subscription.gateway_customer_id = order.gateway_customer_id or locked_subscription.gateway_customer_id
             locked_subscription.gateway_subscription_id = order.gateway_subscription_id
