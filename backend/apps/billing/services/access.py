@@ -1,5 +1,5 @@
 import logging
-from datetime import timedelta
+from datetime import datetime, timedelta
 
 from dateutil.relativedelta import relativedelta
 from django.conf import settings
@@ -23,7 +23,15 @@ class SubscriptionAccessService:
 
     @staticmethod
     def is_current_order(subscription: Subscription, order: BillingOrder | None) -> bool:
-        return order is None or subscription.billing_order_id in {None, order.pk}
+        """No teste gratuito não há contratação vigente: a que está em checkout só vale depois de paga."""
+
+        if order is None or subscription.billing_order_id == order.pk:
+            return True
+        return bool(
+            subscription.billing_order_id is None
+            and order.gateway_subscription_id
+            and order.gateway_subscription_id == subscription.gateway_subscription_id
+        )
 
     @classmethod
     def _was_replaced(cls, subscription: Subscription, order: BillingOrder | None) -> bool:
@@ -44,6 +52,16 @@ class SubscriptionAccessService:
             subscription.status == Subscription.Status.EXPIRED
             and not Subscription.objects.filter(user_id=subscription.user_id, status__in=cls.ACTIVATABLE).exists()
         )
+
+    @classmethod
+    def payment_covers_now(cls, subscription: Subscription, paid_at: datetime | None) -> bool:
+        """Falso para a assinatura expirada cujo período pago também já terminou."""
+
+        if subscription.status != Subscription.Status.EXPIRED:
+            return True
+        order = subscription.billing_order
+        interval = order.billing_interval if order else PlanPrice.BillingInterval.MONTHLY
+        return cls._period_end(paid_at or timezone.now(), interval) > timezone.now()
 
     @staticmethod
     def grace_period() -> timedelta:
@@ -72,21 +90,21 @@ class SubscriptionAccessService:
             Subscription.objects.select_for_update(of=("self",)).select_related("plan").get(pk=subscription.pk)
         )
         locked_payment = Payment.objects.select_for_update().get(pk=payment.pk)
-        if not cls.can_activate(locked_subscription):
-            raise ValidationError("A assinatura não permite ativação neste estado.")
         if locked_payment.user_id != locked_subscription.user_id:
             raise ValidationError("Pagamento não pertence ao usuário da assinatura.")
+        order = cls._lock_order(locked_payment.billing_order_id or locked_subscription.billing_order_id)
+        if cls._was_replaced(locked_subscription, order):
+            # O pagamento fica registrado, mas aplicá-lo devolveria a pessoa ao plano que ela deixou.
+            logger.warning("billing_payment_of_replaced_order", extra={"payment_id": locked_payment.pk})
+            return locked_subscription
+        if not cls.can_activate(locked_subscription):
+            raise ValidationError("A assinatura não permite ativação neste estado.")
 
         activation_key = locked_payment.gateway_payment_id or f"local:{locked_payment.pk}"
         metadata = dict(locked_subscription.metadata or {})
         if metadata.get("last_activated_payment_id") == activation_key:
             return locked_subscription
 
-        order = cls._lock_order(locked_payment.billing_order_id or locked_subscription.billing_order_id)
-        if cls._was_replaced(locked_subscription, order):
-            # O pagamento fica registrado, mas aplicá-lo devolveria a pessoa ao plano que ela deixou.
-            logger.warning("billing_payment_of_replaced_order", extra={"payment_id": locked_payment.pk})
-            return locked_subscription
         interval = order.billing_interval if order else PlanPrice.BillingInterval.MONTHLY
         paid_at = locked_payment.paid_at or locked_payment.confirmed_at or timezone.now()
         is_plan_change = bool(

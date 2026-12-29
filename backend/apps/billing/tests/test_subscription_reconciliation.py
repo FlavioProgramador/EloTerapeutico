@@ -41,6 +41,7 @@ class FakeAsaas:
         self.failures: dict[str, int | Exception] = {}
         self.deletes: list[str] = []
         self.payments: dict[str, str] = {}
+        self.payment_dates: dict[str, str] = {}
         self.on_delete = None
 
     def __call__(self, request: httpx.Request) -> httpx.Response:
@@ -48,7 +49,8 @@ class FakeAsaas:
             payment_id = request.url.path.rsplit("/", 1)[1]
             if payment_id not in self.payments:
                 return httpx.Response(404, json={})
-            return httpx.Response(200, json={"id": payment_id, "status": self.payments[payment_id]})
+            data = {"id": payment_id, "status": self.payments[payment_id]}
+            return httpx.Response(200, json={**data, "paymentDate": self.payment_dates.get(payment_id)})
         parts = request.url.path.split("/subscriptions/")[1].split("/")
         gateway_id = parts[0]
         if len(parts) > 1:
@@ -253,6 +255,22 @@ def test_expired_subscription_does_not_wait_for_a_renewal_that_cannot_be_applied
     output = StringIO()
     call_command("reconcile_billing", "--dry-run", stdout=output)
     assert "1 a encerrar, 0 a suspender, 0 adiadas" in output.getvalue()
+
+    assert run()["canceled"] == 1
+    assert asaas.deletes == ["sub_cancelada"]
+
+
+@pytest.mark.parametrize("already_synced", [False, True], ids=["só no Asaas", "já sincronizada"])
+def test_expired_subscription_does_not_wait_for_a_period_that_is_over(asaas, plan, already_synced):
+    """O período pago também já terminou: o pagamento não reativa, e a cobrança precisa parar."""
+
+    now = timezone.now()
+    paid_at = now - timedelta(days=40)
+    subscription = scheduled_cancellation(plan, status=Status.EXPIRED, access_starts_at=now - timedelta(days=70))
+    paid = {"status": Payment.Status.CONFIRMED, "paid_at": paid_at} if already_synced else {}
+    make_renewal(subscription, **paid)
+    asaas.payments["pay_renovacao"] = "CONFIRMED"
+    asaas.payment_dates["pay_renovacao"] = paid_at.date().isoformat()
 
     assert run()["canceled"] == 1
     assert asaas.deletes == ["sub_cancelada"]

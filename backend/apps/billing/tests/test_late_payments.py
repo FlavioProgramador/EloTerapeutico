@@ -226,3 +226,28 @@ def test_abandoned_plan_change_does_not_block_the_current_plan(owner, after_chan
 
     subscription.refresh_from_db()
     assert subscription.status == Status.ACTIVE
+
+
+def test_payment_of_a_replaced_order_is_kept_even_if_the_subscription_is_canceled(after_change):
+    subscription, replaced = after_change
+    Subscription.objects.filter(pk=subscription.pk).update(status=Status.CANCELED)
+
+    webhook("PAYMENT_CONFIRMED", replaced)
+
+    subscription.refresh_from_db()
+    assert subscription.status == Status.CANCELED
+    assert Payment.objects.get(gateway_payment_id="pay_tardio").billing_order == replaced
+
+
+def test_overdue_checkout_does_not_end_a_valid_trial(owner):
+    order = make_order(owner, "do-teste")
+    trial = Subscription.objects.create(
+        user=owner, plan=order.plan, status=Status.TRIALING, trial_ends_at=timezone.now() + timedelta(days=5)
+    )
+    order.metadata = {"plan_change_from_subscription_id": trial.pk, "is_plan_change": False}
+    order.save(update_fields=["metadata"])
+
+    webhook("PAYMENT_OVERDUE", order)
+
+    trial.refresh_from_db()
+    assert trial.status == Status.TRIALING

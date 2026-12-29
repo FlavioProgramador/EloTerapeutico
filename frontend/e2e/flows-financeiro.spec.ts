@@ -16,7 +16,7 @@ test.describe("financeiro", () => {
     const form = page.getByRole("dialog", { name: "Nova transação" });
     await expect(form).toBeVisible();
     await form.getByLabel(/^Valor/).fill("180,00");
-    await form.getByLabel(/^Vencimento/).fill(isoDate(3));
+    await form.getByLabel(/^Vencimento/).fill(isoDate(0)); // a tela mostra só o mês atual
     await form.getByRole("combobox", { name: /Paciente/ }).fill("Fictícia");
     await form.getByRole("option", { name: new RegExp(flows.patient) }).click();
     await form.getByLabel(/^Descrição/).fill(description);
