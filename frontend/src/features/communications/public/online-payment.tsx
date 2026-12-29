@@ -5,6 +5,8 @@ import { AlertTriangle, CheckCircle2, Clock3, Loader2, Lock, XCircle } from "luc
 
 import { cn } from "@/lib/utils";
 
+import { rememberPayment } from "./payment-return";
+
 export type PaymentState = "open" | "processing" | "rejected" | "paid" | "cancelled";
 
 export interface PublicPayment {
@@ -111,6 +113,7 @@ export function OnlinePayment({ token, apiUrl, payment: initial }: { token: stri
       });
       const data = await response.json();
       if (!response.ok || !data.checkout_url) throw new Error(data.message || "");
+      rememberPayment(token, () => window.sessionStorage);
       // Sempre o init_point devolvido pelo servidor.
       window.location.assign(data.checkout_url as string);
     } catch (err) {

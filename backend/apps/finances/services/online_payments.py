@@ -251,7 +251,7 @@ def _public_https(url: str) -> bool:
     return parsed.scheme == "https" and (parsed.hostname or "") not in {"localhost", "127.0.0.1", "0.0.0.0"}  # nosec B104
 
 
-def start_checkout(*, financial_transaction: FinancialTransaction, raw_token: str) -> str:
+def start_checkout(*, financial_transaction: FinancialTransaction) -> str:
     """Cria (ou reaproveita) a preferência e devolve o ``init_point``."""
 
     account = active_account(financial_transaction.organization)
@@ -279,7 +279,8 @@ def start_checkout(*, financial_transaction: FinancialTransaction, raw_token: st
             amount=amount,
         )
 
-    return_url = f"{settings.FRONTEND_URL.rstrip('/')}/comunicacoes/acao/{raw_token}?retorno=1"
+    # Sem o link pessoal do paciente: a página de volta o recupera do próprio navegador.
+    return_url = f"{settings.FRONTEND_URL.rstrip('/')}/comunicacoes/pagamento"
     clinic = (current.organization.name or "").strip() or "Elo Terapêutico"
     body: dict[str, object] = {
         "items": [

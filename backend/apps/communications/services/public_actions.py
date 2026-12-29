@@ -195,7 +195,7 @@ def handle_payment_action(raw_token: str, action: str) -> dict[str, object]:
     if charge is None:
         raise ValidationError("Não foi possível validar esta ação.")
     if action == "pay":
-        return {"status": "success", "checkout_url": start_checkout(financial_transaction=charge, raw_token=raw_token)}
+        return {"status": "success", "checkout_url": start_checkout(financial_transaction=charge)}
     if action == "payment-status":
         sync_transaction(charge)
         charge.refresh_from_db()
