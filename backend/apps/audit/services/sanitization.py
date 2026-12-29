@@ -19,7 +19,10 @@ MAX_METADATA_ITEMS = 32
 MAX_METADATA_TEXT_LENGTH = 200
 
 # O nome da chave não basta: um texto livre também pode trazer documento ou contato.
-_PERSONAL_DATA = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+|\b\d{3}\.?\d{3}\.?\d{3}-?\d{2}\b")
+# As repetições têm limite para um texto longo não deixar a busca lenta.
+_PERSONAL_DATA = re.compile(
+    r"[\w.+-]{1,64}@[\w-]{1,63}(?:\.[\w-]{1,63}){1,8}|\b\d{3}\.?\d{3}\.?\d{3}-?\d{2}\b"
+)
 
 _SENSITIVE_KEYS = {
     "access",
