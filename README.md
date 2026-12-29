@@ -29,7 +29,7 @@ A existência de código para uma integração não significa que ela esteja ope
 | Billing SaaS | Planos, checkout, assinatura, pagamentos, entitlements e Asaas | Implementado, dependente de gateway e webhooks válidos |
 | Auditoria | Trilha de ações sensíveis, sanitização de metadados e alerta de falha de gravação | Implementado parcialmente; sem retenção automática |
 | Administração | Django Admin com Django Unfold | Implementado; permissões operacionais exigem revisão |
-| Portal do paciente | Entrada por link enviado ao e-mail; próximas sessões, cobranças, formulários e documentos já enviados (`/portal`) | Implementado; depende do canal de e-mail da clínica e ainda não tem teste E2E |
+| Portal do paciente | Entrada por link enviado ao e-mail; próximas sessões, cobranças, formulários e documentos já enviados (`/portal`) | Implementado; depende do canal de e-mail da clínica |
 | Lia (assistente de IA) | Rascunhos, consultas a dados do consultório e propostas de ação que o terapeuta confirma | Implementada; desligada até configurar provedor e chave; sem diagnóstico nem decisão clínica |
 | Suporte | Artigos de ajuda, novidades e sugestões com moderação (`/suporte`) | Implementado |
 | Medição do site | Contadores das páginas públicas, sem cookie nem identificação do visitante | Implementado |

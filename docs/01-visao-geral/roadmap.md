@@ -15,7 +15,7 @@ Este roadmap organiza pendências observadas; não representa compromisso de pra
 
 ## Prioridade 1 — Qualidade e operação
 
-- ampliar os testes E2E para prontuário, formulários, portal do paciente, Lia e assinatura;
+- ampliar os testes E2E para plano terapêutico, criação de formulários, comunicações e Lia;
 - reduzir módulos ignorados pelo `mypy` e avisos do ESLint;
 - fixar `config.settings.production` na imagem de produção, que hoje usa os settings de desenvolvimento se a variável faltar;
 - automatizar smoke tests pós-deploy;

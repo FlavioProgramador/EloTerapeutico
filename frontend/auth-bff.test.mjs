@@ -57,6 +57,8 @@ test("BFF não encaminha headers hop-by-hop", async () => {
   assert.equal(source.includes('"connection",'), false);
   assert.equal(source.includes('"keep-alive",'), false);
   assert.equal(source.includes('"transfer-encoding",'), false);
+  // O tamanho do corpo do navegador não vale para o corpo que o BFF monta.
+  assert.equal(source.includes('headers.set("content-length"'), false);
 });
 
 test("proxy de navegação não usa papel controlado pelo navegador", async () => {

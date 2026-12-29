@@ -255,11 +255,9 @@ export function createBackendHeaders(
     const value = request.headers.get(name);
     if (value) headers.set(name, value);
   }
-  
-  if (request.method !== "GET" && request.method !== "HEAD") {
-    const contentLength = request.headers.get("content-length");
-    if (contentLength) headers.set("content-length", contentLength);
-  }
+
+  // Sem content-length: quem chama costuma reescrever o corpo, e o fetch calcula o
+  // tamanho certo. Com o do navegador (0, num POST sem corpo), o pedido ao Django trava.
 
   // IP real do navegador para rate limit e auditoria no Django. Os nomes não
   // estão em FORWARDED_REQUEST_HEADERS, então valores enviados pelo navegador

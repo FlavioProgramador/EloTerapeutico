@@ -8,8 +8,13 @@ export const flows = {
   patient: "Paciente Fictícia E2E",
 };
 
+/** Outras pessoas do seed, todas com a mesma senha da execução. */
+export const ROLE_EMAILS = {
+  receptionist: "recepcao-fluxos-e2e@example.test",
+};
+
 /** Entra pelo BFF, como o formulário de login faz, e abre o caminho pedido. */
-export async function loginAs(page: Page, path: string) {
+export async function loginAs(page: Page, path: string, asEmail = flows.email) {
   expect(flows.email, "rode seed-flows.py antes (E2E_FLOWS_EMAIL)").toBeTruthy();
   await page.goto("/login");
   const status = await page.evaluate(
@@ -21,7 +26,7 @@ export async function loginAs(page: Page, path: string) {
       });
       return response.status;
     },
-    [flows.email, flows.password],
+    [asEmail, flows.password],
   );
   expect(status).toBe(200);
   await page.goto(path);
