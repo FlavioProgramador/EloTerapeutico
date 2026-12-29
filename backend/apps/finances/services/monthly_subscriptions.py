@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from django.db import transaction
+from django.db.models import F, OuterRef, Subquery
 
 from apps.finances.exceptions import (
     FinancialOwnershipError,
@@ -12,6 +13,23 @@ from apps.finances.models import FinancialTransaction, MonthlySubscription
 from apps.finances.services.responsibility import resolve_therapist
 from apps.organizations.models import OrganizationMembership
 from apps.organizations.permissions import ALL, OWN, is_limited, scope_q
+from apps.patients.models import Patient
+
+LIVE_STATUSES = (MonthlySubscription.Status.ACTIVE, MonthlySubscription.Status.PAUSED)
+
+
+def follow_patient_therapist(**scope) -> int:
+    """Passa a mensalidade em andamento para o terapeuta atual do paciente.
+
+    As cobranças já emitidas continuam com quem atendia na época. ``scope`` filtra as
+    mensalidades; sem filtro, acerta todas.
+    """
+
+    return (
+        MonthlySubscription.objects.filter(status__in=LIVE_STATUSES, **scope)
+        .exclude(therapist_id=F("patient__therapist_id"))
+        .update(therapist_id=Subquery(Patient.objects.filter(pk=OuterRef("patient_id")).values("therapist_id")[:1]))
+    )
 
 
 def _ensure_finance_access(*, actor, organization, current=None):
@@ -33,10 +51,7 @@ def _ensure_finance_access(*, actor, organization, current=None):
 
 
 def _resolve_therapist(*, membership, patient, current=None):
-    """Mesma regra dos lançamentos, mas a mensalidade não troca de profissional.
-
-    As cobranças já emitidas são do profissional atual.
-    """
+    """Mesma regra dos lançamentos. A edição não troca o profissional: ele acompanha o do paciente."""
 
     therapist = resolve_therapist(membership=membership, patient=patient)
     if current is not None and current.therapist_id != therapist.pk:
@@ -109,6 +124,7 @@ def update_monthly_subscription(
     validated_data: dict,
     organization=None,
 ):
+    follow_patient_therapist(pk=monthly_subscription.pk)
     current = MonthlySubscription.objects.select_for_update().select_related(
         "organization",
         "patient",
@@ -145,6 +161,7 @@ def change_monthly_subscription_status(
     target_status: str,
     organization=None,
 ):
+    follow_patient_therapist(pk=monthly_subscription.pk)
     current = MonthlySubscription.objects.select_for_update().select_related(
         "organization",
         "patient",
