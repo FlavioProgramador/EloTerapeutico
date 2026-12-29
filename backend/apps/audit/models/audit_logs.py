@@ -46,6 +46,10 @@ class AuditLog(models.Model):
     object_id = models.PositiveBigIntegerField(null=True, blank=True)
     content_object = GenericForeignKey("content_type", "object_id")
     object_repr = models.CharField(max_length=200, blank=True, verbose_name="Representação do objeto")
+    source = models.CharField(max_length=80, blank=True, default="", verbose_name="Origem")
+    reason = models.CharField(max_length=200, blank=True, default="", verbose_name="Motivo")
+    metadata = models.JSONField(default=dict, blank=True, verbose_name="Detalhes")
+    request_id = models.CharField(max_length=64, blank=True, default="", verbose_name="ID da requisição")
 
     objects = AuditLogManager()
 

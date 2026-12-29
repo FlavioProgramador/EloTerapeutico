@@ -17,6 +17,7 @@ class AuditLogAdmin(AuditReadOnlyAdminMixin, ModelAdmin):
         "content_type",
         "object_id",
         "object_repr",
+        "source",
         "ip_preview",
     ]
     list_filter = ["action", "timestamp", "content_type"]
@@ -26,6 +27,7 @@ class AuditLogAdmin(AuditReadOnlyAdminMixin, ModelAdmin):
         "object_repr",
         "object_id",
         "ip_address",
+        "request_id",
     ]
     readonly_fields = [field.name for field in AuditLog._meta.fields]
     date_hierarchy = "timestamp"
