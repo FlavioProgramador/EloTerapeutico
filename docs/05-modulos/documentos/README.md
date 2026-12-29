@@ -24,6 +24,10 @@ Tipos: declaração, relatório, encaminhamento, atestado, consentimento, recibo
 
 Snapshot de template, profissional, paciente, conteúdo renderizado e contexto. Status: rascunho, processando, concluído, falhou, cancelado ou arquivado. Possui número por organização, hash SHA-256, assinatura, idempotência e PDF.
 
+### DocumentSignatureRequest
+
+Pedido de assinatura eletrônica e a prova de quem assinou: quem deveria assinar, prazo, código (só o hash), nome, CPF, IP, navegador, horários e a versão assinada do PDF. Nome, CPF, e-mail e motivo da recusa são criptografados. Há no máximo um pedido ativo por documento.
+
 ### DocumentSequence
 
 Controla numeração conforme implementação do domínio.
@@ -68,6 +72,31 @@ Para quem tem `documents.manage`, a aba Emitidos ainda traz:
 
 - caixas de seleção nos documentos prontos da página (até 50) e a barra "Enviar por e-mail", que usa o envio em lote e avisa, num só aviso, o que foi e o que ficou de fora;
 - o aviso "N documentos com link vencido sem download" (filtro `delivery=expired`), com "Ver quais" (aplica o filtro) e "Reenviar a todos" (envio em lote: link novo de 72 horas, e o documento sai do aviso).
+
+### Assinatura eletrônica
+
+Desenho e motivos: [assinatura eletrônica](../../superpowers/specs/2026-12-29-assinatura-eletronica-design.md).
+
+- `request-signature/` (POST, `{"signer": "patient" | "guardian", "send_email": false}`, até 30 por hora por pessoa): abre o pedido, ou renova o que está em aberto, e devolve `{url, expires_at, days, email_sent}`. Responde 409 com a mensagem para a tela se faltar nome ou e-mail no cadastro, se o PDF não estiver pronto ou se o documento já estiver assinado. Paciente menor de idade só pode ser representado pelo responsável legal.
+- `cancel-signature/` (POST): encerra o pedido em aberto e invalida os links. Arquivar o documento faz o mesmo.
+- A listagem traz `signature` (`status`: `pending`, `expired`, `signed` ou `declined`). O `download/` entrega a versão assinada, quando existe.
+
+O link é `/comunicacoes/acao/<token>` (propósito `document_signature`) e vale 15 dias. Nas rotas públicas desse token:
+
+| Rota | O que faz |
+|---|---|
+| GET `signature-document/` | Mostra o PDF e registra a primeira abertura. Depois da assinatura, entrega a versão final |
+| POST `signature-code/` | Manda um código de 6 dígitos ao e-mail de quem assina: 10 minutos, 5 tentativas, um por minuto, 8 por pedido |
+| POST `sign/` | Recebe `{name, cpf, accepted, code}`. Erro responde 400 com `message` e `field` |
+| POST `decline-signature/` | Recusa, com motivo opcional |
+
+- O código sai direto pelo sistema, fora do histórico de Comunicações: a equipe lê esse histórico e poderia assinar pela pessoa.
+- O CPF precisa ser igual ao do cadastro, quando houver.
+- O PDF original não muda. A versão final junta o original e a página de comprovante (`pypdf`).
+- `signed_at` só é preenchido quando alguém assina. Antes da migration `0011`, gerar o PDF já preenchia o campo; ela limpa essa marca dos documentos antigos.
+- A automação `document.signature_requested` lembra só quem tem pedido em aberto. Pedido ao responsável legal não recebe lembrete automático.
+
+É uma assinatura eletrônica simples. O valor jurídico de cada documento deve ser confirmado por advogado.
 
 ### Biblioteca
 

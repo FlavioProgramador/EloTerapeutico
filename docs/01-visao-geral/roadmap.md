@@ -25,7 +25,7 @@ Este roadmap organiza pendências observadas; não representa compromisso de pra
 ## Prioridade 2 — Evolução do produto
 
 - desligar a rota legada `/api/billing/`;
-- enviar pela fila os três e-mails que ainda saem na requisição;
+- enviar pela fila os e-mails que ainda saem na requisição;
 - criar política de versionamento e depreciação da API;
 - evoluir telemedicina conforme requisitos técnicos e regulatórios.
 

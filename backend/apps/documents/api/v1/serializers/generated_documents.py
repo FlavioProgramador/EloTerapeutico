@@ -3,11 +3,12 @@
 
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.utils import timezone
+from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
 from apps.core.public_errors import public_message
 from apps.documents.exceptions import DocumentDomainError
-from apps.documents.models import GeneratedDocument
+from apps.documents.models import DocumentSignatureRequest, GeneratedDocument
 from apps.documents.selectors import get_accessible_patient, get_owned_template, get_patient_appointment
 from apps.documents.services import create_generated_document, update_document_draft
 from apps.documents.services.delivery import BATCH_LIMIT
@@ -73,6 +74,27 @@ class GeneratedDocumentCreateSerializer(serializers.Serializer):
         return result.document
 
 
+class SignatureRequestSerializer(serializers.Serializer):
+    signer = serializers.ChoiceField(choices=DocumentSignatureRequest.SignerRole.choices, required=False)
+    send_email = serializers.BooleanField(default=False)
+
+
+class DocumentSignatureSerializer(serializers.ModelSerializer):
+    status = serializers.CharField(source="state", read_only=True)
+    signer_name = serializers.SerializerMethodField()
+
+    class Meta:
+        model = DocumentSignatureRequest
+        fields = (
+            "status", "signer_role", "signer_name", "created_at", "expires_at", "signed_at", "declined_at",
+            "decline_reason",
+        )
+        read_only_fields = fields
+
+    def get_signer_name(self, obj) -> str:
+        return obj.signed_name or obj.signer_name
+
+
 class GeneratedDocumentListSerializer(serializers.ModelSerializer):
     public_id = serializers.UUIDField(read_only=True)
     patient_name = serializers.CharField(source="patient.display_name", read_only=True)
@@ -90,6 +112,7 @@ class GeneratedDocumentListSerializer(serializers.ModelSerializer):
     shared_at = serializers.SerializerMethodField()
     downloaded_at = serializers.SerializerMethodField()
     link_expired = serializers.SerializerMethodField()
+    signature = serializers.SerializerMethodField()
 
     class Meta:
         model = GeneratedDocument
@@ -112,6 +135,7 @@ class GeneratedDocumentListSerializer(serializers.ModelSerializer):
             "shared_at",
             "downloaded_at",
             "link_expired",
+            "signature",
             "appointment",
         )
         read_only_fields = fields
@@ -129,6 +153,13 @@ class GeneratedDocumentListSerializer(serializers.ModelSerializer):
     def get_link_expired(self, obj):
         expires_at = getattr(obj, "link_expires_at", None)
         return bool(expires_at and expires_at <= timezone.now())
+
+    @extend_schema_field(DocumentSignatureSerializer(allow_null=True))
+    def get_signature(self, obj):
+        """Último pedido de assinatura; o cancelado não aparece."""
+
+        requests = [item for item in obj.signature_requests.all() if item.status != item.Status.CANCELED]
+        return DocumentSignatureSerializer(max(requests, key=lambda item: item.pk)).data if requests else None
 
     def get_download_url(self, obj):
         if obj.status != GeneratedDocument.Status.COMPLETED or not obj.pdf_file:

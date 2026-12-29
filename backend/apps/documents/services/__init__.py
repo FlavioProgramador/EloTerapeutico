@@ -22,6 +22,7 @@ from .generated_documents import (
     update_document_draft,
 )
 from .pdf_generation import generate_pdf
+from .signatures import cancel_signature, request_signature
 
 __all__ = [
     "BATCH_LIMIT",
@@ -33,6 +34,7 @@ __all__ = [
     "archive_document",
     "archive_template",
     "cancel_document",
+    "cancel_signature",
     "create_generated_document",
     "create_template",
     "deactivate_template",
@@ -43,6 +45,7 @@ __all__ = [
     "prepare_document_download",
     "remove_or_archive_document",
     "remove_or_archive_template",
+    "request_signature",
     "send_document_by_email",
     "send_documents_by_email",
     "update_document_draft",

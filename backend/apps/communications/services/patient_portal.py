@@ -167,6 +167,8 @@ def _charges(patient):
 
 
 def _shared_documents(patient):
+    from django.db.models import Q
+
     from apps.documents.models import GeneratedDocument
 
     return (
@@ -174,11 +176,33 @@ def _shared_documents(patient):
             organization=patient.organization,
             patient=patient,
             status=GeneratedDocument.Status.COMPLETED,
-            communication_tokens__purpose=PublicCommunicationActionToken.Purpose.DOCUMENT_ACCESS,
+        )
+        # Já enviado pela clínica ou assinado por aqui.
+        .filter(
+            Q(communication_tokens__purpose=PublicCommunicationActionToken.Purpose.DOCUMENT_ACCESS)
+            | Q(signed_at__isnull=False)
         )
         .exclude(pdf_file="")
         .distinct()
         .order_by("-created_at")[:30]
+    )
+
+
+def _pending_signatures(patient):
+    """Pedidos em aberto para o próprio paciente; o do responsável vai só ao e-mail do responsável."""
+
+    from apps.documents.models import DocumentSignatureRequest
+
+    return (
+        DocumentSignatureRequest.objects.filter(
+            organization=patient.organization,
+            document__patient=patient,
+            status=DocumentSignatureRequest.Status.PENDING,
+            signer_role=DocumentSignatureRequest.SignerRole.PATIENT,
+            expires_at__gt=timezone.now(),
+        )
+        .select_related("document", "document__owner")
+        .order_by("-pk")[:20]
     )
 
 
@@ -233,6 +257,10 @@ def overview(session: PatientPortalAccess) -> dict[str, object]:
         ],
         "documents": [
             {"id": item.pk, "title": item.title, "created_at": item.created_at} for item in _shared_documents(patient)
+        ],
+        "signatures": [
+            {"id": item.pk, "title": item.document.title, "expires_at": item.expires_at}
+            for item in _pending_signatures(patient)
         ],
         "forms": [{"id": item.pk, "title": item.form.name} for item in _pending_forms(patient)],
     }
@@ -293,6 +321,13 @@ def action_link(session: PatientPortalAccess, *, kind: str, item_id: int) -> str
             metadata={"source": "patient_portal"},
         )
         return _path(raw)
+    if kind == "signature":
+        from apps.documents.services.signatures import issue_signature_token
+
+        request = next((item for item in _pending_signatures(patient) if item.pk == item_id), None)
+        if request is None:
+            raise ValidationError("Este documento não está mais aguardando assinatura.")
+        return _path(issue_signature_token(request, ttl_hours=24))
     if kind == "form":
         submission = next((item for item in _pending_forms(patient) if item.pk == item_id), None)
         if submission is None:

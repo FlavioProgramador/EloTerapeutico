@@ -4,11 +4,13 @@ from .branding import DocumentBranding
 from .generated import GeneratedDocument
 from .paths import generated_document_path
 from .sequences import DocumentSequence
+from .signatures import DocumentSignatureRequest
 from .templates import DocumentTemplate
 
 __all__ = [
     "DocumentBranding",
     "DocumentSequence",
+    "DocumentSignatureRequest",
     "DocumentTemplate",
     "GeneratedDocument",
     "generated_document_path",

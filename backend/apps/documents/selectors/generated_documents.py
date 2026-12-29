@@ -43,7 +43,7 @@ def generated_documents_for_user(*, user, organization) -> QuerySet[GeneratedDoc
     ).first()
     queryset = GeneratedDocument.objects.filter(
         organization=organization
-    ).select_related("patient", "professional", "template", "owner")
+    ).select_related("patient", "professional", "template", "owner").prefetch_related("signature_requests")
     if not has_capability(membership, "documents.view_issued"):
         return queryset.none()
     scope = scope_for(membership, "documents")

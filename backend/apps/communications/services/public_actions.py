@@ -175,6 +175,14 @@ def public_action_context(raw_token: str) -> dict[str, object] | None:
             return None
         payload["clinic_name"] = charge.organization.name or payload["clinic_name"]
         payload["payment"] = payment_page_payload(charge)
+    elif token.purpose == PublicCommunicationActionToken.Purpose.DOCUMENT_SIGNATURE:
+        from apps.documents.services.signatures import request_for_token, signature_payload
+
+        signature = request_for_token(token)
+        if signature is None:
+            return None
+        payload["clinic_name"] = signature.organization.name or payload["clinic_name"]
+        payload["signature"] = signature_payload(signature)
     return payload
 
 
@@ -228,6 +236,36 @@ def handle_waitlist_action(raw_token: str, action: str) -> dict[str, object]:
         "offer_status": offer.status if offer.status != WaitlistOffer.Status.PENDING else "pending",
         "clinic_name": token.owner.clinic_name or "Elo Terapêutico",
     }
+
+
+SIGNATURE_ACTIONS = {"signature-code", "sign", "decline-signature"}
+
+
+def handle_signature_action(raw_token: str, action: str, data: dict, request=None) -> dict[str, object]:
+    """Quem recebeu o pedido solicita o código, assina ou recusa."""
+
+    from apps.documents.services import signatures
+
+    signature = signatures.request_for_token(PublicCommunicationActionToken.resolve(raw_token))
+    if signature is None:
+        raise ValidationError("Este link é inválido ou expirou.")
+    if action == "signature-code":
+        signatures.send_code(signature)
+        return {"status": "success", "minutes": signatures.CODE_MINUTES}
+    if action == "sign":
+        signature = signatures.sign(
+            signature,
+            name=str(data.get("name") or ""),
+            cpf=str(data.get("cpf") or ""),
+            code=str(data.get("code") or ""),
+            accepted=data.get("accepted") is True,
+            request=request,
+        )
+    elif action == "decline-signature":
+        signature = signatures.decline(signature, reason=str(data.get("reason") or ""), request=request)
+    else:
+        raise ValidationError("Não foi possível validar esta ação.")
+    return {"status": "success", "signature": signatures.signature_payload(signature)}
 
 
 @transaction.atomic

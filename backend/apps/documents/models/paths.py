@@ -15,5 +15,11 @@ def generated_document_path(instance, filename: str) -> str:
     )
 
 
+def signed_document_path(instance, filename: str) -> str:
+    """Versão assinada, separada do PDF original."""
+
+    return f"organizations/{instance.organization_id}/signed_documents/{instance.public_id.hex}.pdf"
+
+
 # Mantém o caminho serializado em migrations antigas mesmo após mover o código.
 generated_document_path.__module__ = "apps.documents.models"

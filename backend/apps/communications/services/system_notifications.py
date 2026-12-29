@@ -331,29 +331,42 @@ def notify_online_booking(*, booking, confirmed: bool, no_room: bool = False) ->
 # Documentos --------------------------------------------------------------
 
 
-def notify_document_signed(*, document) -> None:
-    """Avisa o profissional quando um documento emitido em nome dele é assinado
-    por outra pessoa da equipe (quem criou o rascunho)."""
-
-    professional = document.professional
-    if professional is None or document.owner_id == professional.pk:
-        return
+def _notify_signature(*, document, title: str, message: str, event_type: str, key: str) -> None:
     _notify(
         organization=document.organization,
-        owner=professional,
-        recipient=professional,
-        actor=document.owner,
-        title="Documento assinado",
-        message=(
-            f"{_first_name(document.owner)} gerou um documento com a sua "
-            "assinatura. Ele já está disponível para consulta."
-        ),
-        event_type="document.signed",
+        owner=document.professional,
+        recipient=document.professional,
+        title=title,
+        message=message,
+        event_type=event_type,
         category=InAppNotification.Category.DOCUMENTS,
         internal_url=DOCUMENTS_URL,
         action_label="Ver documentos",
         metadata={"document_public_id": str(document.public_id)},
-        deduplication_key=f"document.signed:{document.pk}",
+        deduplication_key=key,
+    )
+
+
+def notify_document_signed(*, document) -> None:
+    """Avisa o profissional que o paciente (ou o responsável) assinou. Sem nome no aviso."""
+
+    _notify_signature(
+        document=document,
+        title="Documento assinado",
+        message=f"O documento {document.document_number} foi assinado. A versão final já pode ser baixada.",
+        event_type="document.signed",
+        key=f"document.signed:{document.pk}",
+    )
+
+
+def notify_signature_declined(*, signature) -> None:
+    document = signature.document
+    _notify_signature(
+        document=document,
+        title="Assinatura recusada",
+        message=f"A assinatura do documento {document.document_number} foi recusada. Veja o motivo em Documentos.",
+        event_type="document.signature_declined",
+        key=f"document.signature_declined:{signature.pk}",
     )
 
 

@@ -12,11 +12,14 @@ Cenários Playwright que passam pelas telas de verdade (frontend de produção +
 | `frontend/e2e/flows-documentos.spec.ts` | Emite uma declaração pelo modelo e gera o PDF; envia por e-mail ("Enviado em") e copia o link; a paciente, sem conta, abre o link, baixa o PDF e consegue baixar de novo; a terapeuta vê "Baixado em" e o filtro "Baixados" mostra o documento ("Não enviados" não). |
 | `frontend/e2e/flows-prontuario.spec.ts` | Registra uma evolução, encontra na busca depois de recarregar, corrige o texto e confere que a versão anterior foi guardada. A recepção da mesma clínica não abre o prontuário. |
 | `frontend/e2e/portal-paciente.spec.ts` | Em tela de celular: o pedido de link responde igual para e-mail cadastrado ou não; o paciente entra pelo link, vê só o que é dele, confirma a sessão, responde um formulário e sai. O link não funciona de novo. |
+| `frontend/e2e/assinatura-documento.spec.ts` | O terapeuta pede a assinatura e copia o link; a paciente, no celular, lê o PDF, erra e acerta o código recebido por e-mail e assina; as duas partes veem a versão final. Outra pessoa recusa com motivo, e o terapeuta vê. |
 | `frontend/e2e/assinatura.spec.ts` | Com o teste gratuito vencido, a área interna fica bloqueada; a pessoa contrata com Pix e só entra depois do aviso de pagamento do Asaas (um aviso sem o segredo é recusado). Agenda o cancelamento e volta atrás. |
 
-## Asaas falso
+## Asaas falso e código por e-mail
 
 As configurações de teste não exigem assinatura, e o cliente do Asaas só aceita os endereços oficiais. Por isso `assinatura.spec.ts` usa um segundo par de servidores: `frontend/e2e/backend_assinatura.py` liga a exigência de assinatura e responde pelo Asaas, sem internet e sem mudar o código do produto. O aviso de pagamento é enviado pelo próprio teste, com o `ASAAS_WEBHOOK_TOKEN` da execução.
+
+O mesmo backend grava os e-mails na pasta `E2E_MAIL_DIR`, de onde `assinatura-documento.spec.ts` lê o código.
 
 ## Dados
 
@@ -39,7 +42,7 @@ cd frontend/e2e && E2E_BASE_URL=http://localhost:3000 npm run test:flows
 E2E_BASE_URL=http://localhost:3000 npm run test:portal
 ```
 
-Para a assinatura, suba também o backend falso (na pasta `backend`, `gunicorn --pythonpath ../frontend/e2e backend_assinatura:application --bind 127.0.0.1:8001`) e um frontend com `BACKEND_API_URL` apontando para ele, e rode `npm run test:billing`.
+Para a assinatura, suba também o backend falso (na pasta `backend`, `gunicorn --pythonpath ../frontend/e2e backend_assinatura:application --bind 127.0.0.1:8001`) e um frontend com `BACKEND_API_URL` apontando para ele, e rode `npm run test:billing`, com `E2E_MAIL_DIR` apontando para a mesma pasta nos dois.
 
 ## Fora do escopo
 

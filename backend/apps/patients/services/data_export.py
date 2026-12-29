@@ -228,7 +228,7 @@ def _records(patient: Patient, actor) -> Blocks:
         (
             "Documentos emitidos (só a lista)",
             [
-                {"Documento": item.title, "Número": item.document_number, "Data": _value(item.created_at)}
+                {"Documento": item.title, "Número": item.document_number, "Data": _value(item.created_at), "Assinado em": _value(item.signed_at)}
                 for item in GeneratedDocument.objects.filter(**tenant)
             ],
         ),

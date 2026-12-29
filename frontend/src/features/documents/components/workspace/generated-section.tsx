@@ -7,9 +7,11 @@ import { useConfirm } from "@/components/ui/confirm-dialog";
 import { formatDate } from "@/lib/utils";
 
 import { DOCUMENTS_PAGE_SIZE, type DocumentsWorkspaceController } from "../../hooks/use-documents-workspace";
+import { canRequestSignature } from "../../signature-rules";
 import type { GeneratedDocument } from "../../types";
 import { isSendable } from "../bulk-send";
 import { hasGeneratedFilters } from "../generated-filters";
+import { RequestSignature, SignatureState } from "../request-signature";
 import { DeliveryState, SendToPatientMenu } from "../send-to-patient-menu";
 import {
   cardClass,
@@ -64,7 +66,7 @@ export function GeneratedSection({ ws }: { ws: DocumentsWorkspaceController }) {
       ) : (
         <div className={`overflow-hidden ${cardClass}`}>
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[70rem] text-left text-xs">
+            <table className="w-full min-w-[62rem] text-left text-xs">
               <thead className="border-b border-border bg-secondary/30 text-xs font-medium text-muted-foreground">
                 <tr>
                   {ws.canSend && (
@@ -79,14 +81,14 @@ export function GeneratedSection({ ws }: { ws: DocumentsWorkspaceController }) {
                       />
                     </th>
                   )}
-                  <th className="px-4 py-3">Documento</th>
-                  <th className="px-4 py-3">Paciente</th>
-                  <th className="px-4 py-3">Profissional</th>
-                  <th className="px-4 py-3">Tipo</th>
-                  <th className="px-4 py-3">Emissão</th>
-                  <th className="px-4 py-3">Status</th>
-                  <th className="px-4 py-3">Com o paciente</th>
-                  <th className="px-4 py-3 text-right">Ações</th>
+                  <th className="px-3 py-3">Documento</th>
+                  <th className="px-3 py-3">Paciente</th>
+                  <th className="px-3 py-3">Profissional</th>
+                  <th className="px-3 py-3">Tipo</th>
+                  <th className="px-3 py-3">Emissão</th>
+                  <th className="px-3 py-3">Status</th>
+                  <th className="px-3 py-3">Com o paciente</th>
+                  <th className="px-3 py-3 text-right">Ações</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
@@ -137,21 +139,23 @@ function GeneratedRow({ document, ws }: { document: GeneratedDocument; ws: Docum
           )}
         </td>
       )}
-      <td className="px-4 py-3">
+      <td className="px-3 py-3">
         <strong className="block text-foreground">{document.title}</strong>
         <span className="mt-1 block font-mono text-xs text-muted-foreground">{document.document_number}</span>
       </td>
-      <td className="px-4 py-3 text-muted-foreground">{document.patient_name}</td>
-      <td className="px-4 py-3 text-muted-foreground">{document.professional_name}</td>
-      <td className="px-4 py-3 text-muted-foreground">{document.document_type_display}</td>
-      <td className="px-4 py-3 text-muted-foreground">{formatDate(document.generated_at || document.created_at)}</td>
-      <td className="px-4 py-3">
+      <td className="px-3 py-3 text-muted-foreground">{document.patient_name}</td>
+      <td className="px-3 py-3 text-muted-foreground">{document.professional_name}</td>
+      <td className="px-3 py-3 text-muted-foreground">{document.document_type_display}</td>
+      <td className="px-3 py-3 text-muted-foreground">{formatDate(document.generated_at || document.created_at)}</td>
+      <td className="px-3 py-3">
         <StatusBadge status={document.status} label={document.status_display} />
       </td>
-      <td className="px-4 py-3">
-        <DeliveryState document={document} />
+      <td className="px-3 py-3">
+        {/* Com pedido de assinatura, "Não enviado" confundiria: o link da assinatura já foi. */}
+        {document.shared_at || document.downloaded_at || !document.signature ? <DeliveryState document={document} /> : null}
+        {document.signature ? <SignatureState signature={document.signature} /> : null}
       </td>
-      <td className="px-4 py-3">
+      <td className="px-3 py-3">
         <div className="flex justify-end gap-1">
           <button
             type="button"
@@ -185,6 +189,7 @@ function GeneratedRow({ document, ws }: { document: GeneratedDocument; ws: Docum
             </button>
           )}
           {document.status === "completed" && ws.canSend && <SendToPatientMenu document={document} />}
+          {ws.canSend && canRequestSignature(document) && <RequestSignature document={document} />}
           {document.status !== "archived" && (
             <button
               type="button"

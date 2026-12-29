@@ -18,7 +18,7 @@ from django.core.management import call_command
 from django.utils import timezone
 from rest_framework.test import APIClient
 
-from apps.documents.models import GeneratedDocument
+from apps.documents.models import DocumentSignatureRequest, GeneratedDocument
 from apps.finances.models import FinancialTransaction
 from apps.forms.models import FormSubmission, TherapeuticForm
 from apps.organizations.models import Organization, OrganizationMembership
@@ -372,7 +372,16 @@ def test_document_available_sends_link(clinic, django_capture_on_commit_callback
 def test_signature_reminder_from_scheduler(clinic):
     _activate(clinic, "document.signature_requested")
     document = _document(clinic, status=GeneratedDocument.Status.COMPLETED)
-    GeneratedDocument.objects.filter(pk=document.pk).update(created_at=timezone.now() - timedelta(hours=30))
+    request = DocumentSignatureRequest.objects.create(
+        organization=document.organization,
+        document=document,
+        requested_by=document.owner,
+        signer_role="patient",
+        signer_name="Paciente Fictícia",
+        signer_email="paciente@example.test",
+        expires_at=timezone.now() + timedelta(days=10),
+    )
+    DocumentSignatureRequest.objects.filter(pk=request.pk).update(created_at=timezone.now() - timedelta(hours=30))
     assert schedule_operational_automations()["documents"] == 1
     assert schedule_operational_automations()["documents"] == 0
     assert process_due_communications()["processed"] == 1
