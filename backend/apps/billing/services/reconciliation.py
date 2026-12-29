@@ -17,7 +17,12 @@ from django.utils import timezone
 from apps.billing.models import BillingOrder, Payment, Plan, Subscription
 from apps.billing.services.access import SubscriptionAccessService
 from apps.billing.services.gateways.base import GatewayError, GatewayValidationError, PaymentGateway
-from apps.billing.services.orders import get_gateway, sync_installment_payments, sync_subscription_payments
+from apps.billing.services.orders import (
+    gateway_paid_at,
+    get_gateway,
+    sync_installment_payments,
+    sync_subscription_payments,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -109,9 +114,9 @@ def _renewal_payments(subscription: Subscription) -> QuerySet[Payment]:
 
 
 def _can_still_renew(subscription: Subscription) -> bool:
-    """O webhook não ativa assinatura expirada; esperar por ele manteria a cobrança para sempre."""
+    """Só espera o webhook se ele puder ativar; senão, a cobrança continuaria para sempre."""
 
-    return bool(subscription.gateway_subscription_id) and subscription.status in SubscriptionAccessService.ACTIVATABLE
+    return bool(subscription.gateway_subscription_id) and SubscriptionAccessService.can_activate(subscription)
 
 
 def _has_unapplied_renewal(subscription: Subscription) -> bool:
@@ -119,13 +124,16 @@ def _has_unapplied_renewal(subscription: Subscription) -> bool:
 
     if not subscription.access_starts_at:
         return False
-    return (
+    latest = (
         _renewal_payments(subscription)
         .filter(status__in=PAID_STATUSES)
         .annotate(settled_at=Coalesce("paid_at", "confirmed_at"))
         .filter(settled_at__gt=subscription.access_starts_at)
-        .exists()
+        .order_by("-settled_at")
+        .values_list("settled_at", flat=True)
+        .first()
     )
+    return latest is not None and SubscriptionAccessService.payment_covers_now(subscription, latest)
 
 
 def _ensure_no_paid_renewal(gateway: PaymentGateway, subscription: Subscription) -> None:
@@ -141,10 +149,12 @@ def _ensure_no_paid_renewal(gateway: PaymentGateway, subscription: Subscription)
     )
     for payment_id in open_ids.values_list("gateway_payment_id", flat=True):
         try:
-            status = gateway.get_payment(str(payment_id)).get("status")
+            payload = gateway.get_payment(str(payment_id))
         except GatewayValidationError:
             continue  # A cobrança não existe mais no gateway.
-        if status in PAID_STATUSES:
+        if payload.get("status") in PAID_STATUSES and SubscriptionAccessService.payment_covers_now(
+            subscription, gateway_paid_at(payload)
+        ):
             raise RenewalAwaitingActivation
 
 

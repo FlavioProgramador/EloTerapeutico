@@ -138,9 +138,12 @@ def subscription_for_order(
         return subscription
     gateway_subscription_id = payment_data.get("subscription")
     if gateway_subscription_id:
-        return Subscription.objects.filter(
+        subscription = Subscription.objects.filter(
             gateway_subscription_id=gateway_subscription_id
         ).first()
+        if subscription:
+            return subscription
+    # Troca de plano: até o primeiro pagamento, a assinatura ainda aponta para a recorrência antiga.
     source_id = (order.metadata or {}).get(
         "plan_change_from_subscription_id"
     )

@@ -3,6 +3,7 @@ from __future__ import annotations
 from django.utils import timezone
 
 from apps.billing.models import Payment, Subscription
+from apps.billing.services.access import SubscriptionAccessService
 from apps.billing.services.orders import upsert_gateway_payment
 from apps.billing.services.subscriptions import (
     activate_subscription_from_payment,
@@ -42,6 +43,10 @@ def process_payment_event(event_type: str, payment_data: dict) -> str:
         "PAYMENT_APPROVED_BY_RISK_ANALYSIS",
     }:
         activate_subscription_from_payment(subscription, payment)
+    elif subscription and not SubscriptionAccessService.is_current_order(subscription, order):
+        # Atraso ou contestação de uma troca não concluída, ou da contratação já substituída,
+        # não tira o acesso que a contratação atual garante.
+        return "processed"
     elif subscription and event_type == "PAYMENT_OVERDUE":
         mark_subscription_past_due(subscription)
     elif subscription and event_type in {

@@ -204,6 +204,14 @@ def _parse_datetime(value):
     return timezone.make_aware(parsed, timezone.get_current_timezone()) if timezone.is_naive(parsed) else parsed
 
 
+def gateway_paid_at(payload: dict) -> datetime | None:
+    """Quando o gateway diz que a cobrança foi paga."""
+
+    return _parse_datetime(
+        payload.get("paymentDate") or payload.get("clientPaymentDate") or payload.get("confirmedDate")
+    )
+
+
 def _can_transition_payment(current_status: str, next_status: str) -> bool:
     return next_status in PAYMENT_STATUS_TRANSITIONS.get(current_status, {current_status})
 
