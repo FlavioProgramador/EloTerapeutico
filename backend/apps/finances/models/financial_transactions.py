@@ -231,7 +231,8 @@ class FinancialTransaction(models.Model):
                 raise ValidationError({"subscription": _("A mensalidade pertence a outra organização.")})
             if patient is not None and subscription.patient_id != patient.pk:
                 raise ValidationError({"subscription": _("A mensalidade pertence a outro paciente.")})
-            if subscription.therapist_id != self.therapist_id:
+            # Depois de emitida, a cobrança fica com quem atendia, mesmo que a mensalidade mude.
+            if self._state.adding and subscription.therapist_id != self.therapist_id:
                 raise ValidationError({"subscription": _("A mensalidade pertence a outro profissional.")})
 
     def can_pay(self) -> bool:

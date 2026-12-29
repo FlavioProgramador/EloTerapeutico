@@ -187,6 +187,9 @@ def test_patient_pays_and_return_confirms_from_api(clinic, owner, charge, settin
         patient = clinic["patient"]
         for value in {patient.full_name, patient.email, patient.phone} - {"", None}:
             assert value not in str(body)
+        # O link pessoal vale 30 dias: não pode ir no endereço de volta.
+        assert token not in str(body)
+        assert body["back_urls"]["success"].endswith("/comunicacoes/pagamento")
 
         attempt = OnlinePayment.objects.get(financial_transaction=charge)
         fake.payments.append(_approved(str(attempt.external_reference)))

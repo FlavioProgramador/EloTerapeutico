@@ -8,9 +8,18 @@ from decimal import Decimal
 import pytest
 
 from apps.communications.models import PublicCommunicationActionToken
-from apps.communications.tests.test_system_notifications import make_organization, make_patient, make_user
+from apps.communications.tests.test_system_notifications import (
+    add_member,
+    make_organization,
+    make_patient,
+    make_user,
+)
+from apps.finances.exceptions import FinancialOwnershipError
 from apps.finances.models import FinancialTransaction, MonthlySubscription, PaymentGatewayAccount
+from apps.finances.services.financial_transactions import update_financial_transaction
+from apps.finances.services.monthly_subscriptions import change_monthly_subscription_status
 from apps.finances.services.recurring_billing import bill_due_subscriptions
+from apps.organizations.models import OrganizationMembership
 
 pytestmark = pytest.mark.django_db
 
@@ -118,3 +127,86 @@ def test_sends_payment_link_when_mercado_pago_is_connected(clinic):
     token = PublicCommunicationActionToken.objects.get(purpose=PublicCommunicationActionToken.Purpose.PAYMENT)
     assert token.metadata["transaction_id"] == charge.pk
     assert token.patient_id == clinic["patient"].pk
+
+
+# ── Paciente troca de terapeuta ──────────────────────────────────────────────
+
+
+@pytest.fixture
+def new_therapist(clinic):
+    user = make_user("terapeuta.nova@example.test", "Bia Terapeuta")
+    add_member(clinic["organization"], user, OrganizationMembership.Role.THERAPIST, default=True)
+    return user
+
+
+def _transfer(patient, therapist):
+    patient.therapist = therapist
+    patient.save()
+
+
+def test_subscription_follows_the_patient_to_the_new_therapist(clinic, new_therapist):
+    subscription = _subscription(clinic, next_billing=TODAY + timedelta(days=3))
+
+    _transfer(clinic["patient"], new_therapist)
+
+    subscription.refresh_from_db()
+    assert subscription.therapist == new_therapist
+    assert bill_due_subscriptions(today=TODAY) == 1
+    assert _charges(subscription).get().therapist == new_therapist
+
+
+def test_subscription_already_stuck_is_billed_again(clinic, new_therapist):
+    """Trocas feitas antes da correção: a rotina diária acerta sozinha."""
+
+    subscription = _subscription(clinic, next_billing=TODAY + timedelta(days=3))
+    type(clinic["patient"]).objects.filter(pk=clinic["patient"].pk).update(therapist=new_therapist)
+
+    assert bill_due_subscriptions(today=TODAY) == 1
+    assert _charges(subscription).get().therapist == new_therapist
+
+
+def test_charges_issued_before_the_change_stay_with_the_previous_therapist(clinic, new_therapist):
+    subscription = _subscription(clinic, next_billing=TODAY + timedelta(days=3))
+    bill_due_subscriptions(today=TODAY)
+
+    _transfer(clinic["patient"], new_therapist)
+
+    charge = _charges(subscription).get()
+    assert charge.therapist == clinic["therapist"]
+    owner = make_user("dona.mensal@example.test", "Dona Fictícia")
+    add_member(clinic["organization"], owner, OrganizationMembership.Role.OWNER, default=True)
+    update_financial_transaction(
+        actor=owner,
+        financial_transaction=charge,
+        validated_data={"due_date": TODAY + timedelta(days=9)},
+        organization=clinic["organization"],
+    )
+
+
+def test_finished_subscription_keeps_its_therapist(clinic, new_therapist):
+    ended = _subscription(clinic, next_billing=TODAY, status=MonthlySubscription.Status.ENDED)
+
+    _transfer(clinic["patient"], new_therapist)
+
+    ended.refresh_from_db()
+    assert ended.therapist == clinic["therapist"]
+
+
+def test_new_therapist_manages_the_subscription_and_the_previous_one_does_not(clinic, new_therapist):
+    subscription = _subscription(clinic, next_billing=TODAY + timedelta(days=3))
+    previous = make_user("outra@example.test", "Carla Terapeuta")
+    add_member(clinic["organization"], previous, OrganizationMembership.Role.THERAPIST, default=True)
+    _transfer(clinic["patient"], previous)
+    _transfer(clinic["patient"], new_therapist)
+
+    def pause(actor):
+        return change_monthly_subscription_status(
+            actor=actor,
+            monthly_subscription=subscription,
+            target_status=MonthlySubscription.Status.PAUSED,
+            organization=clinic["organization"],
+        )
+
+    with pytest.raises(FinancialOwnershipError):
+        pause(previous)
+    assert pause(new_therapist).status == MonthlySubscription.Status.PAUSED

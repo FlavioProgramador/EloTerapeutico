@@ -58,6 +58,7 @@ const PUBLIC_PAGE_PREFIXES = [
   "/cadastro-paciente",
   "/consulta-online",
   "/comunicacoes/acao",
+  "/comunicacoes/pagamento",
   "/convites",
   "/termos-de-uso",
   "/politica-de-privacidade",

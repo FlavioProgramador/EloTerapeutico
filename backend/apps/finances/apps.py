@@ -8,3 +8,6 @@ class FinancesConfig(AppConfig):
     name = "apps.finances"
     label = "financeiro"
     verbose_name = "Financeiro"
+
+    def ready(self):
+        from .integrations import patients  # noqa: F401

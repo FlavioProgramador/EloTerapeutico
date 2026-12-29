@@ -18,7 +18,7 @@ from django.utils import timezone
 
 from apps.billing.services.features import plan_lacks_feature
 from apps.finances.models import MonthlySubscription
-from apps.finances.services.monthly_subscriptions import subscription_charge
+from apps.finances.services.monthly_subscriptions import follow_patient_therapist, subscription_charge
 
 logger = logging.getLogger(__name__)
 
@@ -87,6 +87,8 @@ def bill_due_subscriptions(*, today: date | None = None) -> int:
     """Rodada diária: cobra as mensalidades no prazo e manda os links. Devolve quantas cobranças criou."""
 
     today = today or timezone.localdate()
+    # Troca de terapeuta feita fora do cadastro do paciente travaria a cobrança.
+    follow_patient_therapist()
     horizon = today + timedelta(days=28)
     candidates = MonthlySubscription.objects.filter(
         status=MonthlySubscription.Status.ACTIVE,
