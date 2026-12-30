@@ -16,13 +16,14 @@ class AppointmentChargeActionsMixin:
     def generate_monthly_charges(self, request):
         serializer = AppointmentChargeGenerationSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        organization, _ = ensure_request_organization(
+        organization, membership = ensure_request_organization(
             request=request,
             required=True,
         )
         result = generate_appointment_charges(
             actor=request.user,
             organization=organization,
+            membership=membership,
             **serializer.validated_data,
         )
         return Response(result.as_dict(), status=status.HTTP_201_CREATED)
