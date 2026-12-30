@@ -49,6 +49,9 @@ def test_strokes_become_a_transparent_image():
         {**DRAWING, "strokes": [[[1, float("nan")]]]},
         {**DRAWING, "strokes": [[[10, 10], [12, 11]]]},
         {**DRAWING, "width": 10**9},
+        # Inteiro que não cabe em float: o JSON aceita, e a conta estouraria.
+        {**DRAWING, "width": 10**400},
+        {**DRAWING, "strokes": [[[1, -(10**400)]]]},
         {**DRAWING, "width": None},
         {**DRAWING, "strokes": [[[1, 1]]] * (ink.MAX_STROKES + 1)},
         {**DRAWING, "strokes": [[[1, 1]] * (ink.MAX_POINTS + 1)]},

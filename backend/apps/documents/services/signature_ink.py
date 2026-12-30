@@ -36,9 +36,15 @@ INVALID_DRAWING = "Não foi possível ler o desenho. Limpe o quadro e assine de 
 
 def _number(value: Any) -> float:
     # bool é int em Python; NaN e infinito passam pelo JSON.
-    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
         raise ValidationError(INVALID_DRAWING)
-    return float(value)
+    try:
+        number = float(value)
+    except OverflowError as exc:  # inteiro com centenas de dígitos
+        raise ValidationError(INVALID_DRAWING) from exc
+    if not math.isfinite(number):
+        raise ValidationError(INVALID_DRAWING)
+    return number
 
 
 def _clean_strokes(data: Any) -> list[list[tuple[float, float]]]:
