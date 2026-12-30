@@ -29,6 +29,7 @@ from .assistant import (
     TASKS,
     AssistantInputError,
     redact,
+    screen_note,
 )
 from .context import WEEKDAYS, PatientTokens, build_context, detokenize, visible_patient_names
 from .help import search_help
@@ -220,7 +221,7 @@ def _history_content(message: AssistantMessage) -> str:
     return f"{message.content}\n[Propostas desta resposta: {notes}]"
 
 
-def prepare_turn(*, user, organization, membership, task_key: str, message: str, conversation_id=None, sources=None) -> Turn:
+def prepare_turn(*, user, organization, membership, task_key: str, message: str, conversation_id=None, sources=None, screen=None) -> Turn:
     task = TASKS.get(task_key or "livre")
     if task is None:
         raise TurnInputError("Escolha uma das tarefas da Lia.")
@@ -256,6 +257,8 @@ def prepare_turn(*, user, organization, membership, task_key: str, message: str,
             tools = [TOOLS_BY_NAME["ajuda_sistema"]]
 
     system = f"{SYSTEM_PROMPT}\n\nTarefa atual: {task.instruction}\n\n{_now_line()}"
+    if note := screen_note(screen):
+        system = f"{system}\n\n{note}"
     if tools:
         system = f"{system}\n\n{TOOL_RULES}"
     if context:
@@ -432,6 +435,7 @@ def send_message(
     message: str,
     conversation_id=None,
     sources=None,
+    screen=None,
 ) -> dict:
     turn = prepare_turn(
         user=user,
@@ -441,6 +445,7 @@ def send_message(
         message=message,
         conversation_id=conversation_id,
         sources=sources,
+        screen=screen,
     )
     done: dict = {}
     for event in run_turn(turn, streaming=False):

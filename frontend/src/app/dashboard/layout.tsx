@@ -120,7 +120,7 @@ export default function DashboardLayout({
             {children}
           </motion.div>
         </main>
-        {companion && <LiaCompanion />}
+        {companion && <LiaCompanion key={activeOrganization.id} />}
       </div>
     </div>
   );

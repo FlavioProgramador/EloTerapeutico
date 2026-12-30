@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { useAuth } from "@/contexts/auth";
@@ -20,8 +20,11 @@ import type { ChatEntry } from "../workspace/chat-rules";
 /**
  * Estado da tela da Lia: tarefa, conversa, fontes e envio. A resposta chega em
  * pedaços quando o servidor transmite; sem isso, vem inteira.
+ *
+ * Com `screen`, é o mini chat de outra tela: não lê o endereço e avisa o servidor
+ * só em qual tela a pessoa está.
  */
-export function useLiaWorkspace() {
+export function useLiaWorkspace({ screen }: { screen?: string } = {}) {
   const { user } = useAuth();
   const status = useQuery({
     queryKey: ["assistant", "status"],
@@ -31,7 +34,7 @@ export function useLiaWorkspace() {
   // Atalhos de outras telas abrem a Lia já na tarefa certa (?tarefa=organizar).
   // As tarefas só aparecem depois da consulta de status, no cliente.
   const [taskKey, setTaskKey] = useState(() =>
-    typeof window === "undefined"
+    typeof window === "undefined" || screen
       ? "livre"
       : new URLSearchParams(window.location.search).get("tarefa") || "livre",
   );
@@ -85,6 +88,20 @@ export function useLiaWorkspace() {
       setLoadingConversation(false);
     }
   }
+
+  // O mini chat abre a mesma conversa aqui (?conversa=<id>), uma vez só.
+  const statusReady = status.isSuccess;
+  const openFromLink = useEffectEvent((id: string) => {
+    window.history.replaceState(null, "", window.location.pathname);
+    void openConversation(id);
+  });
+  useEffect(() => {
+    if (screen || !statusReady) return;
+    const id = new URLSearchParams(window.location.search).get("conversa");
+    if (!id) return;
+    const timer = window.setTimeout(() => openFromLink(id));
+    return () => window.clearTimeout(timer);
+  }, [screen, statusReady]);
 
   // Acompanha o texto que chega, não a edição ou a confirmação dos cartões.
   const messageCount = messages.length;
@@ -168,6 +185,7 @@ export function useLiaWorkspace() {
       message: text,
       conversation_id: conversationId,
       sources: selectedSources,
+      ...(screen ? { screen } : {}),
     };
     try {
       if (status.data?.streaming === false) {
