@@ -110,3 +110,7 @@ def test_dark_photo_is_not_a_signature():
     image.save(output, format="JPEG")
     with pytest.raises(ValidationError):
         ink.ink_from_upload(SimpleUploadedFile("foto.jpg", output.getvalue(), content_type="image/jpeg"))
+
+
+def test_unknown_letters_never_become_boxes():
+    assert ink._writable("Žofie  王 D’Ávila-Fictícia Ção") == "Žofie D’Ávila-Fictícia Ção"

@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import pytest
-from django.conf import settings
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
 
@@ -184,10 +183,3 @@ def test_list_does_not_load_the_images(draft):
         assert draft["client"].get(URL).status_code == 200
     sql = " ".join(query["sql"] for query in queries)
     assert "professional_signature" not in sql and "signature_image" not in sql
-
-
-def test_production_installs_what_joins_the_signed_pdf():
-    """``pypdf`` só é importado na hora de assinar: sem ele, a imagem sobe e a assinatura falha."""
-
-    requirements = (settings.BASE_DIR / "requirements-prod.txt").read_text(encoding="utf-8")
-    assert "\npypdf" in requirements

@@ -128,23 +128,25 @@ def ink_from_strokes(data: Any) -> str:
     return _encode(mask)
 
 
-@lru_cache(maxsize=1)
-def _glyphs() -> frozenset[int]:
-    from fontTools.ttLib import TTFont
+@lru_cache(maxsize=1024)
+def _has_glyph(char: str) -> bool:
+    """Compara com o desenho de um código que nunca existe: o quadradinho de letra desconhecida."""
 
-    with TTFont(FONT_PATH, lazy=True) as font:
-        return frozenset(font.getBestCmap())
+    from PIL import ImageFont
+
+    font = ImageFont.truetype(str(FONT_PATH), 40)
+    return char == " " or bytes(font.getmask(char)) not in (b"", bytes(font.getmask("\uffff")))
 
 
 def _writable(name: str) -> str:
     """Só o que a fonte tem; uma letra rara perde o acento em vez de virar um quadradinho."""
 
     result = []
-    for char in unicodedata.normalize("NFC", name):
-        if ord(char) in _glyphs():
+    for char in unicodedata.normalize("NFC", " ".join(name.split())):
+        if _has_glyph(char):
             result.append(char)
         else:
-            result += [part for part in unicodedata.normalize("NFKD", char) if ord(part) in _glyphs()]
+            result += [part for part in unicodedata.normalize("NFKD", char) if _has_glyph(part)]
     return " ".join("".join(result).split())
 
 
