@@ -4,10 +4,13 @@ import Link from "next/link";
 import { ArrowUp, Maximize2, RotateCcw, ShieldCheck, X } from "lucide-react";
 
 import { LiaMascot, type LiaMood } from "@/components/brand/lia-mascot";
+import { cn } from "@/lib/utils";
 
 import type { LiaWorkspaceController } from "../hooks/use-lia-workspace";
 import { MAX_MESSAGE_CHARS } from "../workspace/chat-rules";
 import { ThreadSection } from "../workspace/thread-section";
+import type { AssistantSuggestion } from "../api";
+import { TONES } from "../lia-suggestions";
 import { promptsFor, type LiaScreen } from "./screens";
 
 const iconButton =
@@ -17,11 +20,14 @@ const iconButton =
 export function MiniChat({
   ws,
   screen,
+  suggestions,
   mood,
   onClose,
 }: {
   ws: LiaWorkspaceController;
   screen: LiaScreen;
+  /** Sugestões do dia desta tela que a Lia pode continuar. */
+  suggestions: AssistantSuggestion[];
   mood: LiaMood;
   onClose: () => void;
 }) {
@@ -81,6 +87,21 @@ export function MiniChat({
           <p className="mb-1 max-w-[90%] rounded-[18px] rounded-bl-md bg-secondary px-4 py-2.5 text-sm">
             {screen.hello ?? "Oi! Posso ajudar com algo desta tela?"}
           </p>
+          {suggestions.map((item) => (
+            <button
+              key={item.key}
+              type="button"
+              disabled={!ready || sending}
+              onClick={() => void send(item.prompt as string)}
+              className="flex min-h-11 items-baseline gap-2.5 rounded-2xl border border-primary/40 bg-primary-soft/50 px-3.5 py-2.5 text-left text-sm transition hover:border-primary/70 hover:bg-primary-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
+            >
+              <span aria-hidden="true" className={cn("size-2 shrink-0 -translate-y-px rounded-full", TONES[item.tone])} />
+              <span>
+                <span className="block font-medium">{item.action}</span>
+                <span className="block text-[13px] text-muted-foreground">{item.title}</span>
+              </span>
+            </button>
+          ))}
           {prompts.map((prompt) => (
             <button
               key={prompt.text}
