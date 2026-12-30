@@ -107,6 +107,8 @@ mesma permissão da tela e só aparece se a chave do módulo estiver ligada.
 | --- | --- | --- |
 | `buscar_paciente` | achar o marcador `[Pn]` pelo nome | `patients.view` |
 | `listar_sessoes` | sessões de um período, com id | `scheduling.view` |
+| `sessoes_sem_desfecho` | sessões dos últimos 30 dias que passaram sem realizada nem falta, com id | `scheduling.view` |
+| `horarios_livres` | horários livres em até 14 dias, já sem expediente fechado, feriado, bloqueio e sessão, e quem da lista de espera combina (sem as observações da lista). O terapeuta só vê a própria agenda | `scheduling.view` |
 | `comparecimento` | sessões por situação e taxa de comparecimento | `scheduling.view` |
 | `resumo_semanal` | números da última semana completa comparados com a anterior, e o que ainda vem na semana atual (o recebido só entra com a chave do financeiro ligada) | `scheduling.view` |
 | `resumo_financeiro` | recebido, despesas, a receber, a pagar e vencido de um período | `finances.view` |
@@ -123,7 +125,7 @@ O resultado volta para a Lia com pacientes como `[Pn]`. Código:
 ## Ações com confirmação
 
 A Lia **não executa nada**. As ferramentas `propor_agendamento`, `propor_remarcacao`,
-`propor_cancelamento`, `propor_cobranca`, `propor_mensagem`,
+`propor_cancelamento`, `propor_desfecho_sessoes`, `propor_bloqueio`, `propor_cobranca`, `propor_mensagem`,
 `propor_lembretes_pagamento`, `propor_documento`,
 `propor_formulario`, `propor_lembrete_formulario`, `propor_formulario_novo`,
 `propor_envio_documento` e `propor_modelo_documento`
@@ -138,6 +140,19 @@ Ao confirmar, a própria tela chama a rota de sempre (`scheduling/appointments/`
 validações (conflito de horário, por exemplo) e auditoria dela. Depois a tela registra
 o desfecho no histórico (`done` ou `dismissed`), só para a conversa lembrar. A
 proposta já avisa quando o horário escolhido conflita com outra sessão.
+
+**Desfecho das sessões.** `propor_desfecho_sessoes` monta um cartão com uma linha por sessão
+passada e os botões **Realizada** e **Falta**. A Lia só preenche o que o terapeuta disse; o
+resto vem em branco, e em branco não muda nada. Ao confirmar, a tela chama
+`scheduling/appointments/<id>/complete/` ou `.../mark-no-show/`, uma por vez. As que falharem
+continuam no cartão, com o motivo. O cartão lembra que o registro não tem volta, que
+"realizada" gera a cobrança se ainda não houver e que "falta" segue a política da clínica. O
+histórico guarda o que a pessoa marcou.
+
+**Bloqueio da agenda.** `propor_bloqueio` cobre dias inteiros (até 60) ou parte de um dia, com
+motivo. As sessões já marcadas no período aparecem no cartão e **não** são canceladas. Ao
+confirmar, a tela chama `scheduling/schedule-blocks/`; se surgir uma sessão depois da
+proposta, a rota recusa em vez de bloquear por cima. O terapeuta só bloqueia a própria agenda.
 
 **Lembretes de pagamento.** `propor_lembretes_pagamento` monta de uma vez um cartão por
 paciente com cobrança vencida, somando as dele. O texto e os valores vêm do sistema, não
@@ -201,12 +216,13 @@ ou, quando a Lia não ajuda naquilo, direto para a tela.
 | Chave | Quando aparece | Permissão |
 | --- | --- | --- |
 | `unconfirmed` | sessões sem confirmação nas próximas 48h | `scheduling.view` |
-| `unclosed` | sessões dos últimos 7 dias sem realizada nem falta | `scheduling.view` |
+| `unclosed` | sessões dos últimos 30 dias sem realizada nem falta | `scheduling.view` |
 | `overdue` | cobranças vencidas | `finances.view` |
 | `failed_messages` | mensagens que falharam nos últimos 7 dias | `communications.view` |
 | `forms` | formulários respondidos para revisar | `forms.view` |
 | `birthdays` | aniversário de paciente ativo hoje | `patients.view` |
 | `absent` | pacientes ativos sem sessão há 30 dias | `patients.view` e `scheduling.view` |
+| `waitlist` | há pessoas aguardando na lista de espera | `scheduling.manage` |
 | `no_reminders` | há sessões futuras e nenhuma automação ligada | `communications.manage` e `scheduling.view` |
 | `no_email` | pacientes ativos sem e-mail próprio nem do responsável | `patients.update` |
 
@@ -373,7 +389,7 @@ Em `/dashboard/lia/uso` (botão **Uso** no topo da Lia), só números, nunca con
 - `POST /api/v1/assistant/evolution-draft/` `{patient, notes}` → `{draft, redactions, other_patients, review_required}`; nada é salvo.
 - `POST /api/v1/assistant/anamnesis-summary/` `{submission}` → `{summary, redactions, other_patients, unanswered[], review_required}`; nada é salvo.
 - `POST /api/v1/assistant/conversations/<id>/messages/<message_id>/actions/<action_id>/`
-  com `{status: "done"|"dismissed"|"failed", result?}` → registra o desfecho.
+  com `{status: "done"|"dismissed"|"failed", result?}` → registra o desfecho. No cartão de sessões, `result.outcomes` leva `{<id>: "completed"|"missed"}`.
 - `GET|PATCH|DELETE /api/v1/assistant/conversations/<id>/` → abrir (com `actions` em
   cada mensagem), renomear e apagar. Erros: 400 (entrada), 403 `ASSISTANT_PLAN_REQUIRED`
   ou `CLINICAL_DRAFTS_DISABLED` (rascunhos clínicos desligados),

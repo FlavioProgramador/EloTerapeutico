@@ -104,7 +104,9 @@ export type AssistantActionKind =
   | "lembrete_formulario"
   | "criar_formulario"
   | "enviar_documento"
-  | "criar_modelo_documento";
+  | "criar_modelo_documento"
+  | "desfecho"
+  | "bloquear";
 export type AssistantActionStatus = "proposed" | "done" | "dismissed" | "failed";
 
 /** Proposta da Lia. Nada foi feito: a tela executa pela rota de sempre quando
@@ -206,7 +208,7 @@ export async function updateAssistantAction(
   messageId: number,
   actionId: string,
   status: Exclude<AssistantActionStatus, "proposed">,
-  result?: { id?: number | string; error?: string },
+  result?: { id?: number | string; error?: string; outcomes?: Record<string, "completed" | "missed"> },
 ) {
   await api.post(`assistant/conversations/${conversationId}/messages/${messageId}/actions/${actionId}/`, {
     status,
