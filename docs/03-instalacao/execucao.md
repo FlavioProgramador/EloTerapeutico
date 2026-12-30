@@ -38,7 +38,7 @@ npm run build
 npm run start
 ```
 
-Isso não substitui o settings de produção, HTTPS, proxy, storage privado, banco gerenciado, segredos e monitoramento.
+O Gunicorn usa os settings de produção por padrão e não sobe sem os segredos deles ([ambientes](../04-configuracao/ambientes.md#seleção)). Isso não substitui HTTPS, proxy, storage privado, banco gerenciado, segredos e monitoramento.
 
 ## Dados iniciais
 

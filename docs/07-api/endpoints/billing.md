@@ -1,6 +1,6 @@
 # Endpoints — Billing
 
-Base oficial: `/api/v1/billing/`. O alias legado `/api/billing/` deve ser mantido somente durante a transição.
+Base oficial: `/api/v1/billing/`. O alias legado `/api/billing/` vem desligado e só deve ser ligado durante uma transição.
 
 ## Catálogo
 

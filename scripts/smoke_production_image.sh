@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Sobe a imagem do backend com config.settings.production e valida o essencial
+# Sobe a imagem do backend sem escolher settings (ela já vem com os de produção) e valida o essencial
 # sem banco: imports de todas as rotas, system checks de deploy, logging JSON e,
 # com um Redis descartável, cache e tarefas do Celery de ponta a ponta.
 # Segredos são gerados na hora; nada aqui é usado em produção.
@@ -19,7 +19,6 @@ trap cleanup EXIT
 secret() { openssl rand -hex 32; }
 
 cat > "$ENV_FILE" <<ENV
-DJANGO_SETTINGS_MODULE=config.settings.production
 SECRET_KEY=$(secret)
 JWT_SECRET=$(secret)
 FIELD_ENCRYPTION_KEY=$(secret)
@@ -44,6 +43,9 @@ run python manage.py check --deploy --fail-level ERROR
 
 echo "==> Renderização de PDF disponível (WeasyPrint com Pango)"
 run python -c "import weasyprint; weasyprint.HTML(string='<p>ok</p>').write_pdf()"
+
+echo "==> Montagem do PDF assinado disponível (pypdf)"
+run python -c "from pypdf import PdfWriter; PdfWriter()"
 
 echo "==> Logging JSON de produção"
 run python -c "

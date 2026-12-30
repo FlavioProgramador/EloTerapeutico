@@ -8,7 +8,7 @@ Todas as integrações novas devem usar:
 /api/v1/billing/
 ```
 
-O prefixo abaixo existe apenas para compatibilidade temporária:
+O prefixo abaixo existe apenas para compatibilidade temporária e vem **desligado**:
 
 ```text
 /api/billing/
@@ -36,8 +36,8 @@ BILLING_LEGACY_ROUTE_ENABLED=true
 BILLING_LEGACY_ROUTE_SUNSET=Sun, 31 Jan 2027 23:59:59 GMT
 ```
 
-- `BILLING_LEGACY_ROUTE_ENABLED=false` remove o registro da rota durante a inicialização do Django;
-- valores inválidos não desligam a compatibilidade por acidente;
+- sem `BILLING_LEGACY_ROUTE_ENABLED=true`, a rota não é registrada e responde 404;
+- valores inválidos não ligam a rota por acidente;
 - a data de sunset pode ser ajustada por ambiente durante a transição.
 
 ## Migração dos consumidores
@@ -46,7 +46,7 @@ BILLING_LEGACY_ROUTE_SUNSET=Sun, 31 Jan 2027 23:59:59 GMT
 2. atualizar o webhook Asaas para `/api/v1/billing/webhooks/asaas/`;
 3. observar acessos ao prefixo antigo no proxy/reverse proxy;
 4. avisar consumidores externos antes do sunset;
-5. definir `BILLING_LEGACY_ROUTE_ENABLED=false` em homologação;
+5. retirar `BILLING_LEGACY_ROUTE_ENABLED` em homologação;
 6. validar checkout, webhook, reconciliação e regularização;
 7. repetir em produção somente após ausência comprovada de consumidores.
 

@@ -7,11 +7,10 @@ import os
 from django.conf import settings
 
 _TRUE_VALUES = {"1", "true", "yes", "on"}
-_FALSE_VALUES = {"0", "false", "no", "off"}
 
 
 def legacy_billing_route_enabled() -> bool:
-    """Retorna se ``/api/billing/`` deve permanecer registrado."""
+    """``/api/billing/`` só existe se for ligada de propósito; valor inválido não a liga."""
 
     configured = getattr(settings, "BILLING_LEGACY_ROUTE_ENABLED", None)
     if configured is not None:
@@ -19,13 +18,9 @@ def legacy_billing_route_enabled() -> bool:
 
     raw_value = os.getenv(
         "BILLING_LEGACY_ROUTE_ENABLED",
-        "true",
+        "",
     ).strip().lower()
-    if raw_value in _TRUE_VALUES:
-        return True
-    if raw_value in _FALSE_VALUES:
-        return False
-    return True
+    return raw_value in _TRUE_VALUES
 
 
 __all__ = ["legacy_billing_route_enabled"]
