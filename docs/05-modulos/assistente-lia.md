@@ -12,6 +12,19 @@ diagnóstico, não sugere CID/DSM, não fala de medicação e não decide condut
 Tela: `/dashboard/lia` (menu lateral "Lia"). O card "Organizar com a Lia" do
 prontuário abre a tela já na tarefa "Organizar anotações".
 
+## Mascote
+
+A Lia é um personagem: os dois elos da marca viram os óculos dela
+(`components/brand/lia-mascot.tsx`), com quatro humores: por perto, consultando, algo
+confirmado e sem pendências. Ela aparece na abertura da tela da Lia, na conversa, no botão
+do topo e no canto inferior direito das telas do painel.
+
+- **No canto, só para quem pode usar a Lia agora:** papel com `assistant.use`, plano com IA
+  e provedor configurado. Na própria tela da Lia ele não se repete.
+- **Dá para desligar** em Configurações → Aparência. A escolha fica no navegador
+  (`localStorage`, chave `elo:lia-mascote`).
+- Com "reduzir movimento" ligado no sistema, o mascote fica parado.
+
 ## Como ativar com uma API gratuita
 
 A Lia usa qualquer API compatível com a da OpenAI (`/chat/completions`). Basta
@@ -245,7 +258,7 @@ apagar. Só a pessoa que conversou vê as próprias conversas, dentro da clínic
 
 ## Dados do consultório
 
-Na barra da caixa de texto há uma chave para cada módulo que a pessoa pode ver.
+O botão "Dados: 7 de 7", na caixa de texto, abre uma chave para cada módulo que a pessoa pode ver.
 Ligadas, a Lia recebe um resumo para responder perguntas como "como está minha
 semana?", "quem está com pagamento vencido?" ou "quais formulários estão sem resposta?".
 

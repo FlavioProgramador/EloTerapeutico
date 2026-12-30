@@ -43,7 +43,7 @@ export function LiaBriefing({ onAsk }: { onAsk: (prompt: string) => void }) {
   return (
     <section
       aria-label="Resumo"
-      className="lia-glass w-full rounded-2xl p-3.5 text-left sm:p-4"
+      className="w-full rounded-[20px] border border-border bg-card p-3.5 text-left sm:p-4"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div

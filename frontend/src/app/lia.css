@@ -1,0 +1,44 @@
+/* Lia, a assistente: cena da abertura, mascote e texto "pensando". */
+:root {
+  --lia-wall: 29 74% 86%;
+  --lia-sky-top: 30 93% 77%;
+  --lia-sky-low: 34 92% 90%;
+  --lia-hill: 93 27% 68%;
+  --lia-hill-near: 102 18% 56%;
+  --lia-wood: 27 49% 58%;
+  --lia-wood-dark: 27 42% 48%;
+  --lia-frame: 37 100% 97%;
+}
+.dark {
+  --lia-wall: 23 36% 12%;
+  --lia-sky-top: 226 31% 24%;
+  --lia-sky-low: 21 53% 54%;
+  --lia-hill: 141 21% 24%;
+  --lia-hill-near: 141 18% 18%;
+  --lia-wood: 24 43% 25%;
+  --lia-wood-dark: 24 45% 18%;
+  --lia-frame: 25 32% 23%;
+}
+
+.lia-shimmer {
+  background: linear-gradient(90deg, hsl(var(--muted-foreground)) 0%, hsl(var(--foreground)) 45%, hsl(var(--muted-foreground)) 70%);
+  background-size: 200% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .lia-mascot .lia-bob { animation: lia-bob 4.5s ease-in-out infinite; transform-origin: 50% 90%; }
+  .lia-mascot[data-mood="thinking"] .lia-bob,
+  :is(a, button):hover > .lia-mascot .lia-bob { animation-duration: 1.2s; }
+  .lia-mascot .lia-eye { animation: lia-blink 5.5s infinite; transform-box: fill-box; transform-origin: center; }
+  .lia-mascot .lia-leaf { animation: lia-sway 4.5s ease-in-out infinite; transform-box: fill-box; transform-origin: 0 100%; }
+  .lia-shimmer { animation: lia-shimmer 1.6s linear infinite; }
+  .lia-rise { animation: lia-rise 0.4s ease-out both; }
+}
+@keyframes lia-bob { 50% { transform: translateY(-3px) scale(1.02, 0.985); } }
+@keyframes lia-blink { 0%, 95%, 100% { transform: none; } 97.5% { transform: scaleY(0.1); } }
+@keyframes lia-sway { 50% { transform: rotate(9deg); } }
+@keyframes lia-shimmer { to { background-position: -200% 0; } }
+@keyframes lia-rise { from { opacity: 0; transform: translateY(8px); } }

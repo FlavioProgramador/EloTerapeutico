@@ -9,7 +9,7 @@ import { ChevronRight, CircleHelp, Menu, Moon, Plus, Search, Sun } from "lucide-
 import { useOrganization } from "@/contexts/organization";
 import { NotificationBell } from "@/features/communications/notification-bell";
 import { OrganizationSwitcher } from "@/features/organizations/components/organization-switcher";
-import { LiaLogo } from "@/components/brand/lia-logo";
+import { LiaMascot } from "@/components/brand/lia-mascot";
 import { can } from "@/features/organizations/capabilities";
 import { cn } from "@/lib/utils";
 
@@ -130,15 +130,15 @@ export function Header({ className, onOpenMenu, menuOpen = false }: HeaderProps)
       {canUseLia && (
         <Link
           href="/dashboard/lia"
-          aria-label="Lia, assistente de escrita"
+          aria-label="Lia, assistente do consultório"
           aria-current={onLia ? "page" : undefined}
-          title="Lia, assistente de escrita"
+          title="Lia, assistente do consultório"
           className={cn(
             "group inline-flex h-10 shrink-0 items-center gap-2 rounded-full border bg-card pl-1.5 pr-3.5 text-sm font-medium transition hover:bg-secondary max-sm:w-10 max-sm:justify-center max-sm:px-0",
             onLia ? "border-primary/50 bg-primary-soft/60 text-foreground" : "border-border text-foreground",
           )}
         >
-          <LiaLogo className="size-7" animated={false} />
+          <LiaMascot className="size-8" />
           <span className="max-sm:hidden">Lia</span>
         </Link>
       )}

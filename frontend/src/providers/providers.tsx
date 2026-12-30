@@ -27,7 +27,7 @@ export function Providers({
           </AuthProvider>
         </ConfirmProvider>
         <Toaster
-          position="bottom-right"
+          position="bottom-center"
           closeButton
           theme="system"
           toastOptions={{
@@ -46,7 +46,10 @@ export function Providers({
           }}
         />
         {process.env.NODE_ENV === "development" && (
-          <ReactQueryDevtools initialIsOpen={false} />
+          // O canto direito é da Lia; o esquerdo, do indicador do Next.
+          <div className="fixed bottom-3 left-[17rem] z-10">
+            <ReactQueryDevtools initialIsOpen={false} buttonPosition="relative" />
+          </div>
         )}
       </QueryClientProvider>
     </ThemeProvider>

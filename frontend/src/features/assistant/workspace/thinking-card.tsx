@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { cn } from "@/lib/utils";
 
 import { formatSeconds } from "./chat-rules";
-import { LiaOrb } from "./lia-ui";
+import { LiaAvatar } from "./lia-ui";
 
 /** Espera da resposta: etapas em andamento e tempo decorrido. */
 export function ThinkingCard({ steps, live = false }: { steps: string[]; live?: boolean }) {
@@ -30,7 +30,7 @@ export function ThinkingCard({ steps, live = false }: { steps: string[]; live?: 
       className="lia-rise flex items-start gap-3"
       aria-label="A Lia está escrevendo"
     >
-      <LiaOrb className="size-[30px]" thinking />
+      <LiaAvatar className="size-9" thinking />
       <div className="flex-1">
         <div className="flex justify-between text-[13px]">
           <span className="lia-shimmer">Lia está escrevendo…</span>
