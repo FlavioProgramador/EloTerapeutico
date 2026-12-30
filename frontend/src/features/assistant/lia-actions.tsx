@@ -13,6 +13,8 @@ import {
   CalendarOff,
   Check,
   CircleDollarSign,
+  ReceiptText,
+  Wallet,
   ClipboardList,
   Copy,
   FilePlus2,
@@ -34,7 +36,11 @@ import { LIA_DRAFT_URL, saveLiaDraft } from "@/features/forms/lia-form-draft";
 import { emailPatientForm, sendPatientForm, type FormChoice } from "@/features/forms/patient-forms";
 import type { FormPayload } from "@/features/forms/types";
 import type { CreateCommunicationPayload } from "@/features/communications/types";
-import { financeiroService } from "@/features/financeiro/services/financeiro.service";
+import {
+  financeiroService,
+  type ChargeAppointmentsPayload,
+  type RegisterPaymentPayload,
+} from "@/features/financeiro/services/financeiro.service";
 import { getPublicErrorMessage } from "@/lib/errors/public-error";
 import { fieldControlClass, fieldTextareaClass } from "@/lib/form-styles";
 import { cn } from "@/lib/utils";
@@ -65,6 +71,8 @@ const ICONS: Record<AssistantActionKind, React.ComponentType<{ className?: strin
   criar_modelo_documento: FilePlus2,
   desfecho: CalendarCheck2,
   bloquear: CalendarOff,
+  cobrar_sessoes: ReceiptText,
+  receber: Wallet,
 };
 
 const CONFIRM_LABEL: Record<AssistantActionKind, string> = {
@@ -81,6 +89,8 @@ const CONFIRM_LABEL: Record<AssistantActionKind, string> = {
   criar_modelo_documento: "Abrir no editor",
   desfecho: "Registrar sessões",
   bloquear: "Bloquear agenda",
+  cobrar_sessoes: "Gerar cobranças",
+  receber: "Registrar pagamento",
 };
 
 const DONE_LINK: Record<AssistantActionKind, { href: string; label: string }> = {
@@ -97,6 +107,8 @@ const DONE_LINK: Record<AssistantActionKind, { href: string; label: string }> = 
   criar_modelo_documento: { href: "/dashboard/documentos?tab=templates", label: "Ver modelos de documento" },
   desfecho: { href: "/dashboard/agenda", label: "Ver na agenda" },
   bloquear: { href: "/dashboard/agenda", label: "Ver na agenda" },
+  cobrar_sessoes: { href: "/dashboard/financeiro", label: "Ver no financeiro" },
+  receber: { href: "/dashboard/financeiro", label: "Ver no financeiro" },
 };
 
 function doneLink(action: AssistantAction) {
@@ -123,6 +135,14 @@ export async function executeAction(action: AssistantAction) {
       return agendaService.appointments.transition(Number(action.target), "cancel", payload);
     case "bloquear":
       return agendaService.blocks.create(payload as unknown as CreateScheduleBlockPayload);
+    case "cobrar_sessoes":
+      // Quem já ganhou cobrança depois da proposta é pulado pela rota, sem duplicar.
+      await financeiroService.chargeAppointments(payload as unknown as ChargeAppointmentsPayload);
+      return undefined;
+    case "receber": {
+      const paid = await financeiroService.registerPayment(Number(action.target), payload as unknown as RegisterPaymentPayload);
+      return { id: paid.id };
+    }
     case "desfecho":
       // Várias rotas em um cartão só: ver confirmSessions.
       throw new Error("LIA_SESSIONS_CARD");
@@ -187,6 +207,8 @@ const SUCCESS: Partial<Record<AssistantActionKind, string>> = {
   lembrete_formulario: "Lembrete enviado por e-mail.",
   enviar_documento: "Documento enviado por e-mail.",
   bloquear: "Agenda bloqueada.",
+  cobrar_sessoes: "Cobranças geradas.",
+  receber: "Pagamento registrado.",
 };
 
 /** Telas que podem estar abertas atrás do mini chat e precisam mostrar o resultado. */

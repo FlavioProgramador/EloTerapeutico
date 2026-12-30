@@ -48,7 +48,7 @@ def listar_cobrancas(ctx: ToolContext, args: dict) -> str:
         late = " (vencida)" if row.due_date and row.due_date < today and row.payment_status in open_states else ""
         due = f"vence {row.due_date:%d/%m/%Y}" if row.due_date else "sem vencimento"
         rows.append(
-            f"- {ctx.tokens.token(row.patient_id)} · {_money((row.amount or 0) - (row.paid_amount or 0) if row.payment_status in open_states else row.amount)} · "
+            f"- id {row.pk} · {ctx.tokens.token(row.patient_id)} · {_money((row.amount or 0) - (row.paid_amount or 0) if row.payment_status in open_states else row.amount)} · "
             f"{due}{late} · {row.get_payment_status_display()}"
         )
     if not rows:

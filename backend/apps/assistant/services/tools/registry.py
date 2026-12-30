@@ -26,6 +26,13 @@ from .documents import (
     propor_envio_documento,
     propor_modelo_documento,
 )
+from .finance_routine import (
+    MAX_CHARGES,
+    PAYMENT_METHODS,
+    propor_cobrancas_sessoes,
+    propor_pagamento,
+    sessoes_sem_cobranca,
+)
 from .finances import listar_cobrancas, propor_cobranca, resumo_financeiro
 from .forms import (
     FORM_CATEGORIES,
@@ -142,7 +149,7 @@ TOOLS: tuple[Tool, ...] = (
     ),
     Tool(
         "listar_cobrancas",
-        "Lista cobranças de pacientes: abertas, vencidas ou pagas (pagas usa o período de/ate).",
+        "Lista cobranças de pacientes, com id: abertas, vencidas ou pagas (pagas usa o período de/ate).",
         {
             "type": "object",
             "properties": {
@@ -156,6 +163,16 @@ TOOLS: tuple[Tool, ...] = (
         "financeiro",
         "finances.view",
         "Consultando cobranças",
+    ),
+    Tool(
+        "sessoes_sem_cobranca",
+        "Lista sessões já realizadas que ainda não têm cobrança, com id e valor (padrão: últimos 90 dias). "
+        "Sessões de pacote não entram.",
+        {"type": "object", "properties": {"de": _DATE, "ate": _DATE, "paciente": _PATIENT}},
+        sessoes_sem_cobranca,
+        "financeiro",
+        "finances.view",
+        "Procurando sessões sem cobrança",
     ),
     Tool(
         "historico_paciente",
@@ -317,6 +334,47 @@ TOOLS: tuple[Tool, ...] = (
         "financeiro",
         "finances.manage",
         "Preparando a cobrança",
+        is_action=True,
+    ),
+    Tool(
+        "propor_cobrancas_sessoes",
+        "Propõe gerar de uma vez as cobranças das sessões realizadas que ainda não têm. Sem a lista de sessões, usa o "
+        "período e o paciente informados. Para uma cobrança avulsa use propor_cobranca. Não cria: o terapeuta confirma.",
+        {
+            "type": "object",
+            "properties": {
+                "sessoes": {"type": "array", "maxItems": MAX_CHARGES, "items": _SESSION},
+                "paciente": _PATIENT,
+                "de": _DATE,
+                "ate": _DATE,
+                "vencimento": _DATE,
+            },
+        },
+        propor_cobrancas_sessoes,
+        "financeiro",
+        "finances.manage",
+        "Preparando as cobranças",
+        is_action=True,
+    ),
+    Tool(
+        "propor_pagamento",
+        "Propõe registrar que uma cobrança foi paga, inteira ou em parte. Use depois de listar_cobrancas. Se o terapeuta "
+        "não disse como a pessoa pagou, pergunte. Só registra o que já foi recebido: não cobra nem movimenta dinheiro. "
+        "Não registra: o terapeuta confirma.",
+        {
+            "type": "object",
+            "properties": {
+                "cobranca_id": {"type": "integer", "description": "Número (id) da cobrança, como aparece em listar_cobrancas."},
+                "forma": {"type": "string", "enum": list(PAYMENT_METHODS)},
+                "valor": {"type": "number", "description": "Só se for parte do valor. Vazio usa o que falta pagar."},
+                "data": _DATE,
+            },
+            "required": ["cobranca_id", "forma"],
+        },
+        propor_pagamento,
+        "financeiro",
+        "finances.manage",
+        "Preparando o pagamento",
         is_action=True,
     ),
     Tool(

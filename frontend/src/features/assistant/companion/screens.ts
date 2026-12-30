@@ -83,8 +83,8 @@ const SCREENS: Array<[prefix: string, screen: LiaScreen]> = [
       label: "Financeiro",
       prompts: [
         { text: "Quem está com pagamento vencido?", needs: "financeiro" },
+        { text: "Registre o pagamento de ", needs: "financeiro" },
         { text: "Compare o financeiro deste mês com o anterior", needs: "financeiro" },
-        { text: "Crie uma cobrança para ", needs: "financeiro" },
       ],
     },
   ],

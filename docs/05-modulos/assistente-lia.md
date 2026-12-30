@@ -112,7 +112,8 @@ mesma permissão da tela e só aparece se a chave do módulo estiver ligada.
 | `comparecimento` | sessões por situação e taxa de comparecimento | `scheduling.view` |
 | `resumo_semanal` | números da última semana completa comparados com a anterior, e o que ainda vem na semana atual (o recebido só entra com a chave do financeiro ligada) | `scheduling.view` |
 | `resumo_financeiro` | recebido, despesas, a receber, a pagar e vencido de um período | `finances.view` |
-| `listar_cobrancas` | cobranças abertas, vencidas ou pagas | `finances.view` |
+| `listar_cobrancas` | cobranças abertas, vencidas ou pagas, com id | `finances.view` |
+| `sessoes_sem_cobranca` | sessões realizadas sem lançamento, com valor (padrão: 90 dias). As de pacote ficam de fora, porque o pacote já tem a cobrança dele | `finances.view` |
 | `historico_paciente` | sessões, próxima sessão, valores em aberto e formulários pendentes (sem dado clínico) | `patients.view` |
 | `pacientes_sem_retorno` | ativos sem sessão há N dias | `patients.view` |
 | `formularios_pendentes` | formulários enviados sem resposta (paciente, há quantos dias, se o link vale, se há e-mail) e quantas respostas novas esperam revisão; nunca o conteúdo das respostas. Usa o recorte do painel de respostas (só pacientes cujo prontuário a pessoa abre) | `forms.view` |
@@ -125,7 +126,8 @@ O resultado volta para a Lia com pacientes como `[Pn]`. Código:
 ## Ações com confirmação
 
 A Lia **não executa nada**. As ferramentas `propor_agendamento`, `propor_remarcacao`,
-`propor_cancelamento`, `propor_desfecho_sessoes`, `propor_bloqueio`, `propor_cobranca`, `propor_mensagem`,
+`propor_cancelamento`, `propor_desfecho_sessoes`, `propor_bloqueio`, `propor_cobranca`,
+`propor_cobrancas_sessoes`, `propor_pagamento`, `propor_mensagem`,
 `propor_lembretes_pagamento`, `propor_documento`,
 `propor_formulario`, `propor_lembrete_formulario`, `propor_formulario_novo`,
 `propor_envio_documento` e `propor_modelo_documento`
@@ -153,6 +155,15 @@ histórico guarda o que a pessoa marcou.
 motivo. As sessões já marcadas no período aparecem no cartão e **não** são canceladas. Ao
 confirmar, a tela chama `scheduling/schedule-blocks/`; se surgir uma sessão depois da
 proposta, a rota recusa em vez de bloquear por cima. O terapeuta só bloqueia a própria agenda.
+
+**Cobrança das sessões.** `propor_cobrancas_sessoes` junta até 50 sessões realizadas sem
+cobrança em um cartão, com o total por paciente. Sessão sem valor definido fica de fora, com
+aviso. Ao confirmar, a tela chama `finances/generate-monthly-charges/`, que pula as que já
+tiverem ganhado cobrança.
+
+**Pagamento recebido.** `propor_pagamento` registra o que já foi pago, inteiro ou em parte, com
+forma e data; não cobra nem movimenta dinheiro. Se o terapeuta não disse a forma, a Lia
+pergunta. Ao confirmar, a tela chama `finances/<id>/pay/`.
 
 **Lembretes de pagamento.** `propor_lembretes_pagamento` monta de uma vez um cartão por
 paciente com cobrança vencida, somando as dele. O texto e os valores vêm do sistema, não
@@ -217,6 +228,7 @@ ou, quando a Lia não ajuda naquilo, direto para a tela.
 | --- | --- | --- |
 | `unconfirmed` | sessões sem confirmação nas próximas 48h | `scheduling.view` |
 | `unclosed` | sessões dos últimos 30 dias sem realizada nem falta | `scheduling.view` |
+| `unbilled` | sessões realizadas nos últimos 90 dias sem cobrança | `finances.view` |
 | `overdue` | cobranças vencidas | `finances.view` |
 | `failed_messages` | mensagens que falharam nos últimos 7 dias | `communications.view` |
 | `forms` | formulários respondidos para revisar | `forms.view` |

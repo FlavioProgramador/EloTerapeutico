@@ -11,7 +11,7 @@ cartão, pode ajustar e confirma; a tela então chama a rota de sempre, com as
 permissões, validações e auditoria de sempre.
 
 Organização: cada domínio tem seu módulo (``patients``, ``scheduling``,
-``agenda_routine``, ``finances``, ``communications``, ``forms``, ``documents``, ``help``).
+``agenda_routine``, ``finances``, ``finance_routine``, ``communications``, ``forms``, ``documents``, ``help``).
 ``registry`` lista as ferramentas e as permissões; ``scope`` concentra os
 filtros por clínica e terapeuta; ``parsing`` lê os argumentos do modelo;
 ``base`` tem os tipos comuns e a montagem das propostas.

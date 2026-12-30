@@ -15,6 +15,18 @@ import type {
 
 const FINANCES_API_PREFIX = "finances";
 
+export interface RegisterPaymentPayload {
+  payment_method: FinancialPaymentMethod;
+  amount?: string;
+  paid_at?: string;
+}
+
+export interface ChargeAppointmentsPayload {
+  appointment_ids: number[];
+  due_date: string;
+  value_source?: "session" | "patient";
+}
+
 export interface TransactionFilters {
   transaction_type?: "income" | "expense";
   payment_status?: string;
@@ -261,6 +273,21 @@ export const financeiroService = {
       },
     );
     return toAppTransaction(response.data);
+  },
+
+  /** Registra um recebimento, inteiro ou parcial. Sem data, vale agora. */
+  registerPayment: async (id: number, payload: RegisterPaymentPayload): Promise<FinancialTransaction> => {
+    const response = await api.patch<FinancialTransactionApi>(`${FINANCES_API_PREFIX}/${id}/pay/`, payload);
+    return toAppTransaction(response.data);
+  },
+
+  /** Gera uma cobrança por sessão; as que já têm são puladas. */
+  chargeAppointments: async (payload: ChargeAppointmentsPayload): Promise<{ created_count: number }> => {
+    const response = await api.post<{ created_count: number }>(
+      `${FINANCES_API_PREFIX}/generate-monthly-charges/`,
+      payload,
+    );
+    return response.data;
   },
 
   /**
