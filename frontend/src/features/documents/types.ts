@@ -61,6 +61,27 @@ export type GeneratedDocumentStatus =
   | "cancelled"
   | "archived";
 
+export type SignatureStatus = "pending" | "expired" | "signed" | "declined";
+export type SignerRole = "patient" | "guardian";
+
+export interface DocumentSignature {
+  status: SignatureStatus;
+  signer_role: SignerRole;
+  signer_name: string;
+  created_at: string;
+  expires_at: string;
+  signed_at?: string | null;
+  declined_at?: string | null;
+  decline_reason?: string;
+}
+
+export interface SignatureRequestResult {
+  url: string;
+  expires_at: string;
+  days: number;
+  email_sent: boolean;
+}
+
 export interface GeneratedDocument {
   public_id: string;
   /** Sessão da agenda a que o documento se refere, quando emitido por ela. */
@@ -85,6 +106,8 @@ export interface GeneratedDocument {
   downloaded_at?: string | null;
   /** O último link enviado já venceu (72 horas). */
   link_expired?: boolean;
+  /** Último pedido de assinatura (o cancelado não aparece). */
+  signature?: DocumentSignature | null;
   template_public_id?: string | null;
   template_name?: string;
   template_version_snapshot?: number;

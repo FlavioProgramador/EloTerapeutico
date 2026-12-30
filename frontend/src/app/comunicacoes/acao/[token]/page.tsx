@@ -15,6 +15,7 @@ import {
   type PublicOffer,
 } from "@/features/communications/public/waitlist-offer";
 import { OnlinePayment, type PublicPayment } from "@/features/communications/public/online-payment";
+import { DocumentSignature, type PublicSignature } from "@/features/communications/public/document-signature";
 import { PublicForm, type SubmitProblem } from "@/features/communications/public/public-form";
 import type { PublicField } from "@/features/communications/public/public-form-rules";
 
@@ -30,7 +31,8 @@ type State = {
     | "form_access"
     | "document_access"
     | "waitlist_offer"
-    | "payment";
+    | "payment"
+    | "document_signature";
   clinic_name?: string;
   expires_at?: string;
   message?: string;
@@ -39,6 +41,7 @@ type State = {
   appointment?: PublicAppointment;
   offer?: PublicOffer;
   payment?: PublicPayment;
+  signature?: PublicSignature;
 };
 export default function PublicCommunicationActionPage() {
   const { token } = useParams<{ token: string }>();
@@ -68,6 +71,7 @@ export default function PublicCommunicationActionPage() {
                 appointment: data.appointment,
                 offer: data.offer,
                 payment: data.payment,
+                signature: data.signature,
               }
             : {
                 status: "invalid",
@@ -168,7 +172,7 @@ export default function PublicCommunicationActionPage() {
 
   const Icon = appointment || state.offer
     ? CalendarCheck
-    : state.purpose === "form_access" || state.purpose === "document_access"
+    : state.purpose === "form_access" || state.purpose === "document_access" || state.signature
       ? FileText
       : state.payment
         ? CreditCard
@@ -206,6 +210,9 @@ export default function PublicCommunicationActionPage() {
         )}
         {state.status === "valid" && state.payment && (
           <OnlinePayment token={token} apiUrl={API_URL} payment={state.payment} />
+        )}
+        {state.status === "valid" && state.signature && (
+          <DocumentSignature token={token} apiUrl={API_URL} signature={state.signature} />
         )}
         {state.status === "valid" && state.offer && (
           <>

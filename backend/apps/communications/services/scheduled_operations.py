@@ -36,7 +36,7 @@ from apps.communications.services.public_actions import (
     issue_form_access_link,
 )
 from apps.communications.services.whatsapp import BIRTHDAY_EVENT
-from apps.documents.models import GeneratedDocument
+from apps.documents.models import DocumentSignatureRequest, GeneratedDocument
 from apps.finances.models import FinancialTransaction
 from apps.finances.selectors import transactions_requiring_reminder
 from apps.forms.models import FormSubmission
@@ -181,24 +181,32 @@ def _schedule_packages() -> int:
 
 
 def _schedule_documents(*, now, first_after_hours, interval_days, max_reminders) -> int:
+    """Lembra quem tem pedido de assinatura em aberto.
+
+    Pedido ao responsável legal fica de fora: a automação escreve ao paciente.
+    """
+
+    from apps.documents.services.signatures import signature_url
+
     created_total = 0
-    documents = GeneratedDocument.objects.filter(
-        status=GeneratedDocument.Status.COMPLETED,
-        requires_signature_snapshot=True,
-        signed_at__isnull=True,
-        patient__isnull=False,
+    requests = DocumentSignatureRequest.objects.filter(
+        status=DocumentSignatureRequest.Status.PENDING,
+        signer_role=DocumentSignatureRequest.SignerRole.PATIENT,
+        expires_at__gt=now,
+        document__status=GeneratedDocument.Status.COMPLETED,
         created_at__lte=now - timedelta(hours=max(first_after_hours, 1)),
-    ).select_related("owner", "patient", "organization")
-    for document in documents.iterator(chunk_size=200):
+    ).select_related("document", "document__owner", "document__patient", "document__organization")
+    for request in requests.iterator(chunk_size=200):
+        document = request.document
         reminder = _reminder_round(
-            document.created_at,
+            request.created_at,
             now,
             first_after_hours=first_after_hours,
             interval_days=interval_days,
         )
         if reminder is None or reminder >= max_reminders:
             continue
-        version = f"reminder-{reminder}"
+        version = f"request-{request.pk}-reminder-{reminder}"
         if not has_pending_automation_runs(
             owner=document.owner,
             event_type="document.signature_requested",
@@ -207,18 +215,6 @@ def _schedule_documents(*, now, first_after_hours, interval_days, max_reminders)
             event_version=version,
         ):
             continue
-        PublicCommunicationActionToken.objects.filter(
-            owner=document.owner,
-            document=document,
-            purpose=PublicCommunicationActionToken.Purpose.DOCUMENT_ACCESS,
-            used_at__isnull=True,
-            revoked_at__isnull=True,
-        ).update(revoked_at=now)
-        document_link = issue_document_access_link(
-            document.owner,
-            document.patient,
-            document,
-        )
         created = emit_domain_event(
             owner=document.owner,
             event_type="document.signature_requested",
@@ -227,7 +223,7 @@ def _schedule_documents(*, now, first_after_hours, interval_days, max_reminders)
             document=document,
             source_object_type="documents.GeneratedDocument",
             source_object_id=str(document.pk),
-            variables={"document_name": document.title, "document_link": document_link},
+            variables={"document_name": document.title, "document_link": signature_url(request)},
             event_version=version,
         )
         created_total += len(created)

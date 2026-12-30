@@ -32,7 +32,8 @@ Os tokens (`PatientPortalAccess`) ficam no banco só como hash SHA-256. Uma sess
 | Próximas sessões | Agendadas ou confirmadas, dos próximos 90 dias |
 | Cobranças em aberto | Receitas pendentes ou parciais do paciente. O botão "Pagar" só aparece com o Mercado Pago conectado |
 | Formulários | Rascunhos que a clínica **já enviou** ao paciente (com link de acesso emitido) |
-| Documentos | Documentos concluídos que a clínica **já enviou** ao paciente |
+| Documentos para assinar | Pedidos de assinatura em aberto para o próprio paciente (o do responsável legal não aparece) |
+| Documentos | Documentos concluídos que a clínica **já enviou** ao paciente ou que ele assinou |
 
 Nada que a clínica não tenha mandado aparece no portal.
 
@@ -46,6 +47,7 @@ Cada ação pede ao backend um link público do tipo que a clínica já usa. O b
 | Pagar | `payment`: página do pagamento online |
 | Responder formulário | `form_access` |
 | Baixar documento | `document_access` (vale 1 hora) |
+| Ler e assinar | `document_signature` (vale 24 horas) |
 
 A página do portal só navega para caminhos `/comunicacoes/acao/...` do próprio site.
 

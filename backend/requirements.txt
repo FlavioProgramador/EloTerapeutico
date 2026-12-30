@@ -50,6 +50,8 @@ argon2-cffi>=25.1,<25.2
 
 # Geração de PDF para recibos e prontuários
 weasyprint>=70.0,<71.0
+# Junta o PDF original e a página de comprovante da assinatura eletrônica (Python puro).
+pypdf>=7.0,<8.0
 # Relatórios em PDF (apps.reports) em todos os ambientes e, só em
 # desenvolvimento no Windows, reserva do WeasyPrint (Pango/GObject ausentes)
 # para recibos e prontuários. Recibos e prontuários em produção seguem no WeasyPrint.

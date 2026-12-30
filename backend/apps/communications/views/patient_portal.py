@@ -42,7 +42,7 @@ class _TokenSerializer(serializers.Serializer):
 
 
 class _ActionSerializer(serializers.Serializer):
-    kind = serializers.ChoiceField(choices=["appointment", "charge", "document", "form"])
+    kind = serializers.ChoiceField(choices=["appointment", "charge", "document", "signature", "form"])
     id = serializers.IntegerField(min_value=1)
 
 

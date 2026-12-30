@@ -11,6 +11,7 @@ import {
   Loader2,
   LogOut,
   MapPin,
+  PenLine,
   Video,
 } from "lucide-react";
 
@@ -40,9 +41,10 @@ interface PortalData {
   }>;
   documents: Array<{ id: number; title: string; created_at: string }>;
   forms: Array<{ id: number; title: string }>;
+  signatures: Array<{ id: number; title: string; expires_at: string }>;
 }
 
-type ActionKind = "appointment" | "charge" | "document" | "form";
+type ActionKind = "appointment" | "charge" | "document" | "form" | "signature";
 
 const money = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
 const sessionDate = new Intl.DateTimeFormat("pt-BR", {
@@ -144,7 +146,7 @@ export function PortalHome() {
   }
 
   const nothing =
-    !data.appointments.length && !data.charges.length && !data.documents.length && !data.forms.length;
+    !data.appointments.length && !data.charges.length && !data.documents.length && !data.forms.length && !data.signatures.length;
 
   return (
     <PortalShell clinic={data.clinic_name}>
@@ -217,6 +219,21 @@ export function PortalHome() {
                 note={item.can_pay_online ? undefined : "Combine o pagamento com a clínica."}
                 busy={busy === `charge:${item.id}`}
                 onAction={() => void open("charge", item.id)}
+              />
+            ))}
+          </Section>
+        ) : null}
+
+        {data.signatures.length ? (
+          <Section icon={<PenLine className="h-4 w-4" />} title="Documentos para assinar">
+            {data.signatures.map((item) => (
+              <Row
+                key={item.id}
+                title={item.title}
+                detail={`Assine até ${shortDate.format(new Date(item.expires_at))}`}
+                action="Ler e assinar"
+                busy={busy === `signature:${item.id}`}
+                onAction={() => void open("signature", item.id)}
               />
             ))}
           </Section>

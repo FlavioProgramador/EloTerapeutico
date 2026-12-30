@@ -129,6 +129,7 @@ jobs:
       TEST_DATABASE_URL: postgresql://postgres@127.0.0.1:5432/elo_auth_e2e
       ASAAS_API_KEY: ""
       BILLING_WEBHOOK_PROCESS_INLINE: "True"
+      E2E_MAIL_DIR: /tmp/elo-e2e-mail
       E2E_USER_EMAIL: auth-e2e@example.test
       E2E_FLOWS_EMAIL: fluxos-e2e@example.test
       E2E_FLOWS_SLUG: clinica-e2e-fluxos
@@ -392,6 +393,7 @@ jobs:
       # Backend à parte: exige assinatura e responde pelo Asaas, sem acesso à internet.
       - name: Start subscription backend and frontend with a fake Asaas
         run: |
+          mkdir -p "$E2E_MAIL_DIR"
           (cd backend && nohup gunicorn --pythonpath ../frontend/e2e backend_assinatura:application \
             --bind 127.0.0.1:8001 --workers 2 --threads 2 --timeout 30 \
             >/tmp/elo-billing-backend.log 2>&1 &)
@@ -409,7 +411,7 @@ jobs:
           tail -n 80 /tmp/elo-billing-backend.log /tmp/elo-billing-frontend.log
           exit 1
 
-      - name: Run subscription E2E scenario
+      - name: Run subscription and document signature E2E scenarios
         working-directory: frontend/e2e
         env:
           E2E_BASE_URL: http://localhost:3002

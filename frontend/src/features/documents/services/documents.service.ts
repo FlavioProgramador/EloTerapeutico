@@ -10,6 +10,8 @@ import type {
   PaginatedGeneratedDocuments,
   PaginatedTemplates,
   PlaceholderDefinition,
+  SignatureRequestResult,
+  SignerRole,
 } from "../types";
 
 /**
@@ -186,6 +188,20 @@ export const documentsService = {
       `documents/generated/${publicId}/share-link/`,
     );
     return response.data;
+  },
+  /** Abre (ou renova) o pedido de assinatura e devolve o link pessoal. */
+  requestSignature: async (
+    publicId: string,
+    payload: { signer?: SignerRole; send_email: boolean },
+  ): Promise<SignatureRequestResult> => {
+    const response = await api.post<SignatureRequestResult>(
+      `documents/generated/${publicId}/request-signature/`,
+      payload,
+    );
+    return response.data;
+  },
+  cancelSignature: async (publicId: string): Promise<void> => {
+    await api.post(`documents/generated/${publicId}/cancel-signature/`);
   },
   downloadGenerated: async (
     publicId: string,

@@ -18,10 +18,12 @@ from apps.documents.selectors import generated_documents_for_user, with_delivery
 from apps.documents.services import (
     archive_document,
     cancel_document,
+    cancel_signature,
     generate_pdf,
     issue_document_link,
     prepare_document_download,
     remove_or_archive_document,
+    request_signature,
     send_document_by_email,
     send_documents_by_email,
 )
@@ -34,6 +36,7 @@ from ..serializers import (
     GeneratedDocumentDraftUpdateSerializer,
     GeneratedDocumentListSerializer,
     SendEmailBatchSerializer,
+    SignatureRequestSerializer,
 )
 
 
@@ -289,3 +292,38 @@ class GeneratedDocumentViewSet(viewsets.ModelViewSet):
             {"url": url, "hours": 72},
             headers={"Cache-Control": "no-store, private, max-age=0"},
         )
+
+    @method_decorator(ratelimit(key="user", rate="30/h", block=True, method="POST"))
+    @action(detail=True, methods=["post"], url_path="request-signature")
+    def request_signature(self, request, public_id=None):
+        """Pede a assinatura ao paciente ou ao responsável; com um pedido em aberto, renova o link."""
+
+        payload = SignatureRequestSerializer(data=request.data)
+        payload.is_valid(raise_exception=True)
+        document = self.get_object()
+        try:
+            result = request_signature(actor=request.user, document=document, **payload.validated_data)
+        except (DocumentDomainError, DjangoPermissionDenied, DjangoValidationError) as exc:
+            return Response({"detail": public_message(exc)}, status=status.HTTP_409_CONFLICT)
+        log_access(
+            request,
+            AuditLog.Action.UPDATE,
+            obj=document,
+            obj_repr=f"Assinatura do documento #{document.pk} pedida",
+        )
+        return Response(result, headers={"Cache-Control": "no-store, private, max-age=0"})
+
+    @action(detail=True, methods=["post"], url_path="cancel-signature")
+    def cancel_signature(self, request, public_id=None):
+        document = self.get_object()
+        try:
+            cancel_signature(actor=request.user, document=document)
+        except DocumentDomainError as exc:
+            return Response({"detail": public_message(exc)}, status=status.HTTP_409_CONFLICT)
+        log_access(
+            request,
+            AuditLog.Action.UPDATE,
+            obj=document,
+            obj_repr=f"Pedido de assinatura do documento #{document.pk} cancelado",
+        )
+        return Response({"status": "canceled"})

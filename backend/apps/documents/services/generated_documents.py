@@ -23,6 +23,7 @@ from apps.documents.services.placeholders import (
     validate_template_content,
 )
 from apps.documents.services.sequences import reserve_document_number
+from apps.documents.services.signatures import cancel_pending_signature, final_pdf
 from apps.patients.models import Patient
 
 
@@ -174,6 +175,7 @@ def update_document_draft(
 def archive_document(*, document: GeneratedDocument, actor=None) -> GeneratedDocument:
     if actor is not None:
         ensure_document_access(actor=actor, document=document)
+    cancel_pending_signature(document)
     document.archive()
     return document
 
@@ -225,8 +227,9 @@ def prepare_document_download(
     ensure_document_access(actor=actor, document=document)
     if document.status != GeneratedDocument.Status.COMPLETED or not document.pdf_file:
         raise DocumentDomainError("O arquivo ainda não está disponível.")
-    document.pdf_file.open("rb")
+    final = final_pdf(document)
+    final.open("rb")
     return DocumentDownload(
-        file=document.pdf_file,
+        file=final,
         filename=f"{document.document_number}.pdf",
     )

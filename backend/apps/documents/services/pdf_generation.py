@@ -181,7 +181,6 @@ def generate_pdf(*, document: GeneratedDocument, actor) -> GeneratedDocument:
         locked.pdf_hash = pdf_hash
         locked.signature_hash = signature_hash
         locked.generated_at = generated_at
-        locked.signed_at = generated_at if locked.requires_signature_snapshot else None
         locked.status = GeneratedDocument.Status.COMPLETED
         locked.save(
             update_fields=[
@@ -189,7 +188,6 @@ def generate_pdf(*, document: GeneratedDocument, actor) -> GeneratedDocument:
                 "pdf_hash",
                 "signature_hash",
                 "generated_at",
-                "signed_at",
                 "status",
                 "updated_at",
             ]

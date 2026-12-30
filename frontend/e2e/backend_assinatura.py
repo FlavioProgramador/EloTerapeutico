@@ -1,4 +1,5 @@
-"""Backend só para o E2E de assinatura: exige assinatura e responde pelo Asaas.
+"""Backend só para o E2E das assinaturas (do Elo e de documentos): exige assinatura, responde
+pelo Asaas e grava os e-mails na pasta ``E2E_MAIL_DIR``, de onde o teste lê o código.
 
 O cliente real só aceita os endereços oficiais do Asaas; aqui a chamada HTTP dele é
 trocada por respostas falsas, sem mudar o código do produto. Uso, a partir de ``backend/``:
@@ -24,6 +25,8 @@ if not settings.SETTINGS_MODULE.endswith(".test"):
 
 settings.BILLING_REQUIRE_SUBSCRIPTION = True
 settings.ASAAS_WEBHOOK_TOKEN = os.environ["ASAAS_WEBHOOK_TOKEN"]
+settings.EMAIL_BACKEND = "django.core.mail.backends.filebased.EmailBackend"
+settings.EMAIL_FILE_PATH = os.environ["E2E_MAIL_DIR"]
 
 
 def _fake_request(self, method, path, **kwargs):

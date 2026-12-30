@@ -8,6 +8,7 @@ import type {
   DocumentFilters,
   DocumentTemplatePayload,
   EvolutionTemplatePayload,
+  SignerRole,
 } from "../types";
 
 const keys = {
@@ -246,4 +247,38 @@ export function useShareGeneratedLink() {
     },
     onError: (error) => toast.error(extractApiError(error)),
   });
+}
+
+/** Pede a assinatura por e-mail ou copia o link. O erro volta para o diálogo mostrar. */
+export function useRequestSignature() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({
+      publicId,
+      ...payload
+    }: {
+      publicId: string;
+      signer?: SignerRole;
+      send_email: boolean;
+    }) => {
+      const result = await documentsService.requestSignature(publicId, payload);
+      if (!result.email_sent) await navigator.clipboard.writeText(result.url);
+      return result;
+    },
+    onSuccess: (result) =>
+      toast.success(
+        result.email_sent
+          ? "Pedido de assinatura enviado por e-mail."
+          : `Link de assinatura copiado. Vale ${result.days} dias.`,
+      ),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ["documents", "generated"] }),
+  });
+}
+
+export function useCancelSignature() {
+  return useDocumentMutation<string, void>(
+    documentsService.cancelSignature,
+    "Pedido de assinatura cancelado.",
+    (client) => client.invalidateQueries({ queryKey: ["documents", "generated"] }),
+  );
 }

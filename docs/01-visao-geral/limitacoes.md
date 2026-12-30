@@ -8,7 +8,7 @@ Este documento registra somente limitações ainda vigentes. Relatórios histór
 2. **Access e refresh tokens são protegidos por cookies HttpOnly no BFF**, mas XSS ainda pode executar ações em nome do usuário. As páginas usam CSP com nonce em `script-src`; estilos inline ainda são aceitos. Sanitização, dependências atualizadas, CSRF e revisão de frontend permanecem obrigatórios.
 3. **O proxy do Next.js não substitui autorização backend.** A navegação pode usar sinais de sessão, mas role, assinatura, tenant e permissão de objeto devem ser confirmados pelo Django.
 4. **A rota legada de Billing em `/api/billing/` vem habilitada por padrão**, além de `/api/v1/billing/`. Sem consumidor legado comprovado, defina `BILLING_LEGACY_ROUTE_ENABLED=false` em produção.
-5. **Os fluxos E2E atuais cobrem autenticação, gateway indisponível, entrada na telemedicina, agenda, agendamento online, financeiro, documentos, evoluções do prontuário, portal do paciente, assinatura do Elo com o Asaas simulado e isolamento entre duas clínicas** (dona e recepção tentando abrir dados da outra clínica pela BFF e pela tela de pacientes). Ainda não cobrem o plano terapêutico, a criação de formulários, Lia, comunicações, todos os papéis e o uso no celular além das telas de acesso e do portal.
+5. **Os fluxos E2E atuais cobrem autenticação, gateway indisponível, entrada na telemedicina, agenda, agendamento online, financeiro, documentos e sua assinatura, evoluções do prontuário, portal do paciente, assinatura do Elo com o Asaas simulado e isolamento entre duas clínicas** (dona e recepção tentando abrir dados da outra clínica pela BFF e pela tela de pacientes). Ainda não cobrem o plano terapêutico, a criação de formulários, Lia, comunicações, todos os papéis e o uso no celular além das telas de acesso e do portal.
 
 ## Dados e arquivos
 
@@ -20,7 +20,7 @@ Este documento registra somente limitações ainda vigentes. Relatórios histór
 ## Integrações e operação
 
 10. **Webhook Asaas sem token pode ser aceito apenas em desenvolvimento controlado.** Produção rejeita inicialização sem segredo forte, mas idempotência, replay e reconciliação devem continuar validados em sandbox.
-11. **Três e-mails ainda são enviados dentro da requisição**: as boas-vindas do cadastro e os avisos internos de exclusão de conta e de encerramento de clínica. Com o SMTP lento, essas ações demoram mais. Redefinição de senha, confirmação de e-mail e comunicações já usam a fila.
+11. **Quatro e-mails ainda são enviados dentro da requisição**: o código da assinatura de documentos, as boas-vindas do cadastro e os avisos internos de exclusão de conta e de encerramento de clínica. Com o SMTP lento, essas ações demoram mais. Redefinição de senha, confirmação de e-mail e comunicações já usam a fila.
 12. **Filas assíncronas dependem de Redis, quatro workers e Celery Beat.** Sem esses processos, jobs permanecem pendentes ou entram em recuperação.
 13. **Backup, restauração, monitoramento e alertas dependem da infraestrutura.** O código oferece health checks, logs JSON, Sentry opcional e alerta de falha da auditoria, mas isso não garante que alguém esteja sendo avisado.
 14. **Não há comprovação de deploy ativo no Azure** no repositório.
@@ -42,5 +42,6 @@ Este documento registra somente limitações ainda vigentes. Relatórios histór
 24. **Portal do paciente e agendamento online estão implementados, mas não foram validados com pacientes reais.** A entrada no portal depende do canal de e-mail da clínica. No agendamento online, a proteção contra abuso é o limite por IP, um campo-armadilha e o código por WhatsApp, que é opcional; não há CAPTCHA.
 25. Integrações externas somente podem ser classificadas como operacionais após validação em sandbox ou staging com credenciais próprias.
 26. **O plano contratado vale em todos os módulos, com exceções na conta dos limites.** Financeiro, Formulários, Documentos, Agenda e Prontuário fora do plano ficam só para leitura, Relatórios detalhados ficam bloqueados e o limite de pacientes vale em toda forma de cadastro ([regras](../05-modulos/billing/README.md#recursos-e-limites-por-plano)). O armazenamento soma documentos clínicos e anexos de evolução, mas não fotos, logos, notas fiscais nem PDFs gerados, cujo tamanho não é gravado. Lia, telemedicina e comunicações usam regras próprias, fora do ponto central.
+27. **A assinatura de documentos é eletrônica simples, sem certificado ICP-Brasil.** A prova é o registro do próprio Elo, e quem controla o e-mail do cadastro consegue assinar. Não há várias pessoas no mesmo documento, lembrete automático ao responsável legal nem página pública de conferência.
 
 [Voltar](README.md)

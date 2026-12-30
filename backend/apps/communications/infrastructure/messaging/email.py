@@ -39,3 +39,23 @@ def send_email_confirmation(*, recipient: str, user_name: str, confirm_url: str)
         [recipient],
         fail_silently=False,
     )
+
+
+def send_signature_code(
+    *, recipient: str, signer_name: str, clinic_name: str, document_title: str, code: str, minutes: int
+) -> None:
+    """Direto pelo sistema: no histórico de Comunicações, a equipe da clínica leria o código."""
+
+    send_mail(
+        "Código para assinar o documento",
+        (
+            f"Olá, {signer_name.split()[0]}.\n\n"
+            f"Seu código para assinar “{document_title}”, de {clinic_name}, é:\n\n"
+            f"{code}\n\n"
+            f"Ele vale por {minutes} minutos. Não passe o código para ninguém, nem para a clínica.\n"
+            "Se não foi você que pediu, ignore esta mensagem: nada é assinado sem o código.\n"
+        ),
+        settings.DEFAULT_FROM_EMAIL,
+        [recipient],
+        fail_silently=False,
+    )
