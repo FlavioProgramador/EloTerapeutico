@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
+import { trapTarget } from "./src/features/assistant/companion/focus-trap.ts";
 import { promptsFor, screenFor } from "./src/features/assistant/companion/screens.ts";
 
 test("cada tela do painel vira uma chave conhecida, sem levar o endereço", () => {
@@ -36,4 +37,19 @@ test("o mini chat usa o controlador da tela da Lia e repete as garantias", async
   assert.match(chat, /Nada é feito sem a sua confirmação/);
   assert.match(chat, /não vão para o serviço de IA/);
   assert.doesNotMatch(chat, /fetch\(|api\.post/);
+});
+
+test("no celular o Tab dá a volta dentro da conversa", () => {
+  assert.equal(trapTarget(4, 5, false), 0);
+  assert.equal(trapTarget(0, 5, true), 4);
+  assert.equal(trapTarget(2, 5, false), null);
+  assert.equal(trapTarget(-1, 5, false), 0);
+  assert.equal(trapTarget(0, 0, false), null);
+});
+
+test("a conversa pequena deixa escolher os dados e não perde a resposta em andamento", async () => {
+  const chat = await readFile("./src/features/assistant/companion/mini-chat.tsx", "utf8");
+  assert.match(chat, /<SourceToggles ws=\{ws\}/);
+  assert.match(chat, /\{sending \? \([\s\S]*?disabled[\s\S]*?\) : \([\s\S]*?<Link/);
+  assert.match(chat, /aria-modal=\{modal/);
 });

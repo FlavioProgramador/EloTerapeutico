@@ -250,8 +250,12 @@ def no_reminders(ctx: ToolContext, now: datetime) -> dict | None:
     if not (ctx.can("communications.manage") and ctx.can("scheduling.view")):
         return None
     from apps.communications.models import CommunicationAutomation
+    from apps.communications.services.scheduled_operations import APPOINTMENT_REMINDER_EVENT
 
-    if CommunicationAutomation.objects.filter(organization=ctx.organization, is_active=True).exists():
+    # Automação de cobrança ou de formulário não avisa ninguém da sessão.
+    if CommunicationAutomation.objects.filter(
+        organization=ctx.organization, is_active=True, event_type=APPOINTMENT_REMINDER_EVENT
+    ).exists():
         return None
     if not _appointments(ctx).filter(start_time__gte=now).exists():
         return None
@@ -260,7 +264,7 @@ def no_reminders(ctx: ToolContext, now: datetime) -> dict | None:
         "info",
         "comunicacoes",
         "/dashboard/comunicacoes?aba=automacoes",
-        title="Nenhum lembrete automático ligado",
+        title="Nenhum lembrete automático de sessão ligado",
         reason="Com um ligado, o Elo avisa os pacientes antes da sessão sem você lembrar disso.",
         action="Ver automações",
     )

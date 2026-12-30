@@ -462,22 +462,39 @@ def send_message(
     return done
 
 
-def _store_outcomes(action: dict, outcomes) -> None:
-    """No cartão de sessões, guarda como a pessoa marcou cada uma, não o que a Lia sugeriu."""
+def _store_outcomes(action: dict, status: str, result: dict) -> None:
+    """No cartão de sessões, guarda como a pessoa marcou cada uma e o que já foi registrado.
+
+    O que foi registrado não muda mais. Encerrado o cartão, a marca que não chegou à
+    agenda sai: o histórico não pode mostrar como feito o que não foi.
+    """
 
     sessions = (action.get("payload") or {}).get("sessions")
+    outcomes = result.get("outcomes")
     if not isinstance(sessions, list) or not isinstance(outcomes, dict):
         return
+    registered = result.get("registered")
+    done = {str(item) for item in registered} if isinstance(registered, list) else set(outcomes)
     for item in sessions:
-        value = outcomes.get(str(item.get("id")))
-        item["outcome"] = value if value in {"completed", "missed"} else None
+        if item.get("registered"):
+            continue
+        key = str(item.get("id"))
+        value = outcomes.get(key)
+        value = value if value in ("completed", "missed") else None
+        if value and key in done:
+            item["registered"] = True
+        elif status != "proposed":
+            value = None
+        item["outcome"] = value
 
 
 def update_action(*, user, organization, conversation_id, message_id, action_id: str, status: str, result: dict | None = None) -> dict | None:
     """Marca o que aconteceu com uma proposta. Só registra o desfecho para o
     histórico: a execução de verdade foi feita pela rota da tela."""
 
-    if status not in ACTION_STATES - {"proposed"}:
+    # "proposed" só vale para guardar o andamento de um cartão de sessões ainda aberto.
+    progress = status == "proposed" and isinstance(result, dict) and isinstance(result.get("outcomes"), dict)
+    if status not in ACTION_STATES or (status == "proposed" and not progress):
         raise AssistantInputError("Situação inválida.")
     conversation = conversations_for(user=user, organization=organization).filter(pk=conversation_id).first()
     if conversation is None:
@@ -489,10 +506,12 @@ def update_action(*, user, organization, conversation_id, message_id, action_id:
     target = next((item for item in actions if item.get("id") == action_id), None)
     if target is None:
         return None
+    if progress and target.get("status") != "proposed":
+        raise AssistantInputError("Essa proposta já foi encerrada.")
     target["status"] = status
     if isinstance(result, dict):
         target["result"] = {key: result[key] for key in ("id", "error") if key in result and isinstance(result[key], (int, str))}
-        _store_outcomes(target, result.get("outcomes"))
+        _store_outcomes(target, status, result)
     message.actions_data = json.dumps(actions)
     message.save(update_fields=["actions_data"])
     return {"id": action_id, "status": status}

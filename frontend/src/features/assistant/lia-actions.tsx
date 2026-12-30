@@ -49,9 +49,9 @@ import type { CreateTransactionPayload } from "@/types";
 import { SessionOutcomeFields } from "./session-outcome-fields";
 import {
   markedRows,
-  registeredOutcomes,
   registeredText,
   registerOutcomes,
+  sessionProgress,
   sessionRows,
   withRegistered,
 } from "./session-outcomes";
@@ -271,8 +271,8 @@ export function LiaActionCard({
     onChange({ ...action, status, result, payload: rows.length ? { ...action.payload, sessions: rows } : action.payload });
     if (conversationId && messageId) {
       // Só guarda o desfecho no histórico; se falhar, a ação já foi feita.
-      const outcomes = rows.length ? { outcomes: registeredOutcomes(rows) } : undefined;
-      await updateAssistantAction(conversationId, messageId, action.id, status, outcomes ?? result).catch(() => undefined);
+      const saved = rows.length ? sessionProgress(rows) : result;
+      await updateAssistantAction(conversationId, messageId, action.id, status, saved).catch(() => undefined);
     }
   }
 
@@ -301,6 +301,12 @@ export function LiaActionCard({
     if (failures.length > 0) {
       onChange({ ...action, payload: { ...action.payload, sessions: rows } });
       setError(failures.map((item) => `${item.label}: ${item.reason}`).join(" · "));
+      if (conversationId && messageId) {
+        // Guarda o andamento: ao reabrir a conversa, só as que faltam continuam no cartão.
+        await updateAssistantAction(conversationId, messageId, action.id, "proposed", sessionProgress(rows)).catch(
+          () => undefined,
+        );
+      }
     } else {
       await record("done", undefined, rows);
     }

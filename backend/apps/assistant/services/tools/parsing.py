@@ -64,8 +64,14 @@ def _when(value: datetime) -> str:
     return f"{WEEKDAYS[local.weekday()]} {local:%d/%m/%Y %H:%M}"
 
 
+def _given(value) -> bool:
+    """Informado de verdade: zero conta como informado e precisa ser recusado, não trocado pelo padrão."""
+
+    return value is not None and str(value).strip() != ""
+
+
 def _amount(value) -> Decimal:
-    text = str(value or "").strip().replace("R$", "").replace(" ", "")
+    text = str(value if value is not None else "").strip().replace("R$", "").replace(" ", "")
     if "," in text:
         text = text.replace(".", "").replace(",", ".")
     try:

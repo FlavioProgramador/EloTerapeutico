@@ -7,7 +7,7 @@ import { useAuth } from "@/contexts/auth";
 import { useOrganization } from "@/contexts/organization";
 
 import { getAssistantBriefing } from "../api";
-import { dismiss, dismissScope, parseDismissed, pendingSuggestions, readDismissed, subscribeDismissed, tipKey } from "../suggestions";
+import { dismiss, dismissScope, parseDismissed, pendingSuggestions, readDismissed, restoreDismissed, subscribeDismissed, tipKey } from "../suggestions";
 
 export const BRIEFING_KEY = ["assistant", "briefing"] as const;
 
@@ -28,6 +28,9 @@ export function useSuggestions() {
   return {
     briefing,
     pending,
+    /** Dispensadas hoje, mas ainda sem solução. */
+    hidden: (briefing.data?.alerts.length ?? 0) - pending.length,
+    restore: () => restoreDismissed(scope),
     dismiss: (key: string) => dismiss(key, scope),
     /** Pendentes cujo balão ao lado do mascote ainda não foi fechado hoje. */
     tips: pending.filter((item) => !dismissed.includes(tipKey(item.key))).map((item) => item.key),

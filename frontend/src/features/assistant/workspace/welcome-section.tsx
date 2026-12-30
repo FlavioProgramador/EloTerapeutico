@@ -17,7 +17,7 @@ import { TASK_ICONS, TASK_SHORTCUTS } from "./lia-tasks";
 /** Tela inicial: a Lia na janela, caixa de mensagem, tarefas e resumo do dia. */
 export function WelcomeSection({ ws }: { ws: LiaWorkspaceController }) {
   const { firstName, tasks, task, setTaskKey, chooseTask, applyShortcut, send } = ws;
-  const { briefing, pending } = useSuggestions();
+  const { briefing, pending, hidden } = useSuggestions();
   const shortcuts = TASK_SHORTCUTS[task?.key ?? ""] ?? [];
 
   function ask(prompt: string) {
@@ -41,13 +41,13 @@ export function WelcomeSection({ ws }: { ws: LiaWorkspaceController }) {
           </h1>
           <p className="mt-3 max-w-[44ch] text-[15px] leading-relaxed text-foreground/80 [text-wrap:pretty]">
             {briefing.data
-              ? greetingText(briefing.data, pending.length)
+              ? greetingText(briefing.data, pending.length, hidden)
               : "Consulto sua agenda e o financeiro, escrevo mensagens e documentos e preparo agendamentos e cobranças."}{" "}
             Nada é feito sem a sua confirmação.
           </p>
         </div>
         <LiaScene
-          mood={briefing.data && pending.length === 0 ? "resting" : "idle"}
+          mood={briefing.data && pending.length + hidden === 0 ? "resting" : "idle"}
           className="mx-auto w-[62%] max-w-[260px] sm:w-full sm:max-w-none"
         />
       </div>

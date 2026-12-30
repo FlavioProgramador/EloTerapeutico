@@ -54,6 +54,7 @@ import {
   statusTone,
 } from "./communications-ui";
 import { NewCommunicationModal } from "./new-communication-modal";
+import { communicationsLink } from "./communications-link";
 import { TemplatesTab } from "./templates-tab";
 import { ChannelsTab } from "./channels-tab";
 import type {
@@ -91,13 +92,20 @@ function maskRecipient(value?: string | null) {
 export function CommunicationsPage() {
   // O aviso de falha abre direto o histórico filtrado (?aba=historico&status=failed).
   const searchParams = useSearchParams();
-  const [tab, setTab] = useState<Tab>(() => {
-    const wanted = searchParams.get("aba");
-    return wanted === "historico" ? "history" : wanted === "automacoes" ? "automations" : "overview";
-  });
+  const link = communicationsLink(searchParams);
+  const [followed, setFollowed] = useState(link.id);
+  const [tab, setTab] = useState<Tab>(link.tab ?? "overview");
   const [period, setPeriod] = useState("30");
   const [search, setSearch] = useState("");
-  const [status, setStatus] = useState(() => searchParams.get("status") ?? "");
+  const [status, setStatus] = useState(link.status);
+  // Com a página já aberta, um atalho só muda o endereço: a aba acompanha.
+  if (link.id !== followed) {
+    setFollowed(link.id);
+    if (link.tab) {
+      setTab(link.tab);
+      setStatus(link.status);
+    }
+  }
   const [channel, setChannel] = useState("");
   const [newOpen, setNewOpen] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -128,6 +136,12 @@ export function CommunicationsPage() {
     () => Math.max(1, ...(dashboard.data?.by_status.map((item) => item.total) ?? [1])),
     [dashboard.data],
   );
+  /** Aba escolhida na mão solta o endereço, para o mesmo atalho valer de novo. */
+  function chooseTab(next: Tab) {
+    setTab(next);
+    if (link.id) window.history.replaceState(null, "", window.location.pathname);
+  }
+
   const tabs: Array<[Tab, string]> = [
     ["overview", "Visão geral"],
     ["history", "Histórico"],
@@ -175,14 +189,14 @@ export function CommunicationsPage() {
         <SegmentedTabs
           ariaLabel="Seções de comunicações"
           value={tab}
-          onChange={setTab}
+          onChange={chooseTab}
           items={tabs.map(([value, label]) => ({ id: value, label }))}
         />
 
         <DeliveryHealthNotice
           health={dashboard.data?.delivery}
           onOpenChannels={() => {
-            setTab("channels");
+            chooseTab("channels");
             const email = channels.data?.find((item) => item.channel === "email");
             if (email) setSelectedChannel(email);
           }}

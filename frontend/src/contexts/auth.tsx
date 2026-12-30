@@ -1,8 +1,9 @@
 "use client";
 
+import { useQueryClient } from "@tanstack/react-query";
 import axios from "axios";
 import { useRouter } from "next/navigation";
-import React, { createContext, useContext, useEffect, useState } from "react";
+import React, { createContext, useCallback, useContext, useEffect, useState } from "react";
 
 import {
   resolvePostLoginDestination,
@@ -11,6 +12,7 @@ import {
 } from "@/lib/auth-flow";
 import { clearClientAuthState, getCsrfToken } from "@/lib/auth-session";
 import { api } from "@/lib/api";
+import { createSessionCache } from "@/lib/session-cache";
 import { LoginCredentials } from "@/types";
 
 export interface User {
@@ -118,13 +120,23 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [isLoading, setIsLoading] = useState(true);
   const router = useRouter();
 
+  const queryClient = useQueryClient();
+  const [sessionCache] = useState(() => createSessionCache(queryClient));
+
   const isAuthenticated = Boolean(user);
 
-  const fetchUserProfile = async (): Promise<User> => {
+  /** Tira a pessoa da tela e os dados dela do cache. */
+  const signOutLocally = () => {
+    sessionCache.leave();
+    setUser(null);
+  };
+
+  const fetchUserProfile = useCallback(async (): Promise<User> => {
     const response = await api.get<User>("auth/me/");
+    sessionCache.enter(response.data.id);
     setUser(response.data);
     return response.data;
-  };
+  }, [sessionCache]);
 
   useEffect(() => {
     let mounted = true;
@@ -134,7 +146,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         if (!session.authenticated) return;
         await fetchUserProfile();
       } catch {
-        if (mounted) setUser(null);
+        // Ninguém entrou: `user` já é nulo.
       } finally {
         if (mounted) setIsLoading(false);
       }
@@ -143,11 +155,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return () => {
       mounted = false;
     };
-  }, []);
+  }, [fetchUserProfile]);
 
   const login = async (credentials: LoginCredentials): Promise<"done" | "mfa"> => {
     setIsLoading(true);
-    setUser(null);
+    signOutLocally();
     try {
       const response = await axios.post<{ mfa_required?: boolean }>("/api/auth/login", credentials, {
         withCredentials: true,
@@ -159,7 +171,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       return "done";
     } catch (error) {
       clearClientAuthState();
-      setUser(null);
+      signOutLocally();
       throw error;
     } finally {
       setIsLoading(false);
@@ -182,7 +194,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       router.replace(await resolveRedirectAfterLogin());
     } catch (error) {
       clearClientAuthState();
-      setUser(null);
+      signOutLocally();
       throw error;
     } finally {
       setIsLoading(false);
@@ -195,7 +207,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       await postAuthAction("/api/auth/logout");
     } finally {
       clearClientAuthState();
-      setUser(null);
+      signOutLocally();
       setIsLoading(false);
       router.replace("/login");
     }
@@ -207,7 +219,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       await postAuthAction("/api/auth/logout-all");
     } finally {
       clearClientAuthState();
-      setUser(null);
+      signOutLocally();
       setIsLoading(false);
       router.replace("/login");
     }

@@ -209,8 +209,14 @@ export async function updateAssistantAction(
   conversationId: string,
   messageId: number,
   actionId: string,
-  status: Exclude<AssistantActionStatus, "proposed">,
-  result?: { id?: number | string; error?: string; outcomes?: Record<string, "completed" | "missed"> },
+  /** "proposed" guarda o andamento de um cartão de sessões ainda aberto. */
+  status: AssistantActionStatus,
+  result?: {
+    id?: number | string;
+    error?: string;
+    outcomes?: Record<string, "completed" | "missed">;
+    registered?: number[];
+  },
 ) {
   await api.post(`assistant/conversations/${conversationId}/messages/${messageId}/actions/${actionId}/`, {
     status,

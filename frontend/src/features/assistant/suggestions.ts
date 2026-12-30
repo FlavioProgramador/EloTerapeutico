@@ -5,6 +5,7 @@ export const MAX_VISIBLE = 3;
 /** O que a pessoa dispensou hoje. Fica no navegador e guarda só as chaves, nunca o texto. */
 const KEY = "elo:lia-sugestoes";
 const EVENT = "elo:lia-sugestoes";
+const TIP_PREFIX = "balao:";
 
 export interface Dismissed {
   /** Dia, clínica e pessoa: mudou qualquer um, a lista recomeça. */
@@ -29,7 +30,7 @@ export function parseDismissed(raw: string | null, scope: string): string[] {
 
 /** Fechar o balão não tira a sugestão da tela da Lia. */
 export function tipKey(key: string) {
-  return `balao:${key}`;
+  return `${TIP_PREFIX}${key}`;
 }
 
 export function readDismissed(): string | null {
@@ -47,6 +48,17 @@ export function dismiss(key: string, scope: string) {
     window.localStorage.setItem(KEY, JSON.stringify({ scope, keys } satisfies Dismissed));
   } catch {
     // Sem armazenamento, a sugestão volta na próxima visita.
+  }
+  window.dispatchEvent(new Event(EVENT));
+}
+
+/** Traz de volta as sugestões dispensadas hoje. Os balões fechados continuam fechados. */
+export function restoreDismissed(scope: string) {
+  const keys = parseDismissed(readDismissed(), scope).filter((key) => key.startsWith(TIP_PREFIX));
+  try {
+    window.localStorage.setItem(KEY, JSON.stringify({ scope, keys } satisfies Dismissed));
+  } catch {
+    // Sem armazenamento não havia o que restaurar.
   }
   window.dispatchEvent(new Event(EVENT));
 }
@@ -74,10 +86,15 @@ export function sessionsText(briefing: Pick<AssistantBriefing, "today">): string
   return `${total} hoje; a próxima é às ${next.time}${next.patient ? ` com ${next.patient}` : ""}.`;
 }
 
-/** Fala da abertura: como está o dia e quantas sugestões há. */
-export function greetingText(briefing: Pick<AssistantBriefing, "today">, pending: number): string {
+/** Fala da abertura: como está o dia e quantas sugestões há. Dispensar não é resolver. */
+export function greetingText(briefing: Pick<AssistantBriefing, "today">, pending: number, hidden = 0): string {
   const day = sessionsText(briefing);
+  if (pending === 0 && hidden > 0) return `${day} ${hiddenText(hidden)}`;
   if (pending === 0) return `${day} Está tudo em dia por aqui.`;
   const shown = Math.min(pending, MAX_VISIBLE);
   return `${day} Separei ${shown === 1 ? "uma sugestão" : `${shown === 2 ? "duas" : "três"} sugestões`} para agora.`;
+}
+
+export function hiddenText(count: number): string {
+  return count === 1 ? "Você deixou 1 sugestão para depois." : `Você deixou ${count} sugestões para depois.`;
 }

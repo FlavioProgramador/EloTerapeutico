@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { dismiss, dismissScope, greetingText, parseDismissed, pendingSuggestions, readDismissed, sessionsText } from "./src/features/assistant/suggestions.ts";
+import { dismiss, dismissScope, greetingText, restoreDismissed, tipKey, parseDismissed, pendingSuggestions, readDismissed, sessionsText } from "./src/features/assistant/suggestions.ts";
 
 const memory = new Map();
 globalThis.window = {
@@ -44,4 +44,20 @@ test("a abertura descreve o dia", () => {
   assert.match(greetingText({ today: [] }, 0), /tudo em dia/);
   assert.match(greetingText({ today: [] }, 1), /uma sugestão /);
   assert.match(greetingText({ today: [] }, 8), /três sugestões/);
+});
+
+test("dispensar tudo não vira 'tudo em dia', e dá para trazer de volta", () => {
+  const scope = dismissScope("qui 31/12", "clinica-a", 1);
+  const alerts = [{ key: "overdue" }, { key: "forms" }];
+  dismiss("overdue", scope);
+  dismiss("forms", scope);
+  dismiss(tipKey("forms"), scope);
+  assert.equal(pendingSuggestions(alerts, parseDismissed(readDismissed(), scope)).length, 0);
+  const text = greetingText({ today: [] }, 0, 2);
+  assert.doesNotMatch(text, /em dia/);
+  assert.match(text, /2 sugestões para depois/);
+
+  restoreDismissed(scope);
+  assert.equal(pendingSuggestions(alerts, parseDismissed(readDismissed(), scope)).length, 2);
+  assert.deepEqual(parseDismissed(readDismissed(), scope), [tipKey("forms")]);
 });
