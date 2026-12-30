@@ -7,6 +7,8 @@ import { LiaMascot, type LiaMood } from "@/components/brand/lia-mascot";
 import { cn } from "@/lib/utils";
 
 import { useLiaWorkspace } from "../hooks/use-lia-workspace";
+import { useSuggestions } from "../hooks/use-suggestions";
+import { LiaTip } from "./lia-tip";
 import { MiniChat } from "./mini-chat";
 import { screenFor } from "./screens";
 
@@ -16,6 +18,9 @@ export function LiaCompanion() {
   const view = useSearchParams().get("view");
   const screen = screenFor(pathname, view);
   const ws = useLiaWorkspace({ screen: screen.key });
+  const { pending, tips, dismissTip } = useSuggestions();
+  const here = pending.filter((item) => item.screen === screen.key);
+  const tip = here.find((item) => tips.includes(item.key));
   const [open, setOpen] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
   const { inputRef } = ws;
@@ -45,7 +50,21 @@ export function LiaCompanion() {
 
   return (
     <>
-      {open && <MiniChat ws={ws} screen={screen} mood={mood} onClose={close} />}
+      {open && <MiniChat ws={ws} screen={screen} suggestions={here.filter((item) => item.prompt)} mood={mood} onClose={close} />}
+      {!open && tip && (
+        <LiaTip
+          tip={tip}
+          onClose={() => {
+            dismissTip(tip.key);
+            button.current?.focus();
+          }}
+          onAsk={(prompt) => {
+            dismissTip(tip.key);
+            setOpen(true);
+            void ws.send(prompt);
+          }}
+        />
+      )}
       <button
         ref={button}
         type="button"

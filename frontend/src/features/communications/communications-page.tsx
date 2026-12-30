@@ -91,7 +91,10 @@ function maskRecipient(value?: string | null) {
 export function CommunicationsPage() {
   // O aviso de falha abre direto o histórico filtrado (?aba=historico&status=failed).
   const searchParams = useSearchParams();
-  const [tab, setTab] = useState<Tab>(() => (searchParams.get("aba") === "historico" ? "history" : "overview"));
+  const [tab, setTab] = useState<Tab>(() => {
+    const wanted = searchParams.get("aba");
+    return wanted === "historico" ? "history" : wanted === "automacoes" ? "automations" : "overview";
+  });
   const [period, setPeriod] = useState("30");
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState(() => searchParams.get("status") ?? "");

@@ -214,16 +214,24 @@ export async function updateAssistantAction(
   });
 }
 
+/** Sugestão do dia, calculada no servidor sem IA. */
+export interface AssistantSuggestion {
+  key: string;
+  tone: "warning" | "danger" | "info" | "success";
+  /** Tela em que a sugestão também aparece ao lado do mascote. */
+  screen: string;
+  title: string;
+  reason: string;
+  action: string;
+  href: string;
+  /** Pergunta pronta para a Lia; nula quando a sugestão só leva à tela. */
+  prompt: string | null;
+}
+
 export interface AssistantBriefing {
   date: string;
   today: Array<{ id: number; time: string; patient: string; status: string; modality: string; past: boolean }>;
-  alerts: Array<{
-    key: string;
-    tone: "warning" | "danger" | "info" | "success";
-    title: string;
-    href: string;
-    prompt: string | null;
-  }>;
+  alerts: AssistantSuggestion[];
 }
 
 export async function getAssistantBriefing(): Promise<AssistantBriefing> {

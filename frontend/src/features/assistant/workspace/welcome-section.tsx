@@ -6,7 +6,10 @@ import { greeting } from "@/features/dashboard/overview/format";
 import { cn } from "@/lib/utils";
 
 import type { LiaWorkspaceController } from "../hooks/use-lia-workspace";
+import { useSuggestions } from "../hooks/use-suggestions";
 import { LiaBriefing } from "../lia-briefing";
+import { LiaSuggestions } from "../lia-suggestions";
+import { greetingText } from "../suggestions";
 import { Composer } from "./composer";
 import { LiaScene } from "./lia-scene";
 import { TASK_ICONS, TASK_SHORTCUTS } from "./lia-tasks";
@@ -14,7 +17,13 @@ import { TASK_ICONS, TASK_SHORTCUTS } from "./lia-tasks";
 /** Tela inicial: a Lia na janela, caixa de mensagem, tarefas e resumo do dia. */
 export function WelcomeSection({ ws }: { ws: LiaWorkspaceController }) {
   const { firstName, tasks, task, setTaskKey, chooseTask, applyShortcut, send } = ws;
+  const { briefing, pending } = useSuggestions();
   const shortcuts = TASK_SHORTCUTS[task?.key ?? ""] ?? [];
+
+  function ask(prompt: string) {
+    setTaskKey("livre");
+    void send(prompt, "livre");
+  }
 
   return (
     <section className="min-h-0 flex-1 overflow-y-auto pb-8 pt-3 ![scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
@@ -31,11 +40,16 @@ export function WelcomeSection({ ws }: { ws: LiaWorkspaceController }) {
             )}
           </h1>
           <p className="mt-3 max-w-[44ch] text-[15px] leading-relaxed text-foreground/80 [text-wrap:pretty]">
-            Sou a Lia. Consulto sua agenda e o financeiro, escrevo mensagens e documentos e preparo agendamentos e
-            cobranças. Nada é feito sem a sua confirmação.
+            {briefing.data
+              ? greetingText(briefing.data, pending.length)
+              : "Consulto sua agenda e o financeiro, escrevo mensagens e documentos e preparo agendamentos e cobranças."}{" "}
+            Nada é feito sem a sua confirmação.
           </p>
         </div>
-        <LiaScene className="mx-auto w-[62%] max-w-[260px] sm:w-full sm:max-w-none" />
+        <LiaScene
+          mood={briefing.data && pending.length === 0 ? "resting" : "idle"}
+          className="mx-auto w-[62%] max-w-[260px] sm:w-full sm:max-w-none"
+        />
       </div>
 
       <div className="relative -mt-4 sm:mx-6">
@@ -80,13 +94,9 @@ export function WelcomeSection({ ws }: { ws: LiaWorkspaceController }) {
         </div>
       )}
 
-      <div className="mt-6">
-        <LiaBriefing
-          onAsk={(prompt) => {
-            setTaskKey("livre");
-            void send(prompt, "livre");
-          }}
-        />
+      <div className="mt-8 grid gap-6">
+        <LiaSuggestions onAsk={ask} />
+        <LiaBriefing onAsk={ask} />
       </div>
     </section>
   );

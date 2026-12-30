@@ -234,6 +234,8 @@ export function LiaActionCard({
         ["patient-forms"],
         ["form-responses"],
         ["forms"],
+        ["assistant", "briefing"],
+        ["assistant", "weekly"],
       ]) {
         void queryClient.invalidateQueries({ queryKey: key });
       }

@@ -191,13 +191,32 @@ diagnóstico, CID nem regra ou valor que o terapeuta não disse.
 O histórico enviado à IA anota as propostas de cada resposta. Se o modelo copiar essa
 nota no texto, ela é retirada antes de salvar e mostrar.
 
-## Resumo do dia
+## Sugestões do dia
 
-Na abertura da Lia aparece o dia: sessões de hoje e alertas (sessões sem confirmação
-nas próximas 48h, sessões dos últimos 7 dias sem registro, cobranças vencidas, formulários
-respondidos para revisar, pacientes sem retorno há 30 dias, aniversários e mensagens
-que falharam nos últimos 7 dias). É calculado no banco, **sem IA**, com as mesmas permissões das telas;
-o botão "Pedir à Lia" leva o alerta para a conversa. Código: `services/briefing.py`.
+Na abertura da Lia aparecem até três sugestões (o resto fica em "Ver mais"), cada uma com o
+motivo, um botão de ação e "Hoje não". São calculadas no banco, **sem IA**, com as mesmas
+permissões das telas, e não contam no limite de uso. O botão leva o pedido para a conversa
+ou, quando a Lia não ajuda naquilo, direto para a tela.
+
+| Chave | Quando aparece | Permissão |
+| --- | --- | --- |
+| `unconfirmed` | sessões sem confirmação nas próximas 48h | `scheduling.view` |
+| `unclosed` | sessões dos últimos 7 dias sem realizada nem falta | `scheduling.view` |
+| `overdue` | cobranças vencidas | `finances.view` |
+| `failed_messages` | mensagens que falharam nos últimos 7 dias | `communications.view` |
+| `forms` | formulários respondidos para revisar | `forms.view` |
+| `birthdays` | aniversário de paciente ativo hoje | `patients.view` |
+| `absent` | pacientes ativos sem sessão há 30 dias | `patients.view` e `scheduling.view` |
+| `no_reminders` | há sessões futuras e nenhuma automação ligada | `communications.manage` e `scheduling.view` |
+| `no_email` | pacientes ativos sem e-mail próprio nem do responsável | `patients.update` |
+
+A ordem da tabela é a prioridade. Na tela a que a sugestão pertence, ela também aparece em
+um balão ao lado do mascote e no começo do mini chat. Fechar o balão não tira a sugestão da
+tela da Lia. "Hoje não" e o balão fechado ficam no navegador (`elo:lia-sugestoes`), só com a
+chave da sugestão, e valem para aquele dia, clínica e pessoa.
+
+A abertura também mostra as sessões de hoje. Código: `services/suggestions.py` (uma função
+por regra, na lista `RULES`), `services/briefing.py` e `features/assistant/suggestions.ts`.
 
 ## Resumo da semana
 
@@ -346,7 +365,7 @@ Em `/dashboard/lia/uso` (botão **Uso** no topo da Lia), só números, nunca con
 - `POST /api/v1/assistant/chat/stream/` → mesma entrada do chat, resposta em eventos
   (ver "Resposta em tempo real"). Entrada inválida volta 400 antes do fluxo.
 - O `chat/` (JSON) também devolve `message_id` e `actions[]`.
-- `GET /api/v1/assistant/briefing/` → `{date, today[], alerts[]}`.
+- `GET /api/v1/assistant/briefing/` → `{date, today[], alerts[]}`; cada alerta é uma sugestão `{key, tone, screen, title, reason, action, href, prompt}`.
 - `GET /api/v1/assistant/usage/?days=30` → `{days, provider, price, limit{max, period,
   used}, mine, failures[], clinic}`; `clinic` só para dono e admin; `days` vai de 1 a 90.
 - `GET /api/v1/assistant/weekly/` → `{week, sessions, finances, patients, forms, current}`; blocos sem permissão vêm `null`.

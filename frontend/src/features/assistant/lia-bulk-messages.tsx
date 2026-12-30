@@ -60,6 +60,7 @@ export function LiaBulkMessages({
     setProgress(null);
     onBusyChange(false);
     void queryClient.invalidateQueries({ queryKey: ["communications"] });
+    void queryClient.invalidateQueries({ queryKey: ["assistant", "briefing"] });
     return list.length - failed.length;
   }
 
