@@ -40,11 +40,15 @@ def generate_appointment_charges(
     appointment_ids,
     due_date,
     organization=None,
+    membership=None,
     value_source="session",
     payment_link="",
     notes="",
 ):
     """Cria uma cobrança por sessão, sem duplicar sessões já cobradas.
+
+    Só entram sessões que ``actor`` alcança no financeiro da clínica; uma fora do
+    alcance recusa o lote inteiro.
 
     ``value_source="patient"`` usa o valor de referência da ficha do paciente em
     vez do valor gravado na sessão.
@@ -59,6 +63,7 @@ def generate_appointment_charges(
             actor=actor,
             appointment_ids=normalized_ids,
             organization=organization,
+            membership=membership,
             for_update=True,
         )
     )

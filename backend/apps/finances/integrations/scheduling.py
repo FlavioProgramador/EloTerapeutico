@@ -7,21 +7,40 @@ from apps.organizations.permissions import is_limited
 from apps.scheduling.models import Appointment, PatientPackage
 
 
+def _within_finances_scope(queryset, *, actor, organization, membership):
+    """Recorta as sessões ao que a pessoa alcança no financeiro da clínica."""
+
+    if organization is None:
+        return queryset.filter(therapist=actor) if actor.is_therapist else queryset.none()
+    if membership is None:
+        membership = OrganizationMembership.objects.filter(
+            user=actor,
+            organization=organization,
+            status=OrganizationMembership.Status.ACTIVE,
+        ).first()
+    if membership is None:
+        return queryset.none()
+    queryset = queryset.filter(organization=organization)
+    if is_limited(membership, "finances"):
+        return queryset.filter(therapist=actor)
+    return queryset
+
+
 def eligible_appointments_for_charge(
     *,
     actor,
     appointment_ids,
     organization=None,
+    membership=None,
     for_update: bool = False,
 ):
     queryset = Appointment.objects.filter(
         id__in=appointment_ids,
         status__in=[Appointment.Status.CONFIRMED, Appointment.Status.COMPLETED],
     ).select_related("organization", "patient", "therapist").order_by("id")
-    if organization is not None:
-        queryset = queryset.filter(organization=organization)
-    elif actor.is_therapist:
-        queryset = queryset.filter(therapist=actor)
+    queryset = _within_finances_scope(
+        queryset, actor=actor, organization=organization, membership=membership
+    )
     return queryset.select_for_update() if for_update else queryset
 
 
@@ -38,20 +57,9 @@ def unbilled_appointments_for(*, actor, organization=None, membership=None):
         .select_related("organization", "patient", "therapist")
         .order_by("-start_time")
     )
-    if organization is not None:
-        queryset = queryset.filter(organization=organization)
-        if membership is None:
-            membership = OrganizationMembership.objects.filter(
-                user=actor,
-                organization=organization,
-                status=OrganizationMembership.Status.ACTIVE,
-            ).first()
-        if membership is None:
-            return Appointment.objects.none()
-        if is_limited(membership, "finances"):
-            return queryset.filter(therapist=actor)
-        return queryset
-    return queryset.filter(therapist=actor) if actor.is_therapist else queryset.none()
+    return _within_finances_scope(
+        queryset, actor=actor, organization=organization, membership=membership
+    )
 
 
 def confirm_appointment_after_payment(*, appointment_id: int | None) -> None:
