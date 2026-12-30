@@ -94,7 +94,7 @@ O link é `/comunicacoes/acao/<token>` (propósito `document_signature`) e vale 
 - O CPF precisa ser igual ao do cadastro, quando houver.
 - O PDF original não muda. A versão final junta o original e a página de comprovante (`pypdf`).
 - `signed_at` só é preenchido quando alguém assina. Antes da migration `0011`, gerar o PDF já preenchia o campo; ela limpa essa marca dos documentos antigos.
-- A automação `document.signature_requested` lembra só quem tem pedido em aberto. Pedido ao responsável legal não recebe lembrete automático.
+- A automação `document.signature_requested` lembra só quem tem pedido em aberto: o paciente ou, quando é ele quem assina, o responsável legal.
 
 É uma assinatura eletrônica simples. O valor jurídico de cada documento deve ser confirmado por advogado.
 

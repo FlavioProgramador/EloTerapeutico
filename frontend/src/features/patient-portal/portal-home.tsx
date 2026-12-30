@@ -9,6 +9,7 @@ import {
   Download,
   FileText,
   Loader2,
+  ListChecks,
   LogOut,
   MapPin,
   PenLine,
@@ -18,6 +19,7 @@ import {
 import { cn } from "@/lib/utils";
 
 import { PortalShell } from "./portal-shell";
+import { PortalTaskCard, type PortalTask } from "./portal-tasks";
 
 interface PortalData {
   clinic_name: string;
@@ -41,6 +43,7 @@ interface PortalData {
   }>;
   documents: Array<{ id: number; title: string; created_at: string }>;
   forms: Array<{ id: number; title: string }>;
+  tasks: PortalTask[];
   signatures: Array<{ id: number; title: string; expires_at: string }>;
 }
 
@@ -119,6 +122,28 @@ export function PortalHome() {
     }
   }
 
+  async function answerTask(answer: { id: number; done: boolean; comment: string }): Promise<string> {
+    try {
+      const response = await fetch("/api/portal/task", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(answer),
+      });
+      if (response.status === 401) {
+        router.replace("/portal?sessao=encerrada");
+        return "Sua sessão terminou.";
+      }
+      if (!response.ok) {
+        const payload = (await response.json().catch(() => ({}))) as { detail?: string };
+        return payload.detail || "Não foi possível salvar agora. Tente de novo em instantes.";
+      }
+      await load();
+      return "";
+    } catch {
+      return "Sem conexão. O que você escreveu continua aqui: tente de novo.";
+    }
+  }
+
   async function logout() {
     await fetch("/api/portal/logout", { method: "POST" }).catch(() => null);
     router.replace("/portal?sessao=encerrada");
@@ -146,7 +171,7 @@ export function PortalHome() {
   }
 
   const nothing =
-    !data.appointments.length && !data.charges.length && !data.documents.length && !data.forms.length && !data.signatures.length;
+    !data.appointments.length && !data.charges.length && !data.documents.length && !data.forms.length && !data.signatures.length && !data.tasks.length;
 
   return (
     <PortalShell clinic={data.clinic_name}>
@@ -220,6 +245,14 @@ export function PortalHome() {
                 busy={busy === `charge:${item.id}`}
                 onAction={() => void open("charge", item.id)}
               />
+            ))}
+          </Section>
+        ) : null}
+
+        {data.tasks.length ? (
+          <Section icon={<ListChecks className="h-4 w-4" />} title="Tarefas">
+            {data.tasks.map((task) => (
+              <PortalTaskCard key={task.id} task={task} onAnswer={answerTask} />
             ))}
           </Section>
         ) : null}

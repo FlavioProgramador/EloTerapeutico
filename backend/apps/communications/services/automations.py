@@ -374,6 +374,7 @@ def emit_domain_event(
     source_object_id: str = "",
     variables: Mapping[str, object] | None = None,
     event_version: str = "1",
+    recipient_type: str | None = None,
 ) -> list[Communication]:
     organization = _resolve_event_organization(
         owner=owner,
@@ -502,6 +503,7 @@ def emit_domain_event(
                 source_object_id=source_object_id,
                 metadata={"event_version": event_version},
                 automated=True,
+                recipient_type=recipient_type,
             )
             run.communication = communication
             run.status = CommunicationAutomationRun.Status.CREATED

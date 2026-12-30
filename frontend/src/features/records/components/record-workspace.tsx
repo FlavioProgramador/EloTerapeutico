@@ -20,6 +20,7 @@ import type { EvolutionPayload, EvolutionWorkspace, RecordTab } from "../types";
 
 import { AppointmentsTab } from "./appointments-tab";
 import { FormsTab } from "./forms-tab";
+import { TasksTab } from "./tasks-tab";
 import { TreatmentPlanTab } from "./treatment-plan-tab";
 import { ExportsTab } from "./exports-tab";
 import { DocumentsTab } from "./documents-tab";
@@ -38,6 +39,7 @@ function isRecordTab(value: string | null): value is RecordTab {
     "appointments",
     "documents",
     "forms",
+    "tasks",
     "exports",
   ].includes(value ?? "");
 }
@@ -276,6 +278,8 @@ export function RecordWorkspace({ patientId }: { patientId: number }) {
         {activeTab === "plan" && <TreatmentPlanTab patientId={patientId} />}
 
         {activeTab === "forms" && <FormsTab patientId={patientId} />}
+
+        {activeTab === "tasks" && <TasksTab patientId={patientId} />}
 
         {activeTab === "exports" && <ExportsTab patientId={patientId} />}
       </div>

@@ -203,7 +203,7 @@ def _form_rows(patient: Patient) -> list[Row]:
 
 def _records(patient: Patient, actor) -> Blocks:
     from apps.documents.models import GeneratedDocument
-    from apps.records.models import Anamnesis, ClinicalDocument, TreatmentGoal
+    from apps.records.models import Anamnesis, ClinicalDocument, PatientTask, TreatmentGoal
 
     tenant = {"organization": patient.organization, "patient": patient}
     anamnesis_row: Row = {}
@@ -217,6 +217,20 @@ def _records(patient: Patient, actor) -> Blocks:
         ("Anamnese", [anamnesis_row] if anamnesis_row else []),
         ("Evoluções", _evolution_rows(patient, actor)),
         ("Metas", [_row(goal, GOAL_FIELDS) for goal in TreatmentGoal.objects.filter(**tenant)]),
+        (
+            "Tarefas",
+            [
+                {
+                    "Tarefa": item.title,
+                    "Orientação": item.instructions,
+                    "Prazo": _value(item.due_date),
+                    "Enviada em": _value(item.created_at),
+                    "Feita em": _value(item.done_at),
+                    "Comentário do paciente": item.comment,
+                }
+                for item in PatientTask.objects.filter(**tenant)
+            ],
+        ),
         ("Formulários", _form_rows(patient)),
         (
             "Arquivos anexados (só a lista)",

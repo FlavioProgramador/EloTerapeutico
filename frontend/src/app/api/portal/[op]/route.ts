@@ -25,6 +25,7 @@ const ROUTES: Record<string, { method: "GET" | "POST"; backend: string; session:
   exchange: { method: "POST", backend: "public/communications/portal/exchange", session: false },
   me: { method: "GET", backend: "public/communications/portal/me", session: true },
   action: { method: "POST", backend: "public/communications/portal/action", session: true },
+  task: { method: "POST", backend: "public/communications/portal/task", session: true },
   logout: { method: "POST", backend: "public/communications/portal/logout", session: true },
 };
 
@@ -68,7 +69,8 @@ async function handle(request: NextRequest, context: RouteContext): Promise<Next
   let body: string | undefined;
   if (route.method === "POST") {
     const text = await request.text();
-    if (text.length > 4096) {
+    // Cabe o comentário de uma tarefa (2.000 letras, com acentos e escapes).
+    if (text.length > 16_384) {
       return noStore(NextResponse.json({ detail: "Pedido grande demais." }, { status: 413 }));
     }
     body = text || "{}";

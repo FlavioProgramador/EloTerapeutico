@@ -433,3 +433,24 @@ def test_reminder_only_goes_to_who_was_asked_to_sign(clinic):
     DocumentSignatureRequest.objects.update(created_at=old)
     assert schedule_operational_automations()["documents"] == 1
     assert schedule_operational_automations()["documents"] == 0
+
+
+def test_guardian_gets_the_reminder_with_the_own_name(clinic):
+    from apps.communications.models import CommunicationAutomation
+    from apps.communications.services import ensure_default_automations
+
+    patient = clinic["patient"]
+    patient.birth_date = date.today() - timedelta(days=365 * 10)
+    patient.guardian_name = "Rosa Responsável"
+    patient.guardian_email = "rosa@example.test"
+    patient.save()
+    ensure_default_automations(clinic["therapist"], organization=clinic["organization"])
+    CommunicationAutomation.objects.filter(event_type="document.signature_requested").update(is_active=True)
+    link(clinic)
+    DocumentSignatureRequest.objects.update(created_at=timezone.now() - timedelta(hours=30))
+
+    assert schedule_operational_automations()["documents"] == 1
+
+    message = Communication.objects.get()
+    assert message.recipients.get().destination == "rosa@example.test"
+    assert "Rosa" in message.body and patient.full_name not in message.body

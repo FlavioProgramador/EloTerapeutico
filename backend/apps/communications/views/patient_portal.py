@@ -18,7 +18,15 @@ from rest_framework.views import APIView
 from apps.core.public_errors import public_message
 from apps.core.ratelimit import client_ip_key
 
-from ..services.patient_portal import action_link, end_session, exchange_link, overview, request_access, session_for
+from ..services.patient_portal import (
+    action_link,
+    answer_task,
+    end_session,
+    exchange_link,
+    overview,
+    request_access,
+    session_for,
+)
 
 SESSION_HEADER = "X-Portal-Session"
 
@@ -44,6 +52,12 @@ class _TokenSerializer(serializers.Serializer):
 class _ActionSerializer(serializers.Serializer):
     kind = serializers.ChoiceField(choices=["appointment", "charge", "document", "signature", "form"])
     id = serializers.IntegerField(min_value=1)
+
+
+class _TaskSerializer(serializers.Serializer):
+    id = serializers.IntegerField(min_value=1)
+    done = serializers.BooleanField()
+    comment = serializers.CharField(max_length=2000, required=False, allow_blank=True, default="")
 
 
 class _PortalView(APIView):
@@ -99,6 +113,25 @@ class PatientPortalActionView(_PortalView):
         except DjangoValidationError as exc:
             return _no_store(Response({"detail": " ".join(exc.messages)}, status=status.HTTP_400_BAD_REQUEST))
         return _no_store(Response({"path": path}))
+
+
+@method_decorator(ratelimit(key=client_ip_key, rate="30/m", block=True, method="POST"), name="post")
+class PatientPortalTaskView(_PortalView):
+    """O paciente marca a tarefa como feita (ou desfaz) e deixa um comentário."""
+
+    def post(self, request):
+        try:
+            session = session_for(request.headers.get(SESSION_HEADER, ""))
+        except DjangoPermissionDenied as exc:
+            return _denied(public_message(exc, "Seu acesso expirou. Peça um novo link."))
+        serializer = _TaskSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+        try:
+            answer_task(session, task_id=data["id"], done=data["done"], comment=data["comment"])
+        except DjangoValidationError as exc:
+            return _no_store(Response({"detail": " ".join(exc.messages)}, status=status.HTTP_400_BAD_REQUEST))
+        return _no_store(Response({"status": "success"}))
 
 
 class PatientPortalLogoutView(_PortalView):

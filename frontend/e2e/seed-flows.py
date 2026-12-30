@@ -262,13 +262,15 @@ for attempt in ATTEMPTS:
         purpose=PublicCommunicationActionToken.Purpose.FORM_ACCESS,
     )
     # O token sai da senha aleatória da execução; no banco fica só o hash, como no produto.
-    PatientPortalAccess.objects.create(
-        organization=organization,
-        patient=patient,
-        kind=PatientPortalAccess.Kind.LINK,
-        token_hash=hash_token(f"{password}-portal-{attempt}"),
-        expires_at=now + timedelta(hours=3),
-    )
+    # Um link por arquivo de teste: cada um vale uma vez só.
+    for test_file in ("portal", "tarefas"):
+        PatientPortalAccess.objects.create(
+            organization=organization,
+            patient=patient,
+            kind=PatientPortalAccess.Kind.LINK,
+            token_hash=hash_token(f"{password}-{test_file}-{attempt}"),
+            expires_at=now + timedelta(hours=3),
+        )
 
 # Assinatura do Elo: plano mensal e pessoas com o teste gratuito vencido.
 paid_plan, _ = Plan.objects.get_or_create(

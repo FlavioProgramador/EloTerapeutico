@@ -32,6 +32,7 @@ Os tokens (`PatientPortalAccess`) ficam no banco só como hash SHA-256. Uma sess
 | Próximas sessões | Agendadas ou confirmadas, dos próximos 90 dias |
 | Cobranças em aberto | Receitas pendentes ou parciais do paciente. O botão "Pagar" só aparece com o Mercado Pago conectado |
 | Formulários | Rascunhos que a clínica **já enviou** ao paciente (com link de acesso emitido) |
+| Tarefas | O que o terapeuta enviou pela aba Tarefas do prontuário: abertas e as feitas nos últimos 30 dias |
 | Documentos para assinar | Pedidos de assinatura em aberto para o próprio paciente (o do responsável legal não aparece) |
 | Documentos | Documentos concluídos que a clínica **já enviou** ao paciente ou que ele assinou |
 
@@ -48,6 +49,10 @@ Cada ação pede ao backend um link público do tipo que a clínica já usa. O b
 | Responder formulário | `form_access` |
 | Baixar documento | `document_access` (vale 1 hora) |
 | Ler e assinar | `document_signature` (vale 24 horas) |
+
+### Tarefas
+
+O paciente lê, marca como feita e deixa um comentário de até 2.000 letras (`portal/task/`, `{"id", "done", "comment"}`). Pode corrigir ou desfazer enquanto a tarefa estiver no portal. Quem enviou recebe um aviso no sino, sem nome nem conteúdo. A tela avisa que o comentário não é lido na hora.
 
 A página do portal só navega para caminhos `/comunicacoes/acao/...` do próprio site.
 

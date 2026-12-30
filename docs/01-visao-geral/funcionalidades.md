@@ -30,6 +30,7 @@
 - agendamento online em página pública, com aprovação manual ou automática;
 - evoluções com janela de edição de 48 horas;
 - aditivos, versões, anamnese, metas e plano terapêutico;
+- tarefas de casa enviadas ao portal, com resposta do paciente;
 - formulários enviados ao paciente e escalas PHQ-9 e GAD-7, com pontuação e faixa publicada, sem interpretação;
 - exportações clínicas em fila persistida no banco.
 
