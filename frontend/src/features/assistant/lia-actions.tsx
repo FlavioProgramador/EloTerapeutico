@@ -9,6 +9,8 @@ import {
   CalendarClock,
   CalendarPlus,
   CalendarX,
+  CalendarCheck2,
+  CalendarOff,
   Check,
   CircleDollarSign,
   ClipboardList,
@@ -24,7 +26,7 @@ import {
 import { toast } from "sonner";
 
 import { agendaService } from "@/features/agenda/services/agenda.service";
-import type { CreateAppointmentPayload } from "@/features/agenda/types";
+import type { CreateAppointmentPayload, CreateScheduleBlockPayload } from "@/features/agenda/types";
 import { communicationsService } from "@/features/communications/communications.service";
 import { LIA_TEMPLATE_DRAFT_URL, liaTemplateDraft, type LiaTemplateDraft } from "@/features/documents/lia-template-draft";
 import { documentsService } from "@/features/documents/services/documents.service";
@@ -38,6 +40,15 @@ import { fieldControlClass, fieldTextareaClass } from "@/lib/form-styles";
 import { cn } from "@/lib/utils";
 import type { CreateTransactionPayload } from "@/types";
 
+import { SessionOutcomeFields } from "./session-outcome-fields";
+import {
+  markedRows,
+  registeredOutcomes,
+  registeredText,
+  registerOutcomes,
+  sessionRows,
+  withRegistered,
+} from "./session-outcomes";
 import { updateAssistantAction, type AssistantAction, type AssistantActionKind } from "./api";
 
 const ICONS: Record<AssistantActionKind, React.ComponentType<{ className?: string }>> = {
@@ -52,6 +63,8 @@ const ICONS: Record<AssistantActionKind, React.ComponentType<{ className?: strin
   criar_formulario: ListPlus,
   enviar_documento: Send,
   criar_modelo_documento: FilePlus2,
+  desfecho: CalendarCheck2,
+  bloquear: CalendarOff,
 };
 
 const CONFIRM_LABEL: Record<AssistantActionKind, string> = {
@@ -66,6 +79,8 @@ const CONFIRM_LABEL: Record<AssistantActionKind, string> = {
   criar_formulario: "Abrir no editor",
   enviar_documento: "Enviar por e-mail",
   criar_modelo_documento: "Abrir no editor",
+  desfecho: "Registrar sessões",
+  bloquear: "Bloquear agenda",
 };
 
 const DONE_LINK: Record<AssistantActionKind, { href: string; label: string }> = {
@@ -80,6 +95,8 @@ const DONE_LINK: Record<AssistantActionKind, { href: string; label: string }> = 
   criar_formulario: { href: "/dashboard/formularios", label: "Ver formulários" },
   enviar_documento: { href: "/dashboard/documentos?tab=generated", label: "Ver em documentos emitidos" },
   criar_modelo_documento: { href: "/dashboard/documentos?tab=templates", label: "Ver modelos de documento" },
+  desfecho: { href: "/dashboard/agenda", label: "Ver na agenda" },
+  bloquear: { href: "/dashboard/agenda", label: "Ver na agenda" },
 };
 
 function doneLink(action: AssistantAction) {
@@ -104,6 +121,11 @@ export async function executeAction(action: AssistantAction) {
       return agendaService.appointments.reschedule(Number(action.target), payload as Partial<CreateAppointmentPayload>);
     case "cancelar":
       return agendaService.appointments.transition(Number(action.target), "cancel", payload);
+    case "bloquear":
+      return agendaService.blocks.create(payload as unknown as CreateScheduleBlockPayload);
+    case "desfecho":
+      // Várias rotas em um cartão só: ver confirmSessions.
+      throw new Error("LIA_SESSIONS_CARD");
     case "cobrar":
       return financeiroService.create(payload as unknown as CreateTransactionPayload);
     case "mensagem": {
@@ -164,7 +186,25 @@ const SUCCESS: Partial<Record<AssistantActionKind, string>> = {
   formulario: "Formulário enviado por e-mail.",
   lembrete_formulario: "Lembrete enviado por e-mail.",
   enviar_documento: "Documento enviado por e-mail.",
+  bloquear: "Agenda bloqueada.",
 };
+
+/** Telas que podem estar abertas atrás do mini chat e precisam mostrar o resultado. */
+const REFRESH_AFTER_ACTION = [
+  ["agenda"],
+  ["appointments"],
+  ["dashboard"],
+  ["financeiro"],
+  ["transactions"],
+  ["unbilledAppointments"],
+  ["communications"],
+  ["documents"],
+  ["patient-forms"],
+  ["form-responses"],
+  ["forms"],
+  ["assistant", "briefing"],
+  ["assistant", "weekly"],
+];
 
 async function copyLink(link: string) {
   try {
@@ -200,19 +240,53 @@ export function LiaActionCard({
     onChange({ ...action, payload: { ...action.payload, ...changes } });
   const [link, setLink] = useState<string | null>(null);
   const Icon = ICONS[action.kind] ?? Check;
+  const sessions = sessionRows(action.payload.sessions);
   const isMessage = action.kind === "mensagem";
   const isEmail = isMessage && action.payload.channel === "email";
   const pending = action.status === "proposed";
 
-  async function record(status: "done" | "dismissed", result?: { id?: number | string }) {
-    onChange({ ...action, status, result });
+  async function record(status: "done" | "dismissed", result?: { id?: number | string }, rows = sessions) {
+    onChange({ ...action, status, result, payload: rows.length ? { ...action.payload, sessions: rows } : action.payload });
     if (conversationId && messageId) {
       // Só guarda o desfecho no histórico; se falhar, a ação já foi feita.
-      await updateAssistantAction(conversationId, messageId, action.id, status, result).catch(() => undefined);
+      const outcomes = rows.length ? { outcomes: registeredOutcomes(rows) } : undefined;
+      await updateAssistantAction(conversationId, messageId, action.id, status, outcomes ?? result).catch(() => undefined);
     }
   }
 
+  function refreshScreens() {
+    for (const queryKey of REFRESH_AFTER_ACTION) void queryClient.invalidateQueries({ queryKey });
+  }
+
+  /** Registra as marcadas; as que falharem ficam no cartão, com o motivo, para tentar de novo. */
+  async function confirmSessions() {
+    if (markedRows(sessions).length === 0) {
+      setError("Marque pelo menos uma sessão como realizada ou falta.");
+      return;
+    }
+    setRunning(true);
+    setError(null);
+    const { done, failures } = await registerOutcomes(
+      sessions,
+      (id, route) => agendaService.appointments.transition(id, route),
+      (err) => getPublicErrorMessage(err, "não foi possível registrar"),
+    );
+    if (done.length > 0) {
+      refreshScreens();
+      toast.success(registeredText(done.length));
+    }
+    const rows = withRegistered(sessions, done);
+    if (failures.length > 0) {
+      onChange({ ...action, payload: { ...action.payload, sessions: rows } });
+      setError(failures.map((item) => `${item.label}: ${item.reason}`).join(" · "));
+    } else {
+      await record("done", undefined, rows);
+    }
+    setRunning(false);
+  }
+
   async function confirm() {
+    if (action.kind === "desfecho") return confirmSessions();
     if (isMessage && body.trim().length < 5) {
       setError("Escreva a mensagem antes de enviar.");
       return;
@@ -224,21 +298,7 @@ export function LiaActionCard({
         | { id?: number | string; link?: string; go?: string }
         | undefined;
       await record("done", created?.id !== undefined ? { id: created.id } : undefined);
-      for (const key of [
-        ["agenda"],
-        ["appointments"],
-        ["financeiro"],
-        ["transactions"],
-        ["communications"],
-        ["documents"],
-        ["patient-forms"],
-        ["form-responses"],
-        ["forms"],
-        ["assistant", "briefing"],
-        ["assistant", "weekly"],
-      ]) {
-        void queryClient.invalidateQueries({ queryKey: key });
-      }
+      refreshScreens();
       if (created?.go) {
         router.push(created.go);
       } else if (created?.link) {
@@ -296,6 +356,15 @@ export function LiaActionCard({
           </li>
         ))}
       </ul>
+
+      {action.kind === "desfecho" && (
+        <SessionOutcomeFields
+          rows={sessions}
+          disabled={running}
+          readOnly={!pending}
+          onChange={(rows) => onChange({ ...action, payload: { ...action.payload, sessions: rows } })}
+        />
+      )}
 
       {isMessage && pending && (
         <div className="mt-3 grid gap-2">

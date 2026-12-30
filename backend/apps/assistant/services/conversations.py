@@ -64,14 +64,16 @@ TOOL_RULES = (
     "(outro período, um paciente específico, comparação entre meses). Para achar "
     "um paciente pelo nome use buscar_paciente; se vier mais de um, pergunte qual. "
     "Os nomes que o terapeuta digitou já chegam como [Pn]. Nunca invente id de "
-    "sessão: pegue em listar_sessoes. Para agendar, remarcar, desmarcar, cobrar, "
-    "mandar mensagem, preparar documento de modelo ou enviar formulário use as "
+    "sessão: pegue em listar_sessoes. Para agendar, remarcar, desmarcar, "
+    "registrar como foram as sessões passadas, bloquear a agenda, cobrar, mandar mensagem, preparar documento de modelo ou enviar formulário use as "
     "ferramentas propor_*. Elas não executam nada: criam um "
     "cartão que o terapeuta confirma. Por isso nunca diga que já fez; diga que "
     "preparou e que falta confirmar no cartão. Só diga que há um cartão quando a "
     "ferramenta confirmou que ele foi criado. Para cobrar ou "
     "avisar quem está com pagamento vencido, chame propor_lembretes_pagamento uma vez: ela já busca "
-    "todos e escreve as mensagens. Se faltar dado essencial (dia, hora, "
+    "todos e escreve as mensagens. Antes de sugerir um "
+    "horário, veja horarios_livres. Nunca decida sozinha se uma sessão foi realizada ou "
+    "falta. Se faltar dado essencial (dia, hora, "
     "paciente), pergunte antes de propor. Para dúvidas de como usar o sistema, use "
     "ajuda_sistema."
 )
@@ -314,6 +316,11 @@ def public_actions(actions: list[dict], refs: dict[str, int], names: dict[int, s
         payload = dict(action.get("payload") or {})
         if isinstance(payload.get("body"), str):
             payload["body"] = detokenize(payload["body"], refs, names)
+        # Itens de um cartão com várias linhas (sessões, por exemplo).
+        if isinstance(payload.get("sessions"), list):
+            payload["sessions"] = [
+                {**item, "label": detokenize(str(item.get("label") or ""), refs, names)} for item in payload["sessions"]
+            ]
         result.append(
             {
                 **action,
@@ -455,6 +462,17 @@ def send_message(
     return done
 
 
+def _store_outcomes(action: dict, outcomes) -> None:
+    """No cartão de sessões, guarda como a pessoa marcou cada uma, não o que a Lia sugeriu."""
+
+    sessions = (action.get("payload") or {}).get("sessions")
+    if not isinstance(sessions, list) or not isinstance(outcomes, dict):
+        return
+    for item in sessions:
+        value = outcomes.get(str(item.get("id")))
+        item["outcome"] = value if value in {"completed", "missed"} else None
+
+
 def update_action(*, user, organization, conversation_id, message_id, action_id: str, status: str, result: dict | None = None) -> dict | None:
     """Marca o que aconteceu com uma proposta. Só registra o desfecho para o
     histórico: a execução de verdade foi feita pela rota da tela."""
@@ -474,6 +492,7 @@ def update_action(*, user, organization, conversation_id, message_id, action_id:
     target["status"] = status
     if isinstance(result, dict):
         target["result"] = {key: result[key] for key in ("id", "error") if key in result and isinstance(result[key], (int, str))}
+        _store_outcomes(target, result.get("outcomes"))
     message.actions_data = json.dumps(actions)
     message.save(update_fields=["actions_data"])
     return {"id": action_id, "status": status}

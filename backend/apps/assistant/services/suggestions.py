@@ -61,19 +61,11 @@ def unconfirmed(ctx: ToolContext, now: datetime) -> dict | None:
 
 
 def unclosed(ctx: ToolContext, now: datetime) -> dict | None:
-    from apps.scheduling.models import Appointment
+    from apps.scheduling.selectors.appointments import appointments_awaiting_outcome
 
     if not ctx.can("scheduling.view"):
         return None
-    count = (
-        _appointments(ctx)
-        .filter(
-            status__in=[Appointment.Status.SCHEDULED, Appointment.Status.CONFIRMED],
-            end_time__lt=now,
-            start_time__gte=now - timedelta(days=7),
-        )
-        .count()
-    )
+    count = appointments_awaiting_outcome(_appointments(ctx), now=now).count()
     if not count:
         return None
     return _suggestion(
@@ -83,8 +75,8 @@ def unclosed(ctx: ToolContext, now: datetime) -> dict | None:
         "/dashboard/agenda",
         title=f"{_plural(count, 'sessão passada', 'sessões passadas')} sem registro de realizada ou falta",
         reason="Sem esse registro, elas ficam fora do comparecimento e dos relatórios.",
-        prompt="Quais sessões dos últimos 7 dias ainda não foram marcadas como realizadas ou falta?",
-        action="Ver quais são",
+        prompt="Prepare o registro das sessões passadas que ainda não têm realizada nem falta, para eu marcar como foi cada uma.",
+        action="Registrar agora",
     )
 
 
@@ -205,6 +197,31 @@ def absent(ctx: ToolContext, now: datetime) -> dict | None:
     )
 
 
+def waitlist(ctx: ToolContext, now: datetime) -> dict | None:
+    if not ctx.can("scheduling.manage"):
+        return None
+    from apps.scheduling.models import WaitlistEntry
+    from apps.scheduling.services.waitlist import entries_visible_to
+
+    count = (
+        entries_visible_to(organization=ctx.organization, membership=ctx.membership, user=ctx.user)
+        .filter(status=WaitlistEntry.Status.WAITING)
+        .count()
+    )
+    if not count:
+        return None
+    return _suggestion(
+        "waitlist",
+        "info",
+        "agenda",
+        "/dashboard/agenda",
+        title=f"{_plural(count, 'pessoa', 'pessoas')} na lista de espera",
+        reason="A Lia cruza as preferências de cada uma com os horários livres.",
+        prompt="Quais horários livres dos próximos 14 dias combinam com quem está na lista de espera?",
+        action="Achar horários",
+    )
+
+
 def no_reminders(ctx: ToolContext, now: datetime) -> dict | None:
     if not (ctx.can("communications.manage") and ctx.can("scheduling.view")):
         return None
@@ -253,6 +270,7 @@ RULES: tuple[Rule, ...] = (
     forms_to_review,
     birthdays,
     absent,
+    waitlist,
     no_reminders,
     no_email,
 )

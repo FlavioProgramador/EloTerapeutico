@@ -8,6 +8,15 @@ exigida, a mesma da tela correspondente.
 from __future__ import annotations
 
 from ..context import available_sources
+from .agenda_routine import (
+    BLOCK_REASONS,
+    MAX_OUTCOMES,
+    OUTCOMES,
+    horarios_livres,
+    propor_bloqueio,
+    propor_desfecho_sessoes,
+    sessoes_sem_desfecho,
+)
 from .base import Tool, ToolContext, ToolError
 from .communications import MESSAGE_CATEGORIES, propor_lembretes_pagamento, propor_mensagem
 from .documents import (
@@ -41,6 +50,10 @@ from .scheduling import (
 _PATIENT = {"type": "string", "description": "Marcador do paciente, por exemplo P3."}
 _DATE = {"type": "string", "description": "Data no formato AAAA-MM-DD."}
 _SESSION = {"type": "integer", "description": "Número (id) da sessão, como aparece em listar_sessoes."}
+_PROFESSIONAL = {
+    "type": "string",
+    "description": "Nome do profissional, só se o terapeuta pedir a agenda de outra pessoa da equipe.",
+}
 TOOLS: tuple[Tool, ...] = (
     Tool(
         "buscar_paciente",
@@ -89,6 +102,34 @@ TOOLS: tuple[Tool, ...] = (
         "agenda",
         "scheduling.view",
         "Montando o resumo da semana",
+    ),
+    Tool(
+        "sessoes_sem_desfecho",
+        "Lista as sessões que já passaram e ainda não foram marcadas como realizada nem falta (últimos 30 dias), com id.",
+        {"type": "object", "properties": {}},
+        sessoes_sem_desfecho,
+        "agenda",
+        "scheduling.view",
+        "Vendo sessões sem registro",
+    ),
+    Tool(
+        "horarios_livres",
+        "Mostra os horários livres da agenda (padrão: próximos 7 dias, até 14 por vez), já descontando expediente, "
+        "feriados, bloqueios e sessões, e quem da lista de espera combina com eles. Use antes de sugerir um horário.",
+        {
+            "type": "object",
+            "properties": {
+                "de": _DATE,
+                "ate": _DATE,
+                "duracao_minutos": {"type": "integer"},
+                "paciente": _PATIENT,
+                "profissional": _PROFESSIONAL,
+            },
+        },
+        horarios_livres,
+        "agenda",
+        "scheduling.view",
+        "Procurando horários livres",
     ),
     Tool(
         "resumo_financeiro",
@@ -205,6 +246,58 @@ TOOLS: tuple[Tool, ...] = (
         "agenda",
         "scheduling.manage",
         "Preparando o cancelamento",
+        is_action=True,
+    ),
+    Tool(
+        "propor_desfecho_sessoes",
+        "Prepara um cartão para registrar de uma vez como foram as sessões passadas. Informe realizada ou falta só "
+        "quando o terapeuta disser; o que ele não disse fica em branco para ele marcar no cartão. Sem a lista de "
+        "sessões, entram todas as que estão sem registro. Não registra: o terapeuta confirma.",
+        {
+            "type": "object",
+            "properties": {
+                "sessoes": {
+                    "type": "array",
+                    "maxItems": MAX_OUTCOMES,
+                    "items": {
+                        "type": "object",
+                        "properties": {"sessao_id": _SESSION, "como": {"type": "string", "enum": list(OUTCOMES)}},
+                        "required": ["sessao_id"],
+                    },
+                },
+                "todas_como": {
+                    "type": "string",
+                    "enum": list(OUTCOMES),
+                    "description": "Só se o terapeuta disser que todas foram iguais.",
+                },
+            },
+        },
+        propor_desfecho_sessoes,
+        "agenda",
+        "scheduling.manage",
+        "Preparando o registro das sessões",
+        is_action=True,
+    ),
+    Tool(
+        "propor_bloqueio",
+        "Propõe bloquear a agenda (férias, almoço, reunião, compromisso). Sem horas, bloqueia o dia inteiro, de um dia "
+        "a outro. Não cancela sessões já marcadas: o cartão avisa quais são. Não bloqueia: o terapeuta confirma.",
+        {
+            "type": "object",
+            "properties": {
+                "de": _DATE,
+                "ate": _DATE,
+                "hora_inicio": {"type": "string", "description": "HH:MM, só para bloquear parte de um dia."},
+                "hora_fim": {"type": "string", "description": "HH:MM"},
+                "motivo": {"type": "string", "enum": list(BLOCK_REASONS)},
+                "profissional": _PROFESSIONAL,
+            },
+            "required": ["de"],
+        },
+        propor_bloqueio,
+        "agenda",
+        "scheduling.manage",
+        "Preparando o bloqueio",
         is_action=True,
     ),
     Tool(

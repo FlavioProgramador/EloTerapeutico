@@ -21,9 +21,9 @@ const SCREENS: Array<[prefix: string, screen: LiaScreen]> = [
       key: "agenda",
       label: "Agenda",
       prompts: [
-        { text: "Quais sessões desta semana ainda não foram confirmadas?", needs: "agenda" },
+        { text: "Quais horários estão livres nesta semana?", needs: "agenda" },
         { text: "Marque uma sessão para ", needs: "agenda" },
-        { text: "Remarque a próxima sessão de ", needs: "agenda" },
+        { text: "Bloqueie minha agenda de ", needs: "agenda" },
       ],
     },
   ],

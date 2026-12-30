@@ -46,6 +46,7 @@ export const TASK_SHORTCUTS: Record<string, string[]> = {
     "Quem está com pagamento vencido?",
     "Compare o financeiro deste mês com o anterior",
     "Quem não volta há mais de 30 dias?",
+    "Quais horários estão livres nesta semana?",
     "Marque uma sessão para ",
     "Remarque a próxima sessão de ",
     "Gere a cobrança da última sessão de ",
