@@ -4,10 +4,9 @@ import { useState } from "react";
 import { ArrowUp, Lock, ShieldCheck } from "lucide-react";
 
 import type { LiaWorkspaceController } from "../hooks/use-lia-workspace";
+import { MAX_MESSAGE_CHARS } from "./chat-rules";
 import { SourcesButton, SourceToggles, TaskMenu } from "./composer-controls";
 import { Kbd } from "./lia-ui";
-
-const MAX_CHARS = 6000;
 
 /** Caixa de mensagem, com avisos, tarefa, fontes e envio. */
 export function Composer({ ws }: { ws: LiaWorkspaceController }) {
@@ -62,7 +61,7 @@ export function Composer({ ws }: { ws: LiaWorkspaceController }) {
             }
           }}
           rows={2}
-          maxLength={MAX_CHARS}
+          maxLength={MAX_MESSAGE_CHARS}
           placeholder={task?.placeholder ?? "Escreva aqui"}
           className="max-h-52 min-h-14 w-full resize-none bg-transparent px-1.5 py-1 text-[15px] !outline-none placeholder:text-muted-foreground focus-visible:!outline-none focus-visible:shadow-none focus-visible:ring-0"
         />
@@ -72,9 +71,9 @@ export function Composer({ ws }: { ws: LiaWorkspaceController }) {
             <SourcesButton ws={ws} open={sourcesOpen} onToggle={() => setSourcesOpen((open) => !open)} />
           )}
           <div className="ml-auto flex items-center gap-2">
-            {draft.length >= MAX_CHARS - 1000 && (
+            {draft.length >= MAX_MESSAGE_CHARS - 1000 && (
               <span className="font-mono text-xs text-muted-foreground">
-                {draft.length}/{MAX_CHARS}
+                {draft.length}/{MAX_MESSAGE_CHARS}
               </span>
             )}
             <button

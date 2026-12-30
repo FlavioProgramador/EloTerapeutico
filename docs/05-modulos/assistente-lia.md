@@ -25,6 +25,24 @@ do topo e no canto inferior direito das telas do painel.
   (`localStorage`, chave `elo:lia-mascote`).
 - Com "reduzir movimento" ligado no sistema, o mascote fica parado.
 
+## Mini chat
+
+Clicar no mascote abre uma conversa pequena sobre a tela atual, com perguntas prontas do
+módulo. É a mesma conversa da tela da Lia: mesmo envio, mesmas permissões, mesmos cartões
+com **Confirmar** e **Descartar**, e fica no Histórico. O botão de ampliar abre a conversa
+inteira (`/dashboard/lia?conversa=<id>`).
+
+- **O que o servidor recebe da tela:** só uma chave de uma lista fixa (`SCREENS`, em
+  `services/assistant.py`), que vira uma frase no pedido. O conteúdo da tela, o endereço e o
+  paciente aberto **não** são enviados. Chave desconhecida é ignorada.
+- **No prontuário**, a Lia avisa que não lê o conteúdo.
+- Perguntas que dependem de um módulo só aparecem para quem pode consultá-lo.
+- Trocar de clínica começa outra conversa. No celular, ela ocupa a tela e fecha ao navegar.
+- Teclado: o foco vai para a caixa de texto ao abrir; `Esc` fecha e devolve o foco ao mascote.
+- Cada mensagem conta no mesmo limite de uso (`ASSISTANT_RATE_LIMIT`).
+
+Código: `features/assistant/companion/`.
+
 ## Como ativar com uma API gratuita
 
 A Lia usa qualquer API compatível com a da OpenAI (`/chat/completions`). Basta
@@ -321,7 +339,7 @@ Em `/dashboard/lia/uso` (botão **Uso** no topo da Lia), só números, nunca con
 ## API
 
 - `GET /api/v1/assistant/status/` → `{name, configured, allowed, role_allowed, provider, tasks[], sources[], streaming, tools}`.
-- `POST /api/v1/assistant/chat/` com `{task, message, conversation_id?, sources: [...]}`
+- `POST /api/v1/assistant/chat/` com `{task, message, conversation_id?, sources: [...], screen?}`
   → `{conversation, reply, redactions, task, sources}` (salva no histórico). Uma lista
   `messages` é recusada com 400: ela iria ao provedor sem trocar os nomes de pacientes.
 - `GET /api/v1/assistant/conversations/?q=` → lista com título, prévia e datas.

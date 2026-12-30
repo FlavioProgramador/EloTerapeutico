@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 
+import { cn } from "@/lib/utils";
+
 import type { LiaWorkspaceController } from "../hooks/use-lia-workspace";
 import { LiaActionCard } from "../lia-actions";
 import { LiaBulkMessages } from "../lia-bulk-messages";
@@ -10,7 +12,9 @@ import { LiaDraft } from "./draft-card";
 import { ThinkingCard } from "./thinking-card";
 
 /** Conversa: pedidos, respostas, propostas para confirmar e espera. */
-export function ThreadSection({ ws }: { ws: LiaWorkspaceController }) {
+export function ThreadSection({ ws, compact = false }: { ws: LiaWorkspaceController; compact?: boolean }) {
+  // Na conversa pequena as respostas usam a largura toda, sem a coluna do avatar.
+  const indent = compact ? "" : "pl-12";
   const {
     threadRef,
     messages,
@@ -31,7 +35,7 @@ export function ThreadSection({ ws }: { ws: LiaWorkspaceController }) {
     <div
       ref={threadRef}
       aria-live="polite"
-      className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto py-6"
+      className={cn("flex min-h-0 flex-1 flex-col overflow-y-auto", compact ? "gap-4 p-4" : "gap-5 py-6")}
     >
       {messages.map((message, index) =>
         message.role === "user" ? (
@@ -46,6 +50,7 @@ export function ThreadSection({ ws }: { ws: LiaWorkspaceController }) {
             {(message.content || !message.actions?.length) && (
               <LiaDraft
                 content={withNames(message.content, names, message.streaming)}
+                compact={compact}
                 taskTitle={task?.title ?? ""}
                 seconds={message.seconds}
                 streaming={message.streaming}
@@ -57,7 +62,7 @@ export function ThreadSection({ ws }: { ws: LiaWorkspaceController }) {
                 onRefine={(prompt) => void send(prompt)}
               />
             )}
-            <div className="pl-12 empty:hidden">
+            <div className={cn(indent, "empty:hidden")}>
               <LiaBulkMessages
                 actions={message.actions}
                 conversationId={conversationId}
@@ -68,7 +73,7 @@ export function ThreadSection({ ws }: { ws: LiaWorkspaceController }) {
               />
             </div>
             {message.actions?.map((action) => (
-              <div key={action.id} className="pl-12">
+              <div key={action.id} className={indent}>
                 <LiaActionCard
                   action={action}
                   conversationId={conversationId}

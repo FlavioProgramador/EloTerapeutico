@@ -8,6 +8,9 @@ export interface ChatEntry extends AssistantMessage {
   streaming?: boolean;
 }
 
+/** Mesmo limite do servidor, que ignora o excedente. */
+export const MAX_MESSAGE_CHARS = 6000;
+
 export function thinkingSteps(usingData: boolean, live: string[]) {
   return [
     "Lendo o pedido",

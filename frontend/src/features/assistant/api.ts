@@ -63,6 +63,7 @@ export async function sendAssistantMessage(payload: {
   message: string;
   conversation_id?: string | null;
   sources: string[];
+  screen?: string;
 }): Promise<AssistantSendResult> {
   const response = await api.post<AssistantSendResult>("assistant/chat/", payload, {
     timeout: 60_000,
@@ -158,7 +159,7 @@ async function openStream(body: string, signal?: AbortSignal): Promise<Response>
 
 /** Envia a mensagem e entrega cada evento assim que chega. Devolve o final. */
 export async function streamAssistantMessage(
-  payload: { task: string; message: string; conversation_id?: string | null; sources: string[] },
+  payload: { task: string; message: string; conversation_id?: string | null; sources: string[]; screen?: string },
   onEvent: (event: AssistantStreamEvent) => void,
   signal?: AbortSignal,
 ): Promise<AssistantDone> {

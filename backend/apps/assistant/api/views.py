@@ -128,6 +128,7 @@ class AssistantChatView(APIView):
                     message=message,
                     conversation_id=request.data.get("conversation_id") or None,
                     sources=sources if isinstance(sources, list) else [],
+                    screen=request.data.get("screen"),
                 )
         except AssistantInputError as exc:
             return Response({"detail": public_message(exc)}, status=status.HTTP_400_BAD_REQUEST)
@@ -244,6 +245,7 @@ class AssistantStreamView(APIView):
                 message=str(request.data.get("message") or ""),
                 conversation_id=request.data.get("conversation_id") or None,
                 sources=sources if isinstance(sources, list) else [],
+                screen=request.data.get("screen"),
             )
         except AssistantInputError as exc:
             return Response({"detail": public_message(exc)}, status=status.HTTP_400_BAD_REQUEST)

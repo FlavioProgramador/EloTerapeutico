@@ -91,6 +91,39 @@ TASKS: dict[str, Task] = {
     )
 }
 
+# Tela em que a pessoa está quando fala pelo mini chat. Só a chave chega do navegador, e só
+# estas valem: nada do que está na tela, do endereço ou do paciente aberto vai junto.
+SCREENS: dict[str, str] = {
+    "visao_geral": "Visão geral",
+    "agenda": "Agenda",
+    "pacientes": "Pacientes",
+    "prontuario": "Prontuários",
+    "documentos": "Documentos",
+    "formularios": "Formulários",
+    "financeiro": "Financeiro",
+    "comunicacoes": "Comunicações",
+    "relatorios": "Relatórios",
+    "notificacoes": "Notificações",
+    "configuracoes": "Configurações",
+}
+
+
+def screen_note(key) -> str:
+    """Frase com a tela atual. Chave desconhecida é ignorada."""
+
+    label = SCREENS.get(key) if isinstance(key, str) else None
+    if label is None:
+        return ""
+    note = (
+        f"A pessoa está na tela {label} e fala com você por uma conversa pequena no canto: "
+        "responda em poucas linhas e, na dúvida, entenda o pedido pelo assunto dessa tela. "
+        "Você não vê o que está aberto nela; se precisar de um paciente ou de uma sessão, pergunte qual."
+    )
+    if key == "prontuario":
+        note += " Você não lê prontuário nem evoluções: não peça e não comente esse conteúdo."
+    return note
+
+
 SYSTEM_PROMPT = (
     f"Você é a {ASSISTANT_NAME}, assistente do consultório no Elo Terapêutico, uma "
     "plataforma usada por psicólogos e terapeutas no Brasil. Responda sempre em "

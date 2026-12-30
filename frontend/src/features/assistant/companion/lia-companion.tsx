@@ -1,19 +1,66 @@
 "use client";
 
-import Link from "next/link";
+import { useEffect, useRef, useState } from "react";
+import { usePathname, useSearchParams } from "next/navigation";
 
-import { LiaMascot } from "@/components/brand/lia-mascot";
+import { LiaMascot, type LiaMood } from "@/components/brand/lia-mascot";
+import { cn } from "@/lib/utils";
 
-/** A Lia no canto das telas do painel. */
+import { useLiaWorkspace } from "../hooks/use-lia-workspace";
+import { MiniChat } from "./mini-chat";
+import { screenFor } from "./screens";
+
+/** A Lia no canto das telas do painel, com uma conversa sobre a tela atual. */
 export function LiaCompanion() {
+  const pathname = usePathname();
+  const view = useSearchParams().get("view");
+  const screen = screenFor(pathname, view);
+  const ws = useLiaWorkspace({ screen: screen.key });
+  const [open, setOpen] = useState(false);
+  const button = useRef<HTMLButtonElement>(null);
+  const { inputRef } = ws;
+
+  // No celular a conversa cobre a página: ao trocar de tela, dá lugar a ela.
+  const [lastPath, setLastPath] = useState(pathname);
+  if (lastPath !== pathname) {
+    setLastPath(pathname);
+    if (open && window.matchMedia("(max-width: 639px)").matches) setOpen(false);
+  }
+
+  useEffect(() => {
+    if (open) inputRef.current?.focus();
+  }, [open, inputRef]);
+
+  function close() {
+    setOpen(false);
+    button.current?.focus();
+  }
+
+  const lastActions = ws.messages[ws.messages.length - 1]?.actions;
+  const mood: LiaMood = ws.sending
+    ? "thinking"
+    : lastActions?.some((action) => action.status === "done")
+      ? "happy"
+      : "idle";
+
   return (
-    <Link
-      href="/dashboard/lia"
-      aria-label="Falar com a Lia"
-      title="Falar com a Lia"
-      className="absolute bottom-4 right-4 z-30 rounded-[28px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring print:hidden md:right-6"
-    >
-      <LiaMascot className="block h-[68px] w-16 drop-shadow-[0_8px_12px_rgba(0,0,0,0.18)]" />
-    </Link>
+    <>
+      {open && <MiniChat ws={ws} screen={screen} mood={mood} onClose={close} />}
+      <button
+        ref={button}
+        type="button"
+        aria-expanded={open}
+        aria-controls="lia-mini-chat"
+        aria-label={open ? "Fechar a conversa com a Lia" : "Falar com a Lia"}
+        title={open ? undefined : "Falar com a Lia"}
+        onClick={() => (open ? close() : setOpen(true))}
+        className={cn(
+          "absolute bottom-4 right-4 z-30 rounded-[28px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring print:hidden md:right-6",
+          open && "max-sm:hidden",
+        )}
+      >
+        <LiaMascot mood={mood} className="block h-[68px] w-16 drop-shadow-[0_8px_12px_rgba(0,0,0,0.18)]" />
+      </button>
+    </>
   );
 }

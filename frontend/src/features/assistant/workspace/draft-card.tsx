@@ -23,6 +23,7 @@ export function LiaDraft({
   taskTitle,
   seconds,
   streaming = false,
+  compact = false,
   proposal = false,
   disabled,
   showRefinements,
@@ -32,6 +33,7 @@ export function LiaDraft({
   taskTitle: string;
   seconds?: number;
   streaming?: boolean;
+  compact?: boolean;
   proposal?: boolean;
   disabled: boolean;
   showRefinements: boolean;
@@ -52,13 +54,13 @@ export function LiaDraft({
 
   return (
     <div className="lia-rise flex items-start gap-3">
-      <LiaAvatar className="size-9" />
+      {!compact && <LiaAvatar className="size-9" />}
       <div className="min-w-0 flex-1 rounded-[18px] rounded-tl-md border border-border bg-card px-4 py-3.5">
         <p className="mb-2 flex justify-between gap-3 text-[10.5px] font-medium uppercase tracking-[0.14em] text-primary">
           <span>{streaming ? "Lia está escrevendo" : proposal ? "Proposta da Lia" : "Rascunho para revisar"}</span>
           <span className="font-mono normal-case tracking-normal text-muted-foreground">
-            {taskTitle}
-            {seconds ? ` · ${formatSeconds(seconds)}` : ""}
+            {compact ? "" : taskTitle}
+            {seconds ? `${compact ? "" : " · "}${formatSeconds(seconds)}` : ""}
           </span>
         </p>
         <div className="whitespace-pre-wrap text-sm leading-relaxed">
