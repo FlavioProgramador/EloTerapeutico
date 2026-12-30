@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 
 # Dependências completas: usadas no build e no ambiente de desenvolvimento.
-FROM node:24-alpine AS deps
+FROM node:26-alpine AS deps
 WORKDIR /app
 COPY package.json package-lock.json* ./
 COPY scripts ./scripts
@@ -25,7 +25,7 @@ RUN npm run build
 
 # Imagem final: só dependências de produção, sem código-fonte nem ferramentas
 # de desenvolvimento, rodando como o usuário sem privilégios `node`.
-FROM node:24-alpine AS production
+FROM node:26-alpine AS production
 WORKDIR /app
 ENV NODE_ENV=production \
     NEXT_TELEMETRY_DISABLED=1
