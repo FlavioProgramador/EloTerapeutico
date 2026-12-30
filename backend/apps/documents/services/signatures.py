@@ -191,7 +191,8 @@ def _email_request(*, actor, request: DocumentSignatureRequest, url: str) -> Non
             "Não repasse o link nem o código.\n\n"
             "Se você não reconhece este pedido, ignore esta mensagem."
         ),
-        idempotency_key=f"document-signature:{request.pk}:email:{timezone.now():%Y%m%d%H%M}",
+        # Cada pedido de envio é uma mensagem nova: o link muda, e a anterior pode ter falhado.
+        idempotency_key=f"document-signature:{request.pk}:email:{secrets.token_hex(8)}",
         source_event="document.signature_sent",
         source_object_type="documents.GeneratedDocument",
         source_object_id=str(document.pk),
@@ -330,8 +331,11 @@ def _clean_cpf(request: DocumentSignatureRequest, value: str) -> str:
     return cpf
 
 
-def _check_code(pk: int, code: str) -> None:
-    """Cada erro conta, mesmo com a assinatura recusada: por isso a transação é só dela."""
+def _check_code(pk: int, code: str) -> str:
+    """Cada erro conta, mesmo com a assinatura recusada: por isso a transação é só dela.
+
+    Devolve o hash conferido, para a gravação recusar um código trocado nesse meio-tempo.
+    """
 
     with transaction.atomic():
         request = _lock_open(pk)
@@ -347,6 +351,7 @@ def _check_code(pk: int, code: str) -> None:
             request.save(update_fields=["code_attempts", "updated_at"])
     if not valid:
         raise SignatureError("Código inválido ou vencido. Confira ou peça outro.", "code")
+    return request.code_hash
 
 
 def _original_bytes(request: DocumentSignatureRequest) -> bytes:
@@ -377,7 +382,7 @@ def sign(
     signed_cpf = _clean_cpf(signature, cpf)
     if not accepted:
         raise SignatureError("Marque que você leu e concorda.", "accepted")
-    _check_code(signature.pk, code)
+    checked = _check_code(signature.pk, code)
 
     context = extract_request_context(request)
     signed_at = timezone.now()
@@ -403,6 +408,8 @@ def sign(
             return current
         if current.state != Status.PENDING:
             raise SignatureError("Este pedido de assinatura não está mais em aberto. Fale com a clínica.")
+        if current.code_hash != checked:
+            raise SignatureError("Você pediu outro código. Use o mais novo.", "code")
         for field in (
             "signed_name", "signed_cpf", "signed_at", "signed_ip", "signed_user_agent", "consent_version",
         ):

@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { loginAs } from "./flows-helpers";
+import { isoDate, loginAs } from "./flows-helpers";
 
 test.use({ timezoneId: "America/Sao_Paulo", locale: "pt-BR" });
 
@@ -52,7 +52,8 @@ test("teste vencido bloqueia, a pessoa contrata com Pix e o aviso de pagamento l
       subscription: paymentId.replace("pay_", "sub_"),
       value: 99.9,
       billingType: "PIX",
-      confirmedDate: new Date().toISOString().slice(0, 10),
+      // No dia da clínica: em UTC, à noite já seria amanhã, e o acesso só começaria lá.
+      confirmedDate: isoDate(0),
     },
   };
   const webhook = (token: string) =>

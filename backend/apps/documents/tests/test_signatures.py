@@ -166,6 +166,17 @@ def test_draft_cannot_be_signed(clinic):
     assert ask(clinic).status_code == 409
 
 
+def test_sending_again_right_away_queues_a_new_message(clinic):
+    """Se o primeiro e-mail falhou, reenviar no mesmo minuto precisa sair de verdade."""
+
+    first = ask(clinic, send_email=True).data["url"]
+    second = ask(clinic, send_email=True).data["url"]
+
+    bodies = [item.body for item in Communication.objects.order_by("pk")]
+    assert len(bodies) == 2
+    assert first in bodies[0] and second in bodies[1]
+
+
 # ── Assinar ──────────────────────────────────────────────────────────────────
 
 
@@ -276,6 +287,24 @@ def test_code_expires_and_has_a_pause_between_sends(clinic):
 
     DocumentSignatureRequest.objects.update(code_expires_at=timezone.now() - timedelta(seconds=1))
     assert sign(url).status_code == 400
+
+
+def test_code_replaced_while_the_receipt_is_made_does_not_sign(clinic, monkeypatch):
+    url = link(clinic)
+    open_and_get_code(url)
+    old = last_code()
+    render = signatures.render_html_to_pdf
+
+    def ask_another_code_meanwhile(*args, **kwargs):
+        DocumentSignatureRequest.objects.update(code_sent_at=None)
+        signatures.send_code(DocumentSignatureRequest.objects.get())
+        return render(*args, **kwargs)
+
+    monkeypatch.setattr(signatures, "render_html_to_pdf", ask_another_code_meanwhile)
+    response = sign(url, code=old)
+
+    assert (response.status_code, response.data["field"]) == (400, "code")
+    assert DocumentSignatureRequest.objects.get().status == Status.PENDING
 
 
 def test_changed_file_is_not_signed(clinic):
