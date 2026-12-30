@@ -106,7 +106,9 @@ export type AssistantActionKind =
   | "enviar_documento"
   | "criar_modelo_documento"
   | "desfecho"
-  | "bloquear";
+  | "bloquear"
+  | "cobrar_sessoes"
+  | "receber";
 export type AssistantActionStatus = "proposed" | "done" | "dismissed" | "failed";
 
 /** Proposta da Lia. Nada foi feito: a tela executa pela rota de sempre quando

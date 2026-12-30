@@ -12,6 +12,8 @@ from collections.abc import Callable
 from datetime import datetime, timedelta
 from decimal import Decimal
 
+from django.db.models import Count, Sum
+
 from .context import _money
 from .tools import ToolContext, _appointments, _patients, _transactions
 
@@ -77,6 +79,28 @@ def unclosed(ctx: ToolContext, now: datetime) -> dict | None:
         reason="Sem esse registro, elas ficam fora do comparecimento e dos relatórios.",
         prompt="Prepare o registro das sessões passadas que ainda não têm realizada nem falta, para eu marcar como foi cada uma.",
         action="Registrar agora",
+    )
+
+
+def unbilled(ctx: ToolContext, now: datetime) -> dict | None:
+    if not ctx.can("finances.view"):
+        return None
+    from .tools.finance_routine import recent_unbilled
+
+    found = recent_unbilled(ctx, now).aggregate(count=Count("pk"), total=Sum("session_value"))
+    count = found["count"]
+    if not count:
+        return None
+    manage = ctx.can("finances.manage")
+    return _suggestion(
+        "unbilled",
+        "warning",
+        "financeiro",
+        "/dashboard/financeiro",
+        title=f"{_plural(count, 'sessão realizada', 'sessões realizadas')} sem cobrança, {_money(found['total'] or 0)} no total",
+        reason="Esse valor ainda não aparece no seu financeiro.",
+        prompt="Prepare as cobranças das sessões realizadas que ainda estão sem cobrança." if manage else None,
+        action="Gerar cobranças" if manage else "Ver financeiro",
     )
 
 
@@ -265,6 +289,7 @@ def no_email(ctx: ToolContext, now: datetime) -> dict | None:
 RULES: tuple[Rule, ...] = (
     unconfirmed,
     unclosed,
+    unbilled,
     overdue,
     failed_messages,
     forms_to_review,
