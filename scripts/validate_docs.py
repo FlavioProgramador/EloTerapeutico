@@ -383,7 +383,7 @@ def validate_technology_inventory() -> list[str]:
             errors.append(f"inventário tecnológico não contém a faixa de {package}: {spec}")
 
     image_expectations = {
-        "backend/Dockerfile": (("python:3.12-slim", "python:3.12-slim-bookworm", "python:3.12-alpine"), "3.12"),
+        "backend/Dockerfile": (("python:3.15-alpine",), "3.15"),
         "frontend/Dockerfile": (("node:24-alpine",), "24"),
         "docker-compose.yml": (("postgres:15-alpine",), "15"),
         "docker-compose.yml#redis": (("redis:7-alpine",), "7"),

@@ -92,7 +92,7 @@ Perder Redis pode interromper cache, rate limit, publicação e execução de ta
 
 ### `backend`
 
-A imagem usa Python 3.12 Slim, instala dependências nativas do PostgreSQL e Pango, copia requirements e possui Gunicorn como `CMD` padrão.
+A imagem usa Python 3.15 Alpine, instala dependências nativas do PostgreSQL e Pango, copia requirements e possui Gunicorn como `CMD` padrão.
 
 O Compose sobrescreve o comando para:
 
