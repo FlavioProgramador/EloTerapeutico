@@ -63,6 +63,9 @@ COPY --chown=app:app . .
 # Pastas que a aplicação grava (collectstatic e mídia local de desenvolvimento).
 RUN mkdir -p /app/staticfiles /app/media && chown -R app:app /app/staticfiles /app/media
 
+# A imagem é de produção; o docker-compose de desenvolvimento troca este valor.
+ENV DJANGO_SETTINGS_MODULE=config.settings.production
+
 USER app
 
 EXPOSE 8000

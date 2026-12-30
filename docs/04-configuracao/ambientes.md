@@ -39,6 +39,16 @@ Nunca use esse settings para dados reais.
 
 ## Seleção
 
+O padrão, quando a variável falta, depende de quem inicia:
+
+| Como inicia | Padrão |
+| --- | --- |
+| `python manage.py ...` | `config.settings.development` |
+| Gunicorn, Celery, imagem Docker e `startup.sh` | `config.settings.production`, que se recusa a subir sem segredos fortes |
+| `docker compose` do repositório | `config.settings.development` |
+
+Para rodar Gunicorn ou Celery na sua máquina, escolha `config.settings.development` antes.
+
 ```bash
 export DJANGO_SETTINGS_MODULE=config.settings.production
 ```

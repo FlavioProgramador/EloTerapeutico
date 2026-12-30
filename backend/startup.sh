@@ -2,11 +2,14 @@
 # startup.sh – Script de inicialização para Azure App Service (produção)
 set -e
 
+# Vale também para o Gunicorn, não só para os comandos abaixo.
+export DJANGO_SETTINGS_MODULE=config.settings.production
+
 echo "==> Aplicando migrações..."
-python manage.py migrate --noinput --settings=config.settings.production
+python manage.py migrate --noinput
 
 echo "==> Coletando arquivos estáticos..."
-python manage.py collectstatic --noinput --settings=config.settings.production
+python manage.py collectstatic --noinput
 
 echo "==> Iniciando servidor Gunicorn..."
 exec gunicorn config.wsgi:application \

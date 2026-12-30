@@ -17,14 +17,13 @@ Este roadmap organiza pendências observadas; não representa compromisso de pra
 
 - ampliar os testes E2E para plano terapêutico, criação de formulários, comunicações e Lia;
 - reduzir módulos ignorados pelo `mypy` e avisos do ESLint;
-- fixar `config.settings.production` na imagem de produção, que hoje usa os settings de desenvolvimento se a variável faltar;
 - automatizar smoke tests pós-deploy;
 - documentar SLOs, alertas e runbooks do ambiente escolhido;
 - testar rotação de chave de criptografia e restauração de backup.
 
 ## Prioridade 2 — Evolução do produto
 
-- desligar a rota legada `/api/billing/`;
+- remover o código da rota legada `/api/billing/`, já desligada por padrão;
 - enviar pela fila os e-mails que ainda saem na requisição;
 - criar política de versionamento e depreciação da API;
 - evoluir telemedicina conforme requisitos técnicos e regulatórios.

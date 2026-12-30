@@ -184,6 +184,7 @@ Sem Docker, em terminais separados:
 
 ```bash
 cd backend
+export DJANGO_SETTINGS_MODULE=config.settings.development  # sem isto, valem os de produção
 celery -A config worker --loglevel=INFO --queues=default --concurrency=1
 celery -A config worker --loglevel=INFO --queues=exports --concurrency=1
 celery -A config worker --loglevel=INFO --queues=uploads --concurrency=1
