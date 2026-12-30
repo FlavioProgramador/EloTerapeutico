@@ -10,6 +10,7 @@ test("terapeuta envia uma tarefa, o paciente responde no portal e a resposta vol
   const title = `Tarefa E2E ${Date.now()}`;
 
   await loginAs(page, "/dashboard/patients");
+  await page.getByRole("searchbox", { name: "Buscar pacientes", exact: true }).fill(patientName);
   await page.getByRole("button", { name: `Abrir ações de ${patientName}` }).click();
   await page.getByRole("menuitem", { name: /prontuário/i }).click();
   await page.getByRole("tab", { name: "Tarefas" }).click();
