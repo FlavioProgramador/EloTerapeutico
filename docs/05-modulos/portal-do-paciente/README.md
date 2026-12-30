@@ -32,6 +32,8 @@ Os tokens (`PatientPortalAccess`) ficam no banco só como hash SHA-256. Uma sess
 | Próximas sessões | Agendadas ou confirmadas, dos próximos 90 dias |
 | Cobranças em aberto | Receitas pendentes ou parciais do paciente. O botão "Pagar" só aparece com o Mercado Pago conectado |
 | Formulários | Rascunhos que a clínica **já enviou** ao paciente (com link de acesso emitido) |
+| Nova sessão | Só quando quem atende o paciente tem agendamento online aberto e aparece na página da clínica |
+| Pedidos de horário | Os que esperam a clínica e os recusados nos últimos 7 dias, com o recado |
 | Tarefas | O que o terapeuta enviou pela aba Tarefas do prontuário: abertas e as feitas nos últimos 30 dias |
 | Documentos para assinar | Pedidos de assinatura em aberto para o próprio paciente (o do responsável legal não aparece) |
 | Documentos | Documentos concluídos que a clínica **já enviou** ao paciente ou que ele assinou |
@@ -49,6 +51,17 @@ Cada ação pede ao backend um link público do tipo que a clínica já usa. O b
 | Responder formulário | `form_access` |
 | Baixar documento | `document_access` (vale 1 hora) |
 | Ler e assinar | `document_signature` (vale 24 horas) |
+
+### Marcar sessão
+
+`portal/slots/` mostra sete dias por vez e `portal/book/` cria um `OnlineBookingRequest`, com as mesmas regras da página pública (grade, antecedência, alcance, expediente e aprovação manual ou automática). As diferenças:
+
+- o paciente vem da sessão do portal, então não há nome, telefone nem código para digitar;
+- só aparece a agenda do próprio terapeuta;
+- somem os horários em que o paciente já tem sessão com outro profissional;
+- cabem até 2 pedidos à espera e 4 pedidos em 24 horas.
+
+O pedido aparece para a equipe junto dos demais, na agenda.
 
 ### Tarefas
 

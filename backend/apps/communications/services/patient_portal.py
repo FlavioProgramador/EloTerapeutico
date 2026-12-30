@@ -231,6 +231,7 @@ def answer_task(session: PatientPortalAccess, *, task_id: int, done: bool, comme
 def overview(session: PatientPortalAccess) -> dict[str, object]:
     from apps.finances.services.online_payments import active_account, charge_title
     from apps.records.services.patient_tasks import portal_tasks
+    from apps.scheduling.services.portal_booking import booking_overview, booking_requests
 
     patient = session.patient
     can_pay_online = active_account(patient.organization) is not None
@@ -265,6 +266,9 @@ def overview(session: PatientPortalAccess) -> dict[str, object]:
         "documents": [
             {"id": item.pk, "title": item.title, "created_at": item.created_at} for item in _shared_documents(patient)
         ],
+        # Nulo quando quem atende o paciente não tem agenda online aberta.
+        "booking": booking_overview(patient),
+        "booking_requests": booking_requests(patient),
         "tasks": [
             {
                 "id": item.pk,

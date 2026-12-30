@@ -264,7 +264,10 @@ def _match_patient(organization, *, email: str, phone: str, cpf: str = ""):
 def create_request(
     *, profile: OnlineBookingProfile, start: datetime, modality: str, full_name: str, email: str, phone: str, message: str,
     cpf: str = "", verification: int | None = None, policy_accepted: bool = False, whatsapp_reminders: bool = False,
+    patient: Patient | None = None,
 ) -> OnlineBookingRequest:
+    """``patient`` só vem do portal, onde a pessoa já entrou; na página pública ele é procurado."""
+
     from apps.users.models import User
 
     if modality not in profile.modalities:
@@ -289,7 +292,7 @@ def create_request(
             phone_verified=verification is not None,
             whatsapp_reminders=whatsapp_reminders,
             policy_accepted_at=timezone.now() if policy_accepted else None,
-            patient=_match_patient(profile.organization, email=email.strip(), phone=phone, cpf=cpf),
+            patient=patient or _match_patient(profile.organization, email=email.strip(), phone=phone, cpf=cpf),
         )
         if verification is not None:
             consume_code(verification)

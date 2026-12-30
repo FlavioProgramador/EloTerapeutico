@@ -26,6 +26,8 @@ const ROUTES: Record<string, { method: "GET" | "POST"; backend: string; session:
   me: { method: "GET", backend: "public/communications/portal/me", session: true },
   action: { method: "POST", backend: "public/communications/portal/action", session: true },
   task: { method: "POST", backend: "public/communications/portal/task", session: true },
+  slots: { method: "POST", backend: "public/communications/portal/slots", session: true },
+  book: { method: "POST", backend: "public/communications/portal/book", session: true },
   logout: { method: "POST", backend: "public/communications/portal/logout", session: true },
 };
 
