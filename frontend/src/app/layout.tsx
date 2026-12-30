@@ -6,6 +6,7 @@ import { Providers } from "@/providers/providers";
 import "@livekit/components-styles";
 import "./globals.css";
 import "./orange-theme.css";
+import "./lia.css";
 import "./legacy-typography.css";
 
 // Mesma família da landing: Inter Tight no texto, Instrument Serif itálica só em

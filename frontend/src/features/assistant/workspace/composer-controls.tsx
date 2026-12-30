@@ -8,6 +8,8 @@ import type { LiaWorkspaceController } from "../hooks/use-lia-workspace";
 import { TASK_ICONS } from "./lia-tasks";
 import { TaskIcon } from "./lia-ui";
 
+const SOURCES_ID = "lia-fontes";
+
 /** Menu que troca a tarefa da conversa. */
 export function TaskMenu({ ws }: { ws: LiaWorkspaceController }) {
   const { menuRef, menuOpen, setMenuOpen, tasks, task, chooseTask } = ws;
@@ -67,17 +69,45 @@ export function TaskMenu({ ws }: { ws: LiaWorkspaceController }) {
   );
 }
 
+/** Abre e fecha a escolha dos dados, sem ocupar a barra da caixa de texto. */
+export function SourcesButton({
+  ws,
+  open,
+  onToggle,
+}: {
+  ws: LiaWorkspaceController;
+  open: boolean;
+  onToggle: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      aria-expanded={open}
+      aria-controls={SOURCES_ID}
+      onClick={onToggle}
+      className="inline-flex h-9 items-center gap-2 rounded-full border border-border bg-card px-3 text-[13px] transition hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+    >
+      <Database className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+      Dados: {ws.selectedSources.length} de {ws.availableSources.length}
+      <ChevronDown
+        className={cn("h-3.5 w-3.5 text-muted-foreground transition-transform", open && "rotate-180")}
+        aria-hidden="true"
+      />
+    </button>
+  );
+}
+
 /** Fontes do consultório que a Lia pode consultar nesta conversa. */
 export function SourceToggles({ ws }: { ws: LiaWorkspaceController }) {
   const { availableSources, selectedSources, toggleSource } = ws;
 
   return (
     <div
+      id={SOURCES_ID}
       role="group"
       aria-label="Dados do consultório que a Lia pode consultar"
-      className="flex min-w-0 items-center gap-1 overflow-x-auto"
+      className="mt-3 flex flex-wrap items-center gap-1.5 border-t border-border pt-3"
     >
-      <Database className="ml-1 h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
       {availableSources.map((source) => {
         const on = selectedSources.includes(source.key);
         return (
@@ -86,15 +116,14 @@ export function SourceToggles({ ws }: { ws: LiaWorkspaceController }) {
             type="button"
             aria-pressed={on}
             onClick={() => toggleSource(source.key)}
-            title={on ? `A Lia vai consultar: ${source.label}` : `Deixar a Lia consultar: ${source.label}`}
             className={cn(
-              "inline-flex h-7 shrink-0 items-center gap-1 rounded-full border px-2.5 text-xs transition",
+              "inline-flex h-9 items-center gap-1.5 rounded-full border px-3 text-[13px] transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
               on
-                ? "border-primary/40 bg-primary-soft/70 text-foreground"
+                ? "border-primary/40 bg-primary-soft text-foreground"
                 : "border-border text-muted-foreground hover:text-foreground",
             )}
           >
-            {on && <Check className="h-3 w-3 text-primary" aria-hidden="true" />}
+            {on && <Check className="h-3.5 w-3.5 text-primary" aria-hidden="true" />}
             {source.label}
           </button>
         );

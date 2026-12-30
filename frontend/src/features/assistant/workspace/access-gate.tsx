@@ -6,7 +6,7 @@ import { KeyRound, Lock } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 import type { LiaWorkspaceController } from "../hooks/use-lia-workspace";
-import { CenteredState, LiaOrb } from "./lia-ui";
+import { CenteredState, LiaAvatar } from "./lia-ui";
 
 /** Mostra a conversa só quando a Lia está ativa e liberada; senão, explica o motivo. */
 export function AccessGate({ ws, children }: { ws: LiaWorkspaceController; children: React.ReactNode }) {
@@ -14,7 +14,7 @@ export function AccessGate({ ws, children }: { ws: LiaWorkspaceController; child
 
   return status.isLoading ? (
     <div className="flex flex-1 flex-col items-center justify-center gap-5">
-      <LiaOrb className="size-16" thinking />
+      <LiaAvatar className="size-20" thinking />
       <div className="h-10 w-80 max-w-full animate-pulse rounded-2xl bg-secondary" />
       <div className="h-28 w-full animate-pulse rounded-[22px] bg-secondary" />
     </div>

@@ -5,7 +5,7 @@ import { Check, Copy } from "lucide-react";
 import { toast } from "sonner";
 
 import { formatSeconds } from "./chat-rules";
-import { LiaOrb } from "./lia-ui";
+import { LiaAvatar } from "./lia-ui";
 
 const REFINEMENTS = [
   { label: "Outra versão", prompt: "Escreva outra versão do último rascunho." },
@@ -52,8 +52,8 @@ export function LiaDraft({
 
   return (
     <div className="lia-rise flex items-start gap-3">
-      <LiaOrb className="size-[30px]" />
-      <div className="lia-glass min-w-0 flex-1 rounded-[18px] rounded-tl-md px-4 py-3.5 shadow-[0_30px_60px_-34px_rgba(0,0,0,0.45)]">
+      <LiaAvatar className="size-9" />
+      <div className="min-w-0 flex-1 rounded-[18px] rounded-tl-md border border-border bg-card px-4 py-3.5">
         <p className="mb-2 flex justify-between gap-3 text-[10.5px] font-medium uppercase tracking-[0.14em] text-primary">
           <span>{streaming ? "Lia está escrevendo" : proposal ? "Proposta da Lia" : "Rascunho para revisar"}</span>
           <span className="font-mono normal-case tracking-normal text-muted-foreground">

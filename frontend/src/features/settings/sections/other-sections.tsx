@@ -8,9 +8,10 @@ import { ArrowUpRight, Bell, CalendarClock, MessageSquare, Monitor, Moon, Plug, 
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
-import { ChoiceCards } from "@/components/ui/form-kit";
+import { ChoiceCards, SwitchRow } from "@/components/ui/form-kit";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useOrganization } from "@/contexts/organization";
+import { setMascotVisible, useMascotVisible } from "@/features/assistant/mascot-preference";
 import { useClinicSetup, useUpdateClinicSetup } from "@/features/dashboard/clinic-setup";
 import { can } from "@/features/organizations/capabilities";
 import { getPublicErrorMessage } from "@/lib/errors/public-error";
@@ -52,6 +53,8 @@ type ThemeChoice = "light" | "dark" | "system";
 const subscribeNoop = () => () => undefined;
 
 export function AppearanceSection() {
+  const { activeMembership } = useOrganization();
+  const mascot = useMascotVisible();
   const { theme, setTheme } = useTheme();
   // O tema salvo só existe no navegador; no servidor mostra o esqueleto.
   const mounted = React.useSyncExternalStore(
@@ -61,6 +64,7 @@ export function AppearanceSection() {
   );
 
   return (
+    <div className="space-y-5">
     <SettingsCard
       title="Tema"
       description="Vale para este navegador. No automático, o Elo acompanha o modo claro ou escuro do sistema."
@@ -82,6 +86,19 @@ export function AppearanceSection() {
         <Skeleton className="h-16 w-full max-w-2xl rounded-2xl" />
       )}
     </SettingsCard>
+    {mounted && can(activeMembership, "assistant.use") && (
+      <SettingsCard title="Lia" description="Vale para este navegador. A tela da Lia continua disponível no topo.">
+        <div className="max-w-2xl">
+          <SwitchRow
+            checked={mascot}
+            onChange={setMascotVisible}
+            title="Mostrar a Lia no canto das telas"
+            description="Um atalho para falar com ela sem sair de onde você está."
+          />
+        </div>
+      </SettingsCard>
+    )}
+    </div>
   );
 }
 

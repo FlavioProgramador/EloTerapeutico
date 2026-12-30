@@ -1,11 +1,12 @@
 import { Sparkles } from "lucide-react";
 
-import { LiaLogo } from "@/components/brand/lia-logo";
+import { LiaMascot } from "@/components/brand/lia-mascot";
 
 import { TASK_ICONS } from "./lia-tasks";
 
-export function LiaOrb({ className, thinking = false }: { className?: string; thinking?: boolean }) {
-  return <LiaLogo className={className} thinking={thinking} />;
+/** Avatar da Lia na conversa e nos avisos. */
+export function LiaAvatar({ className, thinking = false }: { className?: string; thinking?: boolean }) {
+  return <LiaMascot className={className} mood={thinking ? "thinking" : "idle"} />;
 }
 
 export function TaskIcon({
@@ -17,19 +18,6 @@ export function TaskIcon({
 }) {
   const Icon = (taskKey && TASK_ICONS[taskKey]) || Sparkles;
   return <Icon className={className} />;
-}
-
-export function AmbientGlow() {
-  return (
-    <div
-      aria-hidden="true"
-      className="pointer-events-none absolute inset-0 overflow-hidden"
-    >
-      <span className="lia-glow left-[14%] top-[4%] h-[420px] w-[520px] bg-primary/25" />
-      <span className="lia-glow right-[4%] top-[30%] h-[380px] w-[460px] bg-success/20 [animation-duration:24s]" />
-      <span className="lia-glow bottom-[-10%] left-[36%] h-[320px] w-[380px] bg-info/10 [animation-duration:28s]" />
-    </div>
-  );
 }
 
 export function Kbd({ children }: { children: React.ReactNode }) {
@@ -53,8 +41,8 @@ export function CenteredState({
 }) {
   return (
     <section className="flex flex-1 flex-col items-center justify-center py-10 text-center">
-      <LiaOrb className="size-14 opacity-80" />
-      <div className="lia-glass mt-6 max-w-md rounded-3xl px-6 py-5">
+      <LiaAvatar className="size-20" />
+      <div className="mt-4 max-w-md rounded-3xl border border-border bg-card px-6 py-5">
         <h1 className="flex items-center justify-center gap-2 text-lg font-medium">
           {icon && <span className="text-primary">{icon}</span>}
           {title}

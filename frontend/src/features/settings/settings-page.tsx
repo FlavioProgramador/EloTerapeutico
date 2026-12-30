@@ -108,7 +108,7 @@ const GROUPS: Array<{ title: string; sections: SectionDef[] }> = [
       { id: "perfil", label: "Perfil", description: "Foto, registro profissional, abordagem e contato.", icon: UserRound, render: () => <ProfileSection /> },
       { id: "seguranca", label: "Segurança", description: "Senha, verificação em duas etapas e sessões ativas.", icon: ShieldCheck, render: () => <SecuritySection /> },
       { id: "privacidade", label: "Privacidade e dados", description: "Baixar seus dados e pedir a exclusão da conta.", icon: ShieldHalf, render: () => <PrivacySection /> },
-      { id: "aparencia", label: "Aparência", description: "Tema claro, escuro ou automático.", icon: Palette, render: () => <AppearanceSection /> },
+      { id: "aparencia", label: "Aparência", description: "Tema claro, escuro ou automático e a Lia no canto.", icon: Palette, keywords: "tema mascote lia assistente", render: () => <AppearanceSection /> },
     ],
   },
   {

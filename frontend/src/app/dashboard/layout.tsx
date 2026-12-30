@@ -10,6 +10,8 @@ import { EmailVerificationBanner } from "@/features/auth/components/email-verifi
 import { Sidebar } from "@/components/navigation/sidebar";
 import { useAuth } from "@/contexts/auth";
 import { useOrganization } from "@/contexts/organization";
+import { LiaCompanion } from "@/features/assistant/companion/lia-companion";
+import { useCompanionAvailable } from "@/features/assistant/companion/use-companion-available";
 import { PlanReadOnlyNotice, PlanRestrictionListener } from "@/features/billing/plan-restriction";
 import { SubscriptionAccessBanner } from "@/features/billing/subscription-access-banner";
 import { MfaSetupGate } from "@/features/organizations/components/mfa-setup-gate";
@@ -30,6 +32,7 @@ export default function DashboardLayout({
   const router = useRouter();
   const pathname = usePathname();
   const [menuOpen, setMenuOpen] = useState(false);
+  const companion = useCompanionAvailable();
   const closeMenu = useCallback(() => setMenuOpen(false), []);
 
   useEffect(() => {
@@ -111,11 +114,13 @@ export default function DashboardLayout({
             initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.18, ease: "easeOut" }}
-            className="h-full w-full"
+            // Com a Lia no canto, sobra espaço para rolar o fim da página acima dela.
+            className={companion ? "min-h-full w-full pb-20" : "h-full w-full"}
           >
             {children}
           </motion.div>
         </main>
+        {companion && <LiaCompanion />}
       </div>
     </div>
   );

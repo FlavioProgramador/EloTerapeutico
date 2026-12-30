@@ -57,7 +57,7 @@ export function ThreadSection({ ws }: { ws: LiaWorkspaceController }) {
                 onRefine={(prompt) => void send(prompt)}
               />
             )}
-            <div className="pl-[42px] empty:hidden">
+            <div className="pl-12 empty:hidden">
               <LiaBulkMessages
                 actions={message.actions}
                 conversationId={conversationId}
@@ -68,7 +68,7 @@ export function ThreadSection({ ws }: { ws: LiaWorkspaceController }) {
               />
             </div>
             {message.actions?.map((action) => (
-              <div key={action.id} className="pl-[42px]">
+              <div key={action.id} className="pl-12">
                 <LiaActionCard
                   action={action}
                   conversationId={conversationId}
