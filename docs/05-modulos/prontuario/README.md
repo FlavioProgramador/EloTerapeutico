@@ -59,6 +59,7 @@ Prefixo `/api/v1/records/`:
 - `clinical-evolutions/{id}/`, `/finalize/`, `/duplicate/`;
 - anexos de evolução e download;
 - `patients/{id}/goals/` e `goals/{id}/`;
+- `patients/{id}/tasks/` e `tasks/{id}/` (tarefas de casa);
 - `patients/{id}/documents/`, detalhe e download;
 - `patients/{id}/forms/` e detalhe;
 - `patients/{id}/exports/`, retry e download;
@@ -85,6 +86,16 @@ Visualizações, criações, atualizações, exclusões lógicas e exportações
 ## Testes
 
 Há testes de workspace, confidencialidade, exportações, documentos, uploads, headers de download, modal de evolução, templates, segurança de views legadas e administração.
+
+## Tarefas de casa
+
+`PatientTask` guarda o que o terapeuta combinou para fazer entre as sessões. É separada da evolução de propósito: tudo nela é escrito para o paciente ler, e o campo `homework` da evolução nunca aparece no portal.
+
+- Título, orientação e comentário do paciente são criptografados.
+- Ver exige acesso ao prontuário; enviar e retirar exigem também `records.update`.
+- O e-mail de aviso é opcional e só diz que há algo novo no portal. Se não puder sair, a tarefa fica no portal e a resposta traz `email_problem`.
+- Retirar (`DELETE tasks/{id}/`) tira do portal, mas mantém a tarefa e a resposta no prontuário.
+- O comentário não entra sozinho na evolução.
 
 ## Limitações e riscos
 

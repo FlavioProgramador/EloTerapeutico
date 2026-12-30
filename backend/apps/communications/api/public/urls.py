@@ -7,6 +7,7 @@ from apps.communications.views.patient_portal import (
     PatientPortalLogoutView,
     PatientPortalOverviewView,
     PatientPortalRequestLinkView,
+    PatientPortalTaskView,
 )
 
 urlpatterns = [
@@ -14,6 +15,7 @@ urlpatterns = [
     path("portal/exchange/", PatientPortalExchangeView.as_view(), name="patient-portal-exchange"),
     path("portal/me/", PatientPortalOverviewView.as_view(), name="patient-portal-overview"),
     path("portal/action/", PatientPortalActionView.as_view(), name="patient-portal-action"),
+    path("portal/task/", PatientPortalTaskView.as_view(), name="patient-portal-task"),
     path("portal/logout/", PatientPortalLogoutView.as_view(), name="patient-portal-logout"),
     path(
         "actions/<str:token>/",

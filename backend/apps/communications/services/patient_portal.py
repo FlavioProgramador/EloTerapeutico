@@ -222,8 +222,15 @@ def _pending_forms(patient):
     )
 
 
+def answer_task(session: PatientPortalAccess, *, task_id: int, done: bool, comment: str) -> None:
+    from apps.records.services.patient_tasks import respond
+
+    respond(patient=session.patient, task_id=task_id, done=done, comment=comment)
+
+
 def overview(session: PatientPortalAccess) -> dict[str, object]:
     from apps.finances.services.online_payments import active_account, charge_title
+    from apps.records.services.patient_tasks import portal_tasks
 
     patient = session.patient
     can_pay_online = active_account(patient.organization) is not None
@@ -257,6 +264,17 @@ def overview(session: PatientPortalAccess) -> dict[str, object]:
         ],
         "documents": [
             {"id": item.pk, "title": item.title, "created_at": item.created_at} for item in _shared_documents(patient)
+        ],
+        "tasks": [
+            {
+                "id": item.pk,
+                "title": item.title,
+                "instructions": item.instructions,
+                "due_date": item.due_date,
+                "done": item.status == item.Status.DONE,
+                "comment": item.comment,
+            }
+            for item in portal_tasks(patient)
         ],
         "signatures": [
             {"id": item.pk, "title": item.document.title, "expires_at": item.expires_at}

@@ -6,6 +6,7 @@ export type RecordTab =
   | "appointments"
   | "documents"
   | "forms"
+  | "tasks"
   | "exports";
 export type EvolutionStatus = "draft" | "finalized" | "archived";
 export type EvolutionModality = "in_person" | "online" | "hybrid";

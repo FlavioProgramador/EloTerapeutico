@@ -370,6 +370,23 @@ def notify_signature_declined(*, signature) -> None:
     )
 
 
+def notify_patient_task_answered(*, task) -> None:
+    """O paciente respondeu a uma tarefa no portal. Sem nome nem conteúdo no aviso."""
+
+    _notify(
+        organization=task.organization,
+        owner=task.created_by,
+        recipient=task.created_by,
+        title="Tarefa respondida",
+        message="Um paciente respondeu a uma tarefa pelo portal. Veja no prontuário.",
+        event_type="records.task_answered",
+        category=InAppNotification.Category.RECORDS,
+        internal_url=f"/dashboard/records/{task.patient_id}?tab=tasks",
+        action_label="Ver tarefa",
+        deduplication_key=f"records.task_answered:{task.pk}:{task.responded_at:%Y%m%d%H%M%S}",
+    )
+
+
 # Assinatura do Elo -------------------------------------------------------
 
 _SUBSCRIPTION_EVENTS: dict[str, dict[str, str]] = {

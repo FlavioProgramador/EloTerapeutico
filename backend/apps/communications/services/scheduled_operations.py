@@ -24,6 +24,7 @@ from django.utils import timezone
 
 from apps.communications.models import (
     CommunicationAutomation,
+    CommunicationRecipient,
     PublicCommunicationActionToken,
 )
 from apps.communications.services.automations import (
@@ -181,23 +182,20 @@ def _schedule_packages() -> int:
 
 
 def _schedule_documents(*, now, first_after_hours, interval_days, max_reminders) -> int:
-    """Lembra quem tem pedido de assinatura em aberto.
-
-    Pedido ao responsável legal fica de fora: a automação escreve ao paciente.
-    """
+    """Lembra quem precisa assinar: o paciente ou o responsável legal."""
 
     from apps.documents.services.signatures import signature_url
 
     created_total = 0
     requests = DocumentSignatureRequest.objects.filter(
         status=DocumentSignatureRequest.Status.PENDING,
-        signer_role=DocumentSignatureRequest.SignerRole.PATIENT,
         expires_at__gt=now,
         document__status=GeneratedDocument.Status.COMPLETED,
         created_at__lte=now - timedelta(hours=max(first_after_hours, 1)),
     ).select_related("document", "document__owner", "document__patient", "document__organization")
     for request in requests.iterator(chunk_size=200):
         document = request.document
+        guardian = request.signer_role == DocumentSignatureRequest.SignerRole.GUARDIAN
         reminder = _reminder_round(
             request.created_at,
             now,
@@ -223,8 +221,14 @@ def _schedule_documents(*, now, first_after_hours, interval_days, max_reminders)
             document=document,
             source_object_type="documents.GeneratedDocument",
             source_object_id=str(document.pk),
-            variables={"document_name": document.title, "document_link": signature_url(request)},
+            variables={
+                "document_name": document.title,
+                "document_link": signature_url(request),
+                # O modelo cumprimenta pelo nome: é o de quem recebe, não o do paciente menor.
+                **({"patient_name": request.signer_name} if guardian else {}),
+            },
             event_version=version,
+            recipient_type=CommunicationRecipient.RecipientType.GUARDIAN if guardian else None,
         )
         created_total += len(created)
     return created_total

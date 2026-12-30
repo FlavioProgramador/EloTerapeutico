@@ -8,7 +8,7 @@
     "test:gateway": "playwright test gateway.spec.ts",
     "test:telemedicine": "playwright test telemedicine.spec.ts",
     "test:flows": "playwright test flows-agenda.spec.ts flows-financeiro.spec.ts flows-agendamento-online.spec.ts flows-documentos.spec.ts flows-prontuario.spec.ts",
-    "test:portal": "playwright test portal-paciente.spec.ts",
+    "test:portal": "playwright test portal-paciente.spec.ts portal-tarefas.spec.ts",
     "test:billing": "playwright test assinatura.spec.ts assinatura-documento.spec.ts",
     "test:multitenant": "playwright test multi-tenant.spec.ts"
   },

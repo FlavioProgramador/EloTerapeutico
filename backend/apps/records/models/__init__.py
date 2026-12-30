@@ -14,6 +14,7 @@ from .paths import (
     clinical_document_quarantine_path,
     clinical_export_path,
 )
+from .tasks import PatientTask
 from .versions import AnamnesisVersion, EvolutionVersion
 
 __all__ = [
@@ -27,6 +28,7 @@ __all__ = [
     "EvolutionAddendum",
     "EvolutionClinicalData",
     "EvolutionVersion",
+    "PatientTask",
     "TreatmentGoal",
     "GoalProgressUpdate",
     "clinical_document_path",
