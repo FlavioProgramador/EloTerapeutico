@@ -9,6 +9,7 @@ import type { Patient } from "@/types";
 import type { DocumentTemplate, GeneratedDocument } from "../types";
 import { PatientCombobox } from "@/features/patients/components/patient-combobox";
 import { fieldControlClass } from "@/lib/form-styles";
+import { IncludeSignature } from "./include-signature";
 import { type DocumentSession, usesSession } from "../session-document";
 
 interface Props {
@@ -29,6 +30,7 @@ interface Props {
       appointment_id?: number;
     },
     generateNow: boolean,
+    includeSignature: boolean,
   ) => Promise<GeneratedDocument | void>;
 }
 
@@ -48,6 +50,7 @@ export function GenerateDocumentModal({
   const [templateId, setTemplateId] = useState("");
   const [title, setTitle] = useState("");
   const [localEmissao, setLocalEmissao] = useState("");
+  const [includeSignature, setIncludeSignature] = useState(false);
   const [error, setError] = useState("");
   const [pendingAction, setPendingAction] = useState<"draft" | "pdf" | null>(null);
 
@@ -57,6 +60,8 @@ export function GenerateDocumentModal({
   const localFieldId = `${baseId}-local`;
 
   const activeTemplates = templates.filter((template) => template.status === "active");
+  // Modelo sem a identificação do profissional não tem linha para assinar.
+  const canSign = activeTemplates.find((item) => item.public_id === templateId)?.include_professional_identification ?? false;
   const sessionTemplate = session ? activeTemplates.find(usesSession) : undefined;
 
   useEffect(() => {
@@ -66,6 +71,7 @@ export function GenerateDocumentModal({
     setTemplateId(sessionTemplate?.public_id ?? "");
     setTitle(sessionTemplate?.name ?? "");
     setLocalEmissao("");
+    setIncludeSignature(false);
     setError("");
     setPendingAction(null);
     // sessionTemplate muda de referência a cada render; o que importa é a sessão aberta.
@@ -90,6 +96,7 @@ export function GenerateDocumentModal({
           ...(session ? { appointment_id: session.id } : {}),
         },
         generateNow,
+        generateNow && includeSignature && canSign,
       );
     } finally {
       setPendingAction(null);
@@ -190,6 +197,7 @@ export function GenerateDocumentModal({
             placeholder="Ex.: São Gonçalo/RJ"
           />
         </div>
+        {canSign ? <IncludeSignature checked={includeSignature} onChange={setIncludeSignature} /> : null}
         {error && (
           <p
             role="alert"

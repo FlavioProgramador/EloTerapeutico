@@ -145,11 +145,11 @@ export function useCreateGeneratedDocument() {
 
 export function useGeneratedDocumentAction() {
   return useDocumentMutation<
-    { publicId: string; action: "generate" | "archive" | "cancel" },
+    { publicId: string; action: "generate" | "archive" | "cancel"; include_signature?: boolean },
     unknown
   >(
-    ({ publicId, action }) =>
-      documentsService.generatedAction(publicId, action),
+    ({ publicId, action, ...payload }) =>
+      documentsService.generatedAction(publicId, action, payload),
     "Documento atualizado.",
     (client) =>
       client.invalidateQueries({ queryKey: ["documents", "generated"] }),

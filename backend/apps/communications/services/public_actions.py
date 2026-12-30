@@ -259,6 +259,7 @@ def handle_signature_action(raw_token: str, action: str, data: dict, request=Non
             cpf=str(data.get("cpf") or ""),
             code=str(data.get("code") or ""),
             accepted=data.get("accepted") is True,
+            drawing=data.get("drawing"),
             request=request,
         )
     elif action == "decline-signature":

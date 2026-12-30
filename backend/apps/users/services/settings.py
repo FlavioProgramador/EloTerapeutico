@@ -236,6 +236,15 @@ def format_address(address: dict[str, Any] | None) -> str:
     return " · ".join(part for part in (street, district, city, f"CEP {zip_code}" if zip_code else "") if part)
 
 
+def professional_registration(user: User) -> str:
+    """Registro com a sigla do conselho, como "CRP 06/123456", sem repetir a sigla já digitada no número."""
+
+    council, number = (user.council_type or "").strip(), (user.crp_number or "").strip()
+    if not council or not number or number.casefold().startswith(council.casefold()):
+        return number
+    return f"{council} {number}"
+
+
 def get_practice_branding(user: User) -> dict[str, str]:
     """Identidade do consultório para cabeçalhos de documentos e PDFs.
 
@@ -252,7 +261,6 @@ def get_practice_branding(user: User) -> dict[str, str]:
             logo_data_uri = f"data:{image_content_type(settings_obj.logo)};base64,{encoded}"
         except (OSError, ValueError):
             logo_data_uri = ""
-    registration = " ".join(part for part in (user.council_type, user.crp_number) if part)
     return {
         "clinic_name": user.clinic_name or (settings_obj.trade_name if settings_obj else "") or "",
         "legal_name": settings_obj.trade_name if settings_obj else "",
@@ -261,7 +269,7 @@ def get_practice_branding(user: User) -> dict[str, str]:
         "phone": (settings_obj.phone if settings_obj else "") or user.phone,
         "email": (settings_obj.email if settings_obj else "") or user.email,
         "professional_name": user.display_name or user.full_name,
-        "professional_registration": registration,
+        "professional_registration": professional_registration(user),
         "logo_data_uri": logo_data_uri,
     }
 

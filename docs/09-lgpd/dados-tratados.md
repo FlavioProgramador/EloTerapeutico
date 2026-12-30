@@ -11,6 +11,7 @@
 | Financeiros | valores, status, vencimentos | gestão do profissional | financeiro | Pessoal/financeiro |
 | Billing | plano, cobrança, IDs e URLs Asaas | assinatura do SaaS | billing/Asaas | Financeiro |
 | Documentos | templates, PDFs, snapshots | emissão documental | documents/storage | Pode ser sensível |
+| Assinaturas | traço ou nome em letra cursiva de quem assina, imagem cadastrada pelo profissional | aparência da assinatura no PDF | documents (campos criptografados) | Pessoal |
 | Formulários | campos, respostas, submissões | coleta estruturada | forms/records | Pode ser sensível |
 | Auditoria | usuário, IP, user agent, objeto e ação | rastreabilidade | AuditLog | Pessoal/técnico |
 | Infraestrutura | logs, métricas, IP, erros | operação e segurança | plataforma | Técnico/pessoal |

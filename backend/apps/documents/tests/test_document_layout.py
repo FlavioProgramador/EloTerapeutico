@@ -42,6 +42,8 @@ def _document(**extra):
         "rendered_content": "<h1>Atestado</h1>\n<p>Texto.</p>",
         "professional_name_snapshot": "Profissional Fictícia",
         "professional_registration_snapshot": "CRP 00/000000",
+        "professional_signature": "",
+        "professional_signed_at": None,
         "include_professional_identification_snapshot": True,
         "include_clinic_identification_snapshot": False,
     }

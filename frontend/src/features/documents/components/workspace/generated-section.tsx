@@ -1,6 +1,6 @@
 "use client";
 
-import { Archive, Download, Eye, FilePlus2, FileText, RefreshCw } from "lucide-react";
+import { Archive, Download, Eye, FilePlus2, FileText } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { useConfirm } from "@/components/ui/confirm-dialog";
@@ -10,6 +10,7 @@ import { DOCUMENTS_PAGE_SIZE, type DocumentsWorkspaceController } from "../../ho
 import { canRequestSignature } from "../../signature-rules";
 import type { GeneratedDocument } from "../../types";
 import { isSendable } from "../bulk-send";
+import { GeneratePdf } from "../generate-pdf";
 import { hasGeneratedFilters } from "../generated-filters";
 import { RequestSignature, SignatureState } from "../request-signature";
 import { DeliveryState, SendToPatientMenu } from "../send-to-patient-menu";
@@ -167,15 +168,17 @@ function GeneratedRow({ document, ws }: { document: GeneratedDocument; ws: Docum
             <Eye className="h-4 w-4" />
           </button>
           {(document.status === "draft" || document.status === "failed") && (
-            <button
-              type="button"
-              onClick={() => ws.generatedAction.mutate({ publicId: document.public_id, action: "generate" })}
-              className={`rounded-md p-2 text-primary hover:bg-primary/10 ${focusRingClass}`}
-              aria-label={`Gerar PDF de ${document.title}`}
-              data-hint="Gerar PDF"
-            >
-              <RefreshCw className="h-4 w-4" />
-            </button>
+            <GeneratePdf
+              document={document}
+              pending={ws.generatedAction.isPending}
+              onGenerate={(includeSignature) =>
+                ws.generatedAction.mutateAsync({
+                  publicId: document.public_id,
+                  action: "generate",
+                  include_signature: includeSignature,
+                })
+              }
+            />
           )}
           {document.status === "completed" && (
             <button

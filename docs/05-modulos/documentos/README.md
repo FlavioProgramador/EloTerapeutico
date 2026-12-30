@@ -26,7 +26,11 @@ Snapshot de template, profissional, paciente, conteúdo renderizado e contexto. 
 
 ### DocumentSignatureRequest
 
-Pedido de assinatura eletrônica e a prova de quem assinou: quem deveria assinar, prazo, código (só o hash), nome, CPF, IP, navegador, horários e a versão assinada do PDF. Nome, CPF, e-mail e motivo da recusa são criptografados. Há no máximo um pedido ativo por documento.
+Pedido de assinatura eletrônica e a prova de quem assinou: quem deveria assinar, prazo, código (só o hash), nome, CPF, IP, navegador, horários, a forma e a imagem da assinatura (`signature_method`, `signature_image`) e a versão assinada do PDF. Nome, CPF, e-mail, imagem e motivo da recusa são criptografados. Há no máximo um pedido ativo por documento.
+
+### ProfessionalSignature
+
+Imagem da assinatura que o profissional cadastrou, uma por pessoa em cada clínica, em campo criptografado. É aparência: não prova quem assinou.
 
 ### DocumentSequence
 
@@ -87,16 +91,33 @@ O link é `/comunicacoes/acao/<token>` (propósito `document_signature`) e vale 
 |---|---|
 | GET `signature-document/` | Mostra o PDF e registra a primeira abertura. Depois da assinatura, entrega a versão final |
 | POST `signature-code/` | Manda um código de 6 dígitos ao e-mail de quem assina: 10 minutos, 5 tentativas, um por minuto, 8 por pedido |
-| POST `sign/` | Recebe `{name, cpf, accepted, code}`. Erro responde 400 com `message` e `field` |
+| POST `sign/` | Recebe `{name, cpf, accepted, code, drawing}`. `drawing` é opcional: `{strokes: [[[x, y], ...]], width, height}`; sem ele, a assinatura é o nome em letra cursiva. Erro responde 400 com `message` e `field` |
 | POST `decline-signature/` | Recusa, com motivo opcional |
 
 - O código sai direto pelo sistema, fora do histórico de Comunicações: a equipe lê esse histórico e poderia assinar pela pessoa.
 - O CPF precisa ser igual ao do cadastro, quando houver.
-- O PDF original não muda. A versão final junta o original e a página de comprovante (`pypdf`).
+- O PDF original não muda. A versão final junta o original e a página de comprovante (`pypdf`), que abre com o bloco da assinatura e traz todas as provas abaixo.
+- O navegador manda só os pontos do traço (até 200 traços e 4.000 pontos). O servidor confere os números e desenha a imagem. Desenho inválido responde 400 com `field: "signature"` e não gasta tentativa do código.
 - `signed_at` só é preenchido quando alguém assina. Antes da migration `0011`, gerar o PDF já preenchia o campo; ela limpa essa marca dos documentos antigos.
 - A automação `document.signature_requested` lembra só quem tem pedido em aberto: o paciente ou, quando é ele quem assina, o responsável legal.
 
 É uma assinatura eletrônica simples. O valor jurídico de cada documento deve ser confirmado por advogado.
+
+### Bloco de assinatura e assinatura do profissional
+
+Desenho e motivos: [bloco de assinatura](../../superpowers/specs/2026-12-30-bloco-de-assinatura-design.md).
+
+O bloco (`services/signature_block.py`) mostra a assinatura sobre a linha, o nome, o papel, o registro com a sigla do conselho ("CRP 06/999001"), o número do documento e, se houver assinatura, data e hora no fuso da clínica. Sem assinatura, a linha fica em branco. A imagem vem pronta de `services/signature_ink.py`, então o bloco é igual no WeasyPrint e no gerador simples.
+
+`my-signature/` cuida da assinatura da própria pessoa na clínica ativa, com `documents.view` para ler e `documents.manage` para mudar:
+
+- GET devolve `{has_signature, image, updated_at}`, sem cache; `image` é um data URI;
+- PUT recebe o traço em JSON (mesmo formato de `drawing`) ou um arquivo `file` JPG, PNG ou WebP de até 2 MB (30 por hora). A imagem é refeita: ficam só o traço e a transparência, sem fundo nem metadados. Foto sem traço, ou escura demais, é recusada;
+- DELETE remove. Documentos já emitidos guardam a própria cópia e não mudam.
+
+`generated/<public_id>/generate/` aceita `{"include_signature": true}`. Só vale para o profissional do documento; para qualquer outra pessoa, ou sem assinatura cadastrada, responde 400. Nunca é presumido: recibos e documentos emitidos sem essa escolha saem com a linha em branco. `can_include_signature`, na listagem, diz se a pessoa pode escolher.
+
+A letra cursiva é a fonte Caveat, em `apps/documents/assets/fonts`, com a licença SIL OFL 1.1 ao lado.
 
 ### Biblioteca
 
@@ -121,10 +142,10 @@ Sem identidade visual configurada, o layout padrão traz:
 - o nome da clínica, com endereço e telefone, se o modelo identifica a clínica;
 - o título (`# ...`) centralizado;
 - o texto justificado;
-- a linha de assinatura com nome e registro;
+- o bloco de assinatura do profissional;
 - no rodapé, o número do documento e "página X de Y".
 
-O mesmo HTML funciona no gerador simples usado sem WeasyPrint (desenvolvimento no Windows), que entende só `align`, `<font>` e `<hr>`.
+O mesmo HTML funciona no gerador simples usado sem WeasyPrint (desenvolvimento no Windows), que entende só `align`, `<font>`, `<hr>` e a imagem da assinatura.
 
 ## Frontend
 

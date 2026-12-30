@@ -320,10 +320,14 @@ export function useDocumentsWorkspace() {
     }
   };
 
-  const createDocument = async (payload: CreateDocumentPayload, generateNow: boolean) => {
+  const createDocument = async (payload: CreateDocumentPayload, generateNow: boolean, includeSignature = false) => {
     const created = await createGenerated.mutateAsync(payload);
     if (generateNow) {
-      await generatedAction.mutateAsync({ publicId: created.public_id, action: "generate" });
+      await generatedAction.mutateAsync({
+        publicId: created.public_id,
+        action: "generate",
+        include_signature: includeSignature,
+      });
     }
     setGenerateModalOpen(false);
     navigate("generated");

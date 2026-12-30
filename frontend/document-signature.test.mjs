@@ -4,13 +4,18 @@ import test from "node:test";
 import { formatCpf, readyToSign } from "./src/features/communications/public/signature-form.ts";
 import { canRequestSignature, signatureLabel } from "./src/features/documents/signature-rules.ts";
 
-const form = { name: "Pessoa Fictícia", cpf: "529.982.247-25", accepted: true, codeSent: false, code: "" };
+const form = { name: "Pessoa Fictícia", cpf: "529.982.247-25", accepted: true, method: "typed", drawn: false, codeSent: false, code: "" };
 
 test("o botão só libera com nome completo, CPF e aceite", () => {
   assert.equal(readyToSign(form), true);
   assert.equal(readyToSign({ ...form, name: " Pessoa " }), false);
   assert.equal(readyToSign({ ...form, cpf: "529.982" }), false);
   assert.equal(readyToSign({ ...form, accepted: false }), false);
+});
+
+test("quem escolhe desenhar precisa ter desenhado", () => {
+  assert.equal(readyToSign({ ...form, method: "drawn" }), false);
+  assert.equal(readyToSign({ ...form, method: "drawn", drawn: true }), true);
 });
 
 test("depois do envio, exige os 6 dígitos", () => {

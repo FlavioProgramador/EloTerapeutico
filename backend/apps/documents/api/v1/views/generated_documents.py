@@ -5,6 +5,7 @@ from django.core.exceptions import ValidationError as DjangoValidationError
 from django.http import FileResponse
 from django.utils.decorators import method_decorator
 from django_ratelimit.decorators import ratelimit
+from drf_spectacular.utils import extend_schema
 from rest_framework import status, viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
@@ -35,6 +36,7 @@ from ..serializers import (
     GeneratedDocumentDetailSerializer,
     GeneratedDocumentDraftUpdateSerializer,
     GeneratedDocumentListSerializer,
+    GenerateDocumentSerializer,
     SendEmailBatchSerializer,
     SignatureRequestSerializer,
 )
@@ -131,18 +133,24 @@ class GeneratedDocumentViewSet(viewsets.ModelViewSet):
             )
         return Response(status=status.HTTP_204_NO_CONTENT)
 
+    @extend_schema(request=GenerateDocumentSerializer, responses=GeneratedDocumentDetailSerializer)
     @action(detail=True, methods=["post"])
     def generate(self, request, public_id=None):
         document = self.get_object()
+        options = GenerateDocumentSerializer(data=request.data)
+        options.is_valid(raise_exception=True)
         try:
-            document = generate_pdf(document=document, actor=request.user)
+            document = generate_pdf(
+                document=document, actor=request.user, include_signature=options.validated_data["include_signature"]
+            )
         except DocumentDomainError as exc:
             return Response({"detail": public_message(exc)}, status=status.HTTP_400_BAD_REQUEST)
         log_access(
             request,
             AuditLog.Action.EXPORT,
             obj=document,
-            obj_repr=f"PDF do documento #{document.pk} gerado",
+            obj_repr=f"PDF do documento #{document.pk} gerado"
+            + (" com a assinatura do profissional" if document.professional_signed_at else ""),
         )
         return Response(
             GeneratedDocumentDetailSerializer(

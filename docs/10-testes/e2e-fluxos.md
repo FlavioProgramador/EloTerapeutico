@@ -14,7 +14,7 @@ Cenários Playwright que passam pelas telas de verdade (frontend de produção +
 | `frontend/e2e/portal-paciente.spec.ts` | Em tela de celular: o pedido de link responde igual para e-mail cadastrado ou não; o paciente entra pelo link, vê só o que é dele, confirma a sessão, responde um formulário e sai. O link não funciona de novo. |
 | `frontend/e2e/portal-marcar.spec.ts` | O paciente, no celular, pede um horário livre; a clínica confirma na agenda e a sessão aparece no portal. |
 | `frontend/e2e/portal-tarefas.spec.ts` | O terapeuta envia uma tarefa pelo prontuário; o paciente, no celular, comenta e marca como feita; a resposta volta ao prontuário. |
-| `frontend/e2e/assinatura-documento.spec.ts` | O terapeuta pede a assinatura e copia o link; a paciente, no celular, lê o PDF, erra e acerta o código recebido por e-mail e assina; as duas partes veem a versão final. Outra pessoa recusa com motivo, e o terapeuta vê. |
+| `frontend/e2e/assinatura-documento.spec.ts` | O terapeuta pede a assinatura e copia o link; a paciente, no celular, lê o PDF, desenha a assinatura, erra e acerta o código recebido por e-mail e assina; as duas partes veem a versão final. Outra assina só com o teclado, com o nome em letra cursiva. A terapeuta cadastra a própria assinatura, inclui em um documento e remove. Outra pessoa recusa com motivo, e o terapeuta vê. |
 | `frontend/e2e/assinatura.spec.ts` | Com o teste gratuito vencido, a área interna fica bloqueada; a pessoa contrata com Pix e só entra depois do aviso de pagamento do Asaas (um aviso sem o segredo é recusado). Agenda o cancelamento e volta atrás. |
 
 ## Asaas falso e código por e-mail

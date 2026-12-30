@@ -10,6 +10,7 @@ import { isValidPhone, maskPhone } from "@/lib/masks";
 
 import { Field, SaveBar, SectionError, SectionSkeleton, SettingsCard, useFormState } from "../components/settings-ui";
 import { ImagePicker } from "../components/image-picker";
+import { SignatureCard } from "../components/signature-card";
 import { useReportDirty } from "../components/unsaved-changes";
 import { fieldErrorsFrom, type FieldErrors } from "../field-errors";
 import { useAvatarMutations, useSettingsProfile, useUpdateSettingsProfile } from "../use-settings";
@@ -134,6 +135,8 @@ export function ProfileSection() {
           removeTitle="Remover a foto de perfil?"
         />
       </SettingsCard>
+
+      <SignatureCard />
 
       <SettingsCard
         title="Dados profissionais"

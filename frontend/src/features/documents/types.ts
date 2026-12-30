@@ -108,6 +108,8 @@ export interface GeneratedDocument {
   link_expired?: boolean;
   /** Último pedido de assinatura (o cancelado não aparece). */
   signature?: DocumentSignature | null;
+  /** Quem está vendo é o profissional do documento e pode incluir a própria assinatura. */
+  can_include_signature?: boolean;
   template_public_id?: string | null;
   template_name?: string;
   template_version_snapshot?: number;

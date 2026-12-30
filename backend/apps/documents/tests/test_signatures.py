@@ -25,7 +25,10 @@ from apps.communications.tests.test_system_notifications import (
 )
 from apps.documents.models import DocumentSignatureRequest, DocumentTemplate, GeneratedDocument
 from apps.documents.services import signatures
+from apps.documents.services.signature_ink import on_the_line
 from apps.organizations.models import OrganizationMembership
+
+from .test_signature_ink import DRAWING
 
 pytestmark = pytest.mark.django_db
 
@@ -216,16 +219,72 @@ def test_full_signature_keeps_the_original_and_adds_the_receipt(clinic, django_c
     assert AuditLog.objects.filter(source="documents.signature", object_id=str(document.pk)).exists()
 
 
+def test_drawn_signature_shows_on_the_last_page(clinic):
+    url = link(clinic)
+    open_and_get_code(url)
+
+    assert sign(url, drawing=DRAWING).status_code == 200
+
+    request = DocumentSignatureRequest.objects.get()
+    assert request.signature_method == "drawn"
+    assert request.signature_image == signatures.ink_from_strokes(DRAWING)
+    page = signatures.receipt_html(request)
+    assert on_the_line(request.signature_image) in page and on_the_line("") not in page
+    text = pdf_text(clinic["document"].signature_requests.get().signed_pdf.read())
+    assert "Desenhada na tela" in text and "Paciente · CPF ***.982.247-**" in text and "Não usa certificado" in text
+
+
+def test_typed_name_becomes_the_signature(clinic):
+    url = link(clinic)
+    open_and_get_code(url)
+    sign(url)
+
+    request = DocumentSignatureRequest.objects.get()
+    assert request.signature_method == "typed"
+    assert request.signature_image == signatures.ink_from_name("Paciente Fictícia da Silva")
+    assert "Nome digitado, em letra cursiva" in signatures.receipt_html(request)
+
+
+def test_receipt_with_a_long_name_fits_one_page(clinic):
+    url = link(clinic)
+    open_and_get_code(url)
+    name = "Maria Antonieta Fictícia de Albuquerque Cavalcanti Montenegro e Vasconcelos"
+    assert sign(url, name=name).status_code == 200
+
+    request = DocumentSignatureRequest.objects.get()
+    pages = PdfReader(BytesIO(request.signed_pdf.read())).pages
+    assert len(pages) == len(PdfReader(BytesIO(clinic["document"].pdf_file.open("rb").read())).pages) + 1
+    assert name in " ".join(pages[-1].extract_text().split())
+
+
+def test_bad_drawing_does_not_sign_nor_spend_the_code(clinic):
+    url = link(clinic)
+    open_and_get_code(url)
+
+    response = sign(url, drawing={**DRAWING, "strokes": []})
+
+    assert (response.status_code, response.data["field"]) == (400, "signature")
+    request = DocumentSignatureRequest.objects.get()
+    assert (request.status, request.code_attempts, request.signature_image) == (Status.PENDING, 0, "")
+    assert sign(url, drawing=DRAWING).status_code == 200
+
+
+def test_pending_document_has_no_patient_signature(clinic):
+    url = link(clinic)
+    text = pdf_text(b"".join(APIClient().get(f"{url}signature-document/").streaming_content))
+    assert "Assinado em" not in text and "Comprovante" not in text
+
+
 def test_personal_data_is_encrypted_at_rest(clinic, django_db_blocker):
     from django.db import connection
 
     url = link(clinic)
     open_and_get_code(url)
-    sign(url)
+    sign(url, drawing=DRAWING)
     with connection.cursor() as cursor:
         cursor.execute("SELECT * FROM documents_documentsignaturerequest")
         row = str(cursor.fetchone())
-    for value in ("Paciente Fictícia", "52998224725", CPF, "paciente.assina@example.test"):
+    for value in ("Paciente Fictícia", "52998224725", CPF, "paciente.assina@example.test", "iVBOR"):
         assert value not in row
 
 

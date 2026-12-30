@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-from django.db.models import QuerySet
+from django.db.models import Prefetch, QuerySet
 
-from apps.documents.models import GeneratedDocument
+from apps.documents.models import DocumentSignatureRequest, GeneratedDocument
 from apps.organizations.models import OrganizationMembership
 from apps.organizations.permissions import ALL, OWN, has_capability, scope_for
 
@@ -41,9 +41,14 @@ def generated_documents_for_user(*, user, organization) -> QuerySet[GeneratedDoc
         user=user,
         status=OrganizationMembership.Status.ACTIVE,
     ).first()
-    queryset = GeneratedDocument.objects.filter(
-        organization=organization
-    ).select_related("patient", "professional", "template", "owner").prefetch_related("signature_requests")
+    # As imagens das assinaturas são grandes e criptografadas; só o PDF precisa delas.
+    requests = Prefetch("signature_requests", queryset=DocumentSignatureRequest.objects.defer("signature_image"))
+    queryset = (
+        GeneratedDocument.objects.filter(organization=organization)
+        .select_related("patient", "professional", "template", "owner")
+        .prefetch_related(requests)
+        .defer("professional_signature")
+    )
     if not has_capability(membership, "documents.view_issued"):
         return queryset.none()
     scope = scope_for(membership, "documents")
