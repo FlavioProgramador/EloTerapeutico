@@ -31,9 +31,11 @@ export function withRegistered(rows: SessionRow[], done: number[]): SessionRow[]
   return rows.map((row) => (done.includes(row.id) ? { ...row, registered: true } : row));
 }
 
-/** O que ficou registrado, para o histórico mostrar o que a pessoa marcou. */
-export function registeredOutcomes(rows: SessionRow[]): Record<string, SessionOutcome> {
-  return Object.fromEntries(rows.flatMap((row) => (row.registered && row.outcome ? [[String(row.id), row.outcome]] : [])));
+/** O que o servidor guarda do cartão: todas as marcas e quais já foram registradas. */
+export function sessionProgress(rows: SessionRow[]) {
+  const outcomes: Record<string, SessionOutcome> = {};
+  for (const row of rows) if (row.outcome) outcomes[String(row.id)] = row.outcome;
+  return { outcomes, registered: rows.filter((row) => row.registered).map((row) => row.id) };
 }
 
 /** Clicar de novo na opção escolhida deixa a sessão em branco. */

@@ -42,6 +42,7 @@ test("sem armazenamento no navegador, o mascote continua visível e nada quebra"
 test("só vê o mascote quem pode usar a Lia agora", async () => {
   const hook = await readFile("./src/features/assistant/companion/use-companion-available.ts", "utf8");
   assert.match(hook, /can\(activeMembership, "assistant\.use"\)/);
+  assert.match(hook, /isAuthenticated && visible/);
   assert.match(hook, /configured && status\.data\.allowed/);
 });
 

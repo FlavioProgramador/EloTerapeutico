@@ -11,7 +11,7 @@ from django.utils import timezone
 
 from ..context import _money
 from .base import MAX_ROWS, ToolContext, ToolError, _propose
-from .parsing import _amount, _aware, _date, _range, _when, fold
+from .parsing import _amount, _aware, _date, _given, _range, _when, fold
 from .scope import _patient, _transactions
 
 UNBILLED_DAYS = 90
@@ -102,12 +102,9 @@ def propor_cobrancas_sessoes(ctx: ToolContext, args: dict) -> str:
     if due < today:
         raise ToolError("O vencimento não pode estar no passado.")
 
-    per_patient: OrderedDict[int, list] = OrderedDict()
-    for item in billable:
-        per_patient.setdefault(item.patient_id, []).append(item.session_value)
+    # Uma linha por sessão: é o que a pessoa confere antes de confirmar.
     summary = [
-        f"{ctx.tokens.token(patient_id)}: {len(values)} {'sessão' if len(values) == 1 else 'sessões'}, {_money(sum(values))}"
-        for patient_id, values in per_patient.items()
+        f"{ctx.tokens.token(item.patient_id)}, {_when(item.start_time)}: {_money(item.session_value)}" for item in billable
     ]
     summary.append(f"Total: {_money(sum(item.session_value for item in billable))}, vencimento {due:%d/%m/%Y}")
     if without_value:
@@ -141,7 +138,7 @@ def propor_pagamento(ctx: ToolContext, args: dict) -> str:
     if method is None:
         raise ToolError("Pergunte como a pessoa pagou: pix, dinheiro, cartão, transferência, boleto ou outro.")
     outstanding = charge.outstanding_amount
-    amount = _amount(args["valor"]) if args.get("valor") else outstanding
+    amount = _amount(args["valor"]) if _given(args.get("valor")) else outstanding
     if amount > outstanding:
         raise ToolError(f"O valor é maior que o que falta pagar ({_money(outstanding)}).")
     today = timezone.localdate()

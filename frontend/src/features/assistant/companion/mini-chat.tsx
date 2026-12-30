@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
 import { ArrowUp, Maximize2, RotateCcw, ShieldCheck, X } from "lucide-react";
 
@@ -8,9 +9,11 @@ import { cn } from "@/lib/utils";
 
 import type { LiaWorkspaceController } from "../hooks/use-lia-workspace";
 import { MAX_MESSAGE_CHARS } from "../workspace/chat-rules";
+import { SourcesButton, SourceToggles } from "../workspace/composer-controls";
 import { ThreadSection } from "../workspace/thread-section";
 import type { AssistantSuggestion } from "../api";
 import { TONES } from "../lia-suggestions";
+import { trapTab } from "./focus-trap";
 import { promptsFor, type LiaScreen } from "./screens";
 
 const iconButton =
@@ -22,6 +25,7 @@ export function MiniChat({
   screen,
   suggestions,
   mood,
+  modal,
   onClose,
 }: {
   ws: LiaWorkspaceController;
@@ -29,9 +33,12 @@ export function MiniChat({
   /** Sugestões do dia desta tela que a Lia pode continuar. */
   suggestions: AssistantSuggestion[];
   mood: LiaMood;
+  /** Cobre a tela (celular): o foco não pode ir para o que está atrás. */
+  modal: boolean;
   onClose: () => void;
 }) {
   const { chatting, conversationId, draft, setDraft, send, sending, ready, error, notice, inputRef, restart } = ws;
+  const [sourcesOpen, setSourcesOpen] = useState(false);
   const prompts = promptsFor(screen, ws.selectedSources);
 
   function choose(text: string) {
@@ -48,10 +55,13 @@ export function MiniChat({
       id="lia-mini-chat"
       role="dialog"
       aria-label="Conversa com a Lia"
+      aria-modal={modal || undefined}
       onKeyDown={(event) => {
         if (event.key === "Escape") {
           event.stopPropagation();
           onClose();
+        } else if (modal) {
+          trapTab(event);
         }
       }}
       className="lia-rise absolute z-40 flex flex-col overflow-hidden border-border bg-card shadow-[0_30px_70px_-28px_rgba(0,0,0,0.6)] max-sm:inset-0 sm:bottom-24 sm:right-6 sm:h-[min(600px,calc(100%-7.5rem))] sm:w-[400px] sm:rounded-[26px] sm:border print:hidden"
@@ -67,14 +77,27 @@ export function MiniChat({
             <RotateCcw className="h-4 w-4" />
           </button>
         )}
-        <Link
-          href={conversationId ? `/dashboard/lia?conversa=${conversationId}` : "/dashboard/lia"}
-          className={iconButton}
-          aria-label="Abrir na tela da Lia"
-          title="Abrir na tela da Lia"
-        >
-          <Maximize2 className="h-4 w-4" />
-        </Link>
+        {sending ? (
+          // Sair agora interromperia a resposta, que ainda não está no histórico.
+          <button
+            type="button"
+            disabled
+            className={cn(iconButton, "cursor-not-allowed opacity-40")}
+            aria-label="Abrir na tela da Lia (espere a resposta terminar)"
+            title="Espere a resposta terminar"
+          >
+            <Maximize2 className="h-4 w-4" />
+          </button>
+        ) : (
+          <Link
+            href={conversationId ? `/dashboard/lia?conversa=${conversationId}` : "/dashboard/lia"}
+            className={iconButton}
+            aria-label="Abrir na tela da Lia"
+            title="Abrir na tela da Lia"
+          >
+            <Maximize2 className="h-4 w-4" />
+          </Link>
+        )}
         <button type="button" className={iconButton} aria-label="Fechar" title="Fechar" onClick={onClose}>
           <X className="h-[18px] w-[18px]" />
         </button>
@@ -163,6 +186,12 @@ export function MiniChat({
             <ArrowUp className="h-4 w-4" />
           </button>
         </form>
+        {ws.availableSources.length > 0 && (
+          <div className="mt-2">
+            <SourcesButton ws={ws} open={sourcesOpen} onToggle={() => setSourcesOpen((value) => !value)} />
+            {sourcesOpen && <SourceToggles ws={ws} />}
+          </div>
+        )}
         <p className="mt-2 px-1.5 text-xs leading-snug text-muted-foreground">
           Nada é feito sem a sua confirmação. Nomes de pacientes, CPF, telefone e e-mail não vão para o serviço de IA.
         </p>

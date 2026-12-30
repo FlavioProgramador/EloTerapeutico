@@ -63,8 +63,10 @@ def propor_desfecho_sessoes(ctx: ToolContext, args: dict) -> str:
     default = _outcome(args.get("todas_como"))
     raw = args.get("sessoes")
     chosen: list[tuple] = []
+    left_out = 0
     if isinstance(raw, list) and raw:
         seen: set[int] = set()
+        left_out = max(0, len(raw) - MAX_OUTCOMES)
         for item in raw[:MAX_OUTCOMES]:
             item = item if isinstance(item, dict) else {"sessao_id": item}
             session = _appointment(ctx, item.get("sessao_id"))
@@ -78,18 +80,23 @@ def propor_desfecho_sessoes(ctx: ToolContext, args: dict) -> str:
             chosen.append((session, _outcome(item.get("como")) or default))
     else:
         chosen = [(session, default) for session in awaiting[:MAX_OUTCOMES]]
+        left_out = awaiting.count() - len(chosen)
     if not chosen:
         raise ToolError("Não há sessão passada sem registro.")
 
-    return _propose(
+    summary = [
+        "Marque cada sessão. As que ficarem em branco não mudam.",
+        "Sessão realizada gera a cobrança, se ainda não houver; falta segue a sua política.",
+        "Atenção: depois de registrado, não dá para voltar atrás.",
+    ]
+    if left_out:
+        word = "sessão ficou" if left_out == 1 else "sessões ficaram"
+        summary.append(f"Atenção: {left_out} {word} de fora. Registre estas e peça de novo para ver o resto.")
+    result = _propose(
         ctx,
         kind="desfecho",
         title="Registrar como foram as sessões",
-        summary=[
-            "Marque cada sessão. As que ficarem em branco não mudam.",
-            "Sessão realizada gera a cobrança, se ainda não houver; falta segue a sua política.",
-            "Atenção: depois de registrado, não dá para voltar atrás.",
-        ],
+        summary=summary,
         payload={
             "sessions": [
                 {
@@ -101,6 +108,9 @@ def propor_desfecho_sessoes(ctx: ToolContext, args: dict) -> str:
             ]
         },
     )
+    if left_out:
+        result += f" Avise que {left_out} sessão(ões) ficaram de fora deste cartão e que dá para pedir o resto depois."
+    return result
 
 
 # --- horários livres e lista de espera ----------------------------------------
@@ -126,6 +136,38 @@ def _professional(ctx: ToolContext, name):
     return found[0]
 
 
+def _calendar_owner(ctx: ToolContext, args: dict, patient):
+    """De quem são os horários. Com paciente, é quem o atende: a mesma regra de propor_agendamento."""
+
+    if is_limited(ctx.membership, "scheduling") or patient is None or patient.therapist is None:
+        return _professional(ctx, args.get("profissional"))
+    if args.get("profissional") and _professional(ctx, args["profissional"]).pk != patient.therapist_id:
+        raise ToolError("Esse paciente é atendido por outro profissional. Procure na agenda de quem o atende.")
+    return patient.therapist
+
+
+def _busy_times(ctx: ToolContext, patient_ids: list[int], starts: list[datetime], length: timedelta) -> dict[int, list]:
+    """Sessões marcadas dos pacientes no período, com qualquer profissional da clínica."""
+
+    from apps.scheduling.models import Appointment
+
+    busy: dict[int, list] = {}
+    if not (patient_ids and starts):
+        return busy
+    booked = Appointment.active_queryset().filter(
+        organization=ctx.organization, start_time__lt=max(starts) + length, end_time__gt=min(starts)
+    )
+    for link in ("patient_id", "participants__id"):
+        rows = booked.filter(**{f"{link}__in": patient_ids}).values_list(link, "start_time", "end_time")
+        for patient_id, begin, end in rows:
+            busy.setdefault(patient_id, []).append((begin, end))
+    return busy
+
+
+def _is_free(busy: dict[int, list], patient_id: int, start: datetime, length: timedelta) -> bool:
+    return not any(begin < start + length and end > start for begin, end in busy.get(patient_id, []))
+
+
 def _search_days(args: dict) -> list[date]:
     today = timezone.localdate()
     start = max(_date(args.get("de"), "a data inicial", default=today), today)
@@ -141,53 +183,76 @@ def horarios_livres(ctx: ToolContext, args: dict) -> str:
     from apps.scheduling.selectors import available_slots
 
     days = _search_days(args)
-    therapist = _professional(ctx, args.get("profissional"))
     patient = _patient(ctx, args.get("paciente"), required=False)
+    therapist = _calendar_owner(ctx, args, patient)
     try:
         minutes = int(args.get("duracao_minutos") or getattr(therapist, "default_session_duration", 0) or 50)
     except (TypeError, ValueError):
         minutes = 50
     minutes = max(15, min(240, minutes))
 
-    starts: list[datetime] = []
-    rows = []
-    for day in days:
-        slots = available_slots(
+    length = timedelta(minutes=minutes)
+    free = [
+        datetime.fromisoformat(slot["start_datetime"])
+        for day in days
+        for slot in available_slots(
             therapist=therapist,
             target_date=day,
             duration=minutes,
             patient_id=patient.pk if patient else None,
             organization=ctx.organization,
         )
-        if slots:
-            starts += [datetime.fromisoformat(slot["start_datetime"]) for slot in slots]
-            rows.append(f"- {WEEKDAYS[day.weekday()]} {day:%d/%m/%Y} (AAAA-MM-DD {day}): {', '.join(s['start'] for s in slots)}")
+    ]
+    if patient:
+        busy = _busy_times(ctx, [patient.pk], free, length)
+        free = [start for start in free if _is_free(busy, patient.pk, start, length)]
+    by_day: dict[date, list[str]] = {}
+    for start in free:
+        local = timezone.localtime(start)
+        by_day.setdefault(local.date(), []).append(f"{local:%H:%M}")
+
     period = f"de {days[0]:%d/%m/%Y} a {days[-1]:%d/%m/%Y}, sessões de {minutes} min"
-    if not rows:
+    if therapist.pk != ctx.user.pk:
+        period += ", na agenda de quem atende o paciente" if patient else ", na agenda do profissional indicado"
+    if not by_day:
         return f"Nenhum horário livre {period}."
-    return f"Horários livres {period}:\n" + "\n".join(rows) + _waiting_matches(ctx, therapist, starts)
+    rows = [f"- {WEEKDAYS[day.weekday()]} {day:%d/%m/%Y} (AAAA-MM-DD {day}): {', '.join(times)}" for day, times in by_day.items()]
+    text = f"Horários livres {period}:\n" + "\n".join(rows)
+    # Com um paciente escolhido, a lista de espera não vem ao caso.
+    return text if patient else text + _waiting_matches(ctx, therapist, free, length)
 
 
-def _waiting_matches(ctx: ToolContext, therapist, starts: list[datetime]) -> str:
-    """Quem espera e combina com os horários, na ordem de chegada. Observações da lista não saem."""
+def _waiting_matches(ctx: ToolContext, therapist, starts: list[datetime], length: timedelta) -> str:
+    """Quem espera, combina com os horários e está livre neles, por ordem de chegada. As observações não saem."""
 
     from apps.scheduling.models import WaitlistEntry
     from apps.scheduling.services.waitlist import entries_visible_to, entry_fits
 
-    entries = entries_visible_to(organization=ctx.organization, membership=ctx.membership, user=ctx.user).filter(
-        status=WaitlistEntry.Status.WAITING
+    entries = list(
+        entries_visible_to(organization=ctx.organization, membership=ctx.membership, user=ctx.user).filter(
+            status=WaitlistEntry.Status.WAITING
+        )
     )
+    busy = _busy_times(ctx, [entry.patient_id for entry in entries], starts, length)
     rows = []
-    for entry in entries[:MAX_WAITING]:
+    matches = 0
+    for entry in entries:
         fits = [
-            start for start in starts if entry_fits(entry, start=start, therapist_id=therapist.pk, modality="")
+            start
+            for start in starts
+            if entry_fits(entry, start=start, therapist_id=therapist.pk, modality="")
+            and _is_free(busy, entry.patient_id, start, length)
         ][:3]
-        if fits:
+        if not fits:
+            continue
+        matches += 1
+        if matches <= MAX_WAITING:
             modality = f", só {entry.get_modality_display().lower()}" if entry.modality else ""
             rows.append(f"- {ctx.tokens.token(entry.patient_id)}{modality}: {'; '.join(_when(start) for start in fits)}")
     if not rows:
         return "\nNinguém da lista de espera combina com esses horários."
-    return "\nNa lista de espera, por ordem de chegada, combinam:\n" + "\n".join(rows)
+    more = f"\n- … e mais {matches - len(rows)}." if matches > len(rows) else ""
+    return "\nNa lista de espera, por ordem de chegada, combinam:\n" + "\n".join(rows) + more
 
 
 # --- bloqueio da agenda -------------------------------------------------------

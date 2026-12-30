@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { markedRows, registeredOutcomes, registeredText, registerOutcomes, sessionRows, toggleOutcome, withRegistered } from "./src/features/assistant/session-outcomes.ts";
+import { markedRows, registeredText, registerOutcomes, sessionProgress, sessionRows, toggleOutcome, withRegistered } from "./src/features/assistant/session-outcomes.ts";
 
 const rows = sessionRows([
   { id: 1, label: "Pessoa Fictícia Um", outcome: "completed" },
@@ -47,6 +47,6 @@ test("clicar de novo deixa a sessão em branco", () => {
 test("o que já foi registrado não é enviado de novo e vai para o histórico", () => {
   const partial = withRegistered(rows, [3]);
   assert.deepEqual(markedRows(partial).map((row) => row.id), [1]);
-  assert.deepEqual(registeredOutcomes(partial), { 3: "missed" });
+  assert.deepEqual(sessionProgress(partial), { outcomes: { 1: "completed", 3: "missed" }, registered: [3] });
   assert.equal(sessionRows(partial)[2].registered, true);
 });

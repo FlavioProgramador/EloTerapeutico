@@ -210,11 +210,11 @@ def test_card_shows_names_and_the_screen_routes_accept_the_payload(post, clinic)
     # O histórico guarda o que a pessoa marcou, não o que a Lia sugeriu, e só valores conhecidos.
     conversation = f"/api/v1/assistant/conversations/{response.data['conversation']['id']}/"
     url = f"{conversation}messages/{response.data['message_id']}/actions/{outcome['id']}/"
+    client.post(url, {"status": "proposed", "result": {"outcomes": {str(session.pk): "<script>"}}}, format="json")
+    assert client.get(conversation).data["messages"][-1]["actions"][0]["payload"]["sessions"][0]["outcome"] is None
     result = {"outcomes": {str(session.pk): "missed", "999": "completed"}}
     assert client.post(url, {"status": "done", "result": result}, format="json").status_code == 200
     saved = client.get(conversation).data["messages"][-1]["actions"][0]
     assert saved["payload"]["sessions"] == [
-        {"id": session.pk, "label": outcome["payload"]["sessions"][0]["label"], "outcome": "missed"}
+        {"id": session.pk, "label": outcome["payload"]["sessions"][0]["label"], "outcome": "missed", "registered": True}
     ]
-    client.post(url, {"status": "done", "result": {"outcomes": {str(session.pk): "<script>"}}}, format="json")
-    assert client.get(conversation).data["messages"][-1]["actions"][0]["payload"]["sessions"][0]["outcome"] is None

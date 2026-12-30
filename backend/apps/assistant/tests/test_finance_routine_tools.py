@@ -78,7 +78,7 @@ def test_lists_and_groups_sessions_without_charge(clinic):
     _run(ctx, "propor_cobrancas_sessoes")
     [action] = ctx.actions
     assert action["payload"]["appointment_ids"] == [first.pk, second.pk]
-    assert action["summary"][0] == "[P1]: 2 sessões, R$ 360,00"
+    assert len(action["summary"]) == 3
     assert FinancialTransaction.objects.count() == before
 
 

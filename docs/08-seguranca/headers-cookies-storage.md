@@ -44,6 +44,7 @@ Regras aplicadas:
 - endpoints públicos de autenticação validam `Origin` e `Sec-Fetch-Site`;
 - o proxy genérico bloqueia login, refresh e logout;
 - nenhuma credencial é persistida em `localStorage`, `sessionStorage` ou IndexedDB;
+- o cache de consultas do navegador (React Query) é esvaziado ao sair, ao falhar a entrada e ao entrar outra pessoa (`src/lib/session-cache.ts`), porque guarda nomes de pacientes e valores e a saída não recarrega a página;
 - logout remove os três cookies com `Max-Age=0` e data expirada.
 
 A presença do cookie no middleware serve apenas para navegação. Validade da sessão, role, tenant, assinatura e permissão de objeto são confirmados pelo Django.

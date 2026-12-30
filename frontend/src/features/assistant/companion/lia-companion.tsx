@@ -11,6 +11,7 @@ import { useSuggestions } from "../hooks/use-suggestions";
 import { LiaTip } from "./lia-tip";
 import { MiniChat } from "./mini-chat";
 import { screenFor } from "./screens";
+import { useSmallScreen } from "./use-small-screen";
 
 /** A Lia no canto das telas do painel, com uma conversa sobre a tela atual. */
 export function LiaCompanion() {
@@ -22,23 +23,31 @@ export function LiaCompanion() {
   const here = pending.filter((item) => item.screen === screen.key);
   const tip = here.find((item) => tips.includes(item.key));
   const [open, setOpen] = useState(false);
+  const smallScreen = useSmallScreen();
   const button = useRef<HTMLButtonElement>(null);
+  const returnFocus = useRef(false);
   const { inputRef } = ws;
 
   // No celular a conversa cobre a página: ao trocar de tela, dá lugar a ela.
   const [lastPath, setLastPath] = useState(pathname);
   if (lastPath !== pathname) {
     setLastPath(pathname);
-    if (open && window.matchMedia("(max-width: 639px)").matches) setOpen(false);
+    if (open && smallScreen) setOpen(false);
   }
 
   useEffect(() => {
-    if (open) inputRef.current?.focus();
+    if (open) {
+      inputRef.current?.focus();
+    } else if (returnFocus.current) {
+      // Depois do commit: no celular o mascote só reaparece com a conversa fechada.
+      returnFocus.current = false;
+      button.current?.focus();
+    }
   }, [open, inputRef]);
 
   function close() {
+    returnFocus.current = true;
     setOpen(false);
-    button.current?.focus();
   }
 
   const lastActions = ws.messages[ws.messages.length - 1]?.actions;
@@ -50,7 +59,7 @@ export function LiaCompanion() {
 
   return (
     <>
-      {open && <MiniChat ws={ws} screen={screen} suggestions={here.filter((item) => item.prompt)} mood={mood} onClose={close} />}
+      {open && <MiniChat ws={ws} screen={screen} suggestions={here.filter((item) => item.prompt)} mood={mood} modal={smallScreen} onClose={close} />}
       {!open && tip && (
         <LiaTip
           tip={tip}

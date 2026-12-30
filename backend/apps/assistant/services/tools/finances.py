@@ -6,7 +6,7 @@ from django.utils import timezone
 
 from ..context import _money
 from .base import MAX_ROWS, ToolContext, _propose
-from .parsing import _amount, _date, _range
+from .parsing import _amount, _date, _given, _range
 from .scope import _patient, _transactions
 
 
@@ -59,7 +59,7 @@ def listar_cobrancas(ctx: ToolContext, args: dict) -> str:
 
 def propor_cobranca(ctx: ToolContext, args: dict) -> str:
     patient = _patient(ctx, args.get("paciente"))
-    amount = _amount(args.get("valor") or patient.session_value)
+    amount = _amount(args["valor"] if _given(args.get("valor")) else patient.session_value)
     due = _date(args.get("vencimento"), "o vencimento", default=timezone.localdate())
     description = " ".join(str(args.get("descricao") or "").split())[:255] or "Sessão de psicoterapia"
     return _propose(

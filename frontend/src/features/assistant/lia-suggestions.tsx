@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils";
 
 import type { AssistantSuggestion } from "./api";
 import { useSuggestions } from "./hooks/use-suggestions";
-import { MAX_VISIBLE } from "./suggestions";
+import { hiddenText, MAX_VISIBLE } from "./suggestions";
 
 export const TONES: Record<AssistantSuggestion["tone"], string> = {
   danger: "bg-danger",
@@ -22,7 +22,7 @@ const primary =
 
 /** O que vale fazer hoje, com o motivo e a ação. */
 export function LiaSuggestions({ onAsk }: { onAsk: (prompt: string) => void }) {
-  const { briefing, pending, dismiss } = useSuggestions();
+  const { briefing, pending, hidden: dismissed, restore, dismiss } = useSuggestions();
   const [showAll, setShowAll] = useState(false);
   const visible = showAll ? pending : pending.slice(0, MAX_VISIBLE);
   const hidden = pending.length - visible.length;
@@ -47,6 +47,17 @@ export function LiaSuggestions({ onAsk }: { onAsk: (prompt: string) => void }) {
           Não foi possível carregar as sugestões.
           <button type="button" onClick={() => void briefing.refetch()} className="inline-flex items-center gap-1 underline">
             <RotateCw className="h-3.5 w-3.5" aria-hidden="true" /> Tentar de novo
+          </button>
+        </p>
+      ) : pending.length === 0 && dismissed > 0 ? (
+        <p className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-[20px] border border-border bg-card px-5 py-4 text-sm text-muted-foreground">
+          {hiddenText(dismissed)} Elas voltam amanhã se ainda valerem.
+          <button
+            type="button"
+            onClick={restore}
+            className="min-h-9 rounded-full font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            Mostrar de novo
           </button>
         </p>
       ) : pending.length === 0 ? (
