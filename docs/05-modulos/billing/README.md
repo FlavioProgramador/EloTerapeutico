@@ -132,6 +132,10 @@ Mudar a modalidade no mesmo plano, como de mensal para anual, segue o mesmo flux
 
 Assim, uma falha no novo checkout não interrompe o plano atual.
 
+A marca para cancelamento (`previous_subscription_cancel_pending` e `previous_gateway_subscription_id`, no `metadata` da contratação nova) é gravada sempre que o pagamento de outra contratação substitui uma recorrência existente e diferente. Vale para o anual recorrente, à vista ou parcelado, e não depende do `is_plan_change` gravado na criação da contratação. Renovar a mesma contratação ou converter um teste gratuito não marca nada.
+
+Quem encerra a recorrência no Asaas é a reconciliação. Com `BILLING_AUTO_CANCEL_ENABLED=False` (padrão), ela só conta a pendência, e as duas recorrências continuam cobrando até alguém rodar `python manage.py reconcile_billing`.
+
 ## Cancelamento
 
 - **Ao fim do período:** mantém acesso até `access_ends_at`; a reconciliação cancela a recorrência no gateway e encerra a assinatura local.
