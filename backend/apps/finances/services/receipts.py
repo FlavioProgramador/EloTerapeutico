@@ -19,6 +19,7 @@ from django.utils import timezone
 
 from apps.finances.models import FinancialTransaction
 from apps.organizations.selectors.clinic import get_clinic_profile
+from apps.users.services.settings import professional_registration
 
 UNITS = ["", "um", "dois", "três", "quatro", "cinco", "seis", "sete", "oito", "nove"]
 TEENS = ["dez", "onze", "doze", "treze", "quatorze", "quinze", "dezesseis", "dezessete", "dezoito", "dezenove"]
@@ -165,6 +166,7 @@ def _receipt_html(*, financial_transaction, number: str) -> str:
             + "."
         )
     cpf_text = format_cpf(professional_cpf(therapist))
+    registration = professional_registration(therapist)
     return (
         f"<h1>Recibo</h1>"
         f"<p class=\"amount\"><strong>{e(amount_text)}</strong></p>"
@@ -173,7 +175,7 @@ def _receipt_html(*, financial_transaction, number: str) -> str:
         f"<p>Pagamento recebido em {paid_at:%d/%m/%Y}.</p>"
         f"<p class=\"issuer\">{e(therapist.full_name)}"
         + (f"<br>CPF {e(cpf_text)}" if cpf_text else "")
-        + (f"<br>{e(therapist.crp_number)}" if getattr(therapist, "crp_number", "") else "")
+        + (f"<br>{e(registration)}" if registration else "")
         + "</p>"
         + (f"<p>{e(city)}, {timezone.localdate():%d/%m/%Y}.</p>" if city else f"<p>{timezone.localdate():%d/%m/%Y}.</p>")
         + f"<p class=\"note\">Recibo nº {e(number)}.</p>"
@@ -229,7 +231,7 @@ def issue_receipt(*, financial_transaction: FinancialTransaction):
                 rendered_content=_receipt_html(financial_transaction=financial_transaction, number=number),
                 context_snapshot="{}",
                 professional_name_snapshot=therapist.full_name,
-                professional_registration_snapshot=therapist.crp_number or "",
+                professional_registration_snapshot=professional_registration(therapist),
                 idempotency_key=key,
             )
     if not (document.status == GeneratedDocument.Status.COMPLETED and document.pdf_file):

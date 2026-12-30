@@ -100,7 +100,7 @@ export function RequestSignature({ document }: { document: GeneratedDocument }) 
             ))}
           </fieldset>
           <p className="text-[13px] leading-relaxed text-muted-foreground">
-            A pessoa lê o documento, informa nome e CPF e confirma com um código enviado ao e-mail do cadastro. É uma
+            A pessoa lê o documento, informa nome e CPF, desenha a assinatura (ou usa o nome em letra cursiva) e confirma com um código enviado ao e-mail do cadastro. É uma
             assinatura eletrônica simples, sem certificado digital. O link vale 15 dias.
           </p>
           {error ? (

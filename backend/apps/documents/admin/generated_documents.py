@@ -35,6 +35,7 @@ class GeneratedDocumentAdmin(ModelAdmin):
         "updated_at",
         "generated_at",
         "signed_at",
+        "professional_signed_at",
         "archived_at",
     )
     autocomplete_fields = ("owner", "professional", "patient", "template")
@@ -95,6 +96,7 @@ class GeneratedDocumentAdmin(ModelAdmin):
                     "signature_hash",
                     "professional_name_snapshot",
                     "professional_registration_snapshot",
+                    "professional_signed_at",
                     "failure_reason",
                     "idempotency_key",
                 )

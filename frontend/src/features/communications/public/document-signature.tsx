@@ -4,9 +4,11 @@ import { type FormEvent, useId, useState } from "react";
 import { CheckCircle2, Download, FileText, Loader2, Lock, XCircle } from "lucide-react";
 
 import { fieldControlClass, fieldTextareaClass } from "@/lib/form-styles";
+import { isSigned, type SignatureDrawing } from "@/lib/signature-drawing";
 import { cn } from "@/lib/utils";
 
-import { formatCpf, readyToSign, type SignatureField } from "./signature-form";
+import { SignatureChoice } from "./signature-choice";
+import { formatCpf, readyToSign, type SignatureField, type SignatureMethod } from "./signature-form";
 
 export interface PublicSignature {
   state: "pending" | "expired" | "signed" | "declined";
@@ -35,6 +37,8 @@ export function DocumentSignature({ token, apiUrl, signature: initial }: { token
   const [opened, setOpened] = useState(false);
   const [name, setName] = useState("");
   const [cpf, setCpf] = useState("");
+  const [method, setMethod] = useState<SignatureMethod>("drawn");
+  const [drawing, setDrawing] = useState<SignatureDrawing | null>(null);
   const [accepted, setAccepted] = useState(false);
   const [codeSent, setCodeSent] = useState(false);
   const [code, setCode] = useState("");
@@ -76,7 +80,7 @@ export function DocumentSignature({ token, apiUrl, signature: initial }: { token
 
   function submit(event: FormEvent) {
     event.preventDefault();
-    if (codeSent) void post("sign", { name, cpf, code, accepted });
+    if (codeSent) void post("sign", { name, cpf, code, accepted, ...(method === "drawn" ? { drawing } : {}) });
     else void sendCode();
   }
 
@@ -161,6 +165,15 @@ export function DocumentSignature({ token, apiUrl, signature: initial }: { token
             <label htmlFor={`${ids}-cpf`} className="text-sm font-medium">CPF</label>
             <input id={`${ids}-cpf`} value={cpf} inputMode="numeric" autoComplete="off" placeholder="000.000.000-00" aria-invalid={invalid("cpf")} onChange={(event) => setCpf(formatCpf(event.target.value))} className={cn("mt-1.5", fieldControlClass)} />
           </div>
+          <SignatureChoice
+            method={method}
+            onMethod={setMethod}
+            drawing={drawing}
+            onDrawing={setDrawing}
+            name={name}
+            invalid={invalid("signature")}
+            disabled={busy}
+          />
           <label className="flex items-start gap-3 text-sm leading-relaxed">
             <input type="checkbox" checked={accepted} aria-invalid={invalid("accepted")} onChange={(event) => setAccepted(event.target.checked)} className="mt-1 size-4 shrink-0 accent-primary" />
             <span>{signature.consent_text}</span>
@@ -178,7 +191,7 @@ export function DocumentSignature({ token, apiUrl, signature: initial }: { token
             </div>
           ) : null}
           {error ? <p role="alert" className="rounded-xl bg-danger-soft px-3.5 py-2.5 text-[13px] text-danger">{error.message}</p> : null}
-          <button type="submit" disabled={busy || !readyToSign({ name, cpf, accepted, codeSent, code })} className={primary}>
+          <button type="submit" disabled={busy || !readyToSign({ name, cpf, accepted, method, drawn: isSigned(drawing), codeSent, code })} className={primary}>
             {busy ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : null}
             {codeSent ? "Assinar documento" : "Receber código por e-mail"}
           </button>

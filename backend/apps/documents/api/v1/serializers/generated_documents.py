@@ -74,6 +74,12 @@ class GeneratedDocumentCreateSerializer(serializers.Serializer):
         return result.document
 
 
+class GenerateDocumentSerializer(serializers.Serializer):
+    include_signature = serializers.BooleanField(
+        default=False, help_text="Inclui a assinatura cadastrada. Só vale para o profissional do documento."
+    )
+
+
 class SignatureRequestSerializer(serializers.Serializer):
     signer = serializers.ChoiceField(choices=DocumentSignatureRequest.SignerRole.choices, required=False)
     send_email = serializers.BooleanField(default=False)
@@ -113,6 +119,7 @@ class GeneratedDocumentListSerializer(serializers.ModelSerializer):
     downloaded_at = serializers.SerializerMethodField()
     link_expired = serializers.SerializerMethodField()
     signature = serializers.SerializerMethodField()
+    can_include_signature = serializers.SerializerMethodField()
 
     class Meta:
         model = GeneratedDocument
@@ -136,6 +143,7 @@ class GeneratedDocumentListSerializer(serializers.ModelSerializer):
             "downloaded_at",
             "link_expired",
             "signature",
+            "can_include_signature",
             "appointment",
         )
         read_only_fields = fields
@@ -160,6 +168,16 @@ class GeneratedDocumentListSerializer(serializers.ModelSerializer):
 
         requests = [item for item in obj.signature_requests.all() if item.status != item.Status.CANCELED]
         return DocumentSignatureSerializer(max(requests, key=lambda item: item.pk)).data if requests else None
+
+    def get_can_include_signature(self, obj) -> bool:
+        """Quem está vendo é o profissional do documento, e o modelo tem o bloco dele."""
+
+        request = self.context.get("request")
+        return bool(
+            request
+            and obj.include_professional_identification_snapshot
+            and obj.professional_id == getattr(request.user, "pk", None)
+        )
 
     def get_download_url(self, obj):
         if obj.status != GeneratedDocument.Status.COMPLETED or not obj.pdf_file:
@@ -192,6 +210,7 @@ class GeneratedDocumentDetailSerializer(GeneratedDocumentListSerializer):
             "signature_hash",
             "professional_registration_snapshot",
             "signed_at",
+            "professional_signed_at",
             "failure_reason",
             "archived_at",
         )

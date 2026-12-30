@@ -18,6 +18,8 @@ from apps.documents.selectors.branding import active_branding
 from apps.documents.services.access import ensure_document_access
 from apps.documents.services.branded_layout import Identity, branded_html
 from apps.documents.services.placeholders import render_safe_markdown
+from apps.documents.services.professional_signatures import signature_of
+from apps.documents.services.signature_block import SIGNATURE_CSS, local_time, signature_block
 
 logger = logging.getLogger(__name__)
 
@@ -55,6 +57,10 @@ def build_document_html(document: GeneratedDocument) -> str:
     clinic = clinic_header_html(context) if document.include_clinic_identification_snapshot else ""
     template_header = f'<div class="template-header">{header}</div>' if header else ""
     template_footer = f'<div class="template-footer">{footer}</div>' if footer else ""
+    # O gerador simples não tem rodapé: sem o bloco de assinatura, o número sairia só no WeasyPrint.
+    plain_number = (
+        "" if signature else f'<p class="doc-number" align="center"><font size="8" color="#8a94a6">{number}</font></p>'
+    )
     return f"""<!doctype html>
 <html lang="pt-BR">
 <head>
@@ -77,10 +83,7 @@ h3 {{ font-size: 11pt; margin: 5mm 0 2mm; color: #1f2633; }}
 p {{ margin: 0 0 3.5mm; text-align: justify; }}
 ul {{ margin: 0 0 4mm; padding-left: 6mm; }} li {{ margin-bottom: 1.5mm; }}
 .page-break {{ page-break-before: always; }}
-.signature {{ margin-top: 22mm; text-align: center; page-break-inside: avoid; line-height: 1.4; }}
-.signature .rule {{ display: block; width: 75mm; margin: 0 auto 2.5mm; border-top: 0.3mm solid #1f2633; font-size: 0; line-height: 0; color: transparent; }}
-.signature .registration {{ font-size: 9pt; color: #4a5568; }}
-.doc-number, .after-title {{ display: none; }}
+{SIGNATURE_CSS}.doc-number, .after-title {{ display: none; }}
 </style>
 </head>
 <body>
@@ -89,7 +92,7 @@ ul {{ margin: 0 0 4mm; padding-left: 6mm; }} li {{ margin-bottom: 1.5mm; }}
 <main>{body}</main>
 {signature}
 {template_footer}
-<p class="doc-number" align="center"><font size="8" color="#8a94a6">{number}</font></p>
+{plain_number}
 </body>
 </html>"""
 
@@ -110,18 +113,18 @@ def clinic_header_html(context: dict) -> str:
 
 
 def signature_html(document: GeneratedDocument) -> str:
-    """Linha de assinatura com nome e registro.
+    """Bloco do profissional. Só há traço quando ele mesmo escolheu incluir a assinatura ao gerar."""
 
-    O traço é texto (o gerador simples não tem CSS); no WeasyPrint vira uma borda.
-    """
-
-    name = html.escape(document.professional_name_snapshot, quote=True)
-    registration = html.escape(document.professional_registration_snapshot, quote=True)
-    second = f'<br><span class="registration">{registration}</span>' if registration else ""
-    return (
-        '<p class="signature" align="center"><br><br>'
-        '<span class="rule">_______________________________________</span><br>'
-        f"<b>{name}</b>{second}</p>"
+    signed_at = document.professional_signed_at if document.professional_signature else None
+    when = f" · {local_time(signed_at, document.organization):%d/%m/%Y às %H:%M}" if signed_at else ""
+    registration = document.professional_registration_snapshot
+    return signature_block(
+        name=document.professional_name_snapshot,
+        lines=[
+            "Profissional" + (f" · {registration}" if registration else ""),
+            f"Documento {document.document_number}{when}",
+        ],
+        ink=document.professional_signature,
     )
 
 
@@ -131,8 +134,22 @@ def center_titles(body: str) -> str:
     return re.sub(r"<h1>(.*?)</h1>", r'<h1 align="center">\1</h1><br class="after-title">', body)
 
 
-def generate_pdf(*, document: GeneratedDocument, actor) -> GeneratedDocument:
-    """Gera o PDF mantendo exclusão mútua e transições de estado consistentes."""
+def _professional_ink(*, document: GeneratedDocument, actor) -> str:
+    """A assinatura cadastrada, que só a própria pessoa pode pôr em um documento dela."""
+
+    if document.professional_id != actor.pk:
+        raise DocumentDomainError("Só o profissional do documento pode incluir a própria assinatura.")
+    signature = signature_of(user=actor, organization=document.organization)
+    if signature is None:
+        raise DocumentDomainError("Cadastre a sua assinatura em Configurações > Perfil antes de incluí-la.")
+    return signature.image
+
+
+def generate_pdf(*, document: GeneratedDocument, actor, include_signature: bool = False) -> GeneratedDocument:
+    """Gera o PDF mantendo exclusão mútua e transições de estado consistentes.
+
+    ``include_signature`` é a escolha explícita de quem gera; nunca é presumida.
+    """
 
     with transaction.atomic():
         locked = GeneratedDocument.objects.select_for_update().get(pk=document.pk)
@@ -146,9 +163,19 @@ def generate_pdf(*, document: GeneratedDocument, actor) -> GeneratedDocument:
             raise DocumentDomainError("Este documento não pode ser gerado no status atual.")
         if locked.status == GeneratedDocument.Status.PROCESSING:
             raise DocumentDomainError("Este documento já está sendo processado.")
+        locked.professional_signature = (
+            _professional_ink(document=locked, actor=actor)
+            if include_signature and locked.include_professional_identification_snapshot
+            else ""
+        )
+        locked.professional_signed_at = timezone.now() if locked.professional_signature else None
         locked.status = GeneratedDocument.Status.PROCESSING
         locked.failure_reason = ""
-        locked.save(update_fields=["status", "failure_reason", "updated_at"])
+        locked.save(
+            update_fields=[
+                "professional_signature", "professional_signed_at", "status", "failure_reason", "updated_at",
+            ]
+        )
 
     try:
         document = GeneratedDocument.objects.get(pk=document.pk)

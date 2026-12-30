@@ -71,7 +71,7 @@ def _latin1(text: str) -> str:
 
 
 def _simplify_html(markup: str) -> str:
-    """Reduz o HTML ao subconjunto que o fpdf2 entende, sem CSS nem imagens."""
+    """Reduz o HTML ao subconjunto que o fpdf2 entende, sem CSS nem imagens (menos a assinatura)."""
 
     flags = re.S | re.I
     text = re.sub(r"<!--.*?-->", "", markup, flags=re.S)
@@ -81,7 +81,8 @@ def _simplify_html(markup: str) -> str:
     if body:
         text = body.group(1)
     text = re.sub(r"</?(html|body|span|small|mark|abbr|time|sup|sub)\b[^>]*>", "", text, flags=re.I)
-    text = re.sub(r"<img\b[^>]*>", "", text, flags=re.I)
+    # Só a imagem da assinatura fica: ela já vem embutida e no tamanho certo.
+    text = re.sub(r'<img\b(?![^>]*\bclass="signature-ink")[^>]*>', "", text, flags=re.I)
     text = re.sub(r"<(/?)strong\b[^>]*>", r"<\1b>", text, flags=re.I)
     text = re.sub(r"<(/?)em\b[^>]*>", r"<\1i>", text, flags=re.I)
     text = re.sub(rf"<({_BLOCK_TAGS})\b[^>]*>", "", text, flags=re.I)

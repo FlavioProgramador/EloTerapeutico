@@ -22,6 +22,10 @@ class DocumentSignatureRequest(models.Model):
         DECLINED = "declined", "Recusado"
         CANCELED = "canceled", "Cancelado"
 
+    class Method(models.TextChoices):
+        DRAWN = "drawn", "Desenhada na tela"
+        TYPED = "typed", "Nome digitado, em letra cursiva"
+
     class SignerRole(models.TextChoices):
         PATIENT = "patient", "Paciente"
         GUARDIAN = "guardian", "Responsável legal"
@@ -53,6 +57,9 @@ class DocumentSignatureRequest(models.Model):
     signed_at = models.DateTimeField(null=True, blank=True)
     signed_name = EncryptedTextField(blank=True, default="")
     signed_cpf = EncryptedTextField(blank=True, default="")
+    # Só a aparência no PDF; a prova são os demais campos.
+    signature_method = models.CharField(max_length=8, choices=Method.choices, blank=True, default="")
+    signature_image = EncryptedTextField(blank=True, default="")
     signed_ip = models.GenericIPAddressField(null=True, blank=True)
     signed_user_agent = models.CharField(max_length=255, blank=True, default="")
     consent_version = models.CharField(max_length=40, blank=True, default="")

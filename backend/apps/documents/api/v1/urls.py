@@ -8,6 +8,7 @@ from .views import (
     PlaceholderListView,
 )
 from .views.branding import DocumentBrandingLogoView, DocumentBrandingPreviewView, DocumentBrandingView
+from .views.professional_signatures import MySignatureView
 
 router = DefaultRouter()
 router.register("templates", DocumentTemplateViewSet, basename="document-template")
@@ -16,6 +17,7 @@ router.register("generated", GeneratedDocumentViewSet, basename="generated-docum
 
 urlpatterns = [
     path("placeholders/", PlaceholderListView.as_view(), name="document-placeholders"),
+    path("my-signature/", MySignatureView.as_view(), name="document-my-signature"),
     path("branding/", DocumentBrandingView.as_view(), name="document-branding"),
     path("branding/logo/", DocumentBrandingLogoView.as_view(), name="document-branding-logo"),
     path("branding/preview/", DocumentBrandingPreviewView.as_view(), name="document-branding-preview"),

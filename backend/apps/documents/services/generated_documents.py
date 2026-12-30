@@ -25,6 +25,7 @@ from apps.documents.services.placeholders import (
 from apps.documents.services.sequences import reserve_document_number
 from apps.documents.services.signatures import cancel_pending_signature, final_pdf
 from apps.patients.models import Patient
+from apps.users.services.settings import professional_registration
 
 
 @dataclass(frozen=True)
@@ -128,7 +129,7 @@ def create_generated_document(
             rendered_content=rendered,
             context_snapshot=json.dumps(context, ensure_ascii=False),
             professional_name_snapshot=actor.full_name,
-            professional_registration_snapshot=actor.crp_number or "",
+            professional_registration_snapshot=professional_registration(actor),
             idempotency_key=normalized_key,
         )
     except IntegrityError:

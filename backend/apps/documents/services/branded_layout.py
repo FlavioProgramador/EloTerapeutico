@@ -14,6 +14,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from apps.documents.services.branding import VARIABLE, branding_variables, config_of, logo_data_uri
+from apps.documents.services.signature_block import SIGNATURE_CSS, signature_block
 
 FONTS = {"sans": "'DejaVu Sans', Helvetica, Arial, sans-serif", "serif": "'DejaVu Serif', Georgia, 'Times New Roman', serif"}
 PAGE_EDGE = 12  # mm entre a borda do papel e o cabeçalho ou rodapé
@@ -143,10 +144,7 @@ p {{ margin: 0 0 10px; }} li {{ margin-bottom: 5px; }} .page-break {{ page-break
 .template-header {{ color: #475569; margin-bottom: 18px; }}
 .template-footer {{ color: #64748b; font-size: 9pt; margin-top: 28px; }}
 p {{ text-align: justify; }}
-.signature {{ margin-top: 22mm; text-align: center; page-break-inside: avoid; line-height: 1.4; }}
-.signature .rule {{ display: block; width: 75mm; margin: 0 auto 2.5mm; border-top: 0.3mm solid #1f2633; font-size: 0; line-height: 0; color: transparent; }}
-.signature .registration {{ font-size: 9pt; color: #4a5568; }}
-h1 {{ text-align: center; }} .after-title {{ display: none; }}
+{SIGNATURE_CSS}h1 {{ text-align: center; }} .after-title {{ display: none; }}
 """
 
 
@@ -179,5 +177,5 @@ def sample_html(branding, config: dict[str, Any]) -> str:
         identity=Identity.load(branding, config),
         number="Documento de exemplo",
         body=SAMPLE_BODY,
-        signature='<div class="signature"><div class="signature-line"></div><strong>Nome do profissional</strong></div>',
+        signature=signature_block(name="Nome do profissional", lines=["Profissional", "Documento de exemplo"]),
     )

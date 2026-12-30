@@ -162,9 +162,11 @@ export const documentsService = {
   generatedAction: async (
     publicId: string,
     action: "generate" | "archive" | "cancel",
+    payload: { include_signature?: boolean } = {},
   ): Promise<GeneratedDocument> => {
     const response = await api.post<GeneratedDocument>(
       `documents/generated/${publicId}/${action}/`,
+      payload,
     );
     return response.data;
   },

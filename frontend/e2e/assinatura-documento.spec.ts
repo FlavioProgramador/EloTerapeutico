@@ -19,6 +19,22 @@ function lastCode(): string {
   return codes[codes.length - 1].trim();
 }
 
+/** Rabisco no quadro de assinatura, com o mouse. */
+async function draw(page: Page, label: string) {
+  const pad = page.getByRole("img", { name: new RegExp(`^${label}`) });
+  await pad.scrollIntoViewIfNeeded();
+  const box = await pad.boundingBox();
+  if (!box) throw new Error("quadro de assinatura fora da tela");
+  const at = (x: number, y: number) => [box.x + box.width * x, box.y + box.height * y] as const;
+  await page.mouse.move(...at(0.15, 0.7));
+  await page.mouse.down();
+  for (const [x, y] of [[0.25, 0.2], [0.35, 0.7], [0.45, 0.3], [0.55, 0.7], [0.8, 0.4]]) {
+    await page.mouse.move(...at(x, y), { steps: 6 });
+  }
+  await page.mouse.up();
+  await expect(page.getByRole("img", { name: `${label}: desenhada` })).toBeVisible();
+}
+
 /** Emite o PDF e pede a assinatura copiando o link, como quem vai mandar por WhatsApp. */
 async function askForSignature(page: Page, title: string): Promise<{ url: string; row: Locator }> {
   await loginAs(page, "/dashboard/documentos?tab=generated");
@@ -67,6 +83,12 @@ test.describe("assinatura de documento", () => {
       const send = patient.getByRole("button", { name: "Receber código por e-mail" });
       await expect(send).toBeDisabled();
       await patient.getByRole("checkbox", { name: /Li o documento/ }).check();
+      // Falta desenhar.
+      await expect(send).toBeDisabled();
+      await draw(patient, "Quadro da assinatura");
+      await patient.getByRole("button", { name: "Limpar" }).click();
+      await expect(send).toBeDisabled();
+      await draw(patient, "Quadro da assinatura");
       await send.click();
       const code = patient.getByLabel("Código de 6 dígitos");
       await expect(code).toBeVisible({ timeout: 15_000 });
@@ -90,6 +112,75 @@ test.describe("assinatura de documento", () => {
     const download = page.waitForEvent("download");
     await row.getByRole("button", { name: `Baixar ${title}` }).click();
     expect((await download).suggestedFilename()).toMatch(/\.pdf$/);
+  });
+
+  test("só com o teclado, a paciente assina com o nome em letra cursiva", async ({ page, browser, baseURL }) => {
+    test.setTimeout(120_000);
+    const { url } = await askForSignature(page, `Teclado E2E ${Date.now()}`);
+
+    const context = await browser.newContext({ baseURL, locale: "pt-BR", viewport: { width: 390, height: 844 } });
+    try {
+      const patient = await context.newPage();
+      await patient.goto(url);
+      const read = patient.getByRole("link", { name: "Ler o documento" });
+      await context.request.get((await read.getAttribute("href")) ?? "");
+      await read.click();
+      await patient.bringToFront();
+
+      await patient.getByLabel("Nome completo").focus();
+      await patient.keyboard.type("Paciente Fictícia E2E");
+      await patient.keyboard.press("Tab");
+      await patient.keyboard.type("52998224725");
+      await patient.keyboard.press("Tab");
+      await expect(patient.getByRole("radio", { name: "Desenhar" })).toBeFocused();
+      await patient.keyboard.press("ArrowRight");
+      await expect(patient.getByRole("radio", { name: "Usar meu nome" })).toBeChecked();
+      await patient.keyboard.press("Tab");
+      await patient.keyboard.press("Space");
+      await expect(patient.getByRole("checkbox", { name: /Li o documento/ })).toBeChecked();
+      await patient.keyboard.press("Enter");
+      const code = patient.getByLabel("Código de 6 dígitos");
+      await expect(code).toBeVisible({ timeout: 15_000 });
+      await code.focus();
+      await patient.keyboard.type(lastCode());
+      await patient.keyboard.press("Enter");
+      await expect(patient.getByText(/^Assinado em/)).toBeVisible({ timeout: 20_000 });
+    } finally {
+      await context.close();
+    }
+  });
+
+  test("a terapeuta cadastra a assinatura e escolhe incluí-la no documento", async ({ page }) => {
+    test.setTimeout(120_000);
+    await loginAs(page, "/dashboard/configuracoes?tab=perfil");
+    const card = page.getByRole("region", { name: "Assinatura", exact: true });
+    await draw(page, "Quadro da sua assinatura");
+    await card.getByRole("button", { name: "Salvar assinatura" }).click();
+    await expect(card.getByRole("img", { name: "Sua assinatura cadastrada" })).toBeVisible({ timeout: 15_000 });
+
+    try {
+      const title = `Assinado pela terapeuta ${Date.now()}`;
+      await page.goto("/dashboard/documentos?tab=generated");
+      await page.getByRole("button", { name: "Gerar documento" }).click();
+      const form = page.getByRole("dialog", { name: "Gerar documento" });
+      await form.getByRole("combobox", { name: /Paciente/ }).fill("Fictícia");
+      await form.getByRole("option", { name: new RegExp(flows.patient) }).click();
+      await form.getByLabel(/^Template/).selectOption({ label: "Declaração Fictícia E2E" });
+      await form.getByLabel("Título do documento").fill(title);
+      const include = form.getByRole("checkbox", { name: /Incluir minha assinatura/ });
+      await expect(include).not.toBeChecked();
+      await include.check();
+      const answered = page.waitForResponse((response) => /\/generate\/?$/.test(response.url()) && response.status() === 200);
+      await form.getByRole("button", { name: "Gerar PDF" }).click();
+      const response = await answered;
+      expect(((await response.json()) as { professional_signed_at: string | null }).professional_signed_at).toBeTruthy();
+      await expect(page.getByRole("row").filter({ hasText: title })).toBeVisible({ timeout: 15_000 });
+    } finally {
+      await page.goto("/dashboard/configuracoes?tab=perfil");
+      await card.getByRole("button", { name: "Remover" }).click();
+      await page.getByRole("button", { name: "Remover" }).last().click();
+      await expect(card.getByRole("img", { name: /em branco/ })).toBeVisible({ timeout: 15_000 });
+    }
   });
 
   test("a paciente recusa com motivo e o terapeuta vê", async ({ page, browser, baseURL }) => {

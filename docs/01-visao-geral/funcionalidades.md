@@ -39,7 +39,7 @@
 
 - receitas, despesas, pagamentos parciais, mensalidades recorrentes e repasses;
 - recibos em PDF e arquivo para o Carnê-Leão;
-- modelos e documentos gerados, com assinatura eletrônica simples do paciente ou do responsável legal;
+- modelos e documentos gerados, com assinatura eletrônica simples do paciente ou do responsável legal (desenhada ou com o nome em letra cursiva) e a assinatura do profissional, quando ele escolhe incluí-la;
 - relatórios e indicadores por domínio;
 - recursos e limites conforme o plano da clínica, com leitura mantida fora do plano ([limitação 26](limitacoes.md));
 - notificações internas, WhatsApp manual, modelos e automações de mensagem;

@@ -99,6 +99,9 @@ class GeneratedDocument(models.Model):
     signature_hash = models.CharField(max_length=64, blank=True)
     professional_name_snapshot = models.CharField(max_length=255)
     professional_registration_snapshot = models.CharField(max_length=50, blank=True)
+    # Cópia da assinatura que o próprio profissional escolheu incluir ao gerar; vazia, a linha sai em branco.
+    professional_signature = EncryptedTextField(blank=True, default="")
+    professional_signed_at = models.DateTimeField(null=True, blank=True)
     failure_reason = models.CharField(max_length=500, blank=True)
     idempotency_key = models.CharField(max_length=128, null=True, blank=True)
     generated_at = models.DateTimeField(null=True, blank=True)

@@ -48,6 +48,7 @@ def _iso(value) -> str | None:
 
 def export_account_data(user: User, *, request=None) -> dict[str, Any]:
     from apps.billing.models import Subscription
+    from apps.documents.models import ProfessionalSignature
     from apps.organizations.models import OrganizationMembership
 
     memberships = OrganizationMembership.objects.select_related("organization").filter(user=user)
@@ -96,6 +97,10 @@ def export_account_data(user: User, *, request=None) -> dict[str, Any]:
         "organizacoes": [
             {"nome": item.organization.name, "papel": item.get_role_display(), "situacao": item.get_status_display()}
             for item in memberships
+        ],
+        "assinatura_nos_documentos": [
+            {"organizacao": item.organization.name, "atualizada_em": _iso(item.updated_at), "imagem_png_base64": item.image}
+            for item in ProfessionalSignature.objects.select_related("organization").filter(user=user)
         ],
         "assinaturas": [
             {"plano": item.plan.name, "situacao": item.get_status_display(), "criada_em": _iso(item.created_at)}

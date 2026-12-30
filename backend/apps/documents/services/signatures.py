@@ -13,7 +13,7 @@ import re
 import secrets
 from datetime import timedelta
 from io import BytesIO
-from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+from typing import Any
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
@@ -30,6 +30,8 @@ from apps.documents.infrastructure.pdf.renderer import HTML, render_html_to_pdf
 from apps.documents.models import DocumentSignatureRequest, GeneratedDocument
 
 from .access import ensure_document_access
+from .signature_block import SIGNATURE_CSS, local_time, signature_block
+from .signature_ink import ink_from_name, ink_from_strokes
 
 logger = logging.getLogger(__name__)
 
@@ -47,6 +49,7 @@ CONSENT_TEXT = (
 
 Status = DocumentSignatureRequest.Status
 Role = DocumentSignatureRequest.SignerRole
+Method = DocumentSignatureRequest.Method
 
 
 class SignatureError(ValidationError):
@@ -368,7 +371,14 @@ def _finished(signature: DocumentSignatureRequest) -> bool:
 
 
 def sign(
-    signature: DocumentSignatureRequest, *, name: str, cpf: str, code: str, accepted: bool, request=None
+    signature: DocumentSignatureRequest,
+    *,
+    name: str,
+    cpf: str,
+    code: str,
+    accepted: bool,
+    drawing: Any = None,
+    request=None,
 ) -> DocumentSignatureRequest:
     """Confere tudo, monta a versão assinada e grava a prova. Repetir não muda a primeira assinatura."""
 
@@ -382,6 +392,12 @@ def sign(
     signed_cpf = _clean_cpf(signature, cpf)
     if not accepted:
         raise SignatureError("Marque que você leu e concorda.", "accepted")
+    # Sem desenho, vale o nome digitado, em letra cursiva. Antes do código, para um desenho ruim não gastar tentativa.
+    method = Method.TYPED if drawing is None else Method.DRAWN
+    try:
+        ink = ink_from_name(signed_name) if drawing is None else ink_from_strokes(drawing)
+    except ValidationError as exc:
+        raise SignatureError(exc.messages[0], "signature") from exc
     checked = _check_code(signature.pk, code)
 
     context = extract_request_context(request)
@@ -392,6 +408,8 @@ def sign(
     signature.signed_ip = context.ip_address
     signature.signed_user_agent = (context.user_agent or "")[:255]
     signature.consent_version = CONSENT_VERSION
+    signature.signature_method = method
+    signature.signature_image = ink
     # O PDF é montado fora da trava, que fica só para gravar.
     try:
         content = _append(_original_bytes(signature), render_html_to_pdf(receipt_html(signature), renderer_cls=HTML))
@@ -412,6 +430,7 @@ def sign(
             raise SignatureError("Você pediu outro código. Use o mais novo.", "code")
         for field in (
             "signed_name", "signed_cpf", "signed_at", "signed_ip", "signed_user_agent", "consent_version",
+            "signature_method", "signature_image",
         ):
             setattr(current, field, getattr(signature, field))
         current.status = Status.SIGNED
@@ -479,15 +498,10 @@ def receipt_html(signature: DocumentSignatureRequest) -> str:
 
     from apps.communications.services.privacy import mask_email
 
-    try:
-        zone = ZoneInfo(signature.organization.timezone)
-    except (ZoneInfoNotFoundError, ValueError):
-        zone = ZoneInfo("America/Sao_Paulo")
-
     def when(value) -> str:
         if value is None:
             return "-"
-        local = value.astimezone(zone)
+        local = local_time(value, signature.organization)
         return f"{local:%d/%m/%Y às %H:%M:%S} (UTC{local:%z})"
 
     document = signature.document
@@ -500,6 +514,7 @@ def receipt_html(signature: DocumentSignatureRequest) -> str:
         ("Clínica", signature.organization.name),
         ("Assinado por", signature.signed_name),
         ("Na condição de", role),
+        ("Forma da assinatura", signature.get_signature_method_display()),
         ("CPF", _mask_cpf(signature.signed_cpf)),
         ("E-mail que recebeu o código", mask_email(signature.signer_email)),
         ("Pedido em", when(signature.created_at)),
@@ -513,6 +528,14 @@ def receipt_html(signature: DocumentSignatureRequest) -> str:
     lines = "".join(
         f"<p><b>{html.escape(label)}:</b> {html.escape(str(value), quote=True)}</p>" for label, value in rows
     )
+    block = signature_block(
+        name=signature.signed_name,
+        lines=[
+            f"{role} · CPF {_mask_cpf(signature.signed_cpf)}",
+            f"Assinado em {local_time(signature.signed_at, signature.organization):%d/%m/%Y às %H:%M}",
+        ],
+        ink=signature.signature_image,
+    )
     return f"""<!doctype html>
 <html lang="pt-BR">
 <head>
@@ -520,15 +543,21 @@ def receipt_html(signature: DocumentSignatureRequest) -> str:
 <style>
 @page {{ size: A4; margin: 22mm; }}
 body {{ font-family: 'DejaVu Sans', Helvetica, Arial, sans-serif; color: #1f2633; font-size: 10pt; line-height: 1.5; }}
-h1 {{ font-size: 15pt; margin: 0 0 6mm; }}
-p {{ margin: 0 0 2.5mm; overflow-wrap: anywhere; }}
+h1 {{ font-size: 15pt; margin: 0; }}
+p {{ margin: 3mm 0 0; font-size: 9pt; }}
+{SIGNATURE_CSS}
+.signature {{ margin: 2mm 0 8mm; }}
+.evidence p {{ margin: 0; padding: 1.4mm 0 1.4mm 56mm; border-top: 0.2mm solid #e3e7ee; overflow: hidden; overflow-wrap: anywhere; }}
+.evidence b {{ float: left; width: 54mm; margin-left: -56mm; font-weight: normal; color: #566074; }}
 </style>
 </head>
 <body>
 <h1>Comprovante de assinatura eletrônica</h1>
-{lines}
+{block}
+<div class="evidence">{lines}</div>
 <p><b>Declaração aceita:</b> {html.escape(CONSENT_TEXT)}</p>
 <p>Assinatura eletrônica simples, registrada pelo Elo Terapêutico e confirmada por código enviado ao e-mail.
-Não usa certificado digital ICP-Brasil. O código SHA-256 identifica o arquivo original, guardado sem alteração.</p>
+Não usa certificado digital ICP-Brasil. O código SHA-256 identifica o arquivo original, guardado sem alteração.
+O desenho da assinatura é só a aparência: a prova são os registros acima.</p>
 </body>
 </html>"""
