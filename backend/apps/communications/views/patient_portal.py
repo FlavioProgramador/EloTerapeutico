@@ -60,6 +60,16 @@ class _TaskSerializer(serializers.Serializer):
     comment = serializers.CharField(max_length=2000, required=False, allow_blank=True, default="")
 
 
+class _SlotsSerializer(serializers.Serializer):
+    start = serializers.DateField()
+
+
+class _BookingSerializer(serializers.Serializer):
+    start = serializers.DateTimeField()
+    modality = serializers.CharField(max_length=20)
+    message = serializers.CharField(max_length=300, required=False, allow_blank=True, default="")
+
+
 class _PortalView(APIView):
     permission_classes = [AllowAny]
     authentication_classes: list = []
@@ -132,6 +142,43 @@ class PatientPortalTaskView(_PortalView):
         except DjangoValidationError as exc:
             return _no_store(Response({"detail": " ".join(exc.messages)}, status=status.HTTP_400_BAD_REQUEST))
         return _no_store(Response({"status": "success"}))
+
+
+@method_decorator(ratelimit(key=client_ip_key, rate="60/m", block=True, method="POST"), name="post")
+class PatientPortalSlotsView(_PortalView):
+    """Horários livres de quem atende o paciente, sete dias por vez. POST para passar pelo BFF como as demais."""
+
+    def post(self, request):
+        from apps.scheduling.services.portal_booking import portal_slots
+
+        try:
+            session = session_for(request.headers.get(SESSION_HEADER, ""))
+        except DjangoPermissionDenied as exc:
+            return _denied(public_message(exc, "Seu acesso expirou. Peça um novo link."))
+        serializer = _SlotsSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        try:
+            return _no_store(Response(portal_slots(session.patient, start=serializer.validated_data["start"])))
+        except DjangoValidationError as exc:
+            return _no_store(Response({"detail": " ".join(exc.messages)}, status=status.HTTP_400_BAD_REQUEST))
+
+
+@method_decorator(ratelimit(key=client_ip_key, rate="10/m", block=True, method="POST"), name="post")
+class PatientPortalBookView(_PortalView):
+    def post(self, request):
+        from apps.scheduling.services.portal_booking import book_from_portal
+
+        try:
+            session = session_for(request.headers.get(SESSION_HEADER, ""))
+        except DjangoPermissionDenied as exc:
+            return _denied(public_message(exc, "Seu acesso expirou. Peça um novo link."))
+        serializer = _BookingSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        try:
+            booking = book_from_portal(session.patient, **serializer.validated_data)
+        except DjangoValidationError as exc:
+            return _no_store(Response({"detail": " ".join(exc.messages)}, status=status.HTTP_400_BAD_REQUEST))
+        return _no_store(Response({"status": booking.status}, status=status.HTTP_201_CREATED))
 
 
 class PatientPortalLogoutView(_PortalView):

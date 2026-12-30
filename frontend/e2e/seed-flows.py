@@ -29,7 +29,7 @@ from apps.organizations.models import (
     OrganizationSettings,
 )
 from apps.patients.models import Patient
-from apps.scheduling.models import Appointment, OnlineBookingProfile, OnlineBookingWindow
+from apps.scheduling.models import Appointment, OnlineBookingProfile, OnlineBookingRequest, OnlineBookingWindow
 from apps.users.models import User
 
 EMAIL = "fluxos-e2e@example.test"
@@ -271,6 +271,25 @@ for attempt in ATTEMPTS:
             token_hash=hash_token(f"{password}-{test_file}-{attempt}"),
             expires_at=now + timedelta(hours=3),
         )
+
+# Marcar sessão pelo portal: paciente próprio, para a sessão criada não aparecer nos outros testes.
+for attempt in ATTEMPTS:
+    patient, _ = Patient.objects.update_or_create(
+        organization=organization,
+        therapist=user,
+        full_name=f"Marcação Fictícia {attempt}",
+        defaults={"email": f"marcar-{attempt}-e2e@example.test"},
+    )
+    OnlineBookingRequest.objects.filter(patient=patient).delete()
+    Appointment.objects.filter(patient=patient).delete()
+    PatientPortalAccess.objects.filter(patient=patient).delete()
+    PatientPortalAccess.objects.create(
+        organization=organization,
+        patient=patient,
+        kind=PatientPortalAccess.Kind.LINK,
+        token_hash=hash_token(f"{password}-marcar-{attempt}"),
+        expires_at=now + timedelta(hours=3),
+    )
 
 # Assinatura do Elo: plano mensal e pessoas com o teste gratuito vencido.
 paid_plan, _ = Plan.objects.get_or_create(

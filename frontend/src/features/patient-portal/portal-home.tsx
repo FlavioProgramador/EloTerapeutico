@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import {
   CalendarDays,
+  CalendarPlus,
   ClipboardList,
   CreditCard,
   Download,
@@ -18,6 +19,7 @@ import {
 
 import { cn } from "@/lib/utils";
 
+import { PortalBooking, type PortalBookingOffer } from "./portal-booking";
 import { PortalShell } from "./portal-shell";
 import { PortalTaskCard, type PortalTask } from "./portal-tasks";
 
@@ -44,6 +46,15 @@ interface PortalData {
   documents: Array<{ id: number; title: string; created_at: string }>;
   forms: Array<{ id: number; title: string }>;
   tasks: PortalTask[];
+  booking: PortalBookingOffer | null;
+  booking_requests: Array<{
+    id: number;
+    start_time: string;
+    therapist: string;
+    modality_display: string;
+    status: "pending" | "declined";
+    decline_reason: string;
+  }>;
   signatures: Array<{ id: number; title: string; expires_at: string }>;
 }
 
@@ -122,26 +133,29 @@ export function PortalHome() {
     }
   }
 
-  async function answerTask(answer: { id: number; done: boolean; comment: string }): Promise<string> {
+  async function post(op: "task" | "slots" | "book", body: object): Promise<{ data?: unknown; error?: string }> {
     try {
-      const response = await fetch("/api/portal/task", {
+      const response = await fetch(`/api/portal/${op}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(answer),
+        body: JSON.stringify(body),
       });
       if (response.status === 401) {
         router.replace("/portal?sessao=encerrada");
-        return "Sua sessão terminou.";
+        return { error: "Sua sessão terminou." };
       }
-      if (!response.ok) {
-        const payload = (await response.json().catch(() => ({}))) as { detail?: string };
-        return payload.detail || "Não foi possível salvar agora. Tente de novo em instantes.";
-      }
-      await load();
-      return "";
+      const payload = (await response.json().catch(() => ({}))) as { detail?: string };
+      if (!response.ok) return { error: payload.detail || "Não foi possível salvar agora. Tente de novo em instantes." };
+      return { data: payload };
     } catch {
-      return "Sem conexão. O que você escreveu continua aqui: tente de novo.";
+      return { error: "Sem conexão. O que você escreveu continua aqui: tente de novo." };
     }
+  }
+
+  async function answerTask(answer: { id: number; done: boolean; comment: string }): Promise<string> {
+    const { error: problem } = await post("task", answer);
+    if (!problem) await load();
+    return problem ?? "";
   }
 
   async function logout() {
@@ -171,7 +185,7 @@ export function PortalHome() {
   }
 
   const nothing =
-    !data.appointments.length && !data.charges.length && !data.documents.length && !data.forms.length && !data.signatures.length && !data.tasks.length;
+    !data.appointments.length && !data.charges.length && !data.documents.length && !data.forms.length && !data.signatures.length && !data.tasks.length && !data.booking_requests.length;
 
   return (
     <PortalShell clinic={data.clinic_name}>
@@ -193,7 +207,7 @@ export function PortalHome() {
       ) : null}
 
       {nothing ? (
-        <p className="rounded-2xl border border-dashed border-border bg-card px-5 py-8 text-center text-sm text-muted-foreground">
+        <p className="mb-4 rounded-2xl border border-dashed border-border bg-card px-5 py-8 text-center text-sm text-muted-foreground">
           Nada pendente por aqui. Quando a clínica marcar uma sessão ou enviar algo para você, aparece nesta página.
         </p>
       ) : null}
@@ -221,6 +235,31 @@ export function PortalHome() {
                 onAction={() => void open("appointment", item.id)}
               />
             ))}
+          </Section>
+        ) : null}
+
+        {data.booking_requests.length ? (
+          <Section icon={<CalendarDays className="h-4 w-4" />} title="Pedidos de horário">
+            {data.booking_requests.map((item) => (
+              <Row
+                key={item.id}
+                title={firstUpper(sessionDate.format(new Date(item.start_time)))}
+                detail={`${item.modality_display} · com ${item.therapist}`}
+                note={
+                  item.status === "pending"
+                    ? "Aguardando a clínica"
+                    : `A clínica não confirmou.${item.decline_reason ? ` Recado: ${item.decline_reason}` : ""}`
+                }
+                busy={false}
+                onAction={() => undefined}
+              />
+            ))}
+          </Section>
+        ) : null}
+
+        {data.booking ? (
+          <Section icon={<CalendarPlus className="h-4 w-4" />} title="Nova sessão">
+            <PortalBooking offer={data.booking} post={post} onBooked={load} />
           </Section>
         ) : null}
 
