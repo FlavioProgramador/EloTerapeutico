@@ -532,8 +532,7 @@ def test_previous_recurrence_is_closed_after_plan_change(asaas, plan, order_stat
     assert asaas.deletes == ["sub_antiga", "sub_antiga"]
 
 
-@pytest.mark.parametrize("billing_model", [PlanPrice.BillingModel.ONE_TIME, PlanPrice.BillingModel.INSTALLMENT])
-def test_monthly_to_yearly_in_the_same_plan_closes_the_monthly_recurrence(asaas, plan, billing_model):
+def make_monthly_subscriber(plan):
     now = timezone.now()
     subscription = make_subscription(
         plan, "mensal", started_at=now, access_starts_at=now, access_ends_at=now + timedelta(days=20)
@@ -543,9 +542,15 @@ def test_monthly_to_yearly_in_the_same_plan_closes_the_monthly_recurrence(asaas,
     monthly.save(update_fields=["metadata"])
     subscription.billing_order = monthly
     subscription.save(update_fields=["billing_order"])
+    return subscription
+
+
+def start_yearly_checkout(subscription, billing_model):
+    """Contrata o anual do mesmo plano; a cobrança ``pay_anual`` fica pendente."""
+
     installments = 12 if billing_model == PlanPrice.BillingModel.INSTALLMENT else 1
     yearly = PlanPrice.objects.create(
-        plan=plan,
+        plan=subscription.plan,
         name="Anual",
         slug="anual-reconciliacao",
         total_amount="999.00",
@@ -557,31 +562,111 @@ def test_monthly_to_yearly_in_the_same_plan_closes_the_monthly_recurrence(asaas,
     )
     gateway = Mock()
     gateway.create_customer.return_value = {"id": "cus_ficticio"}
+    gateway.create_recurring_subscription.return_value = {"id": "sub_anual"}
+    gateway.list_subscription_payments.return_value = {"data": [{"id": "pay_anual", "subscription": "sub_anual"}]}
     gateway.create_single_payment.return_value = {"id": "pay_anual"}
     gateway.create_installment_payment.return_value = {
         "id": "pay_anual", "installment": "ins_anual", "installmentNumber": 1
     }
     gateway.list_installment_payments.return_value = {"data": []}
-
-    create_checkout_order(
+    return create_checkout_order(
         user=subscription.user,
         plan_price=yearly,
         checkout_data={"installmentCount": installments},
         idempotency_key="troca-ficticia",
         gateway=gateway,
-    )
-    assert run()["previous_canceled"] == 0  # sem pagamento, a mensal continua
+    ).order
 
-    paid_at = timezone.now()
+
+def pay_yearly(subscription):
     payment = Payment.objects.get(gateway_payment_id="pay_anual")
     payment.status = Payment.Status.CONFIRMED
-    payment.paid_at = paid_at
+    payment.paid_at = timezone.now()
     payment.save(update_fields=["status", "paid_at"])
-    activated = SubscriptionAccessService.activate_from_payment(subscription, payment)
+    return SubscriptionAccessService.activate_from_payment(subscription, payment)
 
-    assert activated.access_ends_at == paid_at + relativedelta(years=1)
+
+@pytest.mark.parametrize("billing_model", PlanPrice.BillingModel.values)
+def test_monthly_to_yearly_in_the_same_plan_closes_the_monthly_recurrence(asaas, plan, billing_model):
+    subscription = make_monthly_subscriber(plan)
+    start_yearly_checkout(subscription, billing_model)
+    assert run()["previous_canceled"] == 0  # sem pagamento, a mensal continua
+
+    activated = pay_yearly(subscription)
+
+    assert activated.access_ends_at == activated.access_starts_at + relativedelta(years=1)
     assert run()["previous_canceled"] == 1
     assert asaas.deletes == ["sub_mensal"]
+
+
+@pytest.mark.parametrize("billing_model", PlanPrice.BillingModel.values)
+def test_replaced_recurrence_is_closed_even_if_the_order_was_not_created_as_a_change(asaas, plan, billing_model):
+    """Contratação criada antes de a mudança de modalidade contar como troca, e paga só depois."""
+
+    subscription = make_monthly_subscriber(plan)
+    order = start_yearly_checkout(subscription, billing_model)
+    order.metadata = {**order.metadata, "is_plan_change": False}
+    order.save(update_fields=["metadata"])
+
+    pay_yearly(subscription)
+
+    order.refresh_from_db()
+    assert order.metadata["previous_subscription_cancel_pending"] is True
+    assert order.metadata["previous_gateway_subscription_id"] == "sub_mensal"
+    assert run()["previous_canceled"] == 1
+    assert asaas.deletes == ["sub_mensal"]
+
+
+def test_renewal_of_the_same_order_closes_nothing(asaas, plan):
+    subscription = make_monthly_subscriber(plan)
+    renewal = make_renewal(
+        subscription,
+        billing_order=subscription.billing_order,
+        status=Payment.Status.CONFIRMED,
+        paid_at=timezone.now(),
+    )
+
+    SubscriptionAccessService.activate_from_payment(subscription, renewal)
+
+    subscription.billing_order.refresh_from_db()
+    assert "previous_subscription_cancel_pending" not in subscription.billing_order.metadata
+    assert run()["previous_canceled"] == 0
+    assert asaas.deletes == []
+
+
+def test_renewal_after_the_switch_does_not_close_again(asaas, plan):
+    subscription = make_monthly_subscriber(plan)
+    order = start_yearly_checkout(subscription, PlanPrice.BillingModel.RECURRING)
+    activated = pay_yearly(subscription)
+    run()
+    renewal = make_renewal(
+        activated, billing_order=order, status=Payment.Status.CONFIRMED, paid_at=timezone.now()
+    )
+
+    SubscriptionAccessService.activate_from_payment(activated, renewal)
+
+    assert run()["previous_canceled"] == 0
+    assert asaas.deletes == ["sub_mensal"]
+
+
+@pytest.mark.parametrize("billing_model", PlanPrice.BillingModel.values)
+def test_trial_conversion_closes_nothing(asaas, plan, billing_model):
+    trial = make_subscription(
+        plan,
+        "teste",
+        status=Status.TRIALING,
+        gateway_subscription_id="",
+        trial_ends_at=timezone.now() + timedelta(days=5),
+    )
+    order = start_yearly_checkout(trial, billing_model)
+
+    activated = pay_yearly(trial)
+
+    order.refresh_from_db()
+    assert activated.status == Status.ACTIVE
+    assert "previous_subscription_cancel_pending" not in order.metadata
+    assert run()["previous_canceled"] == 0
+    assert asaas.deletes == []
 
 
 def test_current_recurrence_is_never_closed_as_previous(asaas, plan):

@@ -150,6 +150,14 @@ class SubscriptionAccessService:
         # A renovação que ainda foi cobrada não desfaz o pedido de cancelamento; uma nova contratação, sim.
         is_new_order = order is not None and previous_order_id != order.pk
         locked_subscription.cancel_at_period_end = locked_subscription.cancel_at_period_end and not is_new_order
+        # Não depende de ``is_plan_change``, gravado na criação da contratação: o que importa é o
+        # pagamento ter tirado de uso uma recorrência que continuaria cobrando no gateway.
+        replaces_recurrence = bool(
+            order
+            and is_new_order
+            and previous_gateway_subscription_id
+            and previous_gateway_subscription_id != order.gateway_subscription_id
+        )
         if order:
             locked_subscription.gateway_customer_id = order.gateway_customer_id or locked_subscription.gateway_customer_id
             locked_subscription.gateway_subscription_id = order.gateway_subscription_id
@@ -197,11 +205,9 @@ class SubscriptionAccessService:
             order_metadata["access_activated_at"] = order_metadata.get("access_activated_at") or timezone.now().isoformat()
             if is_plan_change:
                 order_metadata["plan_change_completed_at"] = timezone.now().isoformat()
+            if is_plan_change or replaces_recurrence:
                 order_metadata["previous_gateway_subscription_id"] = previous_gateway_subscription_id
-                order_metadata["previous_subscription_cancel_pending"] = bool(
-                    previous_gateway_subscription_id
-                    and previous_gateway_subscription_id != order.gateway_subscription_id
-                )
+                order_metadata["previous_subscription_cancel_pending"] = replaces_recurrence
             order.metadata = order_metadata
             order.save(update_fields=["status", "confirmed_at", "metadata", "updated_at"])
         return locked_subscription
