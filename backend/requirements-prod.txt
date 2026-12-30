@@ -52,6 +52,8 @@ weasyprint>=70.0,<71.0
 # Relatórios em PDF (apps.reports): layout desenhado em Python puro, igual em
 # desenvolvimento e produção. Pillow e fontTools já vêm com o WeasyPrint.
 fpdf2>=2.8,<3.0
+# Junta a página de assinaturas ao documento original (apps.documents).
+pypdf>=7.0,<8.0
 
 # Upload para Azure Blob Storage
 azure-storage-blob>=12.31,<12.32

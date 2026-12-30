@@ -44,6 +44,9 @@ run python manage.py check --deploy --fail-level ERROR
 echo "==> Renderização de PDF disponível (WeasyPrint com Pango)"
 run python -c "import weasyprint; weasyprint.HTML(string='<p>ok</p>').write_pdf()"
 
+echo "==> Montagem do PDF assinado disponível (pypdf)"
+run python -c "from pypdf import PdfWriter; PdfWriter()"
+
 echo "==> Logging JSON de produção"
 run python -c "
 import logging
