@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { formatCpf, readyToSign } from "./src/features/communications/public/signature-form.ts";
-import { canRequestSignature, signatureLabel } from "./src/features/documents/signature-rules.ts";
+import { asksAboutSignature, canRequestSignature, signatureLabel } from "./src/features/documents/signature-rules.ts";
 
 const form = { name: "Pessoa Fictícia", cpf: "529.982.247-25", accepted: true, method: "typed", drawn: false, codeSent: false, code: "" };
 
@@ -45,4 +45,15 @@ test("a lista diz a situação e o motivo da recusa", () => {
     detail: "Quero conversar",
   });
   assert.equal(signatureLabel({ ...signature, status: "signed", signed_at: "2027-01-05T12:00:00Z" }).text, "Assinado pelo responsável em 05/01");
+});
+
+test("gerar o PDF só deixa de perguntar quando se sabe que não há assinatura a incluir", () => {
+  const mine = { can_include_signature: true };
+  assert.equal(asksAboutSignature(mine, { has_signature: true }), true);
+  assert.equal(asksAboutSignature(mine, { has_signature: false }), false);
+  // Ainda carregando, ou a consulta falhou: o PDF pronto não pode ser refeito, então pergunta.
+  assert.equal(asksAboutSignature(mine, undefined), true);
+  // Documento de outro profissional, ou modelo sem o bloco dele.
+  assert.equal(asksAboutSignature({ can_include_signature: false }, undefined), false);
+  assert.equal(asksAboutSignature({}, { has_signature: true }), false);
 });

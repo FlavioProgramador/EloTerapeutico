@@ -41,5 +41,7 @@ export function useMySignature() {
     mutationFn: async () => (await api.delete<MySignature>(PATH)).data,
     onSuccess: store,
   });
-  return { allowed, query, save, remove };
+  /** Ainda não dá para saber se há assinatura cadastrada. */
+  const loading = allowed && query.isPending;
+  return { allowed, loading, query, save, remove };
 }

@@ -175,7 +175,36 @@ test.describe("assinatura de documento", () => {
       const response = await answered;
       expect(((await response.json()) as { professional_signed_at: string | null }).professional_signed_at).toBeTruthy();
       await expect(page.getByRole("row").filter({ hasText: title })).toBeVisible({ timeout: 15_000 });
+
+      // Rascunho gerado pela lista antes de a assinatura carregar: pergunta em vez de sair em branco.
+      const draft = `Rascunho da terapeuta ${Date.now()}`;
+      await page.getByRole("button", { name: "Gerar documento" }).click();
+      await form.getByRole("combobox", { name: /Paciente/ }).fill("Fictícia");
+      await form.getByRole("option", { name: new RegExp(flows.patient) }).click();
+      await form.getByLabel(/^Template/).selectOption({ label: "Declaração Fictícia E2E" });
+      await form.getByLabel("Título do documento").fill(draft);
+      await form.getByRole("button", { name: "Salvar rascunho" }).click();
+      await expect(form).toBeHidden({ timeout: 15_000 });
+
+      let release = () => {};
+      const held = new Promise<void>((resolve) => (release = resolve));
+      await page.route(/documents\/my-signature/, async (route) => {
+        await held;
+        await route.continue();
+      });
+      await page.reload();
+      await page.getByRole("button", { name: `Gerar PDF de ${draft}` }).click({ timeout: 20_000 });
+      const ask = page.getByRole("dialog", { name: "Gerar PDF" });
+      await expect(ask.getByText("Buscando a sua assinatura…")).toBeVisible();
+      await expect(ask.getByRole("button", { name: "Gerar PDF" })).toBeDisabled();
+      release();
+      await ask.getByRole("checkbox", { name: /Incluir minha assinatura/ }).check({ timeout: 15_000 });
+      const generated = page.waitForResponse((item) => /\/generate\/?$/.test(item.url()) && item.status() === 200);
+      await ask.getByRole("button", { name: "Gerar PDF" }).click();
+      expect(((await (await generated).json()) as { professional_signed_at: string | null }).professional_signed_at).toBeTruthy();
+      await expect(ask).toBeHidden({ timeout: 15_000 });
     } finally {
+      await page.unrouteAll({ behavior: "ignoreErrors" });
       await page.goto("/dashboard/configuracoes?tab=perfil");
       await card.getByRole("button", { name: "Remover" }).click();
       await page.getByRole("button", { name: "Remover" }).last().click();
