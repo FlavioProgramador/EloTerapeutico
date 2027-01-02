@@ -6,8 +6,21 @@ import { useMySignature } from "../hooks/use-my-signature";
 
 /** Escolha explícita do profissional: sem marcar, a linha do PDF sai em branco. */
 export function IncludeSignature({ checked, onChange }: { checked: boolean; onChange: (checked: boolean) => void }) {
-  const { allowed, query } = useMySignature();
-  if (!allowed || !query.data) return null;
+  const { allowed, loading, query } = useMySignature();
+  if (!allowed) return null;
+  if (loading) {
+    return <p role="status" className="text-xs leading-5 text-muted-foreground">Buscando a sua assinatura…</p>;
+  }
+  if (!query.data) {
+    return (
+      <p role="alert" className="text-xs leading-5 text-danger">
+        Não foi possível buscar a sua assinatura. Se gerar o PDF agora, a linha sai em branco.{" "}
+        <button type="button" onClick={() => void query.refetch()} disabled={query.isFetching} className="font-medium underline underline-offset-2 disabled:opacity-60">
+          Tentar de novo
+        </button>
+      </p>
+    );
+  }
   if (!query.data.has_signature) {
     return (
       <p className="text-xs leading-5 text-muted-foreground">

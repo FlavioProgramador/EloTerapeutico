@@ -9,6 +9,17 @@ export function canRequestSignature(document: Pick<GeneratedDocument, "status" |
   return document.status === "completed" && document.signature?.status !== "signed";
 }
 
+/**
+ * Gerar o PDF precisa perguntar sobre a assinatura do profissional? Sem saber se há uma cadastrada
+ * (carregando ou com erro), pergunta: o PDF pronto não pode ser gerado de novo.
+ */
+export function asksAboutSignature(
+  document: Pick<GeneratedDocument, "can_include_signature">,
+  mine: { has_signature: boolean } | undefined,
+): boolean {
+  return Boolean(document.can_include_signature) && mine?.has_signature !== false;
+}
+
 /** O que mostrar na lista sobre o pedido de assinatura. */
 export function signatureLabel(signature: DocumentSignature): { text: string; detail: string } {
   const who = signature.signer_role === "guardian" ? " pelo responsável" : "";

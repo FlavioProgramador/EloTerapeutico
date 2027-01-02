@@ -115,7 +115,7 @@ O bloco (`services/signature_block.py`) mostra a assinatura sobre a linha, o nom
 - PUT recebe o traço em JSON (mesmo formato de `drawing`) ou um arquivo `file` JPG, PNG ou WebP de até 2 MB (30 por hora). A imagem é refeita: ficam só o traço e a transparência, sem fundo nem metadados. Foto sem traço, ou escura demais, é recusada;
 - DELETE remove. Documentos já emitidos guardam a própria cópia e não mudam.
 
-`generated/<public_id>/generate/` aceita `{"include_signature": true}`. Só vale para o profissional do documento; para qualquer outra pessoa, ou sem assinatura cadastrada, responde 400. Nunca é presumido: recibos e documentos emitidos sem essa escolha saem com a linha em branco. `can_include_signature`, na listagem, diz se a pessoa pode escolher.
+`generated/<public_id>/generate/` aceita `{"include_signature": true}`. Só vale para o profissional do documento; para qualquer outra pessoa, ou sem assinatura cadastrada, responde 400. Nunca é presumido: recibos e documentos emitidos sem essa escolha saem com a linha em branco. `can_include_signature`, na listagem, diz se a pessoa pode escolher. Enquanto a tela não sabe se há assinatura cadastrada (carregando ou com erro), ela pergunta antes de gerar, porque o PDF pronto não pode ser refeito.
 
 A letra cursiva é a fonte Caveat, em `apps/documents/assets/fonts`, com a licença SIL OFL 1.1 ao lado.
 

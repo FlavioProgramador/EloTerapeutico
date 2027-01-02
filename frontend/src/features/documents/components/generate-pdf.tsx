@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
 
 import { useMySignature } from "../hooks/use-my-signature";
+import { asksAboutSignature } from "../signature-rules";
 import type { GeneratedDocument } from "../types";
 import { IncludeSignature } from "./include-signature";
 
@@ -22,8 +23,8 @@ export function GeneratePdf({
 }) {
   const [open, setOpen] = useState(false);
   const [include, setInclude] = useState(false);
-  const { query } = useMySignature();
-  const asks = Boolean(document.can_include_signature && query.data?.has_signature);
+  const { allowed, loading, query } = useMySignature();
+  const asks = allowed && asksAboutSignature(document, query.data);
 
   const generate = async (includeSignature: boolean) => {
     try {
@@ -58,7 +59,7 @@ export function GeneratePdf({
             <Button variant="outline" size="sm" disabled={pending} onClick={() => setOpen(false)}>
               Cancelar
             </Button>
-            <Button size="sm" isLoading={pending} leftIcon={<FileCheck2 className="h-4 w-4" />} onClick={() => void generate(include)}>
+            <Button size="sm" isLoading={pending} disabled={loading} leftIcon={<FileCheck2 className="h-4 w-4" />} onClick={() => void generate(include)}>
               Gerar PDF
             </Button>
           </div>

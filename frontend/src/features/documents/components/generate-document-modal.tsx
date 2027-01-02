@@ -9,6 +9,7 @@ import type { Patient } from "@/types";
 import type { DocumentTemplate, GeneratedDocument } from "../types";
 import { PatientCombobox } from "@/features/patients/components/patient-combobox";
 import { fieldControlClass } from "@/lib/form-styles";
+import { useMySignature } from "../hooks/use-my-signature";
 import { IncludeSignature } from "./include-signature";
 import { type DocumentSession, usesSession } from "../session-document";
 
@@ -53,6 +54,8 @@ export function GenerateDocumentModal({
   const [includeSignature, setIncludeSignature] = useState(false);
   const [error, setError] = useState("");
   const [pendingAction, setPendingAction] = useState<"draft" | "pdf" | null>(null);
+
+  const { loading: signatureLoading } = useMySignature();
 
   const baseId = useId();
   const templateFieldId = `${baseId}-template`;
@@ -104,6 +107,8 @@ export function GenerateDocumentModal({
   };
 
   const isPending = submitting || pendingAction !== null;
+  // Espera saber se há assinatura: o PDF pronto não pode ser gerado de novo.
+  const waitsSignature = canSign && signatureLoading;
 
   return (
     <Modal
@@ -227,7 +232,7 @@ export function GenerateDocumentModal({
           <Button
             size="sm"
             isLoading={pendingAction === "pdf"}
-            disabled={isPending}
+            disabled={isPending || waitsSignature}
             leftIcon={<FileCheck2 className="h-4 w-4" />}
             onClick={() => submit(true)}
           >

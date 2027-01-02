@@ -49,4 +49,16 @@
 
 Não aprove apenas porque os testes passaram. Verifique a regra, dados, contrato e operação.
 
+## Proteção da `main`
+
+O GitHub só aceita o merge com estas verificações aprovadas, inclusive para quem administra o repositório:
+
+- Backend checks with PostgreSQL;
+- Lint, type check, test and build;
+- Audit Python dependencies e Audit npm dependencies;
+- Build and scan backend image e Build and scan frontend image;
+- Analyze python e Analyze javascript-typescript.
+
+São as que rodam em todo PR. As demais (E2E, contrato da API, documentação, cobrança) têm filtro de arquivos: exigi-las travaria os PRs em que não rodam, então confira-as antes do merge. Também não é possível apagar a `main` nem reescrever o histórico dela. Ao renomear um desses jobs, atualize a regra em Settings > Branches, ou nenhum PR poderá entrar.
+
 [Voltar](README.md)
